@@ -65,6 +65,7 @@ struct RoomDetailView: View {
     @Environment(\.sleek) private var s
     let store: HomeStore
     let room: Room
+    @State private var editing: UiDevice?
 
     var body: some View {
         if room.isBlocked {
@@ -72,12 +73,14 @@ struct RoomDetailView: View {
         } else {
             let devices = room.devices.filter { $0.functions.contains { Controls.controllable.contains($0.type) } }
             VStack(alignment: .leading, spacing: 28) {
+                if store.canEdit { RoomEditBar(store: store, room: room) }
                 if devices.isEmpty {
                     Text("No controllable switches in this room.").foregroundStyle(s.muted)
                         .frame(maxWidth: .infinity).padding(.vertical, 40)
                 }
                 ForEach(devices) { device in panel(device) }
             }
+            .sheet(item: $editing) { DeviceEditSheet(store: store, device: $0, roomId: room.id) }
         }
     }
 
@@ -88,6 +91,13 @@ struct RoomDetailView: View {
                 HStack(spacing: 6) {
                     Text(device.name.uppercased()).font(.system(size: 13, weight: .semibold)).tracking(0.6).foregroundStyle(s.faint)
                     if offline { Text("· OFFLINE").font(.system(size: 13, weight: .semibold)).foregroundStyle(s.dark ? Tw.amber400 : Tw.amber600) }
+                    if store.canEdit {
+                        Button { editing = device } label: {
+                            Image(systemName: "pencil").font(.system(size: 13, weight: .semibold)).foregroundStyle(s.faint)
+                                .frame(width: 28, height: 28).contentShape(Rectangle())
+                        }
+                        .accessibilityLabel("Edit \(device.name)")
+                    }
                 }
                 Spacer()
                 if device.bluetooth != true, let lockFn = device.functions.first(where: Controls.isChildLock) {

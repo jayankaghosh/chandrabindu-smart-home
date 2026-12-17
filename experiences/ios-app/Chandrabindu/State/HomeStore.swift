@@ -47,8 +47,8 @@ final class HomeStore {
     }
 
     private(set) var client: HubClient?
-    private var onLost: () -> Void = {}
-    private var onUnauthorized: () -> Void = {}
+    private(set) var onLost: () -> Void = {}
+    private(set) var onUnauthorized: () -> Void = {}
     private let streamsLive: Bool
     private var eventsTask: Task<Void, Never>?
     private var pollTask: Task<Void, Never>?
