@@ -107,8 +107,8 @@ while true; do
     (( e > 0 && now < e - 86400 )) && { echo "$(stamp) trying again in 3 hours"; exit 0; }
     ask "Your iPhone app stops opening $(ends) and needs renewing. Unlock your iPhone on the same Wi-Fi as this Mac, then click Try again." || exit 0
   elif (( code == 4 )); then
-    echo "$(stamp) Xcode isn't signed in to your Apple account"
-    ask "Renewing the iPhone app needs your Apple account in Xcode. Open Xcode > Settings > Accounts, sign in, then click Try again." || exit 1
+    echo "$(stamp) Xcode didn't fetch a new signing profile"
+    ask "Xcode couldn't get a new signing profile for the iPhone app. Check your account is listed in Xcode > Settings > Apple Accounts, then click Try again." || exit 1
   else
     echo "$(stamp) renewing failed (exit $code), full log: $ROOT/build/xcodebuild.log"
     ask "Renewing the iPhone app failed (the build didn't finish). Details: $LOGDIR/auto-install.log. Try again?" || exit 1
