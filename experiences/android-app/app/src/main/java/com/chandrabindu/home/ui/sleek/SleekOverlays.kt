@@ -98,7 +98,7 @@ private fun RoundIcon(icon: ImageVector, fg: Color, bg: Color, size: Int = 56, i
 
 /** Floating All On / All Off (SleekMasterControl.tsx), bottom-left on every screen. */
 @Composable
-fun BoxScope.MasterControl(repo: HomeRepository, s: HomeState) {
+fun BoxScope.MasterControl(repo: HomeRepository, s: HomeState, raised: Boolean = false) {
     var open by remember { mutableStateOf(false) }
     var confirm by remember { mutableStateOf<Boolean?>(null) }
     var busy by remember { mutableStateOf(false) }
@@ -121,7 +121,7 @@ fun BoxScope.MasterControl(repo: HomeRepository, s: HomeState) {
     }
 
     Column(
-        Modifier.align(Alignment.BottomStart).navigationBarsPadding().padding(start = 24.dp, bottom = 24.dp),
+        Modifier.align(Alignment.BottomStart).navigationBarsPadding().padding(start = 24.dp, bottom = if (raised) 76.dp else 24.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         AnimatedVisibility(open, enter = fadeIn() + scaleIn(initialScale = 0.95f), exit = fadeOut() + scaleOut(targetScale = 0.95f)) {
@@ -141,7 +141,7 @@ fun BoxScope.MasterControl(repo: HomeRepository, s: HomeState) {
     result?.let {
         Text(
             it, color = Color.White, fontSize = 14.sp,
-            modifier = Modifier.align(Alignment.BottomStart).navigationBarsPadding().padding(start = 24.dp, bottom = 96.dp)
+            modifier = Modifier.align(Alignment.BottomStart).navigationBarsPadding().padding(start = 24.dp, bottom = if (raised) 148.dp else 96.dp)
                 .widthIn(max = 320.dp).clip(Rounded2xl).background(Tw.slate900.copy(alpha = 0.9f)).padding(horizontal = 16.dp, vertical = 10.dp),
         )
     }

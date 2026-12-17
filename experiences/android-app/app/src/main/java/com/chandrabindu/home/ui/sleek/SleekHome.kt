@@ -113,7 +113,7 @@ fun <T> TwoColumnGrid(items: List<T>, gap: Int, cell: @Composable (T, Modifier) 
 }
 
 @Composable
-fun SleekHomeScreen(s: HomeState, open: (Section) -> Unit) {
+fun SleekHomeScreen(s: HomeState, extra: @Composable () -> Unit = {}, open: (Section) -> Unit) {
     val sk = LocalSleek.current
     val offline = s.offline.size
     Column {
@@ -131,6 +131,8 @@ fun SleekHomeScreen(s: HomeState, open: (Section) -> Unit) {
                     Text("$offline offline", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = if (sk.dark) Tw.amber300 else Tw.amber700)
                 }
             }
+            Spacer(Modifier.weight(1f))
+            extra()
         }
         TwoColumnGrid(Section.entries, 16) { sec, m ->
             NavTile(sec.icon, sec.title, sec.subtitle, sec.from, sec.to, modifier = m) { open(sec) }
@@ -163,16 +165,15 @@ fun webRoomIcon(name: String): ImageVector {
     }
 }
 
-/** On switches in a room: Boolean, not protected, not the panel lock. */
+/** Switches on and fans running in a room (lib/onCount.ts). */
 fun roomOnCount(s: HomeState, room: Room): Int = room.devices.sumOf { d ->
-    d.functions.count { f ->
-        f.type == "Boolean" && !f.protected && !Controls.isChildLock(f) && s.value(d.id, f.code)?.bool == true
-    }
+    d.functions.count { f -> Controls.countsAsOn(f, s.value(d.id, f.code)) }
 }
 
 @Composable
 fun SleekRoomList(s: HomeState, openRoom: (String) -> Unit) {
-    val rooms = s.rooms.filter { it.devices.isNotEmpty() }
+    // Edit Mode lists empty rooms too, so a just-added room can be found and renamed.
+    val rooms = s.rooms.filter { it.devices.isNotEmpty() || s.editing }
     TwoColumnGrid(rooms, 16) { room, m ->
         val locked = room.isBlocked
         val on = roomOnCount(s, room)

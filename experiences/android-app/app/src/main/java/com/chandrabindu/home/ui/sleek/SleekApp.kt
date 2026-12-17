@@ -194,9 +194,12 @@ fun SleekApp(repo: HomeRepository, api: SleekApi, s: HomeState, theme: ThemeStor
                 ) {
                     val request = { p: PendingProtected -> pendingProtected = p }
                     when (sc) {
-                        Screen.Home -> SleekHomeScreen(s) { go(Screen.of(it)) }
+                        Screen.Home -> SleekHomeScreen(s, extra = { if (s.editing) CloudSyncButton(repo) }) { go(Screen.of(it)) }
                         Screen.Favourites -> SleekFavourites(repo, s, groupedKeys, request)
-                        Screen.Rooms -> SleekRoomList(s) { go(Screen.Room(it)) }
+                        Screen.Rooms -> {
+                            if (s.editing) Row(Modifier.fillMaxWidth().padding(bottom = 16.dp), horizontalArrangement = Arrangement.End) { AddRoomButton(repo) }
+                            SleekRoomList(s) { go(Screen.Room(it)) }
+                        }
                         is Screen.Room -> s.rooms.firstOrNull { it.id == sc.roomId }?.let { room ->
                             SleekRoomDetail(repo, s, room, groupedKeys, request)
                         }
@@ -214,7 +217,8 @@ fun SleekApp(repo: HomeRepository, api: SleekApi, s: HomeState, theme: ThemeStor
             }
         }
 
-        MasterControl(repo, s)
+        MasterControl(repo, s, raised = s.isAdmin)
+        if (s.isAdmin) ModeFab(repo, s)
         if (s.aiAvailable) SleekAssistant(api)
         SleekToast(s) { repo.dismissToast() }
 

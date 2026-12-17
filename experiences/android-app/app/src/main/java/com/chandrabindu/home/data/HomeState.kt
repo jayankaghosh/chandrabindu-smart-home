@@ -26,6 +26,8 @@ data class HomeState(
     val phase: Phase = Phase.CHECKING,
     val serverAddress: String = Prefs.DEFAULT_SERVER,
     val history: List<String> = emptyList(),
+    /** Admin Edit Mode (remembered per device, like the web's sleek-edit-mode). */
+    val editMode: Boolean = false,
     val hubId: String? = null,
     val session: StoredSession? = null,
     val rooms: List<Room> = emptyList(),
@@ -48,6 +50,9 @@ data class HomeState(
     val loginError: String? = null,
 ) {
     val isAdmin: Boolean get() = session?.isAdmin == true
+
+    /** Show the management features: an admin with Edit Mode on. */
+    val editing: Boolean get() = isAdmin && editMode
 
     /** Away from home (or something else answered at the address). */
     val isAway: Boolean get() = phase == Phase.UNREACHABLE || phase == Phase.NOT_HUB

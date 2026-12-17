@@ -64,7 +64,7 @@ class HomeRepository(context: Context) {
 
     init {
         val hubId = servers.hubIdFor(client.base)
-        _state.update { it.copy(history = servers.history, hubId = hubId, phase = if (servers.current == null) Phase.SERVER else Phase.CHECKING) }
+        _state.update { it.copy(history = servers.history, hubId = hubId, editMode = prefs.get(EDIT_MODE) == "1", phase = if (servers.current == null) Phase.SERVER else Phase.CHECKING) }
         servers.session(servers.sessionKey(client.base, hubId))?.let { saved ->
             client.token = saved.token
             _state.update { it.copy(session = saved) }
@@ -802,6 +802,49 @@ class HomeRepository(context: Context) {
 
     fun dismissToast() = _state.update { it.copy(toast = null) }
 
+    // region Edit Mode (admin writes; the hub enforces the admin role on every one)
+
+    fun setEditMode(on: Boolean) {
+        prefs.put(EDIT_MODE, if (on) "1" else null)
+        _state.update { it.copy(editMode = on) }
+    }
+
+    /** A write: null on success (the house reloads), else the hub's message. */
+    suspend fun write(path: String, method: String = "POST", body: JSONObject? = null, timeoutSec: Long = 25): String? = main {
+        try {
+            client.send(path, method, body, timeoutSec)
+            runCatching { loadAll() }
+            null
+        } catch (e: Exception) {
+            when (e) {
+                is HubException.Unauthorized -> expireSession()
+                is HubException.Unreachable -> reconnect()
+            }
+            e.message ?: "Something went wrong."
+        }
+    }
+
+    suspend fun renameRoom(id: String, name: String) = write("/api/rooms/$id", "PATCH", JSONObject().put("name", name.trim()))
+    suspend fun addRoom(name: String) = write("/api/rooms", body = JSONObject().put("name", name.trim()))
+    suspend fun setRoomLock(id: String, password: String) = write("/api/rooms/$id/lock", "PUT", JSONObject().put("password", password))
+    suspend fun removeRoomLock(id: String) = write("/api/rooms/$id/lock", "DELETE")
+    suspend fun cloudSync() = write("/api/sync", timeoutSec = 120)
+
+    /** Only changed control labels are sent (defaults aren't pinned as overrides); protect is PUT per changed control. */
+    suspend fun saveDevice(device: UiDevice, name: String, roomId: String, labels: Map<String, String>, protected: Map<String, Boolean>): String? {
+        val changed = JSONObject()
+        for (f in device.functions) labels[f.code]?.let { if (it != f.name) changed.put(f.code, it) }
+        val err = write("/api/devices/${device.id}", "PATCH", JSONObject().put("name", name.trim()).put("roomId", roomId).put("controls", changed))
+        if (err != null) return err
+        for (f in device.functions) {
+            val p = protected[f.code] ?: continue
+            if (p != f.protected) write("/api/devices/${device.id}/protect", "PUT", JSONObject().put("code", f.code).put("protected", p))?.let { return it }
+        }
+        return null
+    }
+
+    // endregion
+
     private fun handle(e: Throwable) {
         when (e) {
             is kotlinx.coroutines.CancellationException -> return
@@ -822,6 +865,10 @@ class HomeRepository(context: Context) {
         withTimeoutOrNull(timeoutMs) {
             while (!current.live && current.phase == Phase.READY && !noLiveStream) delay(100)
         }
+    }
+
+    private companion object {
+        const val EDIT_MODE = "sleek-edit-mode"
     }
 }
 
