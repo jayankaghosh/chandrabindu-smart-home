@@ -20,7 +20,13 @@ import javax.crypto.spec.GCMParameterSpec
  * jar. The AES key never leaves the Keystore; SharedPreferences only ever holds
  * IV + ciphertext.
  */
-class SecureStore(context: Context) {
+/** A tiny string store, so the stores above it can be tested on the JVM. */
+interface KeyValue {
+    fun get(name: String): String?
+    fun put(name: String, value: String?)
+}
+
+class SecureStore(context: Context) : KeyValue {
     private val prefs = context.getSharedPreferences("secure", Context.MODE_PRIVATE)
 
     private fun key(): SecretKey {
@@ -37,7 +43,8 @@ class SecureStore(context: Context) {
         return gen.generateKey()
     }
 
-    fun put(name: String, plain: String?) {
+    override fun put(name: String, value: String?) {
+        val plain = value
         if (plain == null) {
             prefs.edit().remove(name).apply()
             return
@@ -52,7 +59,7 @@ class SecureStore(context: Context) {
         }
     }
 
-    fun get(name: String): String? {
+    override fun get(name: String): String? {
         val stored = prefs.getString(name, null) ?: return null
         return try {
             val packed = Base64.decode(stored, Base64.NO_WRAP)
@@ -70,18 +77,19 @@ class SecureStore(context: Context) {
     }
 }
 
-data class StoredSession(val token: String, val username: String, val role: String, val server: String) {
+/** A sign-in on one hub. Stored per hub (see ServerStore), so it carries no address. */
+data class StoredSession(val token: String, val username: String, val role: String) {
     val isAdmin: Boolean get() = role == "admin"
 
     fun toJson(): String = JSONObject()
-        .put("token", token).put("username", username).put("role", role).put("server", server)
+        .put("token", token).put("username", username).put("role", role)
         .toString()
 
     companion object {
         fun fromJson(s: String?): StoredSession? = try {
             s?.let {
                 val o = JSONObject(it)
-                StoredSession(o.getString("token"), o.getString("username"), o.getString("role"), o.getString("server"))
+                StoredSession(o.getString("token"), o.getString("username"), o.getString("role"))
             }
         } catch (_: Exception) {
             null
@@ -92,8 +100,11 @@ data class StoredSession(val token: String, val username: String, val role: Stri
 /**
  * OkHttp cookie jar persisted (encrypted) across launches. Room unlocks are
  * recorded by the hub in the `shc_unlocks` cookie, which later commands must carry.
+ * The hub also sets the session token as `shc_session` (for browsers); we send the
+ * token as a Bearer header only, so that cookie is never kept: a cookie matches by
+ * host, and any other server later found at that host would receive it.
  */
-class PersistentCookieJar(private val store: SecureStore) : CookieJar {
+class PersistentCookieJar(private val store: KeyValue) : CookieJar {
     private val cookies = mutableListOf<Cookie>()
 
     init {
@@ -103,7 +114,7 @@ class PersistentCookieJar(private val store: SecureStore) : CookieJar {
                 val o = arr.getJSONObject(i)
                 val url = HttpUrl.Builder().scheme(if (o.optBoolean("secure")) "https" else "http")
                     .host(o.getString("domain")).build()
-                Cookie.parse(url, o.getString("header"))?.let { cookies += it }
+                Cookie.parse(url, o.getString("header"))?.takeIf { it.name != SESSION_COOKIE }?.let { cookies += it }
             }
         } catch (_: Exception) {
         }
@@ -112,6 +123,7 @@ class PersistentCookieJar(private val store: SecureStore) : CookieJar {
     @Synchronized
     override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
         for (c in cookies) {
+            if (c.name == SESSION_COOKIE) continue
             this.cookies.removeAll { it.name == c.name && it.domain == c.domain && it.path == c.path }
             if (c.expiresAt > System.currentTimeMillis() && c.value.isNotEmpty()) this.cookies += c
         }
@@ -139,15 +151,20 @@ class PersistentCookieJar(private val store: SecureStore) : CookieJar {
         }
         store.put("cookies", arr.toString())
     }
+
+    private companion object {
+        const val SESSION_COOKIE = "shc_session"
+    }
 }
 
 /** Plain (non-secret) preferences. */
-class Prefs(context: Context) {
+class Prefs(context: Context) : KeyValue {
     private val p = context.getSharedPreferences("prefs", Context.MODE_PRIVATE)
 
-    var server: String
-        get() = p.getString("server", null) ?: DEFAULT_SERVER
-        set(v) = p.edit().putString("server", v).apply()
+    override fun get(name: String): String? = p.getString(name, null)
+    override fun put(name: String, value: String?) {
+        p.edit().apply { if (value == null) remove(name) else putString(name, value) }.apply()
+    }
 
     /** Quick Settings tile slot (0..2) -> "deviceId::code", or null for "automatic". */
     fun tileBinding(slot: Int): String? = p.getString("tile$slot", null)

@@ -38,7 +38,8 @@ class HomeRepository(context: Context) {
     val prefs = Prefs(context)
     private val secure = SecureStore(context)
     val cookieJar = PersistentCookieJar(secure)
-    val client = HubClient(prefs.server, cookieJar)
+    val servers = ServerStore(prefs, secure)
+    val client = HubClient(servers.current ?: Prefs.DEFAULT_SERVER, cookieJar)
 
     private val _state = MutableStateFlow(HomeState(serverAddress = client.base))
     val state: StateFlow<HomeState> = _state.asStateFlow()
@@ -61,13 +62,9 @@ class HomeRepository(context: Context) {
     val lastLevel = mutableMapOf<String, String>()
 
     init {
-        StoredSession.fromJson(secure.get("session"))?.let { saved ->
-            if (HubClient.normalize(saved.server) == client.base) {
-                client.token = saved.token
-                _state.update { it.copy(session = saved) }
-            } else {
-                secure.put("session", null) // signed in to a different hub address
-            }
+        servers.session(servers.sessionKey(client.base, servers.hubIdFor(client.base)))?.let { saved ->
+            client.token = saved.token
+            _state.update { it.copy(session = saved) }
         }
         if (current.session != null) restoreCache()
     }
@@ -421,8 +418,8 @@ class HomeRepository(context: Context) {
             val r = client.send("/api/auth/login", body = JSONObject().put("username", username).put("password", password))
             val token = r.optString("token")
             if (token.isEmpty()) throw HubException.BadResponse()
-            val session = StoredSession(token, r.optString("username", username), r.optString("role", "user"), client.base)
-            secure.put("session", session.toJson())
+            val session = StoredSession(token, r.optString("username", username), r.optString("role", "user"))
+            servers.setSession(servers.sessionKey(client.base, servers.hubIdFor(client.base)), session)
             client.token = token
             _state.update { it.copy(session = session, signingIn = false) }
             checkAndLoad()
@@ -454,7 +451,7 @@ class HomeRepository(context: Context) {
         stopEvents()
         pollJob?.cancel()
         noLiveStream = false
-        secure.put("session", null)
+        servers.setSession(servers.sessionKey(client.base, servers.hubIdFor(client.base)), null)
         client.token = null
         cookieJar.clear()
         prefs.clearCache()
@@ -468,8 +465,7 @@ class HomeRepository(context: Context) {
     }
 
     fun changeServer(address: String) {
-        val normalized = HubClient.normalize(address)
-        prefs.server = normalized
+        val normalized = servers.remember(address)
         if (normalized != client.base) {
             clearSession()
             client.setBase(normalized)
