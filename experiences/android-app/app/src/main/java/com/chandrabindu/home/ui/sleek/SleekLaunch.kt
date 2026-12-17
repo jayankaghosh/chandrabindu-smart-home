@@ -154,7 +154,7 @@ private fun HistoryRow(address: String, busy: Boolean, onTap: () -> Unit, onForg
     }
 }
 
-private val regions = listOf(
+internal val tuyaRegions = listOf(
     "India" to "https://openapi.tuyain.com", "Central Europe" to "https://openapi.tuyaeu.com",
     "Western America" to "https://openapi.tuyaus.com", "China" to "https://openapi.tuyacn.com",
 )
@@ -170,7 +170,7 @@ fun SleekOnboarding(repo: HomeRepository, s: HomeState) {
     var confirm by remember { mutableStateOf("") }
     var accessId by rememberSaveable { mutableStateOf("") }
     var secret by remember { mutableStateOf("") }
-    var region by rememberSaveable { mutableStateOf(regions[0].second) }
+    var region by rememberSaveable { mutableStateOf(tuyaRegions[0].second) }
     var aiKey by remember { mutableStateOf("") }
     var regionOpen by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
@@ -199,11 +199,11 @@ fun SleekOnboarding(repo: HomeRepository, s: HomeState) {
                 Spacer(Modifier.height(10.dp))
                 Box(Modifier.fillMaxWidth()) {
                     Row(Modifier.fillMaxWidth().glass(sk, RoundedXl).pressable { regionOpen = true }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Region: " + regions.first { it.second == region }.first, fontSize = 14.sp, color = sk.title, modifier = Modifier.weight(1f))
+                        Text("Region: " + tuyaRegions.first { it.second == region }.first, fontSize = 14.sp, color = sk.title, modifier = Modifier.weight(1f))
                         SIcon(Lucide.ChevronRight, 16.dp, sk.faint)
                     }
                     DropdownMenu(expanded = regionOpen, onDismissRequest = { regionOpen = false }) {
-                        for ((name, url) in regions) DropdownMenuItem(text = { Text(name) }, onClick = { region = url; regionOpen = false })
+                        for ((name, url) in tuyaRegions) DropdownMenuItem(text = { Text(name) }, onClick = { region = url; regionOpen = false })
                     }
                 }
                 Spacer(Modifier.height(10.dp))
