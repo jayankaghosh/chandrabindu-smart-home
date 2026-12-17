@@ -13,7 +13,10 @@ final class ServerStoreTests: XCTestCase {
         XCTAssertEqual(ServerStore.normalize(" HTTP://hub.local:3000/ "), "http://hub.local:3000")
         XCTAssertEqual(ServerStore.normalize("192.168.68.68/"), "http://192.168.68.68")
         XCTAssertEqual(ServerStore.normalize("https://home.example.com"), "https://home.example.com")
+        XCTAssertEqual(ServerStore.normalize("chandrabindu:3000"), "http://chandrabindu:3000")
+        XCTAssertEqual(ServerStore.normalize("https://home.example.com/hub/"), "https://home.example.com/hub")
         XCTAssertNil(ServerStore.normalize("not a url"))
+        XCTAssertNil(ServerStore.normalize("ftp://x.lan"))
         XCTAssertNil(ServerStore.normalize(""))
     }
 

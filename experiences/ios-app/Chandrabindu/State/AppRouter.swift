@@ -55,7 +55,17 @@ final class AppRouter {
 
     /// Check the saved hub and go wherever that leads.
     func start() async {
-        guard let address = servers.current else { phase = .server(.firstRun); return }
+        guard let address = servers.current else {
+            // First launch: most homes run the hub at the usual address.
+            let probe = await prober.probe(ServerStore.defaultAddress)
+            if case .hub = probe {
+                servers.remember(ServerStore.defaultAddress)
+                route(ServerStore.defaultAddress, probe)
+            } else {
+                phase = .server(.firstRun)
+            }
+            return
+        }
         route(address, await prober.probe(address))
     }
 

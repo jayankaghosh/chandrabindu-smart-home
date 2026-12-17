@@ -26,6 +26,24 @@ final class AppRouterTests: XCTestCase {
     func testFirstRunGoesToServer() async {
         await router.start()
         XCTAssertEqual(router.phase, .server(.firstRun))
+        XCTAssertTrue(servers.history.isEmpty)
+    }
+
+    func testFirstRunUsesDefaultAddressWhenItAnswers() async {
+        prober.answers["http://192.168.68.68"] = hub("h1")
+        await router.start()
+        XCTAssertEqual(router.phase, .login)
+        XCTAssertEqual(servers.current, "http://192.168.68.68")
+    }
+
+    func testConnectAcceptsHttpsAndHostnames() async {
+        prober.answers["https://home.example.com:8443/hub"] = hub("h1")
+        prober.answers["http://chandrabindu"] = hub("h1")
+        let e1 = await router.connect("https://home.example.com:8443/hub/")
+        XCTAssertNil(e1)
+        let e2 = await router.connect("chandrabindu")
+        XCTAssertNil(e2)
+        XCTAssertEqual(servers.history, ["http://chandrabindu", "https://home.example.com:8443/hub"])
     }
 
     func testUnreachableSavedAddressShowsServerWithAddress() async {

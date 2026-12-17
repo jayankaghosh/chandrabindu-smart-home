@@ -22,7 +22,7 @@ struct ServerView: View {
 
     private var message: String {
         switch reason {
-        case .firstRun: return "What's your home hub's address? You'll find it in the web app's address bar, like 192.168.68.68."
+        case .firstRun: return "What's your home hub's address? It's usually 192.168.68.68, or type the address you use in the browser, like https://home.example.com."
         case .unreachable(let a): return AppRouter.unreachableCopy(a)
         case .notHub(let a): return "Something answered at \(a), but it isn't a Chandrabindu hub. Has the address changed?"
         }
@@ -49,7 +49,7 @@ struct ServerView: View {
                 .padding(.top, 40)
 
                 VStack(spacing: 12) {
-                    SleekField(placeholder: "192.168.68.68", text: $typed, symbol: "link")
+                    SleekField(placeholder: "192.168.68.68 or https://…", text: $typed, symbol: "link")
                         .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
                         .submitLabel(.go).focused($focused)
                         .onSubmit { connect(typed) }
@@ -70,6 +70,11 @@ struct ServerView: View {
             .frame(maxWidth: .infinity)
         }
         .scrollDismissesKeyboard(.interactively)
+        .onAppear {
+            if typed.isEmpty {
+                typed = (router.address ?? ServerStore.defaultAddress).replacingOccurrences(of: "http://", with: "")
+            }
+        }
     }
 
     private var history: some View {

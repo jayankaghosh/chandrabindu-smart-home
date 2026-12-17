@@ -23,6 +23,8 @@ final class ServerStore {
     private let defaults: UserDefaults
     private let keychain: Keychain
     static let maxHistory = 20
+    /// Tried on first launch, and pre-filled in the address box.
+    static let defaultAddress = "http://192.168.68.68"
 
     init(defaults: UserDefaults = .standard, keychainService: String = "com.chandrabindu.home.session") {
         self.defaults = defaults
@@ -41,8 +43,7 @@ final class ServerStore {
         else if s.contains("://") { return nil }
         else { s = "http://" + s }
         while s.hasSuffix("/") { s.removeLast() }
-        guard let url = URL(string: s), let host = url.host, !host.isEmpty,
-              host.contains(".") || host == "localhost" || host.hasSuffix(".local") else { return nil }
+        guard let url = URL(string: s), let host = url.host, !host.isEmpty else { return nil }
         return s
     }
 
