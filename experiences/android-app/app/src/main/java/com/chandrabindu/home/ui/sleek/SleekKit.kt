@@ -1,6 +1,7 @@
 package com.chandrabindu.home.ui.sleek
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -99,14 +100,18 @@ fun OkNote(text: String?) {
 @Composable
 fun ToggleRow(label: String, checked: Boolean, enabled: Boolean = true, sub: String? = null, accent: Color = Tw.brand500, onChange: (Boolean) -> Unit) {
     val sk = LocalSleek.current
-    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+    // The whole row toggles, so the label is a big touch target like the web's <label>.
+    Row(
+        Modifier.fillMaxWidth().toggleable(checked, enabled = enabled, role = androidx.compose.ui.semantics.Role.Switch, onValueChange = onChange).padding(vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Column(Modifier.weight(1f)) {
             Text(label, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = sk.title)
             sub?.let { Text(it, fontSize = 13.sp, lineHeight = 17.sp, color = sk.muted) }
         }
         Spacer(Modifier.width(12.dp))
         Switch(
-            checked = checked, onCheckedChange = onChange, enabled = enabled,
+            checked = checked, onCheckedChange = null, enabled = enabled,
             colors = SwitchDefaults.colors(
                 checkedTrackColor = if (sk.dark) Color.White else accent,
                 checkedThumbColor = if (sk.dark) Tw.slate900 else Color.White,

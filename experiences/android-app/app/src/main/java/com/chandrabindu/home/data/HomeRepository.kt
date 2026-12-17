@@ -802,6 +802,28 @@ class HomeRepository(context: Context) {
 
     fun dismissToast() = _state.update { it.copy(toast = null) }
 
+    // region Goodnight round
+
+    /** Asks the device itself (?fresh=1), not a cache; false when the panel didn't answer. */
+    suspend fun fetchFresh(deviceId: String): Boolean = main {
+        try {
+            val map = Parse.status(client.get("/api/devices/$deviceId/status?fresh=1", timeoutSec = 20))
+            _state.update { s -> s.copy(values = s.values + (deviceId to map), offline = s.offline - deviceId) }
+            true
+        } catch (e: Exception) {
+            if (e is HubException.Unauthorized) expireSession()
+            false
+        }
+    }
+
+    suspend fun goodnightConfig(): Goodnight.Config? = main { runCatching { Goodnight.parse(client.get("/api/goodnight")) }.getOrNull() }
+
+    suspend fun goodnightFinished(on: List<String>) {
+        main { runCatching { client.send("/api/goodnight/check", body = JSONObject().put("on", JSONArray(on))) } }
+    }
+
+    // endregion
+
     // region Edit Mode (admin writes; the hub enforces the admin role on every one)
 
     fun setEditMode(on: Boolean) {

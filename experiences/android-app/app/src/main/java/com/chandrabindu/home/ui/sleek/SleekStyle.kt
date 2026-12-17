@@ -95,6 +95,7 @@ object Tw {
     val indigo500 = Color(0xFF6366F1)
     val indigo600 = Color(0xFF4F46E5)
     val violet500 = Color(0xFF8B5CF6)
+    val purple600 = Color(0xFF9333EA)
     val violet600 = Color(0xFF7C3AED)
     val blue500 = Color(0xFF3B82F6)
     val blue600 = Color(0xFF2563EB)
@@ -373,5 +374,28 @@ object WebLabels {
             if (n <= (fn.min ?: 0.0)) "Off" else "${n.toLong()}${fn.unit ?: ""}"
         }
         else -> v?.string ?: ""
+    }
+}
+
+/** Light status-bar icons while a dark full-screen overlay is up (Goodnight, the screensaver). */
+@androidx.compose.runtime.Composable
+fun DarkSystemBars(hide: Boolean = false) {
+    val view = androidx.compose.ui.platform.LocalView.current
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        val window = (view.context as? android.app.Activity)?.window
+        val c = window?.let { androidx.core.view.WindowCompat.getInsetsController(it, view) }
+        val light = c?.isAppearanceLightStatusBars
+        val lightNav = c?.isAppearanceLightNavigationBars
+        c?.isAppearanceLightStatusBars = false
+        c?.isAppearanceLightNavigationBars = false
+        if (hide) {
+            c?.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            c?.hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+        }
+        onDispose {
+            if (hide) c?.show(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+            light?.let { c.isAppearanceLightStatusBars = it }
+            lightNav?.let { c.isAppearanceLightNavigationBars = it }
+        }
     }
 }

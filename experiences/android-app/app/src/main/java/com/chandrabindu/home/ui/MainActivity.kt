@@ -63,6 +63,12 @@ import com.chandrabindu.home.ui.sleek.ThemeStore
 class MainActivity : ComponentActivity() {
     private val repo get() = App.repo
 
+    // Any touch resets the screensaver's idle timer.
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        com.chandrabindu.home.ui.sleek.Idle.touched()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         // The system splash stays up while the saved hub is checked (at most a few seconds),
         // so a known house opens straight onto its home screen.

@@ -62,11 +62,13 @@ sealed class Screen(val key: String) {
     data object Usage : Screen("usage")
     data object Insights : Screen("insights")
     data object Settings : Screen("settings")
+    data object Screensaver : Screen("screensaver")
+    data object Voice : Screen("voice")
 
     companion object {
         fun of(key: String): Screen? = when {
             key.startsWith("room:") -> Room(key.removePrefix("room:"))
-            else -> listOf(Home, Favourites, Rooms, Routines, Automations, Shortcuts, SwitchGroups, Usage, Insights, Settings)
+            else -> listOf(Home, Favourites, Rooms, Routines, Automations, Shortcuts, SwitchGroups, Usage, Insights, Settings, Screensaver, Voice)
                 .firstOrNull { it.key == key }
         }
 
@@ -79,6 +81,9 @@ sealed class Screen(val key: String) {
             Section.SWITCH_GROUPS -> SwitchGroups
             Section.USAGE -> Usage
             Section.INSIGHTS -> Insights
+            Section.SCREENSAVER -> Screensaver
+            Section.VOICE -> Voice
+            Section.GOODNIGHT -> Home // an overlay, opened by SleekApp
         }
     }
 }
@@ -120,6 +125,7 @@ fun SleekApp(repo: HomeRepository, api: SleekApi, s: HomeState, theme: ThemeStor
     val groupedKeys = remember(rulesState.groups) { rulesState.groups.flatMap { g -> g.members.map { it.key } }.toSet() }
     var pendingProtected by remember { mutableStateOf<PendingProtected?>(null) }
     var protDismissed by remember { mutableStateOf(LaunchFlags.protectedDismissed) }
+    var goodnight by remember { mutableStateOf(false) }
 
     val screen = Screen.of(stack.last()) ?: Screen.Home
     LaunchedEffect(stack) { saveNav(context, stack) }
@@ -159,6 +165,8 @@ fun SleekApp(repo: HomeRepository, api: SleekApi, s: HomeState, theme: ThemeStor
         Screen.Usage -> "Usage"
         Screen.Insights -> "Insights"
         Screen.Settings -> "Settings"
+        Screen.Screensaver -> "Screensaver"
+        Screen.Voice -> "Voice"
     }
 
     val off = protectedOff(s)
@@ -195,7 +203,7 @@ fun SleekApp(repo: HomeRepository, api: SleekApi, s: HomeState, theme: ThemeStor
                 ) {
                     val request = { p: PendingProtected -> pendingProtected = p }
                     when (sc) {
-                        Screen.Home -> SleekHomeScreen(s, extra = { if (s.editing) CloudSyncButton(repo) }) { go(Screen.of(it)) }
+                        Screen.Home -> SleekHomeScreen(s, extra = { if (s.editing) CloudSyncButton(repo) }) { if (it == Section.GOODNIGHT) goodnight = true else go(Screen.of(it)) }
                         Screen.Favourites -> SleekFavourites(repo, s, groupedKeys, request)
                         Screen.Rooms -> {
                             if (s.editing) Row(Modifier.fillMaxWidth().padding(bottom = 16.dp), horizontalArrangement = Arrangement.End) { AddRoomButton(repo) }
@@ -211,6 +219,8 @@ fun SleekApp(repo: HomeRepository, api: SleekApi, s: HomeState, theme: ThemeStor
                         Screen.Usage -> SleekUsage(api)
                         Screen.Insights -> SleekInsights(api, s) { go(Screen.Settings) }
                         Screen.Settings -> SleekSettings(repo, s, theme) { home() }
+                        Screen.Screensaver -> SleekScreensaverScreen(repo, s)
+                        Screen.Voice -> SleekVoice(repo, s)
                     }
                 }
             }
@@ -228,6 +238,8 @@ fun SleekApp(repo: HomeRepository, api: SleekApi, s: HomeState, theme: ThemeStor
             }
         }
         pendingProtected?.let { p -> ProtectedConfirm(repo, p) { pendingProtected = null } }
+        if (goodnight) SleekGoodnight(repo, s) { goodnight = false }
+        ScreensaverHost(repo, s)
         if (s.appLocked) LockedOverlay(repo, s)
         if (s.setupIncomplete) SuperProtectedGate(api, s)
     }

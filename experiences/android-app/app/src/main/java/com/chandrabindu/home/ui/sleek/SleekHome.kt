@@ -33,12 +33,15 @@ import com.chandrabindu.home.data.Room
 enum class Section(val title: String, val subtitle: String, val from: Color, val to: Color) {
     FAVOURITES("Favourites", "Your starred switches", Tw.amber400, Tw.orange500),
     ROOMS("Rooms", "Browse by room", Tw.brand500, Tw.brand400),
+    GOODNIGHT("Goodnight", "A calm walk round the house", Tw.indigo600, Tw.slate700),
     ROUTINES("Routines", "Run a scene", Tw.fuchsia500, Tw.pink500),
     AUTOMATIONS("Automations", "If this, then that", Tw.emerald400, Tw.teal500),
     SHORTCUTS("Shortcuts", "Run on demand or by URL", Tw.sky500, Tw.indigo500),
     SWITCH_GROUPS("Switch Groups", "Keep switches in sync", Tw.indigo500, Tw.blue500),
     USAGE("Usage", "On/off time per switch", Tw.rose400, Tw.red500),
+    SCREENSAVER("Screensaver", "Clock & photos when idle", Tw.slate500, Tw.slate400),
     INSIGHTS("Insights", "Your home at a glance", Tw.sky400, Tw.cyan500),
+    VOICE("Voice", "Talk to your home", Tw.violet500, Tw.purple600),
     ;
 
     val icon: ImageVector
@@ -51,6 +54,9 @@ enum class Section(val title: String, val subtitle: String, val from: Color, val
             SWITCH_GROUPS -> Lucide.Link2
             USAGE -> Lucide.BarChart3
             INSIGHTS -> Lucide.Sparkles
+            GOODNIGHT -> Lucide.Moon
+            SCREENSAVER -> Lucide.Monitor
+            VOICE -> Lucide.Mic
         }
 }
 
