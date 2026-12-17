@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { guard, isRoomAccessible } from "@/lib/auth";
+import { getSession, guard, isRoomAccessible } from "@/lib/auth";
 import { getModel, updateOverrides } from "@/lib/store";
 import { getHouseName, getLockInfo, getSuperProtected, isAiEnabled, isAppLocked, isRoomLocked, isSuperProtectedConfigured } from "@/lib/config";
 import { logAction } from "@/lib/logger";
@@ -10,6 +10,7 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   const denied = guard();
   if (denied) return denied;
+  const session = getSession()!;
   const { syncedAt, rooms } = await getModel();
   // Annotate each room with its lock state for this session. Devices are still
   // sent so the UI can show a blurred preview behind the lock overlay; live
@@ -27,6 +28,8 @@ export async function GET() {
     locked: isAppLocked(),
     lockInfo: getLockInfo(),
     superProtected: { configured: isSuperProtectedConfigured(), value: getSuperProtected() },
+    // Who is asking, as the account is now: native apps refresh their saved role from it.
+    me: { username: session.username, role: session.role },
   });
 }
 

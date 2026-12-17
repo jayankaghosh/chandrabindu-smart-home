@@ -12,7 +12,8 @@ export const dynamic = "force-dynamic";
 // Body `{challenge, code}`. Setup: the code must come from the new secret; it is
 // then saved and ten backup codes are returned once, as `backupCodes`. Verify: an
 // authenticator code (each 30 s code works once) or an unused backup code.
-// Success signs in exactly like a password sign-in does.
+// Success signs in exactly like a password sign-in does. A wrong code is a 400;
+// 401 means the challenge itself is gone (expired, forged, account changed).
 export async function POST(req: Request) {
   if (tooManyAttempts()) {
     return NextResponse.json({ error: "Too many attempts. Wait a minute and try again." }, { status: 429 });
@@ -36,7 +37,7 @@ export async function POST(req: Request) {
     const step = verify(c.secret, code, Date.now());
     if (step === null) {
       recordFailure();
-      return NextResponse.json({ error: "That code isn't right. Check the time on your phone and try the next code." }, { status: 401 });
+      return NextResponse.json({ error: "That code isn't right. Check the time on your phone and try the next code." }, { status: 400 });
     }
     const { codes, hashes } = newBackupCodes();
     setTotp(c.sub, c.secret, hashes);
@@ -56,7 +57,7 @@ export async function POST(req: Request) {
     how = "backup code";
   } else {
     recordFailure();
-    return NextResponse.json({ error: "That code isn't right, or was already used." }, { status: 401 });
+    return NextResponse.json({ error: "That code isn't right, or was already used." }, { status: 400 });
   }
   const identity = currentIdentity(c.sub)!;
   logAction("LOGIN", { username: identity.username, role: identity.role, twoFactor: how });
