@@ -245,16 +245,3 @@ struct SwitchGroup: Codable, Hashable, Identifiable {
     var members: [SwitchGroupMember]
 }
 struct SwitchGroupsResponse: Decodable { let groups: [SwitchGroup] }
-
-// Insights (lib/types.ts InsightReport)
-struct InsightSection: Codable, Hashable { var icon: String; var title: String; var bullets: [String] }
-struct RecommendedAction: Codable, Hashable {
-    var deviceId: String; var code: String; var value: JSONValue
-    var deviceName: String?; var controlName: String?; var valueLabel: String?
-}
-struct RecommendedRoutine: Codable, Hashable { var name: String; var description: String?; var actions: [RecommendedAction] }
-struct InsightReport: Codable, Hashable {
-    var headline: String
-    var sections: [InsightSection]
-    var recommendedRoutines: [RecommendedRoutine]?
-}

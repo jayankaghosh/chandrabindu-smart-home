@@ -47,11 +47,14 @@ struct SleekShell: View {
         self.router = router
         self.store = store
         _rules = State(initialValue: RulesStore(home: store))
+        _assistant = State(initialValue: AssistantModel(home: store))
     }
     @State private var confirmSignOut = false
     @State private var syncing = false
     @State private var goodnightOpen = false
     @State private var protectedDismissed = false
+    @State private var assistant: AssistantModel
+    @State private var assistantOpen = false
 
     var body: some View {
         NavigationStack(path: $nav.path) {
@@ -77,6 +80,12 @@ struct SleekShell: View {
         .scrollContentBackground(.hidden)
         .refreshable { await store.refresh() }
         .overlay(alignment: .bottomLeading) { if nav.path.last != .settings { FloatingControls(store: store) } }
+        .overlay(alignment: .bottomTrailing) {
+            if store.aiAvailable && nav.path.last != .settings { AssistantButton { assistantOpen = true } }
+        }
+        .sheet(isPresented: $assistantOpen) {
+            AssistantView(model: assistant)
+        }
         .overlay {
             // Same stacking as the web: setup gate over lock over the protected popup.
             if store.loaded && store.setupGateOpen {
@@ -168,6 +177,8 @@ struct ScreenHost: View {
             SwitchGroupsView(rules: rules).task { await rules.load() }.refreshable { await rules.load() }
         case .usage:
             UsageView(store: store)
+        case .insights:
+            InsightsView(store: store) { nav.push(.settings) }
         default:
             Text("\(screen.title) is on its way.").foregroundStyle(.secondary).frame(maxWidth: .infinity).padding(.top, 60)
         }
