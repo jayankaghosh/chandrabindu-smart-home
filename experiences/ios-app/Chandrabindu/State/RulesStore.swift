@@ -167,10 +167,22 @@ final class RulesStore {
         await load()
     }
 
-    /// Turns every member of a group on or off (the gateway keeps them in step anyway).
+    /// The members All on / All off may switch, like Nebula's setAll: plain Boolean switches
+    /// still on this hub, never protected, super-protected, the panel lock, a locked room or
+    /// Bluetooth (a member can have been protected after it joined, or come in by import).
+    func groupTargets(_ group: SwitchGroup) -> [SwitchGroupMember] {
+        group.members.filter { m in
+            guard let (room, device) = home.locate(m.deviceId),
+                  let fn = device.functions.first(where: { $0.code == m.code }) else { return false }
+            return fn.type == "Boolean" && fn.protected != true && fn.superProtected != true
+                && !Controls.isChildLock(fn) && !room.isBlocked && device.bluetooth != true
+        }
+    }
+
+    /// Turns a group's switchable members on or off (the gateway keeps them in step anyway).
     func setGroup(_ group: SwitchGroup, on: Bool) async {
         await withTaskGroup(of: Void.self) { tasks in
-            for m in group.members {
+            for m in groupTargets(group) {
                 tasks.addTask { await self.home.send(m.deviceId, m.code, .bool(on)) }
             }
         }

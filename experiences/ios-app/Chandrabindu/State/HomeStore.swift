@@ -65,20 +65,38 @@ final class HomeStore {
     var username: String { session?.username ?? "" }
     var canEdit: Bool { isAdmin && editMode }
 
-    func attach(_ client: HubClient, session: StoredSession, onLost: @escaping () -> Void, onUnauthorized: @escaping () -> Void) {
+    /// The hub id the session belongs to; background loops reconnect only to this hub.
+    private var hubId: String?
+
+    func attach(_ client: HubClient, session: StoredSession, hubId: String? = nil,
+                onLost: @escaping () -> Void, onUnauthorized: @escaping () -> Void) {
         detach()
         self.client = client
         self.session = session
+        self.hubId = hubId
         self.onLost = onLost
         self.onUnauthorized = onUnauthorized
         if streamsLive { startEvents() }
     }
 
     func detach() {
+        pause()
+        client = nil
+    }
+
+    /// The hub is gone for now: stop streaming and polling (each request carries the token)
+    /// but keep the house on screen behind the address screen.
+    func pause() {
         eventsTask?.cancel(); pollTask?.cancel()
         eventsTask = nil; pollTask = nil
         live = false
-        client = nil
+    }
+
+    /// Is the same hub still answering at this address? A different box, or another hub,
+    /// must not get our token.
+    func stillOurHub() async -> Bool {
+        guard let client, case .hub(let meta) = await client.probe() else { return false }
+        return meta.hubId == hubId
     }
 
     // MARK: - Loading
@@ -158,10 +176,15 @@ final class HomeStore {
                 }
                 self?.live = false
                 self?.startPolling()
-                try? await Task.sleep(nanoseconds: delay * 1_000_000_000)
-                delay = min(delay * 2, 30)
-                guard let self, !Task.isCancelled else { return }
-                if case .unreachable = await client.probe() { self.onLost(); return }
+                // Reconnect (with the token) only once our own hub answers again; until then
+                // report it lost and keep checking. The router pauses this loop if it agrees.
+                while true {
+                    try? await Task.sleep(nanoseconds: delay * 1_000_000_000)
+                    delay = min(delay * 2, 30)
+                    guard let self, !Task.isCancelled else { return }
+                    if await self.stillOurHub() { break }
+                    self.onLost()
+                }
             }
         }
     }

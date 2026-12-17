@@ -127,9 +127,11 @@ final class AppRouterTests: XCTestCase {
         servers.setSession(StoredSession(token: "t", username: "u", role: "user"), for: "hub:h1")
         prober.answers["http://a.lan"] = hub("h1")
         await router.start()
-        router.hubLost()
+        prober.answers["http://a.lan"] = .unreachable
+        await router.hubLost()
         XCTAssertEqual(router.phase, .server(.unreachable("http://a.lan")))
         XCTAssertTrue(router.homeBehind)
+        prober.answers["http://a.lan"] = hub("h1")
         await router.start()
         XCTAssertEqual(router.phase, .home)
     }
@@ -139,7 +141,30 @@ final class AppRouterTests: XCTestCase {
         servers.setSession(StoredSession(token: "t", username: "u", role: "user"), for: "hub:h1")
         prober.answers["http://a.lan"] = hub("h1")
         await router.start()
-        router.hubLost(); router.hubLost()
+        prober.answers["http://a.lan"] = .unreachable
+        async let first: Void = router.hubLost()
+        async let second: Void = router.hubLost()
+        _ = await (first, second)
+        XCTAssertEqual(router.phase, .server(.unreachable("http://a.lan")))
+    }
+
+    func testSlowRequestWhileHubAnswersKeepsHome() async {
+        servers.remember("http://a.lan")
+        servers.setSession(StoredSession(token: "t", username: "u", role: "user"), for: "hub:h1")
+        prober.answers["http://a.lan"] = hub("h1")
+        await router.start()
+        await router.hubLost()
+        XCTAssertEqual(router.phase, .home)
+        XCTAssertFalse(router.homeBehind)
+    }
+
+    func testAnotherHubAtTheAddressCountsAsLost() async {
+        servers.remember("http://a.lan")
+        servers.setSession(StoredSession(token: "t", username: "u", role: "user"), for: "hub:h1")
+        prober.answers["http://a.lan"] = hub("h1")
+        await router.start()
+        prober.answers["http://a.lan"] = hub("h2")
+        await router.hubLost()
         XCTAssertEqual(router.phase, .server(.unreachable("http://a.lan")))
     }
 

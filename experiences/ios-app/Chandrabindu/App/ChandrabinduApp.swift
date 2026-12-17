@@ -50,16 +50,27 @@ struct RootView: View {
     }
 
     @ViewBuilder private var content: some View {
+        if router.phase == .home || router.homeBehind {
+            // One shell for both, so a hub drop keeps open sheets, builders and chats: the
+            // address screen goes over the app, which comes back exactly as it was.
+            ZStack {
+                SleekShell(router: router, store: store)
+                    .allowsHitTesting(router.phase == .home)
+                    .blur(radius: router.phase == .home ? 0 : 6)
+                if case .server(let reason) = router.phase {
+                    Rectangle().fill(.ultraThinMaterial).ignoresSafeArea()
+                    ServerView(router: router, reason: reason)
+                }
+            }
+        } else {
+            screens
+        }
+    }
+
+    @ViewBuilder private var screens: some View {
         switch router.phase {
         case .splash:
             SplashView()
-        case .server(let reason) where router.homeBehind:
-            // The hub dropped while in use: ask over the app, which comes back as it was.
-            ZStack {
-                SleekShell(router: router, store: store).allowsHitTesting(false).blur(radius: 6)
-                Rectangle().fill(.ultraThinMaterial).ignoresSafeArea()
-                ServerView(router: router, reason: reason)
-            }
         case .server(let reason):
             ServerView(router: router, reason: reason,
                        onCancel: router.session != nil && reason == .firstRun ? { Task { await router.start() } } : nil)
@@ -68,19 +79,19 @@ struct RootView: View {
         case .login:
             LoginView(router: router)
         case .home:
-            SleekShell(router: router, store: store)
+            EmptyView() // drawn above, with the address screen over it when the hub drops
         }
     }
 
     /// Point the house store at the signed-in hub (and away from it on sign-out).
     private func attachStore() async {
         guard router.phase == .home else {
-            if !router.homeBehind { store.detach() }
+            if router.homeBehind { store.pause() } else { store.detach() }
             return
         }
         guard let client = router.client, let session = router.session else { return }
-        store.attach(client, session: session,
-                     onLost: { [router] in router.hubLost() },
+        store.attach(client, session: session, hubId: router.hubId,
+                     onLost: { [router] in Task { await router.hubLost() } },
                      onUnauthorized: { [router] in router.unauthorized() })
         await store.refresh()
     }

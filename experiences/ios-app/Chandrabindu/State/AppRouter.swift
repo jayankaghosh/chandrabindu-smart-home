@@ -123,7 +123,7 @@ final class AppRouter {
         } catch HubError.unauthorized {
             return "Wrong username or password."
         } catch HubError.unreachable {
-            hubLost()
+            await hubLost()
             return HubError.unreachable.localizedDescription
         } catch {
             return error.localizedDescription
@@ -159,7 +159,7 @@ final class AppRouter {
             keep(StoredSession(token: r.token, username: "admin", role: "admin"))
             return nil
         } catch HubError.unreachable {
-            hubLost()
+            await hubLost()
             return HubError.unreachable.localizedDescription
         } catch {
             return error.localizedDescription
@@ -173,12 +173,23 @@ final class AppRouter {
         homeEntries += 1
     }
 
-    /// A request failed in transport: show the address screen over the app.
-    func hubLost() {
-        guard case .home = phase, let address = servers.current else { return }
+    private var checkingLost = false
+
+    /// A request failed in transport. Ask the hub first: a slow command on a cold panel
+    /// times out too, and that is not a lost hub. Only when it doesn't answer (or another
+    /// box or hub answers) does the address screen go over the app.
+    func hubLost() async {
+        guard case .home = phase, let address = servers.current, !checkingLost else { return }
+        checkingLost = true
+        defer { checkingLost = false }
+        if case .hub(let meta) = await prober.probe(address), meta.hubId == servers.hubId(for: address) { return }
+        guard case .home = phase, address == servers.current else { return }
         homeBehind = true
         phase = .server(.unreachable(address))
     }
+
+    /// The id of the hub the current session belongs to.
+    var hubId: String? { servers.current.flatMap { servers.hubId(for: $0) } }
 
     /// The hub rejected the token (password changed, user removed).
     func unauthorized() {

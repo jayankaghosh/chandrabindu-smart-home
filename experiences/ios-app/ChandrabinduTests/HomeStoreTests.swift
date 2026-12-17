@@ -114,4 +114,35 @@ final class HomeStoreTests: XCTestCase {
         XCTAssertEqual(store.favourites, [Favourite(deviceId: "d1", code: "switch_1")])
         XCTAssertEqual(store.lastError, "Disk full")
     }
+
+    func testStillOurHubComparesTheHubId() async {
+        let other = HomeStore(live: false)
+        other.attach(HubClient(base: "http://hub.test", configuration: StubProtocol.configuration),
+                     session: StoredSession(token: "t", username: "u", role: "user"), hubId: "h1", onLost: {}, onUnauthorized: {})
+        StubProtocol.replies["/api/metadata"] = .init(status: 200, body: #"{"name":"Chandrabindu Smart Home","hubId":"h1"}"#)
+        let same = await other.stillOurHub()
+        XCTAssertTrue(same)
+        StubProtocol.replies["/api/metadata"] = .init(status: 200, body: #"{"name":"Chandrabindu Smart Home","hubId":"h2"}"#)
+        let swapped = await other.stillOurHub()
+        XCTAssertFalse(swapped)
+        StubProtocol.replies["/api/metadata"] = .init(status: 200, body: #"{"name":"Router admin"}"#)
+        let notHub = await other.stillOurHub()
+        XCTAssertFalse(notHub)
+    }
+
+    func testPauseStopsWorkButKeepsTheHouse() {
+        store.pause()
+        XCTAssertNotNil(store.client)
+        XCTAssertFalse(store.live)
+    }
+
+    func testGroupAllOnOffSkipsProtectedAndUnknownMembers() {
+        let rules = RulesStore(home: store)
+        let g = SwitchGroup(id: "g", name: "G", members: [
+            .init(deviceId: "d1", code: "switch_1"),
+            .init(deviceId: "d1", code: "switch_2"),   // protected
+            .init(deviceId: "d1", code: "child_lock"), // panel lock
+            .init(deviceId: "gone", code: "switch_1")]) // no longer on this hub
+        XCTAssertEqual(rules.groupTargets(g).map(\.code), ["switch_1"])
+    }
 }
