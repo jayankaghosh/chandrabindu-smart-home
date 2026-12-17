@@ -30,7 +30,10 @@ final class VoiceSession {
     private let audio: AudioIO?
     private let open: (String, String) -> RealtimeTransport
     private(set) var state = State.idle
-    private(set) var turns: [VoiceTurn] = []
+    /// Includes a blank slot for speech still being transcribed, so your words keep their
+    /// place above the reply even though their text arrives after the reply starts.
+    private var log: [VoiceTurn] = []
+    var turns: [VoiceTurn] { log.filter { !$0.text.isEmpty } }
     private(set) var available: Bool?
     private(set) var speaking = false
     private(set) var level: Float = 0
@@ -60,7 +63,7 @@ final class VoiceSession {
 
     func connect() async {
         guard state != .live, state != .connecting, let client = home.client else { return }
-        state = .connecting; error = nil; notice = nil; turns = []; assistantTurn = [:]
+        state = .connecting; error = nil; notice = nil; log = []; assistantTurn = [:]
         endRequested = false; activeResponse = false; toolHandled = false
         // Ask for the microphone first, so a slow prompt never eats the two-minute key.
         let micOK = await audio?.requestPermission() ?? false
@@ -117,7 +120,7 @@ final class VoiceSession {
     func sendText(_ text: String) {
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !t.isEmpty, state == .live else { return }
-        turns.append(VoiceTurn(id: UUID().uuidString, role: "user", text: t))
+        log.append(VoiceTurn(id: UUID().uuidString, role: "user", text: t))
         send(["type": "conversation.item.create",
               "item": ["type": "message", "role": "user", "content": [["type": "input_text", "text": t]]]])
         if !activeResponse { send(["type": "response.create"]) }
@@ -156,16 +159,22 @@ final class VoiceSession {
             toolCall(name: ev["name"] as? String ?? "", callId: ev["call_id"] as? String ?? "", args: ev["arguments"] as? String ?? "{}")
         case "error":
             error = (ev["error"] as? [String: Any])?["message"] as? String ?? "Voice error"
+        case "input_audio_buffer.committed":
+            if let id = ev["item_id"] as? String { log.append(VoiceTurn(id: id, role: "user", text: "")) }
         default:
             if type.contains("input_audio_transcription"), type.hasSuffix(".completed") || type.hasSuffix(".done"),
                let text = (ev["transcript"] ?? ev["text"]) as? String, !text.isEmpty {
-                turns.append(VoiceTurn(id: UUID().uuidString, role: "user", text: text))
+                if let id = ev["item_id"] as? String, let i = log.firstIndex(where: { $0.id == id }) {
+                    log[i].text = text
+                } else {
+                    log.append(VoiceTurn(id: UUID().uuidString, role: "user", text: text))
+                }
             } else if type.hasSuffix("audio_transcript.delta") || type == "response.output_text.delta",
                       let delta = ev["delta"] as? String {
                 let id = (ev["response_id"] ?? ev["item_id"]) as? String ?? "cur"
-                if let i = assistantTurn[id] { turns[i].text += delta } else {
-                    assistantTurn[id] = turns.count
-                    turns.append(VoiceTurn(id: id, role: "assistant", text: delta))
+                if let i = assistantTurn[id] { log[i].text += delta } else {
+                    assistantTurn[id] = log.count
+                    log.append(VoiceTurn(id: id, role: "assistant", text: delta))
                 }
             }
         }

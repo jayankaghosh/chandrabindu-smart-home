@@ -73,6 +73,18 @@ final class VoiceTests: XCTestCase {
         XCTAssertEqual(v.turns.last?.text, "All off.")
     }
 
+    func testYourWordsStayAboveTheReplyEvenWhenTheirTextComesLater() async {
+        let v = await makeSession()
+        await v.connect()
+        // What the Realtime API sends: the reply starts before your speech is transcribed.
+        transport.feed(#"{"type":"input_audio_buffer.committed","item_id":"u1"}"#)
+        transport.feed(#"{"type":"response.output_audio_transcript.delta","response_id":"r1","delta":"Sure."}"#)
+        XCTAssertEqual(v.turns.map(\.role), ["assistant"], "no empty bubble while your words are pending")
+        transport.feed(#"{"type":"conversation.item.input_audio_transcription.completed","item_id":"u1","transcript":"you tell me"}"#)
+        XCTAssertEqual(v.turns.map(\.role), ["user", "assistant"])
+        XCTAssertEqual(v.turns.first?.text, "you tell me")
+    }
+
     func testEndConversationAcksAndCloses() async {
         let v = await makeSession()
         await v.connect()
