@@ -129,7 +129,7 @@ fun AppRoot(repo: HomeRepository, api: SleekApi, theme: ThemeStore) {
                             SleekApp(repo, api, s, theme, toggleTheme)
                         }
                         if (covered) {
-                            Box(Modifier.fillMaxSize().background(if (sk.dark) Color.Black.copy(alpha = 0.45f) else Color.White.copy(alpha = 0.35f)).pointerInput(Unit) { detectTapGestures { } }) {
+                            Box(Modifier.fillMaxSize().background(if (sk.dark) Color(0xFF0B0D12).copy(alpha = 0.9f) else Color(0xFFEEF1F6).copy(alpha = 0.9f)).pointerInput(Unit) { detectTapGestures { } }) {
                                 SleekServerScreen(repo, s)
                             }
                         }

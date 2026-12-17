@@ -590,4 +590,178 @@ object Lucide {
             "M3 21L10 14",
         )
     }
+
+    val Copy: ImageVector by lazy {
+        icon(
+            "copy",
+            "M10 8h10a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-10a2 2 0 0 1 2 -2Z",
+            "M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2",
+        )
+    }
+
+    val Trash2: ImageVector by lazy {
+        icon(
+            "trash-2",
+            "M3 6h18",
+            "M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6",
+            "M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2",
+            "M10 11L10 17",
+            "M14 11L14 17",
+        )
+    }
+
+    val Download: ImageVector by lazy {
+        icon(
+            "download",
+            "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4",
+            "M7 10 L12 15 L17 10",
+            "M12 15L12 3",
+        )
+    }
+
+    val Upload: ImageVector by lazy {
+        icon(
+            "upload",
+            "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4",
+            "M17 8 L12 3 L7 8",
+            "M12 3L12 15",
+        )
+    }
+
+    val Monitor: ImageVector by lazy {
+        icon(
+            "monitor",
+            "M4 3h16a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-16a2 2 0 0 1 -2 -2v-10a2 2 0 0 1 2 -2Z",
+            "M8 21L16 21",
+            "M12 17L12 21",
+        )
+    }
+
+    val Mic: ImageVector by lazy {
+        icon(
+            "mic",
+            "M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z",
+            "M19 10v2a7 7 0 0 1-14 0v-2",
+            "M12 19L12 22",
+        )
+    }
+
+    val MicOff: ImageVector by lazy {
+        icon(
+            "mic-off",
+            "M2 2L22 22",
+            "M18.89 13.23A7.12 7.12 0 0 0 19 12v-2",
+            "M5 10v2a7 7 0 0 0 12 5",
+            "M15 9.34V5a3 3 0 0 0-5.68-1.33",
+            "M9 9v3a3 3 0 0 0 5.12 2.12",
+            "M12 19L12 22",
+        )
+    }
+
+    val Image: ImageVector by lazy {
+        icon(
+            "image",
+            "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2Z",
+            "M7 9a2 2 0 1 0 4 0a2 2 0 1 0 -4 0",
+            "m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21",
+        )
+    }
+
+    val UserPlus: ImageVector by lazy {
+        icon(
+            "user-plus",
+            "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2",
+            "M5 7a4 4 0 1 0 8 0a4 4 0 1 0 -8 0",
+            "M19 8L19 14",
+            "M22 11L16 11",
+        )
+    }
+
+    val Users: ImageVector by lazy {
+        icon(
+            "users",
+            "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2",
+            "M5 7a4 4 0 1 0 8 0a4 4 0 1 0 -8 0",
+            "M22 21v-2a4 4 0 0 0-3-3.87",
+            "M16 3.13a4 4 0 0 1 0 7.75",
+        )
+    }
+
+    val Shield: ImageVector by lazy {
+        icon(
+            "shield",
+        )
+    }
+
+    val ChevronDown: ImageVector by lazy {
+        icon(
+            "chevron-down",
+            "m6 9 6 6 6-6",
+        )
+    }
+
+    val Volume2: ImageVector by lazy {
+        icon(
+            "volume-2",
+            "M11 5 L6 9 L2 9 L2 15 L6 15 L11 19 L11 5Z",
+            "M15.54 8.46a5 5 0 0 1 0 7.07",
+            "M19.07 4.93a10 10 0 0 1 0 14.14",
+        )
+    }
+
+    val VolumeX: ImageVector by lazy {
+        icon(
+            "volume-x",
+            "M11 5 L6 9 L2 9 L2 15 L6 15 L11 19 L11 5Z",
+            "M22 9L16 15",
+            "M16 9L22 15",
+        )
+    }
+
+    val Link: ImageVector by lazy {
+        icon(
+            "link",
+            "M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71",
+            "M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71",
+        )
+    }
+
+    val Phone: ImageVector by lazy {
+        icon(
+            "phone",
+        )
+    }
+
+    val PhoneOff: ImageVector by lazy {
+        icon(
+            "phone-off",
+            "M22 2L2 22",
+        )
+    }
+
+    val HousePlug: ImageVector by lazy {
+        icon(
+            "house-plug",
+            "M10 12V8.964",
+            "M14 12V8.964",
+        )
+    }
+
+    val ImagePlus: ImageVector by lazy {
+        icon(
+            "image-plus",
+            "M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7",
+            "M16 5L22 5",
+            "M19 2L19 8",
+            "M7 9a2 2 0 1 0 4 0a2 2 0 1 0 -4 0",
+            "m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21",
+        )
+    }
+
+    val Minus: ImageVector by lazy {
+        icon(
+            "minus",
+            "M5 12h14",
+        )
+    }
 }

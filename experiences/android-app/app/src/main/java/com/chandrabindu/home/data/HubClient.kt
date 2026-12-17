@@ -7,6 +7,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import okhttp3.sse.EventSource
@@ -93,35 +94,76 @@ class HubClient(base: String, val cookieJar: PersistentCookieJar) {
         body: JSONObject? = null,
         timeoutSec: Long = 25,
     ): JSONObject {
-        val client = if (timeoutSec == 25L) http else http.newBuilder().readTimeout(timeoutSec, TimeUnit.SECONDS).build()
         val req = try {
             request(path, method, body)
         } catch (_: IllegalArgumentException) {
             throw HubException.Unreachable() // malformed address
         }
+        return exec(req, timeoutSec)
+    }
+
+    /** Sends raw bytes (a .cnbdu import or restore, a multipart upload). */
+    suspend fun sendBody(path: String, body: RequestBody, method: String = "POST", timeoutSec: Long = 60): JSONObject {
+        val req = try {
+            request(path, method, null).newBuilder().method(method, body).build()
+        } catch (_: IllegalArgumentException) {
+            throw HubException.Unreachable()
+        }
+        return exec(req, timeoutSec)
+    }
+
+    /** A file the hub hands out (an export or a backup): its bytes and suggested name. */
+    suspend fun download(path: String, timeoutSec: Long = 60): Pair<ByteArray, String?> {
+        val req = try {
+            request(path, "GET", null)
+        } catch (_: IllegalArgumentException) {
+            throw HubException.Unreachable()
+        }
+        val call = http.newBuilder().readTimeout(timeoutSec, TimeUnit.SECONDS).build().newCall(req)
+        return suspendCancellableCoroutine { cont ->
+            call.enqueue(object : Callback {
+                override fun onResponse(call: Call, response: Response) {
+                    response.use { r ->
+                        val outcome = runCatching {
+                            if (r.code == 401) throw HubException.Unauthorized()
+                            if (r.code !in 200..299) throw HubException.Server(r.code, errorOf(r.body.string()) ?: "Request failed (${r.code})")
+                            val name = r.header("Content-Disposition")?.let { Regex("filename=\"?([^\";]+)").find(it)?.groupValues?.get(1) }
+                            r.body.bytes() to name
+                        }
+                        if (cont.isActive) cont.resumeWith(outcome)
+                    }
+                }
+
+                override fun onFailure(call: Call, e: IOException) {
+                    if (cont.isActive) cont.resumeWithException(HubException.Unreachable())
+                }
+            })
+            cont.invokeOnCancellation { runCatching { call.cancel() } }
+        }
+    }
+
+    private suspend fun exec(req: Request, timeoutSec: Long): JSONObject {
+        val client = if (timeoutSec == 25L) http else http.newBuilder().readTimeout(timeoutSec, TimeUnit.SECONDS).build()
         val r = try {
             client.newCall(req).awaitText()
         } catch (e: IOException) {
             throw HubException.Unreachable()
         }
-        run {
-            val text = r.text
-            if (r.code == 401) throw HubException.Unauthorized()
-            if (r.code !in 200..299) {
-                val message = try {
-                    JSONObject(text).optString("error").takeIf { it.isNotEmpty() }
-                } catch (_: Exception) {
-                    null
-                }
-                throw HubException.Server(r.code, message ?: "Request failed (${r.code})")
-            }
-            if (text.isBlank()) return JSONObject()
-            return try {
-                JSONObject(text)
-            } catch (_: Exception) {
-                throw HubException.BadResponse()
-            }
+        val text = r.text
+        if (r.code == 401) throw HubException.Unauthorized()
+        if (r.code !in 200..299) throw HubException.Server(r.code, errorOf(text) ?: "Request failed (${r.code})")
+        if (text.isBlank()) return JSONObject()
+        return try {
+            JSONObject(text)
+        } catch (_: Exception) {
+            throw HubException.BadResponse()
         }
+    }
+
+    private fun errorOf(text: String): String? = try {
+        JSONObject(text).optString("error").takeIf { it.isNotEmpty() }
+    } catch (_: Exception) {
+        null
     }
 
     suspend fun get(path: String, timeoutSec: Long = 25) = send(path, "GET", null, timeoutSec)

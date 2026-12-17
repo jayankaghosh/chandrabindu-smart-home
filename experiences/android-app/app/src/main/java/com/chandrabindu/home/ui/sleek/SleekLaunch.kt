@@ -132,9 +132,13 @@ private fun HistoryRow(address: String, busy: Boolean, onTap: () -> Unit, onForg
     LaunchedEffect(state.currentValue) { if (state.currentValue != SwipeToDismissBoxValue.Settled) onForget() }
     SwipeToDismissBox(
         state = state,
+        enableDismissFromStartToEnd = false,
         backgroundContent = {
-            Box(Modifier.fillMaxSize().clip(RoundedXl).background(Tw.red500.copy(alpha = 0.85f)).padding(horizontal = 16.dp), contentAlignment = Alignment.CenterEnd) {
-                Text("Forget", color = androidx.compose.ui.graphics.Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+            // The row is translucent glass, so draw "Forget" only while it is being swiped.
+            if (state.dismissDirection != SwipeToDismissBoxValue.Settled) {
+                Box(Modifier.fillMaxSize().clip(RoundedXl).background(Tw.red500.copy(alpha = 0.85f)).padding(horizontal = 16.dp), contentAlignment = Alignment.CenterEnd) {
+                    Text("Forget", color = androidx.compose.ui.graphics.Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                }
             }
         },
     ) {
