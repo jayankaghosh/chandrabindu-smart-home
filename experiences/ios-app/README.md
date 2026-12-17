@@ -22,23 +22,10 @@ to run one test class.
 
 ### Renewing on its own
 
-```bash
-scripts/auto-install.sh --enable    # check every 3 hours while you are logged in
-scripts/auto-install.sh --status    # when the app on the phone stops opening
-scripts/auto-install.sh --disable
-```
-
-Each check reinstalls once the installed signing profile has under 2 days left.
-Only the Xcode app can fetch a profile with your Apple account (command-line
-builds report "No Accounts"), so the check sets the old profile aside and opens
-the project in Xcode, which fetches a new 7-day one within seconds; Xcode is
-closed again if it wasn't already open, and the old profile goes back if no new
-one arrives. A
-check that can't reach the phone tries again 3 hours later; with under a day
-left it pops up a dialog asking you to unlock the phone on this Wi-Fi, with a
-"Try again" button. It also asks when Xcode needs you to sign in to your Apple
-account. It builds whatever this checkout holds. Log:
-`~/Library/Logs/Chandrabindu/auto-install.log`.
+Renewal runs outside this repo, from `~/iPhoneSync` on the Mac (an "iPhone Sync"
+app in Applications): every few hours it gets a fresh profile from Xcode,
+rebuilds and reinstalls the app before it expires, and pops up only when it
+needs you.
 
 ## Using it
 

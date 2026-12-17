@@ -48,48 +48,11 @@ case "${1:-}" in
     ;;
   --device)
     DEVICE="${DEVICE_ID:-$(xcrun devicectl list devices 2>/dev/null | awk '/physical/ && /available/ {for (i=1;i<=NF;i++) if ($i ~ /^[0-9A-F]{8}-[0-9A-F]{16}$/) print $i}' | head -1)}"
-    [[ -n "$DEVICE" ]] || { echo "✗ No paired iPhone available. Unlock it and keep it on this Wi-Fi (or plug it in)."; exit 3; }
-    # FRESH_PROFILE=1 (scripts/auto-install.sh): get a new 7-day signing profile. Only the
-    # Xcode app can fetch one with your Apple account (the command line reports "No
-    # Accounts"), and it does so as soon as it has the project open and finds none. So set
-    # this app's profile aside, open the project in Xcode and wait for the new one; put the
-    # old one back if none comes.
-    PROFILES="$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
-    ASIDE="$ROOT/build/profiles-aside"
-    ours() { for f in "$PROFILES"/*.mobileprovision; do [[ -f "$f" ]] && security cms -D -i "$f" 2>/dev/null | grep -q "\.$BUNDLE_ID<" && echo "$f"; done; return 0; }
-    putBack() { for f in "$ASIDE"/*.mobileprovision; do [[ -f "$f" ]] && mv "$f" "$PROFILES/"; done; return 0; }
-    if [[ -n "${FRESH_PROFILE:-}" ]]; then
-      mkdir -p "$ASIDE"
-      ours | while read -r f; do mv "$f" "$ASIDE/"; done
-      pgrep -x Xcode >/dev/null && XCODE_WAS_OPEN=1 || XCODE_WAS_OPEN=
-      open -a Xcode "$ROOT/$PROJECT"
-      for _ in $(seq 60); do sleep 2; [[ -n "$(ours)" ]] && break; done
-      [[ -z "$XCODE_WAS_OPEN" ]] && osascript -e 'quit app "Xcode"' >/dev/null 2>&1
-      if [[ -z "$(ours)" ]]; then
-        putBack
-        echo "✗ Xcode didn't fetch a new signing profile. Is your account listed in Xcode > Settings > Apple Accounts?"
-        exit 4
-      fi
-      echo "New signing profile from Xcode"
-    fi
-    if ! xcodebuild build -project "$PROJECT" -scheme "$SCHEME" -configuration Release -destination "generic/platform=iOS" -derivedDataPath "$DERIVED" -allowProvisioningUpdates >"$LOG" 2>&1; then
-      [[ -z "$(ours)" ]] && putBack
-      grep -E "error:" "$LOG" | sort -u | head -10
-      echo "✗ xcodebuild failed, full log: $LOG"
-      grep -q "No Accounts" "$LOG" && exit 4
-      exit 1
-    fi
-    rm -rf "$ASIDE"
+    [[ -n "$DEVICE" ]] || { echo "✗ No paired iPhone available. Unlock it and keep it on this Wi-Fi (or plug it in)."; exit 1; }
+    run build -project "$PROJECT" -scheme "$SCHEME" -configuration Release -destination "generic/platform=iOS" -derivedDataPath "$DERIVED" -allowProvisioningUpdates
     APP="$DERIVED/Build/Products/Release-iphoneos/Chandrabindu.app"
-    xcrun devicectl device install app --device "$DEVICE" "$APP" || exit 3
-    # Remember when this install stops opening, for scripts/auto-install.sh.
-    STATE="${RENEW_STATE:-$HOME/Library/Application Support/Chandrabindu/iphone-profile-expiry}"
-    mkdir -p "$(dirname "$STATE")"
-    EXP="$(security cms -D -i "$APP/embedded.mobileprovision" 2>/dev/null | plutil -extract ExpirationDate raw -o - - 2>/dev/null || true)"
-    [[ -n "$EXP" ]] && date -j -u -f "%Y-%m-%dT%H:%M:%SZ" "$EXP" +%s >"$STATE"
-    if [[ -z "${NO_LAUNCH:-}" ]]; then
-      xcrun devicectl device process launch --device "$DEVICE" "$BUNDLE_ID" || echo "Installed. Open Chandrabindu on the phone (if it says untrusted developer: Settings > General > VPN & Device Management > trust)."
-    fi
+    xcrun devicectl device install app --device "$DEVICE" "$APP"
+    xcrun devicectl device process launch --device "$DEVICE" "$BUNDLE_ID" || echo "Installed. Open Chandrabindu on the phone (if it says untrusted developer: Settings > General > VPN & Device Management > trust)."
     echo "✓ Installed on $DEVICE"
     ;;
   *)
