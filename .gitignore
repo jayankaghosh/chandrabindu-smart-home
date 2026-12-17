@@ -33,3 +33,7 @@ next-env.d.ts
 
 # action logs
 /logs/
+
+# iOS app build output
+experiences/ios-app/build/
+xcuserdata/
