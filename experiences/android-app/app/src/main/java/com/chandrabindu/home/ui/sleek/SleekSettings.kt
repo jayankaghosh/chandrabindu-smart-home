@@ -56,7 +56,6 @@ import com.chandrabindu.home.data.HomeRepository
 import com.chandrabindu.home.data.HomeState
 import com.chandrabindu.home.data.HubClient
 import com.chandrabindu.home.data.Phase
-import com.chandrabindu.home.ui.WebAppActivity
 import kotlinx.coroutines.launch
 
 fun hostOf(address: String) = address.removePrefix("http://").removePrefix("https://")
@@ -76,24 +75,17 @@ private fun SettingsSection(title: String, content: @Composable ColumnScope.() -
 fun SleekSettings(repo: HomeRepository, s: HomeState, theme: ThemeStore, onSaved: () -> Unit) {
     val sk = LocalSleek.current
     val context = LocalContext.current
-    var address by rememberSaveable { mutableStateOf(s.serverAddress) }
     var tileVersion by remember { mutableIntStateOf(0) }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SettingsSection("Home hub") {
-            GlassField(
-                address, { address = it }, "http://192.168.68.68", Modifier.fillMaxWidth(),
-                keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done,
-                onDone = { if (address.isNotBlank()) { repo.changeServer(address); onSaved() } },
-            )
-            Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Your hub is only reachable on your home network.", fontSize = 13.sp, lineHeight = 18.sp, color = sk.muted, modifier = Modifier.weight(1f))
+                Column(Modifier.weight(1f)) {
+                    Text(hostOf(s.serverAddress), fontFamily = FontFamily.Monospace, fontSize = 15.sp, color = sk.title)
+                    Text("Only reachable on your home network.", fontSize = 13.sp, color = sk.muted)
+                }
                 Spacer(Modifier.width(12.dp))
-                BtnPrimary(
-                    enabled = address.isNotBlank() && !(HubClient.normalize(address) == s.serverAddress && s.phase == Phase.READY),
-                    onClick = { repo.changeServer(address); onSaved() },
-                ) { BtnText("Connect") }
+                BtnGhost(onClick = { repo.showServerScreen() }) { BtnText("Change") }
             }
         }
 
@@ -142,20 +134,10 @@ fun SleekSettings(repo: HomeRepository, s: HomeState, theme: ThemeStore, onSaved
                     fontWeight = FontWeight.Medium, color = sk.title,
                 )
                 Spacer(Modifier.height(12.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    BtnGhost(onClick = { context.startActivity(Intent(context, WebAppActivity::class.java)) }) {
-                        BtnIcon(Lucide.Globe)
-                        BtnText("Open the web app")
-                    }
-                    BtnGhost(onClick = { repo.signOut() }) {
-                        BtnIcon(Lucide.LogOut)
-                        Text("Sign out", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = Tw.red500)
-                    }
+                BtnGhost(onClick = { repo.signOut() }) {
+                    BtnIcon(Lucide.LogOut)
+                    Text("Sign out", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = Tw.red500)
                 }
-                Text(
-                    "Building routines, automations and groups, and the hub's own settings, live in the web app.",
-                    fontSize = 13.sp, lineHeight = 18.sp, color = sk.muted, modifier = Modifier.padding(top = 12.dp),
-                )
             }
         }
 
@@ -211,7 +193,7 @@ private fun TileSlotPicker(repo: HomeRepository, s: HomeState, slot: Int, change
 // region Before the home screen: connecting, away, sign in
 
 @Composable
-private fun AuthScaffold(content: @Composable ColumnScope.() -> Unit) {
+internal fun AuthScaffold(content: @Composable ColumnScope.() -> Unit) {
     Column(
         Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().verticalScroll(rememberScrollState())
             .padding(horizontal = 24.dp, vertical = 32.dp),
@@ -246,48 +228,6 @@ fun SleekChecking(s: HomeState) {
         Spacer(Modifier.height(16.dp))
         Text("Connecting to your home…", color = sk.muted, fontSize = 15.sp)
         Text(hostOf(s.serverAddress), fontFamily = FontFamily.Monospace, fontSize = 12.sp, color = sk.faint, modifier = Modifier.padding(top = 4.dp))
-    }
-}
-
-/** Shown when the hub can't be reached. Normal when away, so it must not read as an error. */
-@Composable
-fun SleekUnreachable(repo: HomeRepository, s: HomeState, changeAddress: () -> Unit) {
-    val sk = LocalSleek.current
-    val notHub = s.phase == Phase.NOT_HUB
-    val scope = rememberCoroutineScope()
-    var retrying by remember { mutableStateOf(false) }
-    AuthScaffold {
-        Column(Modifier.widthIn(max = 448.dp).fillMaxWidth().glass(sk).padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.size(72.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Tw.amber500.copy(alpha = 0.15f)), contentAlignment = Alignment.Center) {
-                SIcon(if (notHub) Lucide.Info else Lucide.WifiOff, 32.dp, Tw.amber500)
-            }
-            Spacer(Modifier.height(18.dp))
-            Text(
-                if (notHub) "That isn't your home hub" else "Can't reach your home",
-                fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = sk.title, textAlign = TextAlign.Center, letterSpacing = (-0.4).sp,
-            )
-            Text(
-                if (notHub) "Something answered at ${hostOf(s.serverAddress)}, but it isn't Chandrabindu. You may be on a different network."
-                else "Chandrabindu runs on your home network, so it only works when this phone is on your home Wi-Fi.",
-                fontSize = 15.sp, lineHeight = 21.sp, textAlign = TextAlign.Center, color = if (sk.dark) Tw.slate300 else Tw.slate600,
-                modifier = Modifier.padding(top = 8.dp, bottom = 24.dp),
-            )
-            BtnPrimary(
-                Modifier.fillMaxWidth(), enabled = !retrying, padding = PaddingValues(vertical = 14.dp),
-                onClick = {
-                    retrying = true
-                    scope.launch { repo.checkAndLoad(); retrying = false }
-                },
-            ) {
-                if (retrying) Spinner(18.dp, LocalContentColor.current) else BtnIcon(Lucide.RefreshCw, 18.dp)
-                BtnText("Try again", 16)
-            }
-            Spacer(Modifier.height(10.dp))
-            BtnGhost(Modifier.fillMaxWidth(), onClick = changeAddress) { BtnIcon(Lucide.Settings, 16.dp); BtnText("Change address", 16) }
-            Spacer(Modifier.height(20.dp))
-            Text("Looking for ${hostOf(s.serverAddress)}", fontFamily = FontFamily.Monospace, fontSize = 12.sp, color = sk.faint)
-            Text("We'll reconnect by ourselves when your network changes.", fontSize = 12.sp, lineHeight = 16.sp, color = sk.faint, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp))
-        }
     }
 }
 

@@ -57,7 +57,7 @@ abstract class HomeTileService : TileService() {
     /** Subtitle for states where no control is possible, or null when everything is fine. */
     protected fun awaySubtitle(s: HomeState): String? = when (s.phase) {
         Phase.UNREACHABLE, Phase.NOT_HUB -> "Away from home"
-        Phase.NEEDS_LOGIN -> "Sign in"
+        Phase.NEEDS_LOGIN, Phase.SERVER, Phase.ONBOARDING -> "Open the app"
         Phase.CHECKING -> if (s.rooms.isEmpty()) "Connecting…" else null
         Phase.READY -> when {
             s.appLocked -> "App locked"
@@ -106,7 +106,7 @@ class AllOffTileService : HomeTileService() {
         super.onClick()
         val s = repo.current
         when {
-            s.phase == Phase.NEEDS_LOGIN -> return openApp()
+            s.needsApp -> return openApp()
             s.isAway || s.phase == Phase.CHECKING -> {
                 repo.reconnect()
                 return
@@ -184,7 +184,7 @@ abstract class FavouriteTileService(private val slot: Int) : HomeTileService() {
         super.onClick()
         val s = repo.current
         when {
-            s.phase == Phase.NEEDS_LOGIN -> return openApp()
+            s.needsApp -> return openApp()
             s.isAway || s.phase == Phase.CHECKING -> {
                 repo.reconnect()
                 return

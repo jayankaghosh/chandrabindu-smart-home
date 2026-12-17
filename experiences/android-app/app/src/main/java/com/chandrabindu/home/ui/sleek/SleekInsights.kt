@@ -50,7 +50,6 @@ import com.chandrabindu.home.data.InsightResult
 import com.chandrabindu.home.data.InsightsIndex
 import com.chandrabindu.home.data.RecommendedRoutine
 import com.chandrabindu.home.data.SleekApi
-import com.chandrabindu.home.ui.WebAppActivity
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -99,7 +98,7 @@ private fun inline(text: String, boldColor: Color) = buildAnnotatedString {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SleekInsights(api: SleekApi, s: HomeState) {
+fun SleekInsights(api: SleekApi, s: HomeState, openSettings: () -> Unit) {
     val sk = LocalSleek.current
     val context = LocalContext.current
     val isAdmin = s.isAdmin
@@ -168,7 +167,7 @@ fun SleekInsights(api: SleekApi, s: HomeState) {
             )
             if (isAdmin) {
                 Spacer(Modifier.height(20.dp))
-                BtnPrimary(onClick = { context.startActivity(Intent(context, WebAppActivity::class.java)) }) {
+                BtnPrimary(onClick = openSettings) {
                     BtnIcon(Lucide.KeyRound, 16.dp)
                     BtnText("Open settings")
                 }

@@ -207,7 +207,7 @@ fun SleekApp(repo: HomeRepository, api: SleekApi, s: HomeState, theme: ThemeStor
                             groupedKeys = groups.flatMap { g -> g.members.map { it.key } }.toSet()
                         }
                         Screen.Usage -> SleekUsage(api)
-                        Screen.Insights -> SleekInsights(api, s)
+                        Screen.Insights -> SleekInsights(api, s) { go(Screen.Settings) }
                         Screen.Settings -> SleekSettings(repo, s, theme) { home() }
                     }
                 }

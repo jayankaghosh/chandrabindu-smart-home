@@ -2,9 +2,10 @@ package com.chandrabindu.home.ui
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,11 +31,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.chandrabindu.home.App
@@ -51,13 +56,21 @@ import com.chandrabindu.home.ui.sleek.SleekBackdrop
 import com.chandrabindu.home.ui.sleek.SleekChecking
 import com.chandrabindu.home.ui.sleek.SleekLogin
 import com.chandrabindu.home.ui.sleek.SleekSettings
-import com.chandrabindu.home.ui.sleek.SleekUnreachable
+import com.chandrabindu.home.ui.sleek.SleekOnboarding
+import com.chandrabindu.home.ui.sleek.SleekServerScreen
 import com.chandrabindu.home.ui.sleek.ThemeStore
 
 class MainActivity : ComponentActivity() {
     private val repo get() = App.repo
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // The system splash stays up while the saved hub is checked (at most a few seconds),
+        // so a known house opens straight onto its home screen.
+        val started = System.currentTimeMillis()
+        installSplashScreen().setKeepOnScreenCondition {
+            val s = repo.current
+            s.phase == Phase.CHECKING && s.rooms.isEmpty() && System.currentTimeMillis() - started < 3_000
+        }
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         // Let the backdrop run under the 3-button navigation bar, like the status bar.
@@ -89,7 +102,6 @@ fun AppRoot(repo: HomeRepository, api: SleekApi, theme: ThemeStore) {
     val sk = if (dark) DarkSleek else LightSleek
     val context = LocalContext.current
     val view = LocalView.current
-    var standaloneSettings by rememberSaveable { mutableStateOf(false) }
     val toggleTheme = { theme.set(if (dark) "light" else "dark") }
 
     // Status/navigation bar icons follow the app theme (which may differ from the system's).
@@ -106,47 +118,28 @@ fun AppRoot(repo: HomeRepository, api: SleekApi, theme: ThemeStore) {
             Box(Modifier.fillMaxSize()) {
                 // Re-fetch the hub's artwork once it's reachable (it may have changed).
                 SleekBackdrop(s.serverAddress, dark, context, refreshKey = if (s.phase == Phase.READY) s.serverAddress else null)
-                val signedIn = s.phase == Phase.READY || (s.phase == Phase.CHECKING && s.session != null && s.rooms.isNotEmpty())
+                // One shell while signed in, even when the hub drops: the address screen goes
+                // over the app, which comes back exactly as it was (open sheets included).
+                val houseBehind = s.session != null && s.rooms.isNotEmpty() &&
+                    s.phase in setOf(Phase.READY, Phase.CHECKING, Phase.UNREACHABLE, Phase.NOT_HUB, Phase.SERVER)
                 when {
-                    standaloneSettings -> StandaloneSettings(repo, s, theme, toggleTheme, dark) { standaloneSettings = false }
-                    signedIn -> SleekApp(repo, api, s, theme, toggleTheme)
-                    s.phase == Phase.UNREACHABLE || s.phase == Phase.NOT_HUB ->
-                        SleekUnreachable(repo, s) { standaloneSettings = true }
-                    s.phase == Phase.NEEDS_LOGIN -> SleekLogin(repo, s) { standaloneSettings = true }
+                    houseBehind -> {
+                        val covered = s.isAway || s.phase == Phase.SERVER
+                        Box(if (covered) Modifier.fillMaxSize().blur(8.dp) else Modifier.fillMaxSize()) {
+                            SleekApp(repo, api, s, theme, toggleTheme)
+                        }
+                        if (covered) {
+                            Box(Modifier.fillMaxSize().background(if (sk.dark) Color.Black.copy(alpha = 0.45f) else Color.White.copy(alpha = 0.35f)).pointerInput(Unit) { detectTapGestures { } }) {
+                                SleekServerScreen(repo, s)
+                            }
+                        }
+                    }
+                    s.phase == Phase.SERVER || s.isAway -> SleekServerScreen(repo, s)
+                    s.phase == Phase.ONBOARDING -> SleekOnboarding(repo, s)
+                    s.phase == Phase.NEEDS_LOGIN -> SleekLogin(repo, s) { repo.showServerScreen() }
                     else -> SleekChecking(s)
                 }
             }
-        }
-    }
-}
-
-/** Settings reached before signing in (Change address on the away / sign-in screens). */
-@Composable
-private fun StandaloneSettings(
-    repo: HomeRepository,
-    s: com.chandrabindu.home.data.HomeState,
-    theme: ThemeStore,
-    toggleTheme: () -> Unit,
-    dark: Boolean,
-    close: () -> Unit,
-) {
-    val sk = LocalSleek.current
-    BackHandler(onBack = close)
-    Column(Modifier.fillMaxSize()) {
-        Row(
-            Modifier.statusBarsPadding().fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconBtn(Lucide.ChevronLeft, "Back", big = true, iconSize = 26.dp, onClick = close)
-            Spacer(Modifier.width(12.dp))
-            Text("Settings", fontSize = 24.sp, fontWeight = FontWeight.SemiBold, color = sk.title, modifier = Modifier.weight(1f))
-            IconBtn(if (dark) Lucide.Sun else Lucide.Moon, "Toggle theme", big = true, iconSize = 16.dp, onClick = toggleTheme)
-        }
-        Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().navigationBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 16.dp),
-        ) {
-            SleekSettings(repo, s, theme, onSaved = close)
         }
     }
 }
