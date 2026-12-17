@@ -20,6 +20,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.sse.EventSource
 import org.json.JSONArray
 import org.json.JSONObject
+import com.chandrabindu.home.ui.sleek.hostOf
 import java.util.concurrent.atomic.AtomicLong
 
 /**
@@ -38,7 +39,8 @@ class HomeRepository(context: Context) {
     val prefs = Prefs(context)
     private val secure = SecureStore(context)
     val cookieJar = PersistentCookieJar(secure)
-    val client = HubClient(prefs.server, cookieJar)
+    val servers = ServerStore(prefs, secure)
+    val client = HubClient(servers.current ?: Prefs.DEFAULT_SERVER, cookieJar)
 
     private val _state = MutableStateFlow(HomeState(serverAddress = client.base))
     val state: StateFlow<HomeState> = _state.asStateFlow()
@@ -61,13 +63,11 @@ class HomeRepository(context: Context) {
     val lastLevel = mutableMapOf<String, String>()
 
     init {
-        StoredSession.fromJson(secure.get("session"))?.let { saved ->
-            if (HubClient.normalize(saved.server) == client.base) {
-                client.token = saved.token
-                _state.update { it.copy(session = saved) }
-            } else {
-                secure.put("session", null) // signed in to a different hub address
-            }
+        val hubId = servers.hubIdFor(client.base)
+        _state.update { it.copy(history = servers.history, hubId = hubId, editMode = prefs.get(EDIT_MODE) == "1", phase = if (servers.current == null) Phase.SERVER else Phase.CHECKING) }
+        servers.session(servers.sessionKey(client.base, hubId))?.let { saved ->
+            client.token = saved.token
+            _state.update { it.copy(session = saved) }
         }
         if (current.session != null) restoreCache()
     }
@@ -106,7 +106,7 @@ class HomeRepository(context: Context) {
                 startPolling()
                 if (wasEmpty && System.currentTimeMillis() - lastLoad > 20_000) scope.launch { reloadQuietly() }
             }
-            Phase.NEEDS_LOGIN -> Unit
+            Phase.NEEDS_LOGIN, Phase.SERVER, Phase.ONBOARDING -> Unit
             else -> reconnect()
         }
         if (s.isAway) scheduleRetry()
@@ -150,7 +150,7 @@ class HomeRepository(context: Context) {
         val s = current
         val fresh = s.phase == Phase.READY &&
             (s.live || (s.statusLoadedAt?.let { System.currentTimeMillis() - it < maxAgeMs } ?: false))
-        if (!fresh && s.phase != Phase.NEEDS_LOGIN) checkAndLoad()
+        if (!fresh && s.phase !in setOf(Phase.NEEDS_LOGIN, Phase.SERVER, Phase.ONBOARDING)) checkAndLoad()
     }
 
     /** Ping, load, and start live updates. Concurrent callers share one run. */
@@ -162,26 +162,47 @@ class HomeRepository(context: Context) {
     }
 
     private suspend fun doCheckAndLoad() {
+        if (servers.current == null || current.phase == Phase.SERVER) return
         // While away, keep saying so until a knock actually succeeds (no "Connecting…" flicker).
         if (current.phase != Phase.READY && !current.isAway) _state.update { it.copy(phase = Phase.CHECKING) }
-        var reach = client.ping()
-        if (reach == Reachability.UNREACHABLE && !current.isAway) {
+        var probe = client.probe()
+        if (probe == Probe.Unreachable && !current.isAway) {
             // A freshly started process (or a just-joined network) can fail its first
-            // connection; knock once more before telling the user they're away.
+            // connection, and one slow request is not a lost hub: knock once more first.
             delay(1_500)
-            reach = client.ping()
+            probe = client.probe()
         }
-        when (reach) {
-            Reachability.UNREACHABLE -> return goUnreachable(notHub = false)
-            Reachability.NOT_HUB -> return goUnreachable(notHub = true)
-            Reachability.OK -> Unit
+        when (probe) {
+            Probe.Unreachable -> return goUnreachable(notHub = false)
+            Probe.NotHub -> return goUnreachable(notHub = true)
+            is Probe.Hub -> route(probe.meta)
         }
+    }
+
+    private fun key() = servers.sessionKey(client.base, current.hubId)
+
+    /**
+     * The hub at the current address answered: pick its own session (by hub id, so a
+     * different hub at the same address never gets this one's token), then onboarding,
+     * sign-in or the house.
+     */
+    private suspend fun route(meta: HubMeta) {
         retryJob?.cancel()
         retryJob = null
-
-        if (current.session == null) {
-            _state.update { it.copy(phase = Phase.NEEDS_LOGIN) }
-            return
+        val address = client.base
+        servers.setHubId(address, meta.hubId)
+        val session = meta.hubId?.let { servers.adopt(address, it) } ?: servers.session(servers.sessionKey(address, null))
+        if (meta.hubId != current.hubId || session?.token != client.token) {
+            stopEvents()
+            pollJob?.cancel()
+            noLiveStream = false
+            if (meta.hubId != current.hubId) resetHouse()
+        }
+        client.token = session?.token
+        _state.update { it.copy(session = session, hubId = meta.hubId) }
+        when {
+            !meta.onboarded -> return _state.update { it.copy(phase = Phase.ONBOARDING) }
+            session == null -> return _state.update { it.copy(phase = Phase.NEEDS_LOGIN) }
         }
         try {
             loadAll()
@@ -368,8 +389,9 @@ class HomeRepository(context: Context) {
         startPolling()
         delay(5_000)
         if (!isWatched || eventSource != null || current.phase != Phase.READY) return
-        // A dropped stream usually means the network changed.
-        if (client.ping() != Reachability.OK) goUnreachable(notHub = false) else startEvents()
+        // A dropped stream usually means the network changed. Reconnect (with the token)
+        // only when our own hub answers; anything else goes through the full check.
+        if (sameHub(client.probe(), current.hubId)) startEvents() else checkAndLoad()
     }
 
     private fun handleEvent(name: String, data: String) {
@@ -421,8 +443,8 @@ class HomeRepository(context: Context) {
             val r = client.send("/api/auth/login", body = JSONObject().put("username", username).put("password", password))
             val token = r.optString("token")
             if (token.isEmpty()) throw HubException.BadResponse()
-            val session = StoredSession(token, r.optString("username", username), r.optString("role", "user"), client.base)
-            secure.put("session", session.toJson())
+            val session = StoredSession(token, r.optString("username", username), r.optString("role", "user"))
+            servers.setSession(key(), session)
             client.token = token
             _state.update { it.copy(session = session, signingIn = false) }
             checkAndLoad()
@@ -454,29 +476,110 @@ class HomeRepository(context: Context) {
         stopEvents()
         pollJob?.cancel()
         noLiveStream = false
-        secure.put("session", null)
+        servers.setSession(key(), null)
         client.token = null
         cookieJar.clear()
+        resetHouse()
+        _state.update { it.copy(session = null) }
+    }
+
+    /** Forget the house on screen (another hub, or signed out); stored sessions stay. */
+    private fun resetHouse() {
         prefs.clearCache()
         _state.update {
             it.copy(
-                session = null, rooms = emptyList(), values = emptyMap(), offline = emptySet(),
+                rooms = emptyList(), values = emptyMap(), offline = emptySet(),
                 favourites = emptyList(), routines = emptyList(), automations = emptyList(),
-                statusLoadedAt = null, live = false, pending = emptySet(),
+                statusLoadedAt = null, live = false, pending = emptySet(), houseName = "Home",
             )
         }
     }
 
-    fun changeServer(address: String) {
-        val normalized = HubClient.normalize(address)
-        prefs.server = normalized
-        if (normalized != client.base) {
-            clearSession()
-            client.setBase(normalized)
-        }
-        _state.update { it.copy(serverAddress = normalized, phase = Phase.CHECKING) }
+    /** Settings > Hub address, or "Change" on sign-in: open the address screen on purpose. */
+    fun showServerScreen() {
+        stopEvents()
+        pollJob?.cancel()
+        retryJob?.cancel()
+        _state.update { it.copy(phase = Phase.SERVER, history = servers.history) }
+    }
+
+    /** Back from the address screen without changing anything (there is a hub to go back to). */
+    fun cancelServerScreen() {
+        if (servers.current == null) return
+        _state.update { it.copy(phase = Phase.CHECKING) }
         reconnect()
     }
+
+    /**
+     * Connect to an address from the address screen. It must answer as a Chandrabindu hub
+     * first; then it becomes the current address and goes to the top of the history.
+     * Returns an error to show, or null.
+     */
+    suspend fun connect(address: String): String? = main {
+        val normalized = HubClient.normalize(address)
+        when (val p = client.probe(normalized)) {
+            Probe.Unreachable -> "Can't reach ${hostOf(normalized)}. Check the address, and that this phone is on your home Wi-Fi."
+            Probe.NotHub -> "Something answered at ${hostOf(normalized)}, but it isn't your home hub."
+            is Probe.Hub -> {
+                servers.remember(normalized)
+                if (normalized != client.base) {
+                    stopEvents()
+                    pollJob?.cancel()
+                    client.setBase(normalized)
+                }
+                _state.update { it.copy(serverAddress = normalized, history = servers.history, phase = Phase.CHECKING) }
+                route(p.meta)
+                null
+            }
+        }
+    }
+
+    fun forgetServer(address: String) {
+        servers.forget(address)
+        _state.update { it.copy(history = servers.history) }
+    }
+
+    // region Onboarding (OnboardingWizard.tsx)
+
+    /** Step 1: name the home and set the admin password; the hub signs this phone in. */
+    suspend fun onboard(password: String, confirm: String, houseName: String): String? = main {
+        if (password.length < 4) return@main "Password must be at least 4 characters"
+        if (password != confirm) return@main "Passwords don't match"
+        try {
+            val r = client.send("/api/onboarding/password", body = JSONObject().put("password", password).put("houseName", houseName.trim()))
+            val token = r.optString("token")
+            if (token.isEmpty()) return@main "Your hub is too old to set up from the app. Update it, or set it up in a browser."
+            val s = StoredSession(token, "admin", "admin")
+            servers.setSession(key(), s)
+            client.token = token
+            _state.update { it.copy(session = s) }
+            null
+        } catch (e: Exception) {
+            e.message ?: "Couldn't set up the hub."
+        }
+    }
+
+    /** Step 2: Tuya cloud credentials and the first sync (the optional AI key never blocks it). */
+    suspend fun onboardSync(accessId: String, secret: String, baseUrl: String, aiKey: String): String? = main {
+        if (aiKey.isNotBlank()) runCatching { client.send("/api/insights/config", "PUT", JSONObject().put("apiKey", aiKey.trim())) }
+        try {
+            client.send(
+                "/api/sync", timeoutSec = 120,
+                body = JSONObject().put("accessId", accessId.trim()).put("accessSecret", secret.trim()).put("baseUrl", baseUrl),
+            )
+            finishOnboarding()
+            null
+        } catch (e: Exception) {
+            "${e.message ?: "Sync failed"}. You can skip and add devices later in Settings."
+        }
+    }
+
+    fun finishOnboarding() {
+        _state.update { it.copy(phase = Phase.CHECKING) }
+        reconnect()
+    }
+
+    // endregion
 
     // endregion
 
@@ -699,12 +802,56 @@ class HomeRepository(context: Context) {
 
     fun dismissToast() = _state.update { it.copy(toast = null) }
 
+    // region Edit Mode (admin writes; the hub enforces the admin role on every one)
+
+    fun setEditMode(on: Boolean) {
+        prefs.put(EDIT_MODE, if (on) "1" else null)
+        _state.update { it.copy(editMode = on) }
+    }
+
+    /** A write: null on success (the house reloads), else the hub's message. */
+    suspend fun write(path: String, method: String = "POST", body: JSONObject? = null, timeoutSec: Long = 25): String? = main {
+        try {
+            client.send(path, method, body, timeoutSec)
+            runCatching { loadAll() }
+            null
+        } catch (e: Exception) {
+            when (e) {
+                is HubException.Unauthorized -> expireSession()
+                is HubException.Unreachable -> reconnect()
+            }
+            e.message ?: "Something went wrong."
+        }
+    }
+
+    suspend fun renameRoom(id: String, name: String) = write("/api/rooms/$id", "PATCH", JSONObject().put("name", name.trim()))
+    suspend fun addRoom(name: String) = write("/api/rooms", body = JSONObject().put("name", name.trim()))
+    suspend fun setRoomLock(id: String, password: String) = write("/api/rooms/$id/lock", "PUT", JSONObject().put("password", password))
+    suspend fun removeRoomLock(id: String) = write("/api/rooms/$id/lock", "DELETE")
+    suspend fun cloudSync() = write("/api/sync", timeoutSec = 120)
+
+    /** Only changed control labels are sent (defaults aren't pinned as overrides); protect is PUT per changed control. */
+    suspend fun saveDevice(device: UiDevice, name: String, roomId: String, labels: Map<String, String>, protected: Map<String, Boolean>): String? {
+        val changed = JSONObject()
+        for (f in device.functions) labels[f.code]?.let { if (it != f.name) changed.put(f.code, it) }
+        val err = write("/api/devices/${device.id}", "PATCH", JSONObject().put("name", name.trim()).put("roomId", roomId).put("controls", changed))
+        if (err != null) return err
+        for (f in device.functions) {
+            val p = protected[f.code] ?: continue
+            if (p != f.protected) write("/api/devices/${device.id}/protect", "PUT", JSONObject().put("code", f.code).put("protected", p))?.let { return it }
+        }
+        return null
+    }
+
+    // endregion
+
     private fun handle(e: Throwable) {
         when (e) {
             is kotlinx.coroutines.CancellationException -> return
             is HubException.Unauthorized -> return expireSession()
             is HubException.Unreachable -> {
-                show("Can't reach your home hub.", error = true)
+                // One failed request is not a lost hub: the check probes before giving up on it.
+                show("That didn't reach the hub. Try again.", error = true)
                 reconnect()
             }
             else -> show(e.message ?: "Something went wrong.", error = true)
@@ -718,6 +865,10 @@ class HomeRepository(context: Context) {
         withTimeoutOrNull(timeoutMs) {
             while (!current.live && current.phase == Phase.READY && !noLiveStream) delay(100)
         }
+    }
+
+    private companion object {
+        const val EDIT_MODE = "sleek-edit-mode"
     }
 }
 

@@ -1,5 +1,7 @@
 package com.chandrabindu.home.ui.sleek
 
+import androidx.compose.foundation.layout.width
+import com.chandrabindu.home.data.UiDevice
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -137,7 +139,10 @@ fun SleekRoomDetail(
     val sk = LocalSleek.current
     if (room.isBlocked) return LockedRoom(repo, room)
     val devices = room.devices.filter { d -> d.functions.any { it.type in setOf("Boolean", "Enum", "Integer") } }
+    var editingDevice by remember { mutableStateOf<UiDevice?>(null) }
+    editingDevice?.let { d -> DeviceEditSheet(repo, s, d, room.id) { editingDevice = null } }
     Column(verticalArrangement = Arrangement.spacedBy(28.dp)) {
+        if (s.editing) RoomEditBar(repo, room)
         if (devices.isEmpty()) {
             Text(
                 "No controllable switches in this room.", color = sk.muted, textAlign = TextAlign.Center,
@@ -153,6 +158,10 @@ fun SleekRoomDetail(
                         fontSize = 13.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.4.sp, lineHeight = 20.sp,
                         color = sk.faint, modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
                     )
+                    if (s.editing) {
+                        IconBtn(Lucide.Pencil, "Edit ${device.name}") { editingDevice = device }
+                        Spacer(Modifier.width(8.dp))
+                    }
                     if (offline) {
                         Text("· offline", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (sk.dark) Tw.amber300 else Tw.amber600, modifier = Modifier.padding(end = 8.dp))
                     }

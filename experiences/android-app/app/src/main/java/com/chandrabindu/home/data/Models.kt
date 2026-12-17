@@ -119,6 +119,13 @@ data class ControlRef(val room: Room, val device: UiDevice, val fn: DeviceFuncti
 enum class Block { NONE, APP_LOCKED, SETUP, ROOM_LOCKED, OFFLINE, BLUETOOTH, SUPER_PROTECTED, ADMIN_ONLY }
 
 object Parse {
+    /** /api/metadata, or null when it isn't a Chandrabindu hub. */
+    fun meta(o: JSONObject): HubMeta? {
+        val name = o.optString("name")
+        if (name != HubClient.EXPECTED_NAME) return null
+        return HubMeta(name, o.optString("hubId").ifEmpty { null }, if (o.has("onboarded")) o.optBoolean("onboarded", true) else true)
+    }
+
     private fun JSONObject.optStringOrNull(key: String): String? =
         if (has(key) && !isNull(key)) optString(key) else null
 

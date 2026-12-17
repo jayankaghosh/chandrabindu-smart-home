@@ -1,6 +1,11 @@
 package com.chandrabindu.home.data
 
-enum class Phase { CHECKING, UNREACHABLE, NOT_HUB, NEEDS_LOGIN, READY }
+/**
+ * CHECKING: splash. SERVER: the address screen, on first launch or when asked for.
+ * UNREACHABLE / NOT_HUB: the address screen saying the hub stopped answering.
+ * ONBOARDING: the hub isn't set up yet.
+ */
+enum class Phase { CHECKING, SERVER, UNREACHABLE, NOT_HUB, ONBOARDING, NEEDS_LOGIN, READY }
 
 data class Toast(val id: Long, val text: String, val isError: Boolean)
 
@@ -20,6 +25,10 @@ sealed class SearchHit {
 data class HomeState(
     val phase: Phase = Phase.CHECKING,
     val serverAddress: String = Prefs.DEFAULT_SERVER,
+    val history: List<String> = emptyList(),
+    /** Admin Edit Mode (remembered per device, like the web's sleek-edit-mode). */
+    val editMode: Boolean = false,
+    val hubId: String? = null,
     val session: StoredSession? = null,
     val rooms: List<Room> = emptyList(),
     val houseName: String = "Home",
@@ -42,8 +51,14 @@ data class HomeState(
 ) {
     val isAdmin: Boolean get() = session?.isAdmin == true
 
+    /** Show the management features: an admin with Edit Mode on. */
+    val editing: Boolean get() = isAdmin && editMode
+
     /** Away from home (or something else answered at the address). */
     val isAway: Boolean get() = phase == Phase.UNREACHABLE || phase == Phase.NOT_HUB
+
+    /** Only the app itself can move on from here (sign in, pick a hub, set one up). */
+    val needsApp: Boolean get() = phase == Phase.NEEDS_LOGIN || phase == Phase.SERVER || phase == Phase.ONBOARDING
 
     fun value(deviceId: String, code: String): JsonValue? = values[deviceId]?.get(code)
 
@@ -56,6 +71,16 @@ data class HomeState(
     /** Whether the count can be trusted (live stream, or a recent read). */
     val statusKnown: Boolean
         get() = live || (statusLoadedAt?.let { System.currentTimeMillis() - it < 5 * 60_000 } ?: false)
+
+    /**
+     * The group members All on / All off may switch: switches still on this hub, never
+     * protected, super-protected, the panel lock, a locked room or Bluetooth.
+     */
+    fun groupTargets(members: List<Favourite>): List<Favourite> = members.filter { m ->
+        val ref = findRef(m.deviceId, m.code) ?: return@filter false
+        ref.fn.type == "Boolean" && !ref.fn.protected && !ref.fn.superProtected && !Controls.isChildLock(ref.fn) &&
+            !ref.room.isBlocked && !ref.device.bluetooth
+    }
 
     fun block(ref: ControlRef): Block = when {
         appLocked -> Block.APP_LOCKED

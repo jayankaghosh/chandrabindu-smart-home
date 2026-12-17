@@ -125,7 +125,7 @@ private fun WidgetContent(s: HomeState) {
         Spacer(GlanceModifier.height(8.dp))
 
         when {
-            s.isAway || s.phase == Phase.NEEDS_LOGIN -> Notice(s)
+            s.isAway || s.needsApp -> Notice(s)
             else -> {
                 val refs = s.favouriteRefs
                 if (refs.isEmpty()) {
@@ -201,7 +201,7 @@ private fun Notice(s: HomeState) {
 
 private fun summary(s: HomeState): String = when {
     s.isAway -> "Away from home"
-    s.phase == Phase.NEEDS_LOGIN -> "Signed out"
+    s.needsApp -> "Open the app"
     s.phase != Phase.READY && s.rooms.isEmpty() -> "Connecting…"
     s.appLocked -> "App locked"
     !s.statusKnown -> "Reading switches…"

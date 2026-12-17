@@ -1,0 +1,156 @@
+import XCTest
+@testable import Chandrabindu
+
+private let roomsJSON = #"""
+{"rooms":[{"id":"r1","name":"Kitchen","locked":false,"unlocked":true,"devices":[
+  {"id":"d1","name":"Panel","category":"kg","functions":[
+    {"code":"switch_1","name":"Light","type":"Boolean"},
+    {"code":"switch_2","name":"Modem","type":"Boolean","protected":true},
+    {"code":"child_lock","name":"Lock","type":"Boolean"}]}]}],
+ "houseName":"Chandrabindu","aiAvailable":true,"locked":false,"superProtected":{"configured":true}}
+"""#
+
+@MainActor
+final class HomeStoreTests: XCTestCase {
+    private var store: HomeStore!
+    private var lost = 0
+    private var unauthorized = 0
+
+    override func setUp() async throws {
+        StubProtocol.reset()
+        StubProtocol.replies["/api/rooms"] = .init(status: 200, body: roomsJSON)
+        StubProtocol.replies["/api/favourites"] = .init(status: 200, body: #"{"favourites":[{"deviceId":"d1","code":"switch_1"}]}"#)
+        StubProtocol.replies["/api/protected"] = .init(status: 200, body: #"{"controls":[{"deviceId":"d1","code":"switch_2","deviceName":"Panel","controlName":"Modem","state":"off"}]}"#)
+        store = HomeStore(live: false)
+        lost = 0; unauthorized = 0
+        store.attach(HubClient(base: "http://hub.test", configuration: StubProtocol.configuration),
+                     session: StoredSession(token: "t", username: "admin", role: "admin"),
+                     onLost: { [weak self] in self?.lost += 1 },
+                     onUnauthorized: { [weak self] in self?.unauthorized += 1 })
+        await store.refresh()
+    }
+
+    func testRefreshTakesTheCurrentRoleFromTheHub() async {
+        XCTAssertTrue(store.isAdmin)
+        StubProtocol.replies["/api/rooms"] = .init(status: 200, body: roomsJSON.replacingOccurrences(
+            of: #"{"rooms":"#, with: #"{"me":{"username":"admin","role":"user"},"rooms":"#))
+        await store.refresh()
+        XCTAssertFalse(store.isAdmin, "a role change applies on the next refresh, no sign-out")
+    }
+
+    func testRefreshLoadsHouse() {
+        XCTAssertEqual(store.rooms.first?.name, "Kitchen")
+        XCTAssertEqual(store.houseName, "Chandrabindu")
+        XCTAssertTrue(store.aiAvailable)
+        XCTAssertFalse(store.setupGateOpen)
+        XCTAssertEqual(store.favourites, [Favourite(deviceId: "d1", code: "switch_1")])
+        XCTAssertTrue(store.isAdmin)
+    }
+
+    func testOptimisticThenRevertOn403() async {
+        store.handleEvent("change", Data(#"{"deviceId":"d1","code":"switch_1","value":false}"#.utf8))
+        StubProtocol.replies["/api/devices/d1/commands"] = .init(status: 403, body: #"{"error":"Protected control"}"#)
+        await store.send("d1", "switch_1", .bool(true))
+        XCTAssertEqual(store.value("d1", "switch_1"), .bool(false))
+        XCTAssertEqual(store.lastError, "Protected control")
+    }
+
+    func testSendSuccessKeepsNewValueAndPostsCommands() async throws {
+        StubProtocol.replies["/api/devices/d1/commands"] = .init(status: 200, body: #"{"ok":true}"#)
+        StubProtocol.replies["/api/devices/d1/status"] = .init(status: 200, body: #"{"status":[{"code":"switch_1","value":true}]}"#)
+        await store.send("d1", "switch_1", .bool(true))
+        XCTAssertEqual(store.value("d1", "switch_1"), .bool(true))
+        let req = try XCTUnwrap(StubProtocol.seen.first { $0.url?.path == "/api/devices/d1/commands" })
+        let body = try XCTUnwrap(req.httpBody ?? req.httpBodyStream.map { s -> Data in
+            s.open(); defer { s.close() }
+            var d = Data(); var buf = [UInt8](repeating: 0, count: 1024)
+            while s.hasBytesAvailable { let n = s.read(&buf, maxLength: 1024); if n <= 0 { break }; d.append(buf, count: n) }
+            return d
+        })
+        XCTAssertTrue(String(decoding: body, as: UTF8.self).contains(#""commands""#))
+    }
+
+    func testTransportErrorCallsOnLost() async {
+        StubProtocol.failAll = true
+        await store.send("d1", "switch_1", .bool(true))
+        XCTAssertEqual(lost, 1)
+    }
+
+    func testUnauthorizedCallsOnUnauthorized() async {
+        StubProtocol.replies["/api/rooms"] = .init(status: 401, body: #"{"error":"Unauthorized"}"#)
+        await store.refresh()
+        XCTAssertEqual(unauthorized, 1)
+    }
+
+    func testSnapshotSetsLiveAndValues() {
+        store.handleEvent("snapshot", Data(#"{"devices":[{"id":"d1","connected":true,"status":{"switch_1":true}}]}"#.utf8))
+        XCTAssertTrue(store.live)
+        XCTAssertEqual(store.value("d1", "switch_1"), .bool(true))
+        XCTAssertEqual(store.onCount(), 1)
+    }
+
+    func testStateEventMarksOffline() {
+        store.handleEvent("state", Data(#"{"deviceId":"d1","connected":false}"#.utf8))
+        XCTAssertTrue(store.offline.contains("d1"))
+    }
+
+    func testLockEventLocksApp() {
+        store.handleEvent("lock", Data(#"{"reason":"Loop detected"}"#.utf8))
+        XCTAssertTrue(store.appLocked)
+        XCTAssertEqual(store.lockReason, "Loop detected")
+    }
+
+    func testProtectedOffFollowsLiveValue() {
+        XCTAssertEqual(store.protectedOff.map(\.controlName), ["Modem"])
+        store.handleEvent("change", Data(#"{"deviceId":"d1","code":"switch_2","value":true}"#.utf8))
+        XCTAssertTrue(store.protectedOff.isEmpty)
+    }
+
+    func testToggleFavouriteUsesHubAnswer() async {
+        StubProtocol.replies["/api/favourites"] = .init(status: 200, body: #"{"favourites":[]}"#)
+        await store.toggleFavourite("d1", "switch_1")
+        XCTAssertTrue(store.favourites.isEmpty)
+        let body = StubProtocol.lastBody("/api/favourites")
+        XCTAssertEqual(body["deviceId"] as? String, "d1")
+        XCTAssertEqual(body["code"] as? String, "switch_1")
+        XCTAssertEqual(body["favourite"] as? Bool, false)
+    }
+
+    func testToggleFavouriteRevertsOnError() async {
+        StubProtocol.replies["/api/favourites"] = .init(status: 500, body: #"{"error":"Disk full"}"#)
+        await store.toggleFavourite("d1", "switch_1")
+        XCTAssertEqual(store.favourites, [Favourite(deviceId: "d1", code: "switch_1")])
+        XCTAssertEqual(store.lastError, "Disk full")
+    }
+
+    func testStillOurHubComparesTheHubId() async {
+        let other = HomeStore(live: false)
+        other.attach(HubClient(base: "http://hub.test", configuration: StubProtocol.configuration),
+                     session: StoredSession(token: "t", username: "u", role: "user"), hubId: "h1", onLost: {}, onUnauthorized: {})
+        StubProtocol.replies["/api/metadata"] = .init(status: 200, body: #"{"name":"Chandrabindu Smart Home","hubId":"h1"}"#)
+        let same = await other.stillOurHub()
+        XCTAssertTrue(same)
+        StubProtocol.replies["/api/metadata"] = .init(status: 200, body: #"{"name":"Chandrabindu Smart Home","hubId":"h2"}"#)
+        let swapped = await other.stillOurHub()
+        XCTAssertFalse(swapped)
+        StubProtocol.replies["/api/metadata"] = .init(status: 200, body: #"{"name":"Router admin"}"#)
+        let notHub = await other.stillOurHub()
+        XCTAssertFalse(notHub)
+    }
+
+    func testPauseStopsWorkButKeepsTheHouse() {
+        store.pause()
+        XCTAssertNotNil(store.client)
+        XCTAssertFalse(store.live)
+    }
+
+    func testGroupAllOnOffSkipsProtectedAndUnknownMembers() {
+        let rules = RulesStore(home: store)
+        let g = SwitchGroup(id: "g", name: "G", members: [
+            .init(deviceId: "d1", code: "switch_1"),
+            .init(deviceId: "d1", code: "switch_2"),   // protected
+            .init(deviceId: "d1", code: "child_lock"), // panel lock
+            .init(deviceId: "gone", code: "switch_1")]) // no longer on this hub
+        XCTAssertEqual(rules.groupTargets(g).map(\.code), ["switch_1"])
+    }
+}

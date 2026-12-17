@@ -15,7 +15,7 @@ import crypto from "crypto";
 import { cookies, headers } from "next/headers";
 import { NextResponse } from "next/server";
 import {
-  getCredentialStamp,
+  currentIdentity,
   getRoomLockStamp,
   getSessionSecret,
   type Role,
@@ -92,7 +92,7 @@ export function createSessionToken(identity: {
 }): string {
   // Bind the token to the account's current credential fingerprint so a
   // password change or deletion invalidates it (see readSessionToken).
-  const cs = getCredentialStamp(identity.username, identity.role) ?? "";
+  const cs = currentIdentity(identity.username)?.stamp ?? "";
   const now = Math.floor(Date.now() / 1000);
   const payload = Buffer.from(
     JSON.stringify({
@@ -105,6 +105,23 @@ export function createSessionToken(identity: {
   ).toString("base64url");
   const signingInput = `${JWT_HEADER}.${payload}`;
   return `${signingInput}.${signJwt(signingInput)}`;
+}
+
+/**
+ * A signed-in response: the session as an HttpOnly cookie (web) and as `token`
+ * in the body (native clients send it as `Authorization: Bearer`), with no rooms
+ * unlocked. `extra` adds fields to the body.
+ */
+export function sessionResponse(
+  req: Request,
+  identity: { username: string; role: Role },
+  extra: Record<string, unknown> = {},
+): NextResponse {
+  const token = createSessionToken(identity);
+  const res = NextResponse.json({ ok: true, username: identity.username, role: identity.role, token, ...extra });
+  res.cookies.set(COOKIE_NAME, token, authCookieOptions(req, SESSION_MAX_AGE));
+  res.cookies.set(UNLOCK_COOKIE, "", authCookieOptions(req, 0));
+  return res;
 }
 
 /** Verify a token (JWT, or the legacy format) and return its session, or null. */
@@ -140,16 +157,15 @@ function readJwt(header: string, payload: string, sig: string): Session | null {
 
   const username = typeof parsed.sub === "string" ? parsed.sub : "";
   if (!username) return null;
-  const role: Role = parsed.role === "admin" ? "admin" : "user";
-
   // Invalidate sessions whose credential has since changed or been deleted:
-  // the embedded stamp must still match the account's current one.
+  // the embedded stamp must still match the account's current one. The role
+  // comes from the account as it is now, so a role change applies at once.
   const stamp = typeof parsed.cs === "string" ? parsed.cs : "";
-  const current = getCredentialStamp(username, role);
-  if (!current || current !== stamp) return null;
+  const current = currentIdentity(username);
+  if (!current || current.stamp !== stamp) return null;
 
   const iat = Number(parsed.iat);
-  return { username, role, issuedAt: Number.isFinite(iat) ? iat * 1000 : Date.now() };
+  return { username: current.username, role: current.role, issuedAt: Number.isFinite(iat) ? iat * 1000 : Date.now() };
 }
 
 // Legacy `base64url(payload).hex(hmac)` tokens (payload `{u,r,t,cs}`), still
@@ -181,13 +197,11 @@ function readLegacyToken(payload: string, sig: string): Session | null {
 
   const username = typeof parsed.u === "string" ? parsed.u : "";
   if (!username) return null;
-  const role: Role = parsed.r === "admin" ? "admin" : "user";
-
   const stamp = typeof parsed.cs === "string" ? parsed.cs : "";
-  const current = getCredentialStamp(username, role);
-  if (!current || current !== stamp) return null;
+  const current = currentIdentity(username);
+  if (!current || current.stamp !== stamp) return null;
 
-  return { username, role, issuedAt: issuedMs };
+  return { username: current.username, role: current.role, issuedAt: issuedMs };
 }
 
 /** The current request's session, or null if absent/invalid/expired. */

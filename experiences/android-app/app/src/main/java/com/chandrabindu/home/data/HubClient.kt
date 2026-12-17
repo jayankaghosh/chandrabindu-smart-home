@@ -7,6 +7,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import okhttp3.sse.EventSource
@@ -27,6 +28,18 @@ sealed class HubException(message: String) : Exception(message) {
 
 enum class Reachability { OK, UNREACHABLE, NOT_HUB }
 
+/** What /api/metadata says. Old hubs have no hubId (sessions then key by address) and no onboarded flag. */
+data class HubMeta(val name: String, val hubId: String?, val onboarded: Boolean)
+
+/** Did our own hub (same id) answer? Anything else counts as the hub being gone. */
+fun sameHub(probe: Probe, hubId: String?) = probe is Probe.Hub && probe.meta.hubId == hubId
+
+sealed class Probe {
+    data class Hub(val meta: HubMeta) : Probe()
+    data object NotHub : Probe()
+    data object Unreachable : Probe()
+}
+
 /**
  * Talks to the hub's REST API with the Bearer token native clients get from
  * /api/auth/login. Cookies stay on (persisted jar) because a room unlock is
@@ -44,7 +57,9 @@ class HubClient(base: String, val cookieJar: PersistentCookieJar) {
         .retryOnConnectionFailure(true)
         .build()
 
-    private val pingClient = http.newBuilder()
+    // "Who are you?" is asked before the answer decides whether this server may see our
+    // credentials, so the probe carries no cookies and no token at all.
+    private val pingClient = OkHttpClient.Builder()
         .connectTimeout(3, TimeUnit.SECONDS)
         .readTimeout(3, TimeUnit.SECONDS)
         .callTimeout(4, TimeUnit.SECONDS)
@@ -79,59 +94,106 @@ class HubClient(base: String, val cookieJar: PersistentCookieJar) {
         body: JSONObject? = null,
         timeoutSec: Long = 25,
     ): JSONObject {
-        val client = if (timeoutSec == 25L) http else http.newBuilder().readTimeout(timeoutSec, TimeUnit.SECONDS).build()
         val req = try {
             request(path, method, body)
         } catch (_: IllegalArgumentException) {
             throw HubException.Unreachable() // malformed address
         }
+        return exec(req, timeoutSec)
+    }
+
+    /** Sends raw bytes (a .cnbdu import or restore, a multipart upload). */
+    suspend fun sendBody(path: String, body: RequestBody, method: String = "POST", timeoutSec: Long = 60): JSONObject {
+        val req = try {
+            request(path, method, null).newBuilder().method(method, body).build()
+        } catch (_: IllegalArgumentException) {
+            throw HubException.Unreachable()
+        }
+        return exec(req, timeoutSec)
+    }
+
+    /** A file the hub hands out (an export or a backup): its bytes and suggested name. */
+    suspend fun download(path: String, timeoutSec: Long = 60): Pair<ByteArray, String?> {
+        val req = try {
+            request(path, "GET", null)
+        } catch (_: IllegalArgumentException) {
+            throw HubException.Unreachable()
+        }
+        val call = http.newBuilder().readTimeout(timeoutSec, TimeUnit.SECONDS).build().newCall(req)
+        return suspendCancellableCoroutine { cont ->
+            call.enqueue(object : Callback {
+                override fun onResponse(call: Call, response: Response) {
+                    response.use { r ->
+                        val outcome = runCatching {
+                            if (r.code == 401) throw HubException.Unauthorized()
+                            if (r.code !in 200..299) throw HubException.Server(r.code, errorOf(r.body.string()) ?: "Request failed (${r.code})")
+                            val name = r.header("Content-Disposition")?.let { Regex("filename=\"?([^\";]+)").find(it)?.groupValues?.get(1) }
+                            r.body.bytes() to name
+                        }
+                        if (cont.isActive) cont.resumeWith(outcome)
+                    }
+                }
+
+                override fun onFailure(call: Call, e: IOException) {
+                    if (cont.isActive) cont.resumeWithException(HubException.Unreachable())
+                }
+            })
+            cont.invokeOnCancellation { runCatching { call.cancel() } }
+        }
+    }
+
+    private suspend fun exec(req: Request, timeoutSec: Long): JSONObject {
+        val client = if (timeoutSec == 25L) http else http.newBuilder().readTimeout(timeoutSec, TimeUnit.SECONDS).build()
         val r = try {
             client.newCall(req).awaitText()
         } catch (e: IOException) {
             throw HubException.Unreachable()
         }
-        run {
-            val text = r.text
-            if (r.code == 401) throw HubException.Unauthorized()
-            if (r.code !in 200..299) {
-                val message = try {
-                    JSONObject(text).optString("error").takeIf { it.isNotEmpty() }
-                } catch (_: Exception) {
-                    null
-                }
-                throw HubException.Server(r.code, message ?: "Request failed (${r.code})")
-            }
-            if (text.isBlank()) return JSONObject()
-            return try {
-                JSONObject(text)
-            } catch (_: Exception) {
-                throw HubException.BadResponse()
-            }
+        val text = r.text
+        if (r.code == 401) throw HubException.Unauthorized()
+        if (r.code !in 200..299) throw HubException.Server(r.code, errorOf(text) ?: "Request failed (${r.code})")
+        if (text.isBlank()) return JSONObject()
+        return try {
+            JSONObject(text)
+        } catch (_: Exception) {
+            throw HubException.BadResponse()
         }
+    }
+
+    private fun errorOf(text: String): String? = try {
+        JSONObject(text).optString("error").takeIf { it.isNotEmpty() }
+    } catch (_: Exception) {
+        null
     }
 
     suspend fun get(path: String, timeoutSec: Long = 25) = send(path, "GET", null, timeoutSec)
 
-    /** Is the hub there, and is it really our hub (not some other box at that IP)? */
-    suspend fun ping(): Reachability {
+    /** Is the hub there, and is it really a hub (not some other box at that address)? */
+    suspend fun probe(address: String = base): Probe {
         val req = try {
-            Request.Builder().url("$base/api/metadata").build()
+            Request.Builder().url("${normalize(address)}/api/metadata").header("Cache-Control", "no-cache").build()
         } catch (_: IllegalArgumentException) {
-            return Reachability.UNREACHABLE
+            return Probe.Unreachable
         }
         return try {
             pingClient.newCall(req).awaitText().let { r ->
-                if (r.code != 200) return Reachability.NOT_HUB
-                val name = try {
-                    JSONObject(r.text).optString("name")
+                if (r.code != 200) return Probe.NotHub
+                val meta = try {
+                    Parse.meta(JSONObject(r.text))
                 } catch (_: Exception) {
-                    ""
+                    null
                 }
-                if (name == EXPECTED_NAME) Reachability.OK else Reachability.NOT_HUB
+                meta?.let { Probe.Hub(it) } ?: Probe.NotHub
             }
         } catch (_: IOException) {
-            Reachability.UNREACHABLE
+            Probe.Unreachable
         }
+    }
+
+    suspend fun ping(): Reachability = when (probe()) {
+        is Probe.Hub -> Reachability.OK
+        Probe.NotHub -> Reachability.NOT_HUB
+        Probe.Unreachable -> Reachability.UNREACHABLE
     }
 
     interface StreamHandler {
@@ -164,11 +226,15 @@ class HubClient(base: String, val cookieJar: PersistentCookieJar) {
         const val EXPECTED_NAME = "Chandrabindu Smart Home"
         private val JSON = "application/json".toMediaType()
 
+        /** `Hub.Local:80/` -> `http://hub.local`: one spelling per address, so history and sessions don't split. */
         fun normalize(raw: String): String {
             var s = raw.trim()
             if (!s.lowercase().startsWith("http://") && !s.lowercase().startsWith("https://")) s = "http://$s"
             while (s.endsWith("/")) s = s.dropLast(1)
-            return s
+            val url = s.toHttpUrlOrNull() ?: return s
+            val port = if (url.port == okhttp3.HttpUrl.defaultPort(url.scheme)) "" else ":${url.port}"
+            val path = url.encodedPath.trimEnd('/')
+            return "${url.scheme}://${url.host}$port$path"
         }
     }
 }

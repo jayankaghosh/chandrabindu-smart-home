@@ -39,11 +39,9 @@ export async function POST(req: Request) {
   setPassword(password);
   if (houseName) setHouseName(houseName);
 
-  const res = NextResponse.json({ ok: true });
-  res.cookies.set(
-    COOKIE_NAME,
-    createSessionToken({ username: SUPERADMIN_USERNAME, role: "admin" }),
-    authCookieOptions(req, SESSION_MAX_AGE),
-  );
+  // The token is also returned for native clients, which send it as a Bearer.
+  const token = createSessionToken({ username: SUPERADMIN_USERNAME, role: "admin" });
+  const res = NextResponse.json({ ok: true, token });
+  res.cookies.set(COOKIE_NAME, token, authCookieOptions(req, SESSION_MAX_AGE));
   return res;
 }

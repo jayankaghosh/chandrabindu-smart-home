@@ -1,5 +1,7 @@
 package com.chandrabindu.home.ui.sleek
 
+import androidx.compose.runtime.collectAsState
+import com.chandrabindu.home.data.RulesStore
 import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -113,7 +115,9 @@ fun SleekApp(repo: HomeRepository, api: SleekApi, s: HomeState, theme: ThemeStor
     val context = LocalContext.current
     var stack by rememberSaveable { mutableStateOf(loadNav(context)) }
     var forward by remember { mutableStateOf(true) }
-    var groupedKeys by remember { mutableStateOf(emptySet<String>()) }
+    val rules = remember { RulesStore(repo) }
+    val rulesState by rules.state.collectAsState()
+    val groupedKeys = remember(rulesState.groups) { rulesState.groups.flatMap { g -> g.members.map { it.key } }.toSet() }
     var pendingProtected by remember { mutableStateOf<PendingProtected?>(null) }
     var protDismissed by remember { mutableStateOf(LaunchFlags.protectedDismissed) }
 
@@ -125,12 +129,9 @@ fun SleekApp(repo: HomeRepository, api: SleekApi, s: HomeState, theme: ThemeStor
             stack = if (stack.size > 1) stack.dropLast(1) else listOf("home")
         }
     }
-    LaunchedEffect(Unit) {
-        groupedKeys = try {
-            api.switchGroups().flatMap { g -> g.members.map { it.key } }.toSet()
-        } catch (_: Exception) {
-            emptySet()
-        }
+    // Rules load once (switch-group badges need them) and again whenever a rules screen opens.
+    LaunchedEffect(screen.key, s.session?.token) {
+        if (stack.size == 1 || screen in setOf(Screen.Routines, Screen.Automations, Screen.Shortcuts, Screen.SwitchGroups)) rules.load()
     }
 
     fun go(sc: Screen) { forward = true; stack = stack + sc.key }
@@ -194,27 +195,29 @@ fun SleekApp(repo: HomeRepository, api: SleekApi, s: HomeState, theme: ThemeStor
                 ) {
                     val request = { p: PendingProtected -> pendingProtected = p }
                     when (sc) {
-                        Screen.Home -> SleekHomeScreen(s) { go(Screen.of(it)) }
+                        Screen.Home -> SleekHomeScreen(s, extra = { if (s.editing) CloudSyncButton(repo) }) { go(Screen.of(it)) }
                         Screen.Favourites -> SleekFavourites(repo, s, groupedKeys, request)
-                        Screen.Rooms -> SleekRoomList(s) { go(Screen.Room(it)) }
+                        Screen.Rooms -> {
+                            if (s.editing) Row(Modifier.fillMaxWidth().padding(bottom = 16.dp), horizontalArrangement = Arrangement.End) { AddRoomButton(repo) }
+                            SleekRoomList(s) { go(Screen.Room(it)) }
+                        }
                         is Screen.Room -> s.rooms.firstOrNull { it.id == sc.roomId }?.let { room ->
                             SleekRoomDetail(repo, s, room, groupedKeys, request)
                         }
-                        Screen.Routines -> SleekRoutines(repo, s)
-                        Screen.Automations -> SleekAutomations(repo, s)
-                        Screen.Shortcuts -> SleekShortcuts(api, s)
-                        Screen.SwitchGroups -> SleekSwitchGroups(api, s) { groups ->
-                            groupedKeys = groups.flatMap { g -> g.members.map { it.key } }.toSet()
-                        }
+                        Screen.Routines -> SleekRoutinesScreen(repo, s, rules)
+                        Screen.Automations -> SleekAutomationsScreen(s, rules)
+                        Screen.Shortcuts -> SleekShortcutsScreen(api, s, rules)
+                        Screen.SwitchGroups -> SleekSwitchGroupsScreen(repo, s, rules)
                         Screen.Usage -> SleekUsage(api)
-                        Screen.Insights -> SleekInsights(api, s)
+                        Screen.Insights -> SleekInsights(api, s) { go(Screen.Settings) }
                         Screen.Settings -> SleekSettings(repo, s, theme) { home() }
                     }
                 }
             }
         }
 
-        MasterControl(repo, s)
+        MasterControl(repo, s, raised = s.isAdmin)
+        if (s.isAdmin) ModeFab(repo, s)
         if (s.aiAvailable) SleekAssistant(api)
         SleekToast(s) { repo.dismissToast() }
 

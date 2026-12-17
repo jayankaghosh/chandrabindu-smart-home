@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, Lock, User } from "lucide-react";
+import { BackupCodes, CodeStep, type Challenge } from "./TwoFactorSteps";
 
 export default function LoginForm() {
   const router = useRouter();
@@ -10,6 +11,14 @@ export default function LoginForm() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  // Two-factor: the code step after a correct password, then the backup codes once.
+  const [challenge, setChallenge] = useState<Challenge | null>(null);
+  const [backupCodes, setBackupCodes] = useState<string[] | null>(null);
+
+  function enterHome() {
+    router.replace("/");
+    router.refresh();
+  }
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -21,12 +30,12 @@ export default function LoginForm() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ username, password }),
       });
-      if (res.ok) {
-        router.replace("/");
-        router.refresh();
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.twoFactor) {
+        setChallenge(data);
         return;
       }
-      const data = await res.json().catch(() => ({}));
+      if (res.ok) return enterHome();
       if (data.needsOnboarding) {
         router.replace("/onboarding");
         return;
@@ -41,7 +50,7 @@ export default function LoginForm() {
 
   return (
     <main className="flex min-h-screen items-center justify-center px-4">
-      <form onSubmit={onSubmit} className="card w-full max-w-sm animate-scale-in p-8">
+      <div className="card w-full max-w-sm animate-scale-in p-8">
         <div className="mb-7 flex flex-col items-center text-center">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
@@ -53,10 +62,30 @@ export default function LoginForm() {
             Welcome back
           </h1>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            Sign in with your username and password
+            {backupCodes
+              ? "Your authenticator is set up"
+              : challenge?.twoFactor === "setup"
+                ? "This home needs an authenticator app"
+                : challenge
+                  ? "One more step"
+                  : "Sign in with your username and password"}
           </p>
         </div>
 
+        {backupCodes ? (
+          <BackupCodes codes={backupCodes} onContinue={enterHome} />
+        ) : challenge ? (
+          <CodeStep
+            challenge={challenge}
+            onDone={(body) => (body.backupCodes ? setBackupCodes(body.backupCodes) : enterHome())}
+            onExpired={() => {
+              setChallenge(null);
+              setPassword("");
+              setError("That took too long. Sign in again.");
+            }}
+          />
+        ) : (
+        <form onSubmit={onSubmit}>
         <div className="space-y-3">
           <div className="relative">
             <User
@@ -101,7 +130,9 @@ export default function LoginForm() {
           {loading && <Loader2 size={16} className="animate-spin" />}
           {loading ? "Signing in…" : "Sign in"}
         </button>
-      </form>
+        </form>
+        )}
+      </div>
     </main>
   );
 }
