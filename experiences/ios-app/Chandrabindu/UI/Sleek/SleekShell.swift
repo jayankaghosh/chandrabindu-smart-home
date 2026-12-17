@@ -44,6 +44,7 @@ struct SleekShell: View {
     @State private var confirmSignOut = false
     @State private var syncing = false
     @State private var goodnightOpen = false
+    @State private var protectedDismissed = false
 
     var body: some View {
         NavigationStack(path: $nav.path) {
@@ -68,6 +69,18 @@ struct SleekShell: View {
         }
         .scrollContentBackground(.hidden)
         .refreshable { await store.refresh() }
+        .overlay(alignment: .bottomLeading) { FloatingControls(store: store) }
+        .overlay {
+            // Same stacking as the web: setup gate over lock over the protected popup.
+            if store.loaded && store.setupGateOpen {
+                SetupGateView(store: store)
+            } else if store.appLocked {
+                LockedOverlayView(store: store)
+            } else if store.loaded && !protectedDismissed && !store.protectedOff.isEmpty {
+                ProtectedAlertView(store: store) { protectedDismissed = true }
+            }
+        }
+        .animation(.easeInOut(duration: 0.25), value: store.appLocked)
         .confirmationDialog("Log out of \(store.houseName)?", isPresented: $confirmSignOut, titleVisibility: .visible) {
             Button("Log out", role: .destructive) { store.detach(); router.signOut() }
         }

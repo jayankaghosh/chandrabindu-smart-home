@@ -281,6 +281,63 @@ final class HomeStore {
         }
     }
 
+    /// All on / all off (protected stay on, locked rooms skipped by the hub). Returns a short summary.
+    func master(on: Bool) async -> String {
+        guard let client else { return "" }
+        do {
+            let r: CountsResponse = try await client.call("/api/master", body: ["on": on], timeout: 120)
+            let n = r.ok ?? 0
+            var text = "\(on ? "Turned on" : "Turned off") \(n) switch\(n == 1 ? "" : "es")"
+            if let kept = r.skippedProtected, kept > 0 { text += " · \(kept) protected kept" }
+            if !live { await refreshStatuses() }
+            return text
+        } catch {
+            if case .unreachable? = error as? HubError { onLost() }
+            return error.localizedDescription
+        }
+    }
+
+    /// Admin: lift the loop-protection lock. Returns the hub's message on failure.
+    func unlockApp() async -> String? {
+        guard let client else { return nil }
+        do {
+            try await client.send("/api/lock", method: "PUT", body: ["locked": false])
+            appLocked = false
+            lockReason = nil
+            return nil
+        } catch {
+            return error.localizedDescription
+        }
+    }
+
+    struct LifelineOption: Identifiable, Hashable {
+        let deviceId: String, code: String, label: String
+        var id: String { deviceId + "::" + code }
+    }
+
+    /// Every on/off switch that could be the main power switch (SuperProtectedGate.tsx).
+    var lifelineOptions: [LifelineOption] {
+        rooms.flatMap { room in
+            room.devices.filter { $0.bluetooth != true }.flatMap { d in
+                d.functions.filter { $0.type == "Boolean" && !Controls.isChildLock($0) }
+                    .map { LifelineOption(deviceId: d.id, code: $0.code, label: "\(room.name) · \(d.name) · \($0.name)") }
+            }
+        }
+    }
+
+    /// Admin: name the main power switch, or nil for "my main switch isn't smart".
+    func setLifeline(_ option: LifelineOption?) async -> String? {
+        guard let client else { return nil }
+        let body: [String: Any] = option.map { ["deviceId": $0.deviceId, "code": $0.code] } ?? ["none": true]
+        do {
+            try await client.send("/api/super-protected", method: "PUT", body: body)
+            await refresh()
+            return nil
+        } catch {
+            return error.localizedDescription
+        }
+    }
+
     /// Unlocks a password-locked room for this session. Returns the hub's message on failure.
     func unlockRoom(_ id: String, password: String) async -> String? {
         guard let client else { return nil }
