@@ -155,6 +155,8 @@ private fun ScreensaverOverlay(repo: HomeRepository, s: HomeState, config: Scree
         }
     }
     DarkSystemBars(hide = true)
+    // The back gesture wakes it, like a touch, instead of leaving the screen underneath.
+    androidx.activity.compose.BackHandler { Idle.touched() }
     // Swallows the touch that wakes it, so nothing underneath is pressed by accident.
     Box(Modifier.fillMaxSize().background(Color.Black).pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } } }) {
         val id = config.images.getOrNull(index % maxOf(1, config.images.size))

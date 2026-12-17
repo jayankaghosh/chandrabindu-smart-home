@@ -1,5 +1,6 @@
 package com.chandrabindu.home.ui
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -44,6 +45,7 @@ import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.chandrabindu.home.App
 import com.chandrabindu.home.data.HomeRepository
+import com.chandrabindu.home.data.LaunchAction
 import com.chandrabindu.home.data.Phase
 import com.chandrabindu.home.data.SleekApi
 import com.chandrabindu.home.ui.sleek.DarkSleek
@@ -86,6 +88,19 @@ class MainActivity : ComponentActivity() {
         val theme = ThemeStore(this)
         val api = SleekApi(repo)
         setContent { AppRoot(repo, api, theme) }
+        if (savedInstanceState == null) takeLaunchAction(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        takeLaunchAction(intent)
+    }
+
+    /** A launcher shortcut: the signed-in shell does it once the house is up. */
+    private fun takeLaunchAction(intent: Intent?) {
+        // Reopened from Recents, the old shortcut intent comes back: don't run it twice.
+        if (intent == null || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        LaunchAction.parse(intent?.action, intent?.getStringExtra(LaunchAction.EXTRA_ROUTINE))?.let { repo.launch.value = it }
     }
 
     override fun onStart() {

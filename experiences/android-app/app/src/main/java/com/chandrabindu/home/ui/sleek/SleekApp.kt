@@ -4,6 +4,8 @@ import androidx.compose.runtime.collectAsState
 import com.chandrabindu.home.data.RulesStore
 import android.content.Context
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
@@ -45,6 +47,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.chandrabindu.home.data.HomeRepository
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.core.content.ContextCompat
+import kotlinx.coroutines.delay
+import com.chandrabindu.home.data.Phase
+import com.chandrabindu.home.data.LaunchAction
+import com.chandrabindu.home.data.Alerts
 import com.chandrabindu.home.data.HomeState
 import com.chandrabindu.home.data.SleekApi
 import java.util.Calendar
@@ -94,6 +104,7 @@ private object LaunchFlags {
 }
 
 private const val NAV_KEY = "sleek-nav"
+private const val ASKED_NOTIFICATIONS = "asked_notifications"
 
 private fun loadNav(context: Context): List<String> {
     val raw = context.getSharedPreferences("ui", Context.MODE_PRIVATE).getString(NAV_KEY, null) ?: return listOf("home")
@@ -126,6 +137,26 @@ fun SleekApp(repo: HomeRepository, api: SleekApi, s: HomeState, theme: ThemeStor
     var pendingProtected by remember { mutableStateOf<PendingProtected?>(null) }
     var protDismissed by remember { mutableStateOf(LaunchFlags.protectedDismissed) }
     var goodnight by remember { mutableStateOf(false) }
+
+    val launch by repo.launch.collectAsState()
+    // A launcher shortcut's routine runs once the house is up (All off opens its confirm below).
+    LaunchedEffect(launch, s.phase) {
+        val a = launch as? LaunchAction.RunRoutine ?: return@LaunchedEffect
+        if (s.phase != Phase.READY) return@LaunchedEffect
+        repo.launch.value = null
+        val routine = s.routines.firstOrNull { it.id == a.id }
+        if (routine != null) repo.run(routine, announce = true) else repo.show("That routine isn't on this hub any more", error = true)
+    }
+    // Alerts need the notification permission (Android 13+): asked once, a moment after the house shows.
+    val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    LaunchedEffect(s.phase) {
+        val granted = Build.VERSION.SDK_INT < 33 ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        if (!Alerts.shouldAsk(s, Build.VERSION.SDK_INT, granted, repo.prefs.get(ASKED_NOTIFICATIONS) == "1")) return@LaunchedEffect
+        delay(3_000)
+        repo.prefs.put(ASKED_NOTIFICATIONS, "1")
+        askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
 
     val screen = Screen.of(stack.last()) ?: Screen.Home
     LaunchedEffect(stack) { saveNav(context, stack) }
@@ -169,7 +200,7 @@ fun SleekApp(repo: HomeRepository, api: SleekApi, s: HomeState, theme: ThemeStor
         Screen.Voice -> "Voice"
     }
 
-    val off = protectedOff(s)
+    val off = s.protectedOff
     val showProtected = off.isNotEmpty() && !protDismissed
     // Android 12+ can blur what's behind a dialog, like the web's backdrop-blur.
     val modalOpen = showProtected || pendingProtected != null || s.appLocked || s.setupIncomplete
@@ -226,7 +257,7 @@ fun SleekApp(repo: HomeRepository, api: SleekApi, s: HomeState, theme: ThemeStor
             }
         }
 
-        MasterControl(repo, s, raised = s.isAdmin)
+        MasterControl(repo, s, raised = s.isAdmin, requestOff = launch == LaunchAction.AllOff) { repo.launch.value = null }
         if (s.isAdmin) ModeFab(repo, s)
         if (s.aiAvailable) SleekAssistant(api)
         SleekToast(s) { repo.dismissToast() }

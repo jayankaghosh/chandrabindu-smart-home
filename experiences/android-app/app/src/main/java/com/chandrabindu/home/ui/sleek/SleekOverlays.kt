@@ -1,6 +1,7 @@
 package com.chandrabindu.home.ui.sleek
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -98,9 +99,16 @@ private fun RoundIcon(icon: ImageVector, fg: Color, bg: Color, size: Int = 56, i
 
 /** Floating All On / All Off (SleekMasterControl.tsx), bottom-left on every screen. */
 @Composable
-fun BoxScope.MasterControl(repo: HomeRepository, s: HomeState, raised: Boolean = false) {
+fun BoxScope.MasterControl(repo: HomeRepository, s: HomeState, raised: Boolean = false, requestOff: Boolean = false, onRequestTaken: () -> Unit = {}) {
     var open by remember { mutableStateOf(false) }
     var confirm by remember { mutableStateOf<Boolean?>(null) }
+    // The launcher's "All off" shortcut opens the same confirm.
+    LaunchedEffect(requestOff) {
+        if (requestOff) {
+            confirm = false
+            onRequestTaken()
+        }
+    }
     var busy by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()

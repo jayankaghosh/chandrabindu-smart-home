@@ -144,6 +144,19 @@ data class HomeState(
         return hits.take(40)
     }
 
+    /** Protected controls that are off (admin only, like the web's /api/protected). */
+    val protectedOff: List<ControlRef>
+        get() {
+            if (!isAdmin) return emptyList()
+            return rooms.flatMap { room ->
+                room.devices.filter { !it.bluetooth }.flatMap { d ->
+                    d.functions.filter { it.protected && it.type == "Boolean" && !Controls.isChildLock(it) }
+                        .filter { values[d.id]?.containsKey(it.code) == true && value(d.id, it.code)?.bool != true }
+                        .map { ControlRef(room, d, it) }
+                }
+            }
+        }
+
     /** The control a Quick Settings favourite tile (slot 0..2) is bound to. */
     fun tileRef(slot: Int, prefs: Prefs): ControlRef? {
         prefs.tileBinding(slot)?.let { key -> findRef(key)?.let { return it } }

@@ -59,6 +59,9 @@ class HomeRepository(context: Context) {
     private var lastLoad = 0L
     private val toastIds = AtomicLong()
 
+    /** A launcher shortcut's request, done by the app once the house is on screen. */
+    val launch = MutableStateFlow<LaunchAction?>(null)
+
     /** Last non-zero fan level per control, so a Device Controls tap restores it. */
     val lastLevel = mutableMapOf<String, String>()
 
@@ -758,7 +761,8 @@ class HomeRepository(context: Context) {
         }
     }
 
-    fun run(routine: Routine) {
+    /** [announce]: also say the result in a toast (run from a shortcut, not its card). */
+    fun run(routine: Routine, announce: Boolean = false) {
         val s = current
         if (s.appLocked || s.setupIncomplete) return
         val key = "routine:${routine.id}"
@@ -770,6 +774,7 @@ class HomeRepository(context: Context) {
                 if (r.failed > 0) bits += "${r.failed} failed"
                 if (r.ignoredLocked > 0) bits += "${r.ignoredLocked} locked"
                 flashRoutine(routine.id, bits.joinToString(" · "))
+                if (announce) show("${routine.name}: ${bits.joinToString(" · ")}", error = r.failed > 0)
                 if (!current.live) refreshStatuses()
             } catch (e: Exception) {
                 flashRoutine(routine.id, "Failed")

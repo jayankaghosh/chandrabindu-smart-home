@@ -182,6 +182,7 @@ private fun AuthCard(s: HomeState?, title: String, subtitle: String, content: @C
 /** The step after a correct password on a house that requires an authenticator. */
 @Composable
 fun SleekTwoFactorScreen(repo: HomeRepository, s: HomeState, step: TwoFactorStep) {
+    androidx.activity.compose.BackHandler { repo.cancelTwoFactor() }
     AuthCard(s, "Welcome back", if (step.isSetup) "This home needs an authenticator app" else "One more step") {
         TwoFactorCodeForm(step, submit = { repo.verifyTwoFactor(it) }, cancel = { repo.cancelTwoFactor() })
     }
