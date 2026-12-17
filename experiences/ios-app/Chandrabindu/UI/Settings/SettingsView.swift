@@ -17,6 +17,7 @@ struct SettingsView: View {
             }
             Section("Account") {
                 link("Change password", "key") { ChangePasswordView(router: router, store: store) }
+                link("Sign-in security", "lock.shield") { SignInSecurityView(router: router, store: store) }
                 link("Appearance", "circle.lefthalf.filled") { AppearanceView() }
                 link("Link a device", "link") { LinkDeviceView(store: store) }
             }

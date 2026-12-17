@@ -108,12 +108,21 @@ struct LinkDeviceView: View {
     }
 }
 
-/// UsersManager.tsx: standard users can view, run routines and control devices, nothing more.
+/// UsersManager.tsx: standard users view, run routines and control devices; admins can do
+/// everything. Nobody changes their own role, deletes themselves, or touches the owner.
 struct UsersView: View {
     let store: HomeStore
-    private struct User: Decodable, Identifiable { var username: String; var id: String { username } }
-    private struct Users: Decodable { var users: [User] }
+    private struct User: Decodable, Identifiable {
+        var username: String
+        var role: String?
+        var twoFactor: Bool?
+        var id: String { username }
+    }
+    private struct Users: Decodable { var users: [User]; var me: String? }
     @State private var users: [User] = []
+    @State private var me = ""
+    @State private var newRole = "user"
+    @State private var resettingTwoFactor: String?
     @State private var loaded = false
     @State private var name = ""
     @State private var password = ""
@@ -128,14 +137,39 @@ struct UsersView: View {
             Section {
                 if loaded && users.isEmpty { Text("No users yet, only the admin can sign in.").foregroundStyle(.secondary) }
                 ForEach(users) { u in
+                    let isMe = u.username.lowercased() == me
                     VStack(alignment: .leading, spacing: 8) {
                         HStack {
-                            Label(u.username, systemImage: "person")
+                            Label {
+                                HStack(spacing: 4) {
+                                    Text(u.username)
+                                    if isMe { Text("(you)").foregroundStyle(.secondary) }
+                                    if u.twoFactor == true {
+                                        Image(systemName: "lock.shield.fill").font(.caption).foregroundStyle(.green)
+                                            .accessibilityLabel("Authenticator set up")
+                                    }
+                                }
+                            } icon: { Image(systemName: u.role == "admin" ? "person.badge.key" : "person") }
                             Spacer()
+                            if isMe {
+                                Text(u.role == "admin" ? "Admin" : "Standard").font(.subheadline).foregroundStyle(.secondary)
+                            } else {
+                                Menu(u.role == "admin" ? "Admin" : "Standard") {
+                                    Button("Standard") { setRole(u.username, "user") }
+                                    Button("Admin") { setRole(u.username, "admin") }
+                                }
+                                .accessibilityLabel("Role for \(u.username)")
+                                if u.twoFactor == true {
+                                    Button { resettingTwoFactor = u.username } label: { Image(systemName: "iphone.slash") }
+                                        .buttonStyle(.borderless).accessibilityLabel("Reset authenticator for \(u.username)")
+                                }
+                            }
                             Button { resetting = resetting == u.username ? nil : u.username; resetPassword = "" } label: { Image(systemName: "key") }
                                 .buttonStyle(.borderless).accessibilityLabel("Reset password for \(u.username)")
-                            Button(role: .destructive) { removing = u.username } label: { Image(systemName: "trash") }
-                                .buttonStyle(.borderless).accessibilityLabel("Remove \(u.username)")
+                            if !isMe {
+                                Button(role: .destructive) { removing = u.username } label: { Image(systemName: "trash") }
+                                    .buttonStyle(.borderless).accessibilityLabel("Remove \(u.username)")
+                            }
                         }
                         if resetting == u.username {
                             HStack {
@@ -145,10 +179,15 @@ struct UsersView: View {
                         }
                     }
                 }
-            } footer: { Text("Standard users can view rooms, run routines and control devices, but can't add or change anything.") }
+            } footer: { Text("Standard users can view rooms, run routines and control devices, but can't add or change anything. Admins can do everything the owner can, including managing users.") }
             Section("Add a user") {
                 TextField("Username", text: $name).textInputAutocapitalization(.never).autocorrectionDisabled()
                 SecureField("Password (min 6 chars)", text: $password).textContentType(.newPassword)
+                Picker("Role", selection: $newRole) {
+                    Text("Standard").tag("user")
+                    Text("Admin").tag("admin")
+                }
+                .pickerStyle(.segmented)
                 BusyButton(title: "Add user", busy: busy, action: add)
                     .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty || password.count < 6)
             }
@@ -159,18 +198,23 @@ struct UsersView: View {
                             titleVisibility: .visible, presenting: removing) { n in
             Button("Remove", role: .destructive) { remove(n) }
         }
+        .confirmationDialog("Reset \(resettingTwoFactor ?? "")'s authenticator? They'll be signed out and set up a new one at their next sign-in.",
+                            isPresented: Binding(get: { resettingTwoFactor != nil }, set: { if !$0 { resettingTwoFactor = nil } }),
+                            titleVisibility: .visible, presenting: resettingTwoFactor) { n in
+            Button("Reset authenticator", role: .destructive) { resetTwoFactor(n) }
+        }
     }
 
     private func reload() async {
-        if let r: Users = await store.load("/api/users") { users = r.users }
+        if let r: Users = await store.load("/api/users") { users = r.users; me = (r.me ?? store.username).lowercased() }
         loaded = true
     }
 
     private func add() {
         busy = true
         Task {
-            let err = await store.write("/api/users", body: ["username": name.trimmingCharacters(in: .whitespaces), "password": password])
-            if err == nil { name = ""; password = "" }
+            let err = await store.write("/api/users", body: ["username": name.trimmingCharacters(in: .whitespaces), "password": password, "role": newRole])
+            if err == nil { name = ""; password = ""; newRole = "user" }
             result = err.outcome("User added.")
             await reload(); busy = false
         }
@@ -185,11 +229,145 @@ struct UsersView: View {
         }
     }
 
+    private func path(_ user: String) -> String {
+        "/api/users/\(user.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? user)"
+    }
+
+    /// A role change applies on that person's next refresh; nobody is signed out.
+    private func setRole(_ user: String, _ role: String) {
+        Task {
+            result = await store.write(path(user), method: "PUT", body: ["role": role]).outcome("Role updated.")
+            await reload()
+        }
+    }
+
+    private func resetTwoFactor(_ user: String) {
+        Task {
+            result = await store.write(path(user) + "/2fa", method: "DELETE").outcome("Authenticator reset.")
+            await reload()
+        }
+    }
+
     private func remove(_ user: String) {
         Task {
             let path = "/api/users/\(user.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? user)"
             result = await store.write(path, method: "DELETE").map { ($0, false) }
             await reload()
+        }
+    }
+}
+
+/// TwoFactorSettings.tsx: your own authenticator (set up, or move to a new phone), and for
+/// admins the switch that requires one for every account. Both hand back a fresh session.
+struct SignInSecurityView: View {
+    @Environment(\.sleek) private var s
+    let router: AppRouter
+    let store: HomeStore
+    private struct Status: Decodable { var required: Bool; var enrolled: Bool; var backupLeft: Int }
+    @State private var status: Status?
+    @State private var step: TwoFactorChallenge?
+    @State private var codes: [String]?
+    @State private var busy = false
+    @State private var confirmRequire = false
+    @State private var result: Outcome?
+
+    var body: some View {
+        Form {
+            if let status {
+                Section {
+                    LabeledContent("Authenticator app", value: status.enrolled ? "Set up" : "Not set up")
+                    if status.enrolled { LabeledContent("Backup codes left", value: "\(status.backupLeft)") }
+                    BusyButton(title: status.enrolled ? "Set up a new phone" : "Set up authenticator", busy: busy, action: enroll)
+                } footer: {
+                    Text(status.enrolled
+                         ? "Setting up a new phone signs out your other devices."
+                         : "Sign-in will ask for a 6-digit code from an authenticator app.")
+                }
+                if store.isAdmin {
+                    Section {
+                        Toggle("Require for everyone", isOn: Binding(get: { status.required }, set: { on in
+                            if on { confirmRequire = true } else { setRequired(false) }
+                        }))
+                        .disabled(busy)
+                    } footer: {
+                        Text("Every account signs in with a password and a code, on the web and in the apps. People without an authenticator set one up at their next sign-in.")
+                    }
+                }
+            } else {
+                ProgressView()
+            }
+            if let result { Section { PanelMessage(text: result.text, ok: result.ok) } }
+        }
+        .task { await reload() }
+        .confirmationDialog("Everyone, you included on other devices, will need to sign in again with a code.",
+                            isPresented: $confirmRequire, titleVisibility: .visible) {
+            Button("Require authenticator") { setRequired(true) }
+        }
+        .sheet(isPresented: Binding(get: { step != nil || codes != nil }, set: { if !$0 { step = nil; codes = nil } })) {
+            ScrollView {
+                Group {
+                    if let codes {
+                        BackupCodesView(codes: codes) { self.codes = nil; Task { await reload() } }
+                    } else if let step {
+                        TwoFactorCodeForm(step: step, submit: confirm) { self.step = nil }
+                    }
+                }
+                .padding(22).glass(s).padding(20)
+            }
+            .environment(\.sleek, s)
+            .interactiveDismissDisabled(codes != nil)
+        }
+    }
+
+    private func reload() async {
+        status = await store.load("/api/auth/2fa/settings")
+    }
+
+    private func enroll() {
+        guard let client = store.client else { return }
+        busy = true; result = nil
+        Task {
+            do {
+                let r: LoginResponse = try await client.call("/api/auth/2fa/enroll")
+                step = r.challengeStep
+            } catch {
+                result = (error.localizedDescription, false)
+            }
+            busy = false
+        }
+    }
+
+    /// The code for the new authenticator. Its session replaces ours (the stamp changed).
+    private func confirm(_ code: String) async -> String? {
+        guard let client = store.client, let step else { return "Try again." }
+        do {
+            let r: LoginResponse = try await client.call("/api/auth/2fa", body: ["challenge": step.challenge, "code": code])
+            if let token = r.token { router.replaceToken(token) }
+            self.step = nil
+            if let c = r.backupCodes, !c.isEmpty { codes = c } else { await reload() }
+            return nil
+        } catch HubError.unauthorized {
+            self.step = nil
+            result = ("That took too long. Try again.", false)
+            return nil
+        } catch {
+            return error.localizedDescription
+        }
+    }
+
+    private func setRequired(_ on: Bool) {
+        guard let client = store.client else { return }
+        busy = true; result = nil
+        Task {
+            do {
+                let r: LoginResponse = try await client.call("/api/auth/2fa/settings", method: "PUT", body: ["required": on])
+                if let token = r.token { router.replaceToken(token) }
+                result = (on ? "Required. Everyone else was signed out." : "No longer required.", true)
+            } catch {
+                result = (error.localizedDescription, false)
+            }
+            await reload()
+            busy = false
         }
     }
 }

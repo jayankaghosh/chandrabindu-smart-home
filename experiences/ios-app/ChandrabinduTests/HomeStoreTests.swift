@@ -30,6 +30,14 @@ final class HomeStoreTests: XCTestCase {
         await store.refresh()
     }
 
+    func testRefreshTakesTheCurrentRoleFromTheHub() async {
+        XCTAssertTrue(store.isAdmin)
+        StubProtocol.replies["/api/rooms"] = .init(status: 200, body: roomsJSON.replacingOccurrences(
+            of: #"{"rooms":"#, with: #"{"me":{"username":"admin","role":"user"},"rooms":"#))
+        await store.refresh()
+        XCTAssertFalse(store.isAdmin, "a role change applies on the next refresh, no sign-out")
+    }
+
     func testRefreshLoadsHouse() {
         XCTAssertEqual(store.rooms.first?.name, "Kitchen")
         XCTAssertEqual(store.houseName, "Chandrabindu")

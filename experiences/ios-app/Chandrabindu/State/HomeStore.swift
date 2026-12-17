@@ -18,6 +18,8 @@ private struct RoomsPayload: Decodable {
     var locked: Bool?
     var lockInfo: LockInfo?
     var superProtected: SuperProtectedStatus?
+    var me: Me?
+    struct Me: Decodable { var username: String; var role: String }
 }
 
 /// The house as this app sees it: rooms, live values, favourites and the
@@ -106,6 +108,8 @@ final class HomeStore {
         do {
             let r: RoomsPayload = try await client.get("/api/rooms")
             rooms = r.rooms
+            // The hub reads roles live, so a role change shows on the next refresh.
+            if let me = r.me, me.username.lowercased() == session?.username.lowercased() { session?.role = me.role }
             if let name = r.houseName, !name.isEmpty { houseName = name }
             aiAvailable = r.aiAvailable ?? false
             appLocked = r.locked ?? false

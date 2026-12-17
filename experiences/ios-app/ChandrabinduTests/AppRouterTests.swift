@@ -101,6 +101,71 @@ final class AppRouterTests: XCTestCase {
         XCTAssertEqual(router.session?.isAdmin, true)
     }
 
+    // MARK: Two-factor sign-in
+
+    private func atLogin() async {
+        StubProtocol.reset()
+        router = AppRouter(servers: servers, prober: prober, configuration: StubProtocol.configuration)
+        prober.answers["http://a.lan"] = hub("h1")
+        _ = await router.connect("a.lan")
+    }
+
+    func testCodeStepThenHome() async {
+        await atLogin()
+        StubProtocol.replies["/api/auth/login"] = .init(status: 200, body: #"{"username":"maya","twoFactor":"verify","challenge":"c1"}"#)
+        let err = await router.login(username: "maya", password: "pw")
+        XCTAssertNil(err)
+        XCTAssertEqual(router.phase, .login)
+        XCTAssertEqual(router.twoFactor?.challenge, "c1")
+        XCTAssertNil(router.session, "no session until the code is right")
+        StubProtocol.replies["/api/auth/2fa"] = .init(status: 200, body: #"{"ok":true,"username":"maya","role":"user","token":"tok"}"#)
+        let err2 = await router.verifyCode(" 123 456 ")
+        XCTAssertNil(err2)
+        XCTAssertEqual(StubProtocol.lastBody("/api/auth/2fa")["challenge"] as? String, "c1")
+        XCTAssertEqual(StubProtocol.lastBody("/api/auth/2fa")["code"] as? String, "123 456")
+        XCTAssertEqual(router.phase, .home)
+        XCTAssertEqual(router.client?.token, "tok")
+        XCTAssertNil(router.twoFactor)
+    }
+
+    func testSetupShowsBackupCodesBeforeHome() async {
+        await atLogin()
+        StubProtocol.replies["/api/auth/login"] = .init(status: 200, body: #"{"username":"maya","twoFactor":"setup","challenge":"c1","secret":"ABCD","otpauthUrl":"otpauth://totp/x","qr":"data:image/png;base64,iVBORw=="}"#)
+        _ = await router.login(username: "maya", password: "pw")
+        XCTAssertEqual(router.twoFactor?.isSetup, true)
+        XCTAssertEqual(router.twoFactor?.qrData, Data(base64Encoded: "iVBORw=="))
+        StubProtocol.replies["/api/auth/2fa"] = .init(status: 200, body: #"{"ok":true,"username":"maya","role":"user","token":"tok","backupCodes":["aaaa-bbbb","cccc-dddd"]}"#)
+        _ = await router.verifyCode("123456")
+        XCTAssertEqual(router.backupCodes, ["aaaa-bbbb", "cccc-dddd"])
+        XCTAssertEqual(router.phase, .login, "the codes are shown before the house")
+        router.finishTwoFactor()
+        XCTAssertEqual(router.phase, .home)
+        XCTAssertEqual(router.client?.token, "tok")
+        XCTAssertNil(router.backupCodes)
+    }
+
+    func testWrongCodeKeepsTheStep() async {
+        await atLogin()
+        StubProtocol.replies["/api/auth/login"] = .init(status: 200, body: #"{"username":"maya","twoFactor":"verify","challenge":"c1"}"#)
+        _ = await router.login(username: "maya", password: "pw")
+        StubProtocol.replies["/api/auth/2fa"] = .init(status: 400, body: #"{"error":"That code isn't right, or was already used."}"#)
+        let err = await router.verifyCode("000000")
+        XCTAssertEqual(err, "That code isn't right, or was already used.")
+        XCTAssertNotNil(router.twoFactor)
+        XCTAssertNil(router.session)
+    }
+
+    func testExpiredStepGoesBackToPassword() async {
+        await atLogin()
+        StubProtocol.replies["/api/auth/login"] = .init(status: 200, body: #"{"username":"maya","twoFactor":"verify","challenge":"c1"}"#)
+        _ = await router.login(username: "maya", password: "pw")
+        StubProtocol.replies["/api/auth/2fa"] = .init(status: 401, body: #"{"error":"That took too long. Sign in again.","expired":true}"#)
+        let err = await router.verifyCode("123456")
+        XCTAssertEqual(err, "That took too long. Sign in again.")
+        XCTAssertNil(router.twoFactor)
+        XCTAssertEqual(router.notice, "That took too long. Sign in again.", "shown on the password form")
+    }
+
     func testOnboardingChecksPasswordBeforeSending() async {
         StubProtocol.reset()
         router = AppRouter(servers: servers, prober: prober, configuration: StubProtocol.configuration)

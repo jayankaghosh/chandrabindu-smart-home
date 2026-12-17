@@ -113,12 +113,21 @@ final class AppRouter {
         }
     }
 
+    /// The authenticator step after a correct password, while it is open.
+    private(set) var twoFactor: TwoFactorChallenge?
+    /// Backup codes to show once, after setting up an authenticator, before the house.
+    private(set) var backupCodes: [String]?
+    private var pendingSession: StoredSession?
+
     /// Sign in with a username and password. Returns an error to show, or nil.
+    /// When the house requires an authenticator, opens the code step instead.
     func login(username: String, password: String) async -> String? {
         guard let client else { return "Connect to your hub first." }
         do {
             let r: LoginResponse = try await client.call("/api/auth/login", body: ["username": username, "password": password])
-            signedIn(StoredSession(token: r.token, username: r.username, role: r.role))
+            if let step = r.challengeStep { twoFactor = step; return nil }
+            guard let s = r.session else { return HubError.badResponse.localizedDescription }
+            signedIn(s)
             return nil
         } catch HubError.unauthorized {
             return "Wrong username or password."
@@ -129,6 +138,43 @@ final class AppRouter {
             return error.localizedDescription
         }
     }
+
+    /// Redeems the code step with an authenticator or backup code. Returns an error
+    /// to show, or nil. A first-time setup shows the backup codes before the house.
+    func verifyCode(_ code: String) async -> String? {
+        guard let client, let step = twoFactor else { return "Sign in again." }
+        do {
+            let r: LoginResponse = try await client.call("/api/auth/2fa",
+                body: ["challenge": step.challenge, "code": code.trimmingCharacters(in: .whitespacesAndNewlines)])
+            guard let s = r.session else { return HubError.badResponse.localizedDescription }
+            twoFactor = nil
+            if let codes = r.backupCodes, !codes.isEmpty {
+                pendingSession = s
+                backupCodes = codes
+            } else {
+                signedIn(s)
+            }
+            return nil
+        } catch HubError.unauthorized {
+            twoFactor = nil
+            notice = "That took too long. Sign in again."
+            return notice
+        } catch HubError.unreachable {
+            await hubLost()
+            return HubError.unreachable.localizedDescription
+        } catch {
+            return error.localizedDescription
+        }
+    }
+
+    /// The backup codes were seen: open the house.
+    func finishTwoFactor() {
+        backupCodes = nil
+        if let s = pendingSession { pendingSession = nil; signedIn(s) }
+    }
+
+    /// Back to the password from the code step.
+    func cancelTwoFactor() { twoFactor = nil }
 
     /// After sign-in hands back a token.
     func signedIn(_ s: StoredSession) {
