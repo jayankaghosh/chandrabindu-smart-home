@@ -20,6 +20,22 @@ as the phone is unlocked and Developer Mode is on (Settings, Privacy & Security)
 Set `SIM_NAME` or `TEST_SIM_NAME` to use other simulators, and `ONLY=IntentTests`
 to run one test class.
 
+### Renewing on its own
+
+```bash
+scripts/auto-install.sh --enable    # check every 3 hours while you are logged in
+scripts/auto-install.sh --status    # when the app on the phone stops opening
+scripts/auto-install.sh --disable
+```
+
+Each check reinstalls once the installed signing profile has under 2 days left,
+asking Xcode for a fresh profile (the old one is put back if that fails). A
+check that can't reach the phone tries again 3 hours later; with under a day
+left it pops up a dialog asking you to unlock the phone on this Wi-Fi, with a
+"Try again" button. It also asks when Xcode needs you to sign in to your Apple
+account. It builds whatever this checkout holds. Log:
+`~/Library/Logs/Chandrabindu/auto-install.log`.
+
 ## Using it
 
 1. A splash screen, then the hub address screen. It is pre-filled with
