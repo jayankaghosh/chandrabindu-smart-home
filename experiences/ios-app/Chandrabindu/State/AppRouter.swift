@@ -34,6 +34,8 @@ final class AppRouter {
     private(set) var homeBehind = false
     private(set) var client: HubClient?
     private(set) var session: StoredSession?
+    /// Bumps every time the app (re)enters home, so the house store reconnects.
+    private(set) var homeEntries = 0
     /// One-off message for the sign-in screen ("Your session ended…").
     var notice: String?
     let servers: ServerStore
@@ -103,7 +105,7 @@ final class AppRouter {
             client = c
             homeBehind = false
             if meta.onboarded == false { phase = .onboarding }
-            else if session != nil { phase = .home }
+            else if session != nil { phase = .home; homeEntries += 1 }
             else { phase = .login }
         }
     }
@@ -133,6 +135,7 @@ final class AppRouter {
         client?.token = s.token
         notice = nil
         phase = .home
+        homeEntries += 1
     }
 
     /// A request failed in transport: show the address screen over the app.

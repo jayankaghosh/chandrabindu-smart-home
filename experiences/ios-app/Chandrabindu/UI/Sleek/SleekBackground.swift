@@ -31,17 +31,32 @@ enum HubImages {
     }
 }
 
+private struct HubAddressKey: EnvironmentKey { static let defaultValue: String? = nil }
+extension EnvironmentValues {
+    /// The current hub address, for screens that load the hub's images.
+    var hubAddress: String? {
+        get { self[HubAddressKey.self] }
+        set { self[HubAddressKey.self] = newValue }
+    }
+}
+
 struct SleekBackground: View {
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.hubAddress) private var envAddress
     var address: String?
+    private var resolved: String? { address ?? envAddress }
     @State private var photo: UIImage?
 
     var body: some View {
         ZStack {
             LinearGradient(colors: [Tw.brand500.opacity(0.35), Tw.sky400.opacity(0.3)], startPoint: .topLeading, endPoint: .bottomTrailing)
             if let photo {
-                Image(uiImage: photo).resizable().scaledToFill()
-                    .blur(radius: 22).saturation(1.15).scaleEffect(1.12)
+                // In an overlay so the photo's own size never widens the layout.
+                Color.clear.overlay {
+                    Image(uiImage: photo).resizable().scaledToFill()
+                        .blur(radius: 22).saturation(1.15).scaleEffect(1.12)
+                }
+                .clipped()
                 LinearGradient(colors: [Tw.brand500.opacity(0.25), Tw.sky400.opacity(0.2)], startPoint: .topLeading, endPoint: .bottomTrailing)
             }
             LinearGradient(colors: scheme == .dark
@@ -51,8 +66,8 @@ struct SleekBackground: View {
         }
         .clipped()
         .ignoresSafeArea()
-        .task(id: address) {
-            guard let address else { return }
+        .task(id: resolved) {
+            guard let address = resolved else { return }
             if let cached = HubImages.cached(address, "background") { photo = cached }
             if let fresh = await HubImages.refresh(address, "background", paths: ["/background/sleek.jpg", "/background.jpg"]) {
                 photo = fresh

@@ -217,6 +217,11 @@ final class HomeStore {
         }
     }
 
+    /// Panels that aren't answering (ignoring Bluetooth and locked rooms).
+    var offlineCount: Int {
+        rooms.filter { !$0.isBlocked }.flatMap(\.devices).filter { $0.bluetooth != true && offline.contains($0.id) }.count
+    }
+
     func room(_ id: String) -> Room? { rooms.first { $0.id == id } }
 
     func locate(_ deviceId: String) -> (Room, UiDevice)? {
