@@ -1,0 +1,290 @@
+import Foundation
+import Observation
+
+/// A protected control with its last known state (GET /api/protected).
+struct ProtectedControl: Decodable, Hashable {
+    var deviceId: String
+    var code: String
+    var deviceName: String
+    var controlName: String
+    var state: String
+}
+private struct ProtectedResponse: Decodable { let controls: [ProtectedControl] }
+
+private struct RoomsPayload: Decodable {
+    let rooms: [Room]
+    var houseName: String?
+    var aiAvailable: Bool?
+    var locked: Bool?
+    var lockInfo: LockInfo?
+    var superProtected: SuperProtectedStatus?
+}
+
+/// The house as this app sees it: rooms, live values, favourites and the
+/// app-wide flags (lock, setup gate). Every screen reads from here.
+@MainActor
+@Observable
+final class HomeStore {
+    private(set) var rooms: [Room] = []
+    private(set) var houseName = "Home"
+    private(set) var values: [String: [String: JSONValue]] = [:]
+    private(set) var offline: Set<String> = []
+    private(set) var live = false
+    private(set) var favourites: [Favourite] = []
+    private(set) var appLocked = false
+    private(set) var lockReason: String?
+    private(set) var setupGateOpen = false
+    private(set) var aiAvailable = false
+    private(set) var protectedControls: [ProtectedControl] = []
+    private(set) var session: StoredSession?
+    private(set) var loaded = false
+    private(set) var pending: Set<String> = []
+    var lastError: String?
+    var editMode: Bool {
+        didSet { UserDefaults.standard.set(editMode, forKey: "sleek-edit-mode") }
+    }
+
+    private(set) var client: HubClient?
+    private var onLost: () -> Void = {}
+    private var onUnauthorized: () -> Void = {}
+    private let streamsLive: Bool
+    private var eventsTask: Task<Void, Never>?
+    private var pollTask: Task<Void, Never>?
+    /// Polling only runs while the app is on screen.
+    var foreground = true
+
+    /// `live: false` skips the event stream (tests).
+    init(live: Bool = true) {
+        streamsLive = live
+        editMode = UserDefaults.standard.bool(forKey: "sleek-edit-mode")
+    }
+
+    var isAdmin: Bool { session?.isAdmin == true }
+    var username: String { session?.username ?? "" }
+    var canEdit: Bool { isAdmin && editMode }
+
+    func attach(_ client: HubClient, session: StoredSession, onLost: @escaping () -> Void, onUnauthorized: @escaping () -> Void) {
+        detach()
+        self.client = client
+        self.session = session
+        self.onLost = onLost
+        self.onUnauthorized = onUnauthorized
+        if streamsLive { startEvents() }
+    }
+
+    func detach() {
+        eventsTask?.cancel(); pollTask?.cancel()
+        eventsTask = nil; pollTask = nil
+        live = false
+        client = nil
+    }
+
+    // MARK: - Loading
+
+    func refresh() async {
+        guard let client else { return }
+        do {
+            let r: RoomsPayload = try await client.get("/api/rooms")
+            rooms = r.rooms
+            if let name = r.houseName, !name.isEmpty { houseName = name }
+            aiAvailable = r.aiAvailable ?? false
+            appLocked = r.locked ?? false
+            lockReason = r.lockInfo?.reason
+            setupGateOpen = r.superProtected.map { !$0.configured } ?? false
+            async let favs: FavouritesResponse? = try? client.get("/api/favourites")
+            async let prot: ProtectedResponse? = isAdmin ? try? client.get("/api/protected", timeout: 30) : nil
+            let (f, p) = await (favs, prot)
+            if let f { favourites = f.favourites }
+            protectedControls = p?.controls ?? []
+            loaded = true
+            if !live { await refreshStatuses() }
+        } catch {
+            handle(error)
+        }
+    }
+
+    /// Reads device states directly (no gateway stream), four at a time.
+    func refreshStatuses(only ids: [String]? = nil, fresh: Bool = false) async {
+        guard let client else { return }
+        let targets = ids ?? rooms.filter { !$0.isBlocked }.flatMap(\.devices).filter { $0.bluetooth != true }.map(\.id)
+        for start in stride(from: 0, to: targets.count, by: 4) {
+            let chunk = Array(targets[start..<min(start + 4, targets.count)])
+            let results = await withTaskGroup(of: (String, [String: JSONValue]?).self) { group in
+                for id in chunk {
+                    group.addTask {
+                        let path = "/api/devices/\(id)/status" + (fresh ? "?fresh=1" : "")
+                        guard let r: StatusResponse = try? await client.get(path, timeout: 25), let status = r.status else { return (id, nil) }
+                        return (id, Dictionary(status.map { ($0.code, $0.value) }, uniquingKeysWith: { a, _ in a }))
+                    }
+                }
+                var out: [(String, [String: JSONValue]?)] = []
+                for await r in group { out.append(r) }
+                return out
+            }
+            for (id, map) in results {
+                if let map { values[id] = map; offline.remove(id) } else { offline.insert(id) }
+            }
+        }
+    }
+
+    // MARK: - Live events
+
+    private func startEvents() {
+        eventsTask = Task { [weak self] in
+            var delay: UInt64 = 2
+            while !Task.isCancelled {
+                guard let client = self?.client else { return }
+                do {
+                    let streamed = try await client.streamEvents { name, data in
+                        await self?.handleEvent(name, data)
+                    }
+                    if !streamed { self?.live = false; self?.startPolling(); return }
+                } catch HubError.unauthorized {
+                    self?.onUnauthorized(); return
+                } catch is CancellationError {
+                    return
+                } catch {
+                    // Dropped: the router's own checks decide whether the hub is gone.
+                }
+                self?.live = false
+                self?.startPolling()
+                try? await Task.sleep(nanoseconds: delay * 1_000_000_000)
+                delay = min(delay * 2, 30)
+                guard let self, !Task.isCancelled else { return }
+                if case .unreachable = await client.probe() { self.onLost(); return }
+            }
+        }
+    }
+
+    private func startPolling() {
+        pollTask?.cancel()
+        pollTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 20_000_000_000)
+                guard let self, !Task.isCancelled, !self.live else { return }
+                if self.foreground { await self.refreshStatuses() }
+            }
+        }
+    }
+
+    func handleEvent(_ name: String, _ data: Data) {
+        let d = JSONDecoder()
+        switch name {
+        case "snapshot":
+            guard let s = try? d.decode(SnapshotEvent.self, from: data) else { return }
+            for device in s.devices {
+                if let status = device.status { values[device.id] = status }
+                if device.connected { offline.remove(device.id) } else { offline.insert(device.id) }
+            }
+            live = true
+            pollTask?.cancel()
+        case "change":
+            guard let c = try? d.decode(ChangeEvent.self, from: data) else { return }
+            values[c.deviceId, default: [:]][c.code] = c.value
+            offline.remove(c.deviceId)
+        case "state":
+            guard let s = try? d.decode(StateEvent.self, from: data) else { return }
+            if s.connected { offline.remove(s.deviceId) } else { offline.insert(s.deviceId) }
+        case "lock":
+            appLocked = true
+            lockReason = (try? d.decode(LockInfo.self, from: data))?.reason
+        case "unlock":
+            appLocked = false
+            lockReason = nil
+        default:
+            break
+        }
+    }
+
+    // MARK: - Reading
+
+    func value(_ deviceId: String, _ code: String) -> JSONValue? { values[deviceId]?[code] }
+
+    func onCount(room: Room? = nil) -> Int {
+        (room.map { [$0] } ?? rooms).reduce(0) { total, r in
+            total + r.devices.reduce(0) { sum, device in
+                sum + device.functions.filter { Controls.countsAsOn($0, value(device.id, $0.code)) }.count
+            }
+        }
+    }
+
+    /// Protected controls that are off right now (live value wins over the hub's last read).
+    var protectedOff: [ProtectedControl] {
+        protectedControls.filter { c in
+            if c.state == "na" { return false }
+            if let v = value(c.deviceId, c.code) { return v.bool != true }
+            return c.state == "off"
+        }
+    }
+
+    func room(_ id: String) -> Room? { rooms.first { $0.id == id } }
+
+    func locate(_ deviceId: String) -> (Room, UiDevice)? {
+        for r in rooms { if let d = r.devices.first(where: { $0.id == deviceId }) { return (r, d) } }
+        return nil
+    }
+
+    func block(_ fn: DeviceFunction, _ device: UiDevice, _ room: Room, newValue: JSONValue?) -> Blocks.Reason? {
+        Blocks.reason(fn, device, room, newValue: newValue,
+                      Blocks.Context(isAdmin: isAdmin, appLocked: appLocked, setupGateOpen: setupGateOpen, offline: offline))
+    }
+
+    func isFavourite(_ deviceId: String, _ code: String) -> Bool {
+        favourites.contains(Favourite(deviceId: deviceId, code: code))
+    }
+
+    // MARK: - Commands
+
+    /// Optimistic: the tile changes at once and goes back if the hub refuses.
+    func send(_ deviceId: String, _ code: String, _ newValue: JSONValue) async {
+        guard let client else { return }
+        let key = deviceId + "::" + code
+        let previous = value(deviceId, code)
+        values[deviceId, default: [:]][code] = newValue
+        pending.insert(key)
+        defer { pending.remove(key) }
+        do {
+            try await client.send("/api/devices/\(deviceId)/commands", body: ["commands": [["code": code, "value": newValue.any]]])
+            if !live {
+                try? await Task.sleep(nanoseconds: 700_000_000)
+                await refreshStatuses(only: [deviceId])
+            }
+        } catch {
+            values[deviceId, default: [:]][code] = previous
+            handle(error)
+        }
+    }
+
+    func toggleFavourite(_ deviceId: String, _ code: String) async {
+        guard let client else { return }
+        let fav = Favourite(deviceId: deviceId, code: code)
+        let before = favourites
+        let adding = !favourites.contains(fav)
+        if adding { favourites.append(fav) } else { favourites.removeAll { $0 == fav } }
+        do {
+            let r: FavouritesResponse = try await client.call("/api/favourites", body: ["deviceId": deviceId, "code": code, "favourite": adding])
+            favourites = r.favourites
+        } catch {
+            favourites = before
+            handle(error)
+        }
+    }
+
+    /// Shared error handling: transport -> hub lost, 401 -> sign in again, else a message.
+    func handle(_ error: Error) {
+        switch error as? HubError {
+        case .unreachable?: onLost()
+        case .unauthorized?: onUnauthorized()
+        default:
+            if error is CancellationError { return }
+            lastError = error.localizedDescription
+        }
+    }
+
+    /// For one-off calls from screens: run it, route errors the shared way.
+    @discardableResult
+    func perform<T>(_ work: (HubClient) async throws -> T) async -> T? {
+        guard let client else { return nil }
+        do { return try await work(client) } catch { handle(error); return nil }
+    }
+}

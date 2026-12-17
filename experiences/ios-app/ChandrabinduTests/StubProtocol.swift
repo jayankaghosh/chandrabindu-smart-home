@@ -7,6 +7,20 @@ final class StubProtocol: URLProtocol {
     nonisolated(unsafe) static var failAll = false
     nonisolated(unsafe) static var seen: [URLRequest] = []
 
+    /// The JSON body a request carried (URLSession moves it to a stream).
+    static func body(_ r: URLRequest?) -> [String: Any] {
+        guard let r else { return [:] }
+        var data = r.httpBody ?? Data()
+        if data.isEmpty, let s = r.httpBodyStream {
+            s.open(); defer { s.close() }
+            var buf = [UInt8](repeating: 0, count: 4096)
+            while s.hasBytesAvailable { let n = s.read(&buf, maxLength: buf.count); if n <= 0 { break }; data.append(buf, count: n) }
+        }
+        return (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
+    }
+
+    static func lastBody(_ path: String) -> [String: Any] { body(seen.last { $0.url?.path == path }) }
+
     static func reset() { replies = [:]; failAll = false; seen = [] }
 
     static var configuration: URLSessionConfiguration {

@@ -17,6 +17,8 @@ PROJECT=Chandrabindu.xcodeproj
 SCHEME=Chandrabindu
 BUNDLE_ID=com.chandrabindu.home
 SIM="${SIM_NAME:-iPhone 17}"
+# Tests run on a separate simulator so they never disturb the app you are using.
+TEST_SIM="${TEST_SIM_NAME:-iPhone 17e}"
 DERIVED="$ROOT/build/DerivedData"
 LOG="$ROOT/build/xcodebuild.log"
 mkdir -p "$ROOT/build"
@@ -32,7 +34,7 @@ run() {
 
 case "${1:-}" in
   --test)
-    run test -project "$PROJECT" -scheme "$SCHEME" -destination "platform=iOS Simulator,name=$SIM" -derivedDataPath "$DERIVED" -parallel-testing-enabled NO ${ONLY:+-only-testing:ChandrabinduTests/$ONLY}
+    run test -project "$PROJECT" -scheme "$SCHEME" -destination "platform=iOS Simulator,name=$TEST_SIM" -derivedDataPath "$DERIVED" -parallel-testing-enabled NO ${ONLY:+-only-testing:ChandrabinduTests/$ONLY}
     ;;
   --sim)
     run build -project "$PROJECT" -scheme "$SCHEME" -configuration Debug -destination "platform=iOS Simulator,name=$SIM" -derivedDataPath "$DERIVED"
