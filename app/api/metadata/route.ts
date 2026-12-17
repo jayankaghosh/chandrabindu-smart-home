@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { isOnboarded } from "@/lib/config";
+import { getHubId } from "@/lib/hubId";
 
 export const dynamic = "force-dynamic";
 
@@ -7,7 +9,9 @@ export const dynamic = "force-dynamic";
 // Chandrabindu server on the home network before loading the site in a WebView.
 //
 // `name` is a stable identifier the wrapper matches against; keep it in sync
-// with the EXPECTED_NAME constant in the mobile app.
+// with the EXPECTED_NAME constant in the mobile app. `hubId` tells native
+// clients which hub answered (so a session follows the hub, not the address)
+// and `onboarded` tells them to run first-time setup.
 //
 // NOTE: not exported — a Next.js route file may only export route handlers and
 // known config fields (GET, dynamic, …); exporting anything else fails the
@@ -19,5 +23,5 @@ const APP_METADATA = {
 } as const;
 
 export async function GET() {
-  return NextResponse.json(APP_METADATA);
+  return NextResponse.json({ ...APP_METADATA, hubId: getHubId(), onboarded: isOnboarded() });
 }
