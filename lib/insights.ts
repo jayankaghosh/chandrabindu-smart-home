@@ -1,13 +1,12 @@
-// Insights: feed recent action logs to an LLM (via OpenRouter) and cache the
+// Insights: feed recent action logs to an LLM (OpenRouter or the local model) and cache the
 // result. Not real-time — generated on demand and reused for the same
 // timeframe until re-analyzed.
 
 import fs from "fs";
 import path from "path";
-import { OpenRouter } from "@openrouter/sdk";
-import { getOpenRouter, DEFAULT_INSIGHTS_MODEL } from "./config";
+import { getLlm } from "./config";
 import { getModel, listRoutinesEnriched } from "./store";
-import { extractJson } from "./ai";
+import { callLlm, extractJson } from "./ai";
 import { buildDeviceIndex, validateActions } from "./chat";
 import type { InsightReport, RecommendedRoutine } from "./types";
 
@@ -15,6 +14,7 @@ const LOG_DIR = path.join(process.cwd(), "logs");
 const DATA_DIR = path.join(process.cwd(), "data");
 const INSIGHTS_DIR = path.join(DATA_DIR, "insights");
 const MAX_CHARS = 120_000; // keep the prompt within the model's context
+const MAX_CHARS_LOCAL = 18_000; // the local model has an 8k-token window
 
 export const INSIGHT_DAY_OPTIONS = [1, 2, 3, 7, 14, 30, 60, 90];
 
@@ -56,7 +56,7 @@ function dateStr(d: Date) {
 }
 
 /** Concatenate the last `days` daily log files (oldest first). */
-function readLogs(days: number): { text: string; lines: number } {
+function readLogs(days: number, maxChars = MAX_CHARS): { text: string; lines: number } {
   const out: string[] = [];
   const now = new Date();
   for (let i = 0; i < days; i++) {
@@ -74,8 +74,8 @@ function readLogs(days: number): { text: string; lines: number } {
   out.reverse();
   let text = out.join("\n\n");
   const lines = text ? text.split("\n").length : 0;
-  if (text.length > MAX_CHARS) {
-    text = "…(older entries truncated)…\n" + text.slice(text.length - MAX_CHARS);
+  if (text.length > maxChars) {
+    text = "…(older entries truncated)…\n" + text.slice(text.length - maxChars);
   }
   return { text, lines };
 }
@@ -247,76 +247,32 @@ function parseReport(raw: string): InsightReport | undefined {
 }
 
 export async function generateInsights(days: number): Promise<InsightsResult> {
-  const cfg = getOpenRouter();
+  const cfg = getLlm();
   if (!cfg) {
     throw new Error(
-      "AI features are off. Add an OpenRouter key and enable them in Settings.",
+      "AI features are off. Choose a model and enable them in Settings.",
     );
   }
-  const model = cfg.model || DEFAULT_INSIGHTS_MODEL;
-  const { text: logs, lines } = readLogs(days);
+  const model = cfg.model;
+  const { text: logs, lines } = readLogs(days, cfg.provider === "local" ? MAX_CHARS_LOCAL : MAX_CHARS);
 
   let text: string;
   if (!logs) {
     text = `No actions were logged in the last ${days} day${days === 1 ? "" : "s"}. Control some devices or run a routine, then re-analyze.`;
   } else {
     const digest = await buildDigest();
-    const client = new OpenRouter({ apiKey: cfg.apiKey });
-    const chatRequest = {
-      model,
-      messages: [
+    const content = await callLlm(
+      cfg,
+      [
         { role: "system", content: SYSTEM_PROMPT },
         {
           role: "user",
           content: `=== HOME SETUP (context) ===\n${digest}\n\n=== ACTION LOG — last ${days} day(s) ===\n${logs}`,
         },
       ],
-      stream: false,
-      maxTokens: 1400,
-      temperature: 0.4,
-      responseFormat: { type: "json_object" },
-    };
-
-    let result: any;
-    for (let attempt = 0; ; attempt++) {
-      try {
-        result = await client.chat.send({ chatRequest } as any);
-        break;
-      } catch (err) {
-        const e = err as any;
-        const status: number | undefined = e?.statusCode;
-        // Retry once for transient provider overload / rate limit.
-        if (attempt < 1 && [429, 500, 502, 503].includes(status ?? 0)) {
-          await new Promise((r) => setTimeout(r, 1800));
-          continue;
-        }
-        // Surface the real reason from the OpenRouter error body.
-        console.error("[insights] OpenRouter error", status, e?.body ?? e?.message);
-        let detail = e?.message || "request failed";
-        if (typeof e?.body === "string" && e.body) {
-          try {
-            const parsed = JSON.parse(e.body);
-            detail = parsed?.error?.message || e.body;
-            const raw = parsed?.error?.metadata?.raw;
-            if (raw) detail += ` — ${typeof raw === "string" ? raw : JSON.stringify(raw)}`;
-          } catch {
-            detail = e.body;
-          }
-        }
-        throw new Error(
-          `OpenRouter${status ? ` (${status})` : ""}: ${detail}. The free model may be overloaded — try again, or pick another model in Settings.`,
-        );
-      }
-    }
-
-    let content = result?.choices?.[0]?.message?.content;
-    if (Array.isArray(content)) {
-      content = content.map((c: any) => c?.text ?? c?.content ?? "").join("");
-    }
-    text =
-      typeof content === "string" && content.trim()
-        ? content.trim()
-        : "The model returned no text. Try again or pick a different model.";
+      { maxTokens: 1400, temperature: 0.4, jsonObject: true, feature: "insights" },
+    );
+    text = content || "The model returned no text. Try again or pick a different model.";
   }
 
   const report = logs ? parseReport(text) : undefined;

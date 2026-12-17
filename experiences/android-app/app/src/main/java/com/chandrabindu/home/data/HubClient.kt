@@ -168,6 +168,19 @@ class HubClient(base: String, val cookieJar: PersistentCookieJar) {
 
     suspend fun get(path: String, timeoutSec: Long = 25) = send(path, "GET", null, timeoutSec)
 
+    /** Changes our own password; the hub hands back this device's new session token (or null). */
+    suspend fun changePassword(current: String, new: String): String? {
+        val req = request("/api/auth/password", "POST", JSONObject().put("currentPassword", current).put("newPassword", new))
+        val r = try {
+            http.newCall(req).awaitText()
+        } catch (_: IOException) {
+            throw HubException.Unreachable()
+        }
+        if (r.code == 401) throw HubException.Unauthorized()
+        if (r.code !in 200..299) throw HubException.Server(r.code, errorOf(r.text) ?: "Request failed (${r.code})")
+        return r.sessionCookie
+    }
+
     /** Is the hub there, and is it really a hub (not some other box at that address)? */
     suspend fun probe(address: String = base): Probe {
         val req = try {
@@ -239,7 +252,7 @@ class HubClient(base: String, val cookieJar: PersistentCookieJar) {
     }
 }
 
-class TextResponse(val code: Int, val text: String)
+data class TextResponse(val code: Int, val text: String, val sessionCookie: String? = null)
 
 /**
  * Cancellable suspend wrapper for an OkHttp call. The body is read on OkHttp's
@@ -249,7 +262,13 @@ suspend fun Call.awaitText(): TextResponse = suspendCancellableCoroutine { cont 
     enqueue(object : Callback {
         override fun onResponse(call: Call, response: Response) {
             val result = try {
-                response.use { TextResponse(it.code, it.body.string()) }
+                response.use { r ->
+                    // A password change re-issues this device's session only as a cookie.
+                    val session = r.headers("Set-Cookie").firstNotNullOfOrNull { c ->
+                        c.substringBefore(';').split('=', limit = 2).takeIf { it.size == 2 && it[0].trim() == "shc_session" }?.get(1)?.takeIf { it.isNotBlank() }
+                    }
+                    TextResponse(r.code, r.body.string(), session)
+                }
             } catch (e: IOException) {
                 if (cont.isActive) cont.resumeWithException(e)
                 return

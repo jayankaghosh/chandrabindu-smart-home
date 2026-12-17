@@ -105,15 +105,3 @@ fun SleekFavourites(repo: HomeRepository, s: HomeState, groupedKeys: Set<String>
 }
 
 // endregion
-
-/** Protected controls that are off (admin only, like the web's /api/protected). */
-fun protectedOff(s: HomeState): List<ControlRef> {
-    if (!s.isAdmin) return emptyList()
-    return s.rooms.flatMap { room ->
-        room.devices.filter { !it.bluetooth }.flatMap { d ->
-            d.functions.filter { it.protected && it.type == "Boolean" && !Controls.isChildLock(it) }
-                .filter { s.values[d.id]?.containsKey(it.code) == true && s.value(d.id, it.code)?.bool != true }
-                .map { ControlRef(room, d, it) }
-        }
-    }
-}

@@ -59,6 +59,9 @@ class HomeRepository(context: Context) {
     private var lastLoad = 0L
     private val toastIds = AtomicLong()
 
+    /** A launcher shortcut's request, done by the app once the house is on screen. */
+    val launch = MutableStateFlow<LaunchAction?>(null)
+
     /** Last non-zero fan level per control, so a Device Controls tap restores it. */
     val lastLevel = mutableMapOf<String, String>()
 
@@ -258,6 +261,11 @@ class HomeRepository(context: Context) {
         val roomsJson = client.get("/api/rooms")
         val rooms = Parse.rooms(roomsJson)
         prefs.cachedRooms = roomsJson.toString()
+        // The hub reads roles live: a role changed by an admin shows here without a sign-out.
+        SettingsLogic.liveRole(current.session, roomsJson)?.let { session ->
+            servers.setSession(key(), session)
+            _state.update { it.copy(session = session) }
+        }
         val favs = scope.async {
             runCatching {
                 val o = client.get("/api/favourites")
@@ -441,13 +449,8 @@ class HomeRepository(context: Context) {
         _state.update { it.copy(signingIn = true, loginError = null) }
         try {
             val r = client.send("/api/auth/login", body = JSONObject().put("username", username).put("password", password))
-            val token = r.optString("token")
-            if (token.isEmpty()) throw HubException.BadResponse()
-            val session = StoredSession(token, r.optString("username", username), r.optString("role", "user"))
-            servers.setSession(key(), session)
-            client.token = token
-            _state.update { it.copy(session = session, signingIn = false) }
-            checkAndLoad()
+            val step = TwoFactorStep.of(r)
+            if (step != null) _state.update { it.copy(signingIn = false, twoFactor = step) } else adoptSession(r, username)
         } catch (e: HubException.Unauthorized) {
             _state.update { it.copy(signingIn = false, loginError = "Wrong username or password.") }
         } catch (e: HubException.Server) {
@@ -456,6 +459,75 @@ class HomeRepository(context: Context) {
             _state.update { it.copy(signingIn = false, loginError = "Can't reach your home hub.") }
         }
     }
+
+    /** The authenticator code (or a backup code). Returns an error to show, or null when signed in. */
+    suspend fun verifyTwoFactor(code: String): String? = main {
+        val step = current.twoFactor ?: return@main "Sign in again."
+        try {
+            val r = client.send("/api/auth/2fa", body = JSONObject().put("challenge", step.challenge).put("code", code))
+            _state.update { it.copy(twoFactor = null, backupCodes = TwoFactorStep.backupCodes(r)) }
+            adoptSession(r, current.session?.username ?: "")
+            null
+        } catch (e: HubException.Unauthorized) {
+            _state.update { it.copy(twoFactor = null, loginError = "That took too long. Sign in again.") }
+            null
+        } catch (e: HubException.Server) {
+            e.message
+        } catch (e: Exception) {
+            "Can't reach your home hub."
+        }
+    }
+
+    fun cancelTwoFactor() = _state.update { it.copy(twoFactor = null) }
+    fun backupCodesSaved() = _state.update { it.copy(backupCodes = null) }
+
+    private suspend fun adoptSession(r: JSONObject, username: String) {
+        val token = r.optString("token")
+        if (token.isEmpty()) throw HubException.BadResponse()
+        val session = StoredSession(token, r.optString("username", username), r.optString("role", "user"))
+        servers.setSession(key(), session)
+        client.token = token
+        _state.update { it.copy(session = session, signingIn = false) }
+        reconnect() // not the sign-in screen's scope, which ends when the house loads
+    }
+
+    /** A fresh token for this device (after a password change or an authenticator change). */
+    fun replaceToken(token: String) {
+        val session = current.session?.copy(token = token) ?: return
+        servers.setSession(key(), session)
+        client.token = token
+        _state.update { it.copy(session = session) }
+    }
+
+    suspend fun changePassword(currentPassword: String, newPassword: String): String? = main {
+        try {
+            client.changePassword(currentPassword, newPassword)?.let(::replaceToken)
+            null
+        } catch (e: Exception) {
+            if (e is HubException.Unreachable) reconnect()
+            if (e is HubException.Unauthorized) expireSession()
+            e.message ?: "Something went wrong."
+        }
+    }
+
+    /**
+     * A hub call whose answer the screen needs; session and connection loss are handled as in [write].
+     * [signOutOn401] off for /api/auth/2fa, where a 401 means only that the code step expired.
+     */
+    suspend fun call(path: String, method: String = "POST", body: JSONObject? = null, timeoutSec: Long = 25, signOutOn401: Boolean = true): Result<JSONObject> = main {
+        try {
+            Result.success(client.send(path, method, body, timeoutSec))
+        } catch (e: Exception) {
+            when (e) {
+                is HubException.Unauthorized -> if (signOutOn401) expireSession()
+                is HubException.Unreachable -> reconnect()
+            }
+            Result.failure(e)
+        }
+    }
+
+    /** Reloads the house after a change made through [call]. */
+    suspend fun reload() = main { runCatching { loadAll() } }
 
     fun signOut() {
         val token = client.token
@@ -528,7 +600,8 @@ class HomeRepository(context: Context) {
                     client.setBase(normalized)
                 }
                 _state.update { it.copy(serverAddress = normalized, history = servers.history, phase = Phase.CHECKING) }
-                route(p.meta)
+                // On the repository's scope: the address screen (and its scope) goes away with CHECKING.
+                scope.launch { route(p.meta) }
                 null
             }
         }
@@ -689,7 +762,8 @@ class HomeRepository(context: Context) {
         }
     }
 
-    fun run(routine: Routine) {
+    /** [announce]: also say the result in a toast (run from a shortcut, not its card). */
+    fun run(routine: Routine, announce: Boolean = false) {
         val s = current
         if (s.appLocked || s.setupIncomplete) return
         val key = "routine:${routine.id}"
@@ -701,6 +775,7 @@ class HomeRepository(context: Context) {
                 if (r.failed > 0) bits += "${r.failed} failed"
                 if (r.ignoredLocked > 0) bits += "${r.ignoredLocked} locked"
                 flashRoutine(routine.id, bits.joinToString(" · "))
+                if (announce) show("${routine.name}: ${bits.joinToString(" · ")}", error = r.failed > 0)
                 if (!current.live) refreshStatuses()
             } catch (e: Exception) {
                 flashRoutine(routine.id, "Failed")
@@ -801,6 +876,28 @@ class HomeRepository(context: Context) {
     }
 
     fun dismissToast() = _state.update { it.copy(toast = null) }
+
+    // region Goodnight round
+
+    /** Asks the device itself (?fresh=1), not a cache; false when the panel didn't answer. */
+    suspend fun fetchFresh(deviceId: String): Boolean = main {
+        try {
+            val map = Parse.status(client.get("/api/devices/$deviceId/status?fresh=1", timeoutSec = 20))
+            _state.update { s -> s.copy(values = s.values + (deviceId to map), offline = s.offline - deviceId) }
+            true
+        } catch (e: Exception) {
+            if (e is HubException.Unauthorized) expireSession()
+            false
+        }
+    }
+
+    suspend fun goodnightConfig(): Goodnight.Config? = main { runCatching { Goodnight.parse(client.get("/api/goodnight")) }.getOrNull() }
+
+    suspend fun goodnightFinished(on: List<String>) {
+        main { runCatching { client.send("/api/goodnight/check", body = JSONObject().put("on", JSONArray(on))) } }
+    }
+
+    // endregion
 
     // region Edit Mode (admin writes; the hub enforces the admin role on every one)
 

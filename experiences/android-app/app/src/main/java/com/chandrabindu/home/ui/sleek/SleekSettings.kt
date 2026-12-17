@@ -1,6 +1,7 @@
 package com.chandrabindu.home.ui.sleek
 
 import android.content.Intent
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -54,6 +55,7 @@ import androidx.compose.ui.unit.sp
 import com.chandrabindu.home.BuildConfig
 import com.chandrabindu.home.data.HomeRepository
 import com.chandrabindu.home.data.HomeState
+import com.chandrabindu.home.data.RoutineTile
 import com.chandrabindu.home.data.HubClient
 import com.chandrabindu.home.data.Phase
 import kotlinx.coroutines.launch
@@ -76,6 +78,14 @@ fun SleekSettings(repo: HomeRepository, s: HomeState, theme: ThemeStore, onSaved
     val sk = LocalSleek.current
     val context = LocalContext.current
     var tileVersion by remember { mutableIntStateOf(0) }
+    var panel by rememberSaveable { mutableStateOf<String?>(null) }
+    val all = accountPanels + if (s.isAdmin) housePanels + hubPanels else emptyList()
+    val open = all.firstOrNull { it.key == panel }
+    if (open != null && s.session != null) {
+        BackHandler { panel = null }
+        PanelPage(open.title, onBack = { panel = null }) { PanelContent(open.key, repo, s) }
+        return
+    }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SettingsSection("Home hub") {
@@ -122,10 +132,11 @@ fun SleekSettings(repo: HomeRepository, s: HomeState, theme: ThemeStore, onSaved
         if (s.session != null) {
             SettingsSection("Quick Settings tiles") {
                 Text(
-                    "Choose the controls for the three favourite tiles. Automatic uses your first three favourites.",
+                    "Choose the controls for the three favourite tiles, and the routine the routine tile runs. Automatic uses your first three favourites and your first routine.",
                     fontSize = 13.sp, lineHeight = 18.sp, color = sk.muted, modifier = Modifier.padding(bottom = 6.dp),
                 )
                 for (slot in 0..2) key(tileVersion) { TileSlotPicker(repo, s, slot) { tileVersion++ } }
+                key(tileVersion) { RoutineTilePicker(repo, s) { tileVersion++ } }
             }
 
             SettingsSection("Account") {
@@ -133,7 +144,9 @@ fun SleekSettings(repo: HomeRepository, s: HomeState, theme: ThemeStore, onSaved
                     "Signed in as ${s.session.username}${if (s.isAdmin) " (admin)" else ""}", fontSize = 15.sp,
                     fontWeight = FontWeight.Medium, color = sk.title,
                 )
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(4.dp))
+                for (p in accountPanels) PanelRow(p.icon, p.title) { panel = p.key }
+                Spacer(Modifier.height(8.dp))
                 BtnGhost(onClick = { repo.signOut() }) {
                     BtnIcon(Lucide.LogOut)
                     Text("Sign out", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = Tw.red500)
@@ -141,9 +154,15 @@ fun SleekSettings(repo: HomeRepository, s: HomeState, theme: ThemeStore, onSaved
             }
         }
 
+        if (s.isAdmin) {
+            SettingsSection("House") { for (p in housePanels) PanelRow(p.icon, p.title) { panel = p.key } }
+            if (hubPanels.isNotEmpty()) SettingsSection("Hub") { for (p in hubPanels) PanelRow(p.icon, p.title) { panel = p.key } }
+        }
+
         SettingsSection("Control without opening the app") {
             Help("Device controls", "Android 11+: open Quick Settings (or hold power), tap Device controls, choose Chandrabindu and pick your switches. Turn on \"Control from locked device\" in Android settings to use them from the lock screen.")
-            Help("Quick Settings tiles", "Pull down the shade twice, tap the pencil and drag in \"All off\" and the three favourite tiles.")
+            Help("Quick Settings tiles", "Pull down the shade twice, tap the pencil and drag in \"All off\", the three favourite tiles and the routine tile.")
+            Help("App shortcuts", "Long-press the app icon for your first routines and All off; drag one out to pin it to the home screen.")
             Help("Home-screen widget", "Long-press the home screen, Widgets, Chandrabindu.")
         }
         Text(
@@ -186,6 +205,34 @@ private fun TileSlotPicker(repo: HomeRepository, s: HomeState, slot: Int, change
                     repo.prefs.setTileBinding(slot, ref.id); open = false; changed()
                 })
             }
+        }
+    }
+}
+
+@Composable
+private fun RoutineTilePicker(repo: HomeRepository, s: HomeState, changed: () -> Unit) {
+    val sk = LocalSleek.current
+    var open by remember { mutableStateOf(false) }
+    val boundId = repo.prefs.get(RoutineTile.KEY_ID)
+    val label = when {
+        boundId != null -> RoutineTile.label(s, boundId, repo.prefs.get(RoutineTile.KEY_NAME))
+        else -> RoutineTile.routine(s, null)?.let { "Automatic (${it.name})" } ?: "Automatic (no routine yet)"
+    }
+    fun bind(id: String?, name: String?) {
+        repo.prefs.put(RoutineTile.KEY_ID, id)
+        repo.prefs.put(RoutineTile.KEY_NAME, name)
+        open = false
+        changed()
+    }
+    Box {
+        Row(Modifier.fillMaxWidth().pressable { open = true }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Routine", fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = sk.title, modifier = Modifier.widthIn(min = 56.dp).padding(end = 8.dp))
+            Text(label, color = if (sk.dark) Tw.slate200 else Tw.brand600, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            SIcon(Lucide.ChevronRight, 16.dp, sk.faint)
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(text = { Text("Automatic") }, onClick = { bind(null, null) })
+            for (r in s.routines) DropdownMenuItem(text = { Text(r.name) }, onClick = { bind(r.id, r.name) })
         }
     }
 }

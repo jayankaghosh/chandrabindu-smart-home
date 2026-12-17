@@ -1,6 +1,7 @@
 package com.chandrabindu.home.ui.sleek
 
-import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -21,6 +22,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -51,6 +54,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
 import com.chandrabindu.home.data.ControlRef
 import com.chandrabindu.home.data.Controls
 import com.chandrabindu.home.data.HomeRepository
@@ -60,7 +67,10 @@ import com.chandrabindu.home.data.SleekApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** Dimmed full-screen scrim with a centred glass card. */
+/**
+ * Dimmed full-screen scrim with a centred glass card, in its own window so it sits over
+ * the whole screen (and the floating buttons) wherever it is called from.
+ */
 @Composable
 fun ModalCard(
     scrim: Color = Tw.slate900.copy(alpha = 0.6f),
@@ -69,21 +79,28 @@ fun ModalCard(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val sk = LocalSleek.current
-    BackHandler(enabled = true) { onDismiss?.invoke() }
-    Box(
-        Modifier.fillMaxSize().background(scrim)
-            .clickable(remember { MutableInteractionSource() }, indication = null) { onDismiss?.invoke() }
-            .padding(24.dp),
-        contentAlignment = Alignment.Center,
+    Dialog(
+        onDismissRequest = { onDismiss?.invoke() },
+        properties = DialogProperties(dismissOnClickOutside = false, usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
-        Column(
-            Modifier.widthIn(max = maxWidth.dp).fillMaxWidth()
-                .clickable(remember { MutableInteractionSource() }, indication = null) {}
-                // Near-opaque: stands in for the web's backdrop-blur behind dialogs.
-                .glass(sk, Rounded3xl, if (sk.dark) Color(0xFF1B1E26).copy(alpha = 0.96f) else Color(0xFFEEF1F6).copy(alpha = 0.95f))
-                .padding(24.dp),
-            content = content,
-        )
+        // The window's own dim would stack on the Sleek scrim.
+        val window = (LocalView.current.parent as? DialogWindowProvider)?.window
+        SideEffect { window?.setDimAmount(0f) }
+        Box(
+            Modifier.fillMaxSize().background(scrim)
+                .clickable(remember { MutableInteractionSource() }, indication = null) { onDismiss?.invoke() }
+                .systemBarsPadding().imePadding().padding(24.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(
+                Modifier.widthIn(max = maxWidth.dp).fillMaxWidth()
+                    .clickable(remember { MutableInteractionSource() }, indication = null) {}
+                    // Near-opaque: stands in for the web's backdrop-blur behind dialogs.
+                    .glass(sk, Rounded3xl, if (sk.dark) Color(0xFF1B1E26).copy(alpha = 0.96f) else Color(0xFFEEF1F6).copy(alpha = 0.95f))
+                    .padding(24.dp),
+                content = content,
+            )
+        }
     }
 }
 
@@ -98,9 +115,16 @@ private fun RoundIcon(icon: ImageVector, fg: Color, bg: Color, size: Int = 56, i
 
 /** Floating All On / All Off (SleekMasterControl.tsx), bottom-left on every screen. */
 @Composable
-fun BoxScope.MasterControl(repo: HomeRepository, s: HomeState, raised: Boolean = false) {
+fun BoxScope.MasterControl(repo: HomeRepository, s: HomeState, raised: Boolean = false, requestOff: Boolean = false, onRequestTaken: () -> Unit = {}) {
     var open by remember { mutableStateOf(false) }
     var confirm by remember { mutableStateOf<Boolean?>(null) }
+    // The launcher's "All off" shortcut opens the same confirm.
+    LaunchedEffect(requestOff) {
+        if (requestOff) {
+            confirm = false
+            onRequestTaken()
+        }
+    }
     var busy by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()

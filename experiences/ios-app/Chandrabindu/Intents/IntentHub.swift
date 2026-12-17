@@ -21,9 +21,21 @@ enum IntentHubError: LocalizedError {
 struct IntentControl: Hashable {
     let deviceId: String
     let code: String
-    let title: String
+    let name: String
     let room: String
     var id: String { "\(deviceId):\(code)" }
+    var title: String { "\(room) \(name)" }
+
+    /// What people say instead of the full title: the name without the room, and
+    /// joined words split ("striplight" as "strip light"), so Siri can match them.
+    var spokenNames: [String] {
+        func split(_ s: String) -> String {
+            s.replacingOccurrences(of: "([A-Za-z])(light|lamp|fan|bulb|plug|socket|switch)\\b", with: "$1 $2",
+                                   options: [.regularExpression, .caseInsensitive])
+        }
+        var seen: Set<String> = [title.lowercased()]
+        return [name, split(name), split(title)].filter { seen.insert($0.lowercased()).inserted }
+    }
 }
 
 /// The hub as Siri and Shortcuts see it: the address the app last used and the
@@ -67,7 +79,7 @@ final class IntentHub {
             room.devices.filter { $0.bluetooth != true }.flatMap { d in
                 d.functions
                     .filter { $0.type == "Boolean" && $0.protected != true && $0.superProtected != true && !Controls.isChildLock($0) }
-                    .map { IntentControl(deviceId: d.id, code: $0.code, title: "\(room.name) \($0.name.isEmpty ? d.name : $0.name)", room: room.name) }
+                    .map { IntentControl(deviceId: d.id, code: $0.code, name: $0.name.isEmpty ? d.name : $0.name, room: room.name) }
             }
         }
     }

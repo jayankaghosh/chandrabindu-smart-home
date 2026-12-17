@@ -51,8 +51,10 @@ main power switches, panel locks, locked rooms).
 
 Native extras: Siri and the Shortcuts app get four actions: run a routine, run a
 home shortcut, turn a switch on or off, and turn everything off (asks first).
-Your routine and shortcut names appear as ready-made Siri phrases, for example
-"Run Warm & Cozy in Chandrabindu".
+Your routine, shortcut and switch names appear as ready-made Siri phrases, for
+example "Run Warm & Cozy in Chandrabindu" or "Turn on the MBR strip light in
+Chandrabindu". A switch answers to its full name (room first), its own name, and
+joined words split ("striplight" as "strip light").
 
 Not yet: Home Screen and Lock Screen widgets and Control Center, because with a
 free account they would expire every 7 days along with the app.

@@ -5,7 +5,10 @@ import android.content.ComponentName
 import android.net.ConnectivityManager
 import android.net.Network
 import android.service.quicksettings.TileService
+import com.chandrabindu.home.data.AlertDecider
+import com.chandrabindu.home.data.AppShortcuts
 import com.chandrabindu.home.data.HomeRepository
+import com.chandrabindu.home.tiles.RoutineTileService
 import com.chandrabindu.home.tiles.AllOffTileService
 import com.chandrabindu.home.tiles.Favourite1TileService
 import com.chandrabindu.home.tiles.Favourite2TileService
@@ -15,6 +18,7 @@ import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
@@ -37,6 +41,16 @@ class App : Application() {
         )
 
         watchForGlanceableChanges()
+
+        // Launcher shortcuts follow the routines; cleared on sign-out.
+        repo.scope.launch {
+            repo.state.map { AppShortcuts.pick(it) }.filterNotNull().distinctUntilChanged()
+                .collect { runCatching { ShortcutPublisher.publish(this@App, it) } }
+        }
+        // Alerts only while the live stream runs (no push service).
+        val notifier = AlertNotifier(this)
+        val decider = AlertDecider()
+        repo.scope.launch { repo.state.collect { notifier.handle(decider.update(it)) } }
     }
 
     /** Push state changes to the widget and the Quick Settings tiles while we're running. */
@@ -46,7 +60,7 @@ class App : Application() {
             repo.state
                 .map { s ->
                     // Only what the widget / tiles show.
-                    listOf(s.phase, s.onCount, s.favouriteRefs.map { s.value(it.device.id, it.fn.code) to it.id }, s.houseName, s.offline)
+                    listOf(s.phase, s.onCount, s.favouriteRefs.map { s.value(it.device.id, it.fn.code) to it.id }, s.houseName, s.offline, s.routines)
                 }
                 .distinctUntilChanged()
                 .drop(1)
@@ -55,7 +69,7 @@ class App : Application() {
                     runCatching { HomeWidget.refreshAll(this@App) }
                     for (cls in listOf(
                         AllOffTileService::class.java, Favourite1TileService::class.java,
-                        Favourite2TileService::class.java, Favourite3TileService::class.java,
+                        Favourite2TileService::class.java, Favourite3TileService::class.java, RoutineTileService::class.java,
                     )) {
                         runCatching { TileService.requestListeningState(this@App, ComponentName(this@App, cls)) }
                     }

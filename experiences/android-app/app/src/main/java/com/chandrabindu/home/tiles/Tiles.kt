@@ -16,6 +16,7 @@ import com.chandrabindu.home.data.ControlRef
 import com.chandrabindu.home.data.Controls
 import com.chandrabindu.home.data.HomeState
 import com.chandrabindu.home.data.Phase
+import com.chandrabindu.home.data.RoutineTile
 import com.chandrabindu.home.ui.MainActivity
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -206,3 +207,37 @@ abstract class FavouriteTileService(private val slot: Int) : HomeTileService() {
 class Favourite1TileService : FavouriteTileService(0)
 class Favourite2TileService : FavouriteTileService(1)
 class Favourite3TileService : FavouriteTileService(2)
+
+/** A routine as a tile (bound in Settings, else the first routine): tap runs it. */
+class RoutineTileService : HomeTileService() {
+    private val boundId get() = repo.prefs.get(RoutineTile.KEY_ID)
+
+    override fun render(tile: Tile, s: HomeState) {
+        val routine = RoutineTile.routine(s, boundId)
+        val label = RoutineTile.label(s, boundId, repo.prefs.get(RoutineTile.KEY_NAME))
+        val subtitle = awaySubtitle(s) ?: when {
+            routine == null -> if (s.phase == Phase.READY) (if (s.routines.isEmpty()) "Make one in the app" else "Not on this hub") else null
+            s.isPending("routine:${routine.id}") -> "Running…"
+            else -> s.routineResult[routine.id] ?: "Routine"
+        }
+        val active = routine != null && s.isPending("routine:${routine.id}")
+        tile.apply(label, subtitle, if (active) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE, R.drawable.ic_routine)
+    }
+
+    override fun onClick() {
+        super.onClick()
+        val s = repo.current
+        when {
+            s.needsApp -> return openApp()
+            s.isAway || s.phase == Phase.CHECKING -> {
+                repo.reconnect()
+                return
+            }
+            s.appLocked || s.setupIncomplete -> return openApp()
+        }
+        val routine = RoutineTile.routine(s, boundId) ?: return openApp()
+        if (s.isPending("routine:${routine.id}")) return
+        // A routine switches several things at once: unlock the phone first.
+        if (isLocked) unlockAndRun { repo.run(routine) } else repo.run(routine)
+    }
+}

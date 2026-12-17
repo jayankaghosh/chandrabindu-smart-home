@@ -1,5 +1,6 @@
 package com.chandrabindu.home.ui
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -44,6 +45,7 @@ import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.chandrabindu.home.App
 import com.chandrabindu.home.data.HomeRepository
+import com.chandrabindu.home.data.LaunchAction
 import com.chandrabindu.home.data.Phase
 import com.chandrabindu.home.data.SleekApi
 import com.chandrabindu.home.ui.sleek.DarkSleek
@@ -55,6 +57,8 @@ import com.chandrabindu.home.ui.sleek.SleekApp
 import com.chandrabindu.home.ui.sleek.SleekBackdrop
 import com.chandrabindu.home.ui.sleek.SleekChecking
 import com.chandrabindu.home.ui.sleek.SleekLogin
+import com.chandrabindu.home.ui.sleek.SleekBackupCodesScreen
+import com.chandrabindu.home.ui.sleek.SleekTwoFactorScreen
 import com.chandrabindu.home.ui.sleek.SleekSettings
 import com.chandrabindu.home.ui.sleek.SleekOnboarding
 import com.chandrabindu.home.ui.sleek.SleekServerScreen
@@ -62,6 +66,12 @@ import com.chandrabindu.home.ui.sleek.ThemeStore
 
 class MainActivity : ComponentActivity() {
     private val repo get() = App.repo
+
+    // Any touch resets the screensaver's idle timer.
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        com.chandrabindu.home.ui.sleek.Idle.touched()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // The system splash stays up while the saved hub is checked (at most a few seconds),
@@ -78,6 +88,19 @@ class MainActivity : ComponentActivity() {
         val theme = ThemeStore(this)
         val api = SleekApi(repo)
         setContent { AppRoot(repo, api, theme) }
+        if (savedInstanceState == null) takeLaunchAction(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        takeLaunchAction(intent)
+    }
+
+    /** A launcher shortcut: the signed-in shell does it once the house is up. */
+    private fun takeLaunchAction(intent: Intent?) {
+        // Reopened from Recents, the old shortcut intent comes back: don't run it twice.
+        if (intent == null || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        LaunchAction.parse(intent?.action, intent?.getStringExtra(LaunchAction.EXTRA_ROUTINE))?.let { repo.launch.value = it }
     }
 
     override fun onStart() {
@@ -123,6 +146,8 @@ fun AppRoot(repo: HomeRepository, api: SleekApi, theme: ThemeStore) {
                 val houseBehind = s.session != null && s.rooms.isNotEmpty() &&
                     s.phase in setOf(Phase.READY, Phase.CHECKING, Phase.UNREACHABLE, Phase.NOT_HUB, Phase.SERVER)
                 when {
+                    // Shown once after an authenticator is set up, before the house.
+                    s.backupCodes != null -> SleekBackupCodesScreen(s.backupCodes!!) { repo.backupCodesSaved() }
                     houseBehind -> {
                         val covered = s.isAway || s.phase == Phase.SERVER
                         Box(if (covered) Modifier.fillMaxSize().blur(8.dp) else Modifier.fillMaxSize()) {
@@ -136,6 +161,7 @@ fun AppRoot(repo: HomeRepository, api: SleekApi, theme: ThemeStore) {
                     }
                     s.phase == Phase.SERVER || s.isAway -> SleekServerScreen(repo, s)
                     s.phase == Phase.ONBOARDING -> SleekOnboarding(repo, s)
+                    s.phase == Phase.NEEDS_LOGIN && s.twoFactor != null -> SleekTwoFactorScreen(repo, s, s.twoFactor!!)
                     s.phase == Phase.NEEDS_LOGIN -> SleekLogin(repo, s) { repo.showServerScreen() }
                     else -> SleekChecking(s)
                 }

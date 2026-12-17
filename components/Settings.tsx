@@ -27,9 +27,11 @@ import {
   Smartphone,
   Command,
   Moon,
+  Coins,
 } from "lucide-react";
 import { REGIONS } from "@/lib/regions";
 import ManualDeviceForm from "./ManualDeviceForm";
+import AiUsageSettings from "./AiUsageSettings";
 import UsersManager from "./UsersManager";
 import TwoFactorSettings from "./TwoFactorSettings";
 import ChangePassword from "./ChangePassword";
@@ -40,6 +42,7 @@ import SuperProtectedSettings from "./SuperProtectedSettings";
 import HomeKitSettings from "./HomeKitSettings";
 import ShortcutTokenSettings from "./ShortcutTokenSettings";
 import GoodnightSettings from "./GoodnightSettings";
+import AiProviderSettings, { type AiStatus } from "./AiProviderSettings";
 
 // Realtime voice options for the Settings dropdowns.
 const REALTIME_MODELS = [
@@ -78,13 +81,8 @@ export default function Settings({ isAdmin }: { isAdmin: boolean }) {
   const [restoring, setRestoring] = useState(false);
   const [backupMsg, setBackupMsg] = useState<string | null>(null);
 
-  // AI features (OpenRouter)
-  const [ai, setAi] = useState<{
-    hasKey: boolean;
-    enabled: boolean;
-    available: boolean;
-    model: string;
-  } | null>(null);
+  // AI features (OpenRouter or the local model)
+  const [ai, setAi] = useState<AiStatus | null>(null);
   const [orKey, setOrKey] = useState("");
   const [orModel, setOrModel] = useState("");
   const [savingOr, setSavingOr] = useState(false);
@@ -137,7 +135,7 @@ export default function Settings({ isAdmin }: { isAdmin: boolean }) {
     if (!res.ok) return;
     const data = await res.json();
     setAi(data);
-    if (data.model) setOrModel(data.model);
+    if (data.openrouterModel) setOrModel(data.openrouterModel);
   }, []);
 
   const loadVoice = useCallback(async () => {
@@ -733,8 +731,8 @@ export default function Settings({ isAdmin }: { isAdmin: boolean }) {
         <Section icon={<Sparkles size={16} />} title="AI features">
           <p className="mb-3 text-sm text-slate-500 dark:text-slate-400">
             Powers Insights, the Assistant chat, and routine recommendations via
-            an LLM (OpenRouter). They all turn off together when disabled or when
-            no key is set.
+            an LLM: OpenRouter in the cloud, or a local model on the hub. They all
+            turn off together when disabled.
           </p>
 
           {/* Enable / disable toggle */}
@@ -744,10 +742,10 @@ export default function Settings({ isAdmin }: { isAdmin: boolean }) {
                 AI features
               </p>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                {!ai?.hasKey
+                {!ai?.configured
                   ? "Add an API key below to enable."
                   : ai.available
-                    ? `On · model ${ai.model}`
+                    ? `On · ${ai.provider === "local" ? "local" : "OpenRouter"} model ${ai.model}`
                     : "Off"}
               </p>
             </div>
@@ -755,14 +753,14 @@ export default function Settings({ isAdmin }: { isAdmin: boolean }) {
               type="button"
               role="switch"
               aria-checked={Boolean(ai?.available)}
-              disabled={!ai?.hasKey || togglingAi}
+              disabled={!ai?.configured || togglingAi}
               onClick={() => toggleAi(!ai?.enabled)}
               className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors disabled:opacity-50 ${
                 ai?.available
                   ? "bg-brand-500"
                   : "bg-slate-300 dark:bg-slate-600"
               }`}
-              title={ai?.hasKey ? "Toggle AI features" : "Add a key first"}
+              title={ai?.configured ? "Toggle AI features" : "Add a key first"}
             >
               <span
                 className={`absolute left-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${
@@ -772,6 +770,10 @@ export default function Settings({ isAdmin }: { isAdmin: boolean }) {
             </button>
           </div>
 
+          {ai && <AiProviderSettings ai={ai} onChanged={setAi} />}
+          {ai?.provider === "local" && orMsg && <p className="mb-3 text-sm text-slate-600 dark:text-slate-300">{orMsg}</p>}
+
+          {ai?.provider !== "local" && (
           <form onSubmit={saveInsights} className="space-y-3">
             <input
               value={orKey}
@@ -803,6 +805,7 @@ export default function Settings({ isAdmin }: { isAdmin: boolean }) {
             </button>
             {orMsg && <p className="text-sm text-slate-600 dark:text-slate-300">{orMsg}</p>}
           </form>
+          )}
         </Section>
 
         {/* Voice (Realtime) */}
@@ -897,6 +900,11 @@ export default function Settings({ isAdmin }: { isAdmin: boolean }) {
             </button>
             {voMsg && <p className="text-sm text-slate-600 dark:text-slate-300">{voMsg}</p>}
           </form>
+        </Section>
+
+        {/* OpenRouter usage: tokens and dollars spent by the AI features */}
+        <Section icon={<Coins size={16} />} title="AI usage (OpenRouter)">
+          <AiUsageSettings />
         </Section>
 
         {/* Manual add */}
