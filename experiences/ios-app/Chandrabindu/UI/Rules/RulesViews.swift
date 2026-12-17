@@ -128,6 +128,7 @@ struct RoutinesView: View {
         VStack(alignment: .leading, spacing: 14) {
             if rules.home.canEdit {
                 PrimaryButton(title: "New routine", icon: "plus") { builder = .init(mode: .create, item: nil) }.frame(maxWidth: 260)
+                ImportButton(rules: rules, kind: "routine")
             }
             if !rules.loaded { ProgressView().frame(maxWidth: .infinity).padding(.top, 60) }
             else if rules.routines.isEmpty { EmptyState(symbol: "wand.and.stars", title: "No routines yet") }
@@ -154,7 +155,7 @@ struct RoutinesView: View {
                 }
                 Spacer()
                 if rules.home.canEdit {
-                    CardEditActions(name: r.name, onEdit: { builder = .init(mode: .edit, item: r) },
+                    CardEditActions(name: r.name, export: (rules, "routine", r.id), onEdit: { builder = .init(mode: .edit, item: r) },
                                     onDuplicate: { builder = .init(mode: .duplicate, item: r) }, onDelete: { deleting = r })
                 }
             }
@@ -192,6 +193,7 @@ struct AutomationsView: View {
         VStack(alignment: .leading, spacing: 14) {
             if rules.home.canEdit {
                 PrimaryButton(title: "New automation", icon: "plus") { target = RuleTarget(model: .init(mode: .automation)) }.frame(maxWidth: 260)
+                ImportButton(rules: rules, kind: "automation")
             }
             if !rules.loaded { ProgressView().frame(maxWidth: .infinity).padding(.top, 60) }
             else if rules.automations.isEmpty { EmptyState(symbol: "bolt", title: "No automations yet") }
@@ -233,7 +235,7 @@ struct AutomationsView: View {
                 .accessibilityLabel(a.enabled ? "Disable \(a.name)" : "Enable \(a.name)")
             }
             if rules.home.canEdit {
-                CardEditActions(name: a.name,
+                CardEditActions(name: a.name, export: (rules, "automation", a.id),
                                 onEdit: { target = RuleTarget(model: .init(automation: a, duplicate: false)) },
                                 onDuplicate: { target = RuleTarget(model: .init(automation: a, duplicate: true)) },
                                 onDelete: { deleting = RuleDeletion(id: a.id, name: a.name, mode: .automation) })
@@ -268,6 +270,7 @@ struct ShortcutsView: View {
         VStack(alignment: .leading, spacing: 14) {
             if rules.home.canEdit {
                 PrimaryButton(title: "New shortcut", icon: "plus") { target = RuleTarget(model: .init(mode: .shortcut)) }.frame(maxWidth: 260)
+                ImportButton(rules: rules, kind: "shortcut")
             }
             if !rules.loaded { ProgressView().frame(maxWidth: .infinity).padding(.top, 60) }
             else if rules.shortcuts.isEmpty {
@@ -301,7 +304,7 @@ struct ShortcutsView: View {
                 }
             }
             if rules.home.canEdit {
-                CardEditActions(name: sc.name,
+                CardEditActions(name: sc.name, export: (rules, "shortcut", sc.id),
                                 onEdit: { target = RuleTarget(model: .init(shortcut: sc, duplicate: false)) },
                                 onDuplicate: { target = RuleTarget(model: .init(shortcut: sc, duplicate: true)) },
                                 onDelete: { deleting = RuleDeletion(id: sc.id, name: sc.name, mode: .shortcut) })
@@ -374,8 +377,26 @@ struct SwitchGroupsView: View {
     @Environment(\.sleek) private var s
     let rules: RulesStore
     @State private var busy: String?
+    @State private var editor: BuilderTarget<SwitchGroup>?
+    @State private var deleting: SwitchGroup?
+    @State private var deleteError: String?
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            if rules.home.canEdit {
+                PrimaryButton(title: "New group", icon: "plus") { editor = .init(mode: .create, item: nil) }.frame(maxWidth: 260)
+            }
+            list
+        }
+        .fullScreenCover(item: $editor) { SwitchGroupEditor(rules: rules, target: $0) }
+        .confirmationDialog("Delete group \"\(deleting?.name ?? "")\"?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
+                            titleVisibility: .visible, presenting: deleting) { g in
+            Button("Delete", role: .destructive) { Task { deleteError = await rules.deleteGroup(g.id) } }
+        }
+        .alert("Couldn't delete", isPresented: Binding(get: { deleteError != nil }, set: { if !$0 { deleteError = nil } })) {} message: { Text(deleteError ?? "") }
+    }
+
+    @ViewBuilder private var list: some View {
         if !rules.loaded { ProgressView().frame(maxWidth: .infinity).padding(.top, 60) }
         else if rules.groups.isEmpty {
             EmptyState(symbol: "link", title: "No switch groups yet", detail: rules.home.canEdit ? "Create one to keep switches in sync." : nil)
@@ -389,6 +410,10 @@ struct SwitchGroupsView: View {
                             Spacer()
                             Text(onCount == 0 ? "All off" : onCount == g.members.count ? "All on" : "\(onCount) of \(g.members.count) on")
                                 .font(.caption.weight(.semibold)).foregroundStyle(s.muted)
+                        }
+                        if rules.home.canEdit {
+                            CardEditActions(name: g.name, onEdit: { editor = .init(mode: .edit, item: g) },
+                                            onDuplicate: { editor = .init(mode: .duplicate, item: g) }, onDelete: { deleting = g })
                         }
                         FlowLeft(spacing: 8) {
                             ForEach(Array(g.members.enumerated()), id: \.offset) { _, m in

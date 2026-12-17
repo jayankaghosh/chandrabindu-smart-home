@@ -37,6 +37,7 @@ struct ActionPicker: View {
     let rooms: [Room]
     var addLabel = "Add action"
     var showDelay = false
+    var showValue = true
     let onAdd: (RoutineAction) -> Void
 
     @State private var roomId: String
@@ -45,11 +46,13 @@ struct ActionPicker: View {
     @State private var value: JSONValue
     @State private var delayMs: Int
 
-    init(rooms: [Room], initial: RoutineAction? = nil, addLabel: String = "Add action", showDelay: Bool = false, onAdd: @escaping (RoutineAction) -> Void) {
+    init(rooms: [Room], initial: RoutineAction? = nil, addLabel: String = "Add action", showDelay: Bool = false,
+         showValue: Bool = true, onAdd: @escaping (RoutineAction) -> Void) {
         let usable = Self.usableRooms(rooms)
         self.rooms = usable
         self.addLabel = addLabel
         self.showDelay = showDelay
+        self.showValue = showValue
         self.onAdd = onAdd
         let room = initial.flatMap { i in usable.first { $0.devices.contains { $0.id == i.deviceId } } } ?? usable.first
         let device = room?.devices.first { $0.id == initial?.deviceId } ?? room?.devices.first
@@ -84,7 +87,7 @@ struct ActionPicker: View {
                 menu("Control", selection: code, options: fns.map { ($0.code, $0.name) }) { c in
                     selectControl(fns.first { $0.code == c })
                 }
-                if let fn { ValueEditor(fn: fn, value: $value) }
+                if showValue, let fn { ValueEditor(fn: fn, value: $value) }
                 HStack(spacing: 10) {
                     if showDelay {
                         HStack(spacing: 6) {

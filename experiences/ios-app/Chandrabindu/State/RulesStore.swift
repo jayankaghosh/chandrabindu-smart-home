@@ -67,6 +67,55 @@ final class RulesStore {
         await write { try await $0.send("\(mode == .shortcut ? "/api/shortcuts" : "/api/automations")/\(id)", method: "DELETE") }
     }
 
+    /// Create or update a switch group (SleekSwitchGroups.tsx editor rules).
+    func saveGroup(id: String?, name: String, members: [SwitchGroupMember]) async -> String? {
+        let name = name.trimmingCharacters(in: .whitespaces)
+        if name.isEmpty { return "Give the group a name" }
+        if members.count < 2 { return "Add at least two switches" }
+        let body: [String: Any] = ["name": name, "members": members.map { ["deviceId": $0.deviceId, "code": $0.code] }]
+        return await write { client in
+            if let id { try await client.send("/api/switch-groups/\(id)", method: "PUT", body: body) }
+            else { try await client.send("/api/switch-groups", body: body) }
+        }
+    }
+
+    func deleteGroup(_ id: String) async -> String? {
+        await write { try await $0.send("/api/switch-groups/\(id)", method: "DELETE") }
+    }
+
+    /// Downloads one routine/automation/shortcut as <timestamp>.cnbdu in a temp folder, for the share sheet.
+    func exportItem(kind: String, id: String) async -> URL? {
+        guard let client = home.client else { return nil }
+        let q = id.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? id
+        do {
+            let (data, suggested) = try await client.download("/api/items/export?kind=\(kind)&id=\(q)")
+            let name = suggested ?? "\(ISO8601DateFormatter().string(from: Date()).replacingOccurrences(of: ":", with: "-")).cnbdu"
+            let dir = FileManager.default.temporaryDirectory.appendingPathComponent("export", isDirectory: true)
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            let url = dir.appendingPathComponent(name)
+            try data.write(to: url, options: .atomic)
+            return url
+        } catch {
+            home.handle(error)
+            return nil
+        }
+    }
+
+    /// Imports a .cnbdu item as a new record; the text matches the web's notice.
+    func importItem(kind: String, data: Data) async -> (text: String, ok: Bool) {
+        guard let client = home.client else { return ("Import failed", false) }
+        struct Result: Decodable { var name: String?; var warnings: [String]? }
+        do {
+            let raw = try await client.sendRaw("/api/items/import?kind=\(kind)", data: data)
+            let r = try? JSONDecoder().decode(Result.self, from: raw)
+            await load()
+            return ((["Imported \"\(r?.name ?? "item")\"."] + (r?.warnings ?? [])).joined(separator: " "), true)
+        } catch {
+            if case .unreachable? = error as? HubError { home.onLost() }
+            return (error.localizedDescription, false)
+        }
+    }
+
     func deleteRoutine(_ id: String) async -> String? {
         await write { try await $0.send("/api/routines/\(id)", method: "DELETE") }
     }

@@ -113,6 +113,7 @@ struct RoutineBuilder: View {
 /// Edit / Duplicate / Delete icons on a card in Edit Mode.
 struct CardEditActions: View {
     let name: String
+    var export: (rules: RulesStore, kind: String, id: String)?
     let onEdit: () -> Void
     let onDuplicate: () -> Void
     let onDelete: () -> Void
@@ -121,6 +122,7 @@ struct CardEditActions: View {
         HStack(spacing: 8) {
             IconButton(symbol: "pencil", label: "Edit \(name)", action: onEdit)
             IconButton(symbol: "doc.on.doc", label: "Duplicate \(name)", action: onDuplicate)
+            if let export { ExportButton(rules: export.rules, kind: export.kind, id: export.id, name: name) }
             IconButton(symbol: "trash", label: "Delete \(name)", action: onDelete).foregroundStyle(.red)
         }
     }
