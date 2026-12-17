@@ -55,6 +55,8 @@ import com.chandrabindu.home.ui.sleek.SleekApp
 import com.chandrabindu.home.ui.sleek.SleekBackdrop
 import com.chandrabindu.home.ui.sleek.SleekChecking
 import com.chandrabindu.home.ui.sleek.SleekLogin
+import com.chandrabindu.home.ui.sleek.SleekBackupCodesScreen
+import com.chandrabindu.home.ui.sleek.SleekTwoFactorScreen
 import com.chandrabindu.home.ui.sleek.SleekSettings
 import com.chandrabindu.home.ui.sleek.SleekOnboarding
 import com.chandrabindu.home.ui.sleek.SleekServerScreen
@@ -129,6 +131,8 @@ fun AppRoot(repo: HomeRepository, api: SleekApi, theme: ThemeStore) {
                 val houseBehind = s.session != null && s.rooms.isNotEmpty() &&
                     s.phase in setOf(Phase.READY, Phase.CHECKING, Phase.UNREACHABLE, Phase.NOT_HUB, Phase.SERVER)
                 when {
+                    // Shown once after an authenticator is set up, before the house.
+                    s.backupCodes != null -> SleekBackupCodesScreen(s.backupCodes!!) { repo.backupCodesSaved() }
                     houseBehind -> {
                         val covered = s.isAway || s.phase == Phase.SERVER
                         Box(if (covered) Modifier.fillMaxSize().blur(8.dp) else Modifier.fillMaxSize()) {
@@ -142,6 +146,7 @@ fun AppRoot(repo: HomeRepository, api: SleekApi, theme: ThemeStore) {
                     }
                     s.phase == Phase.SERVER || s.isAway -> SleekServerScreen(repo, s)
                     s.phase == Phase.ONBOARDING -> SleekOnboarding(repo, s)
+                    s.phase == Phase.NEEDS_LOGIN && s.twoFactor != null -> SleekTwoFactorScreen(repo, s, s.twoFactor!!)
                     s.phase == Phase.NEEDS_LOGIN -> SleekLogin(repo, s) { repo.showServerScreen() }
                     else -> SleekChecking(s)
                 }

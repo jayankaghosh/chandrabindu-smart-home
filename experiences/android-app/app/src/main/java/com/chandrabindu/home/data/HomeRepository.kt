@@ -258,6 +258,11 @@ class HomeRepository(context: Context) {
         val roomsJson = client.get("/api/rooms")
         val rooms = Parse.rooms(roomsJson)
         prefs.cachedRooms = roomsJson.toString()
+        // The hub reads roles live: a role changed by an admin shows here without a sign-out.
+        SettingsLogic.liveRole(current.session, roomsJson)?.let { session ->
+            servers.setSession(key(), session)
+            _state.update { it.copy(session = session) }
+        }
         val favs = scope.async {
             runCatching {
                 val o = client.get("/api/favourites")
@@ -441,13 +446,8 @@ class HomeRepository(context: Context) {
         _state.update { it.copy(signingIn = true, loginError = null) }
         try {
             val r = client.send("/api/auth/login", body = JSONObject().put("username", username).put("password", password))
-            val token = r.optString("token")
-            if (token.isEmpty()) throw HubException.BadResponse()
-            val session = StoredSession(token, r.optString("username", username), r.optString("role", "user"))
-            servers.setSession(key(), session)
-            client.token = token
-            _state.update { it.copy(session = session, signingIn = false) }
-            checkAndLoad()
+            val step = TwoFactorStep.of(r)
+            if (step != null) _state.update { it.copy(signingIn = false, twoFactor = step) } else adoptSession(r, username)
         } catch (e: HubException.Unauthorized) {
             _state.update { it.copy(signingIn = false, loginError = "Wrong username or password.") }
         } catch (e: HubException.Server) {
@@ -456,6 +456,75 @@ class HomeRepository(context: Context) {
             _state.update { it.copy(signingIn = false, loginError = "Can't reach your home hub.") }
         }
     }
+
+    /** The authenticator code (or a backup code). Returns an error to show, or null when signed in. */
+    suspend fun verifyTwoFactor(code: String): String? = main {
+        val step = current.twoFactor ?: return@main "Sign in again."
+        try {
+            val r = client.send("/api/auth/2fa", body = JSONObject().put("challenge", step.challenge).put("code", code))
+            _state.update { it.copy(twoFactor = null, backupCodes = TwoFactorStep.backupCodes(r)) }
+            adoptSession(r, current.session?.username ?: "")
+            null
+        } catch (e: HubException.Unauthorized) {
+            _state.update { it.copy(twoFactor = null, loginError = "That took too long. Sign in again.") }
+            null
+        } catch (e: HubException.Server) {
+            e.message
+        } catch (e: Exception) {
+            "Can't reach your home hub."
+        }
+    }
+
+    fun cancelTwoFactor() = _state.update { it.copy(twoFactor = null) }
+    fun backupCodesSaved() = _state.update { it.copy(backupCodes = null) }
+
+    private suspend fun adoptSession(r: JSONObject, username: String) {
+        val token = r.optString("token")
+        if (token.isEmpty()) throw HubException.BadResponse()
+        val session = StoredSession(token, r.optString("username", username), r.optString("role", "user"))
+        servers.setSession(key(), session)
+        client.token = token
+        _state.update { it.copy(session = session, signingIn = false) }
+        checkAndLoad()
+    }
+
+    /** A fresh token for this device (after a password change or an authenticator change). */
+    fun replaceToken(token: String) {
+        val session = current.session?.copy(token = token) ?: return
+        servers.setSession(key(), session)
+        client.token = token
+        _state.update { it.copy(session = session) }
+    }
+
+    suspend fun changePassword(currentPassword: String, newPassword: String): String? = main {
+        try {
+            client.changePassword(currentPassword, newPassword)?.let(::replaceToken)
+            null
+        } catch (e: Exception) {
+            if (e is HubException.Unreachable) reconnect()
+            if (e is HubException.Unauthorized) expireSession()
+            e.message ?: "Something went wrong."
+        }
+    }
+
+    /**
+     * A hub call whose answer the screen needs; session and connection loss are handled as in [write].
+     * [signOutOn401] off for /api/auth/2fa, where a 401 means only that the code step expired.
+     */
+    suspend fun call(path: String, method: String = "POST", body: JSONObject? = null, timeoutSec: Long = 25, signOutOn401: Boolean = true): Result<JSONObject> = main {
+        try {
+            Result.success(client.send(path, method, body, timeoutSec))
+        } catch (e: Exception) {
+            when (e) {
+                is HubException.Unauthorized -> if (signOutOn401) expireSession()
+                is HubException.Unreachable -> reconnect()
+            }
+            Result.failure(e)
+        }
+    }
+
+    /** Reloads the house after a change made through [call]. */
+    suspend fun reload() = main { runCatching { loadAll() } }
 
     fun signOut() {
         val token = client.token

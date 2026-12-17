@@ -48,6 +48,10 @@ data class HomeState(
     val toast: Toast? = null,
     val signingIn: Boolean = false,
     val loginError: String? = null,
+    /** Waiting for an authenticator code after a correct password. */
+    val twoFactor: TwoFactorStep? = null,
+    /** Shown once after an authenticator is set up, before anything else. */
+    val backupCodes: List<String>? = null,
 ) {
     val isAdmin: Boolean get() = session?.isAdmin == true
 

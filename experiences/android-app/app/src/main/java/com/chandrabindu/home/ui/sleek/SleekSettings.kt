@@ -1,6 +1,7 @@
 package com.chandrabindu.home.ui.sleek
 
 import android.content.Intent
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -76,6 +77,14 @@ fun SleekSettings(repo: HomeRepository, s: HomeState, theme: ThemeStore, onSaved
     val sk = LocalSleek.current
     val context = LocalContext.current
     var tileVersion by remember { mutableIntStateOf(0) }
+    var panel by rememberSaveable { mutableStateOf<String?>(null) }
+    val all = accountPanels + if (s.isAdmin) housePanels + hubPanels else emptyList()
+    val open = all.firstOrNull { it.key == panel }
+    if (open != null && s.session != null) {
+        BackHandler { panel = null }
+        PanelPage(open.title, onBack = { panel = null }) { PanelContent(open.key, repo, s) }
+        return
+    }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SettingsSection("Home hub") {
@@ -133,12 +142,19 @@ fun SleekSettings(repo: HomeRepository, s: HomeState, theme: ThemeStore, onSaved
                     "Signed in as ${s.session.username}${if (s.isAdmin) " (admin)" else ""}", fontSize = 15.sp,
                     fontWeight = FontWeight.Medium, color = sk.title,
                 )
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(4.dp))
+                for (p in accountPanels) PanelRow(p.icon, p.title) { panel = p.key }
+                Spacer(Modifier.height(8.dp))
                 BtnGhost(onClick = { repo.signOut() }) {
                     BtnIcon(Lucide.LogOut)
                     Text("Sign out", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = Tw.red500)
                 }
             }
+        }
+
+        if (s.isAdmin) {
+            SettingsSection("House") { for (p in housePanels) PanelRow(p.icon, p.title) { panel = p.key } }
+            if (hubPanels.isNotEmpty()) SettingsSection("Hub") { for (p in hubPanels) PanelRow(p.icon, p.title) { panel = p.key } }
         }
 
         SettingsSection("Control without opening the app") {
