@@ -53,6 +53,20 @@ final class RulesStore {
         }
     }
 
+    /// Create or update an automation or shortcut from the builder's model.
+    func saveRule(_ m: RuleBuilder.Model) async -> String? {
+        if let p = m.problem { return p }
+        let base = m.mode == .shortcut ? "/api/shortcuts" : "/api/automations"
+        return await write { client in
+            if let id = m.editingId { try await client.send("\(base)/\(id)", method: "PUT", body: m.body) }
+            else { try await client.send(base, body: m.body) }
+        }
+    }
+
+    func deleteRule(_ mode: RuleBuilder.Mode, id: String) async -> String? {
+        await write { try await $0.send("\(mode == .shortcut ? "/api/shortcuts" : "/api/automations")/\(id)", method: "DELETE") }
+    }
+
     func deleteRoutine(_ id: String) async -> String? {
         await write { try await $0.send("/api/routines/\(id)", method: "DELETE") }
     }

@@ -185,15 +185,23 @@ struct AutomationsView: View {
     @Environment(\.sleek) private var s
     let rules: RulesStore
     @State private var busy: String?
+    @State private var target: RuleTarget?
+    @State private var deleting: RuleDeletion?
 
     var body: some View {
-        if !rules.loaded { ProgressView().frame(maxWidth: .infinity).padding(.top, 60) }
-        else if rules.automations.isEmpty { EmptyState(symbol: "bolt", title: "No automations yet") }
-        else {
-            LazyVGrid(columns: cardColumns, spacing: 14) {
-                ForEach(rules.automations) { a in card(a) }
+        VStack(alignment: .leading, spacing: 14) {
+            if rules.home.canEdit {
+                PrimaryButton(title: "New automation", icon: "plus") { target = RuleTarget(model: .init(mode: .automation)) }.frame(maxWidth: 260)
+            }
+            if !rules.loaded { ProgressView().frame(maxWidth: .infinity).padding(.top, 60) }
+            else if rules.automations.isEmpty { EmptyState(symbol: "bolt", title: "No automations yet") }
+            else {
+                LazyVGrid(columns: cardColumns, spacing: 14) {
+                    ForEach(rules.automations) { a in card(a) }
+                }
             }
         }
+        .ruleEditing(rules: rules, target: $target, deleting: $deleting)
     }
 
     private func card(_ a: Automation) -> some View {
@@ -224,6 +232,12 @@ struct AutomationsView: View {
                 .opacity(rules.home.isAdmin ? 1 : 0.4)
                 .accessibilityLabel(a.enabled ? "Disable \(a.name)" : "Enable \(a.name)")
             }
+            if rules.home.canEdit {
+                CardEditActions(name: a.name,
+                                onEdit: { target = RuleTarget(model: .init(automation: a, duplicate: false)) },
+                                onDuplicate: { target = RuleTarget(model: .init(automation: a, duplicate: true)) },
+                                onDelete: { deleting = RuleDeletion(id: a.id, name: a.name, mode: .automation) })
+            }
             VStack(alignment: .leading, spacing: 10) {
                 RuleSection(heading: "When", tint: s.dark ? Tw.sky400 : Tw.sky500, lines: triggers)
                 RuleSection(heading: guards.count > 1 ? "If \(a.match == "all" ? "all match" : "any match")" : "If",
@@ -247,17 +261,25 @@ struct ShortcutsView: View {
     @State private var busy: String?
     @State private var results: [String: RulesStore.ShortcutOutcome] = [:]
     @State private var copied: String?
+    @State private var target: RuleTarget?
+    @State private var deleting: RuleDeletion?
 
     var body: some View {
-        if !rules.loaded { ProgressView().frame(maxWidth: .infinity).padding(.top, 60) }
-        else if rules.shortcuts.isEmpty {
-            EmptyState(symbol: "command", title: "No shortcuts yet",
-                       detail: "A shortcut checks its IF when you run it, and only then does its THEN. Run it here or from a URL, e.g. an iPhone Shortcut when you get home.")
-        } else {
-            LazyVGrid(columns: cardColumns, spacing: 14) {
-                ForEach(rules.shortcuts) { sc in card(sc) }
+        VStack(alignment: .leading, spacing: 14) {
+            if rules.home.canEdit {
+                PrimaryButton(title: "New shortcut", icon: "plus") { target = RuleTarget(model: .init(mode: .shortcut)) }.frame(maxWidth: 260)
+            }
+            if !rules.loaded { ProgressView().frame(maxWidth: .infinity).padding(.top, 60) }
+            else if rules.shortcuts.isEmpty {
+                EmptyState(symbol: "command", title: "No shortcuts yet",
+                           detail: "A shortcut checks its IF when you run it, and only then does its THEN. Run it here or from a URL, e.g. an iPhone Shortcut when you get home.")
+            } else {
+                LazyVGrid(columns: cardColumns, spacing: 14) {
+                    ForEach(rules.shortcuts) { sc in card(sc) }
+                }
             }
         }
+        .ruleEditing(rules: rules, target: $target, deleting: $deleting)
     }
 
     private func card(_ sc: Shortcut) -> some View {
@@ -277,6 +299,12 @@ struct ShortcutsView: View {
                         .foregroundStyle(s.dark ? Tw.sky400 : Color(hex: 0x0369A1))
                         .padding(.horizontal, 10).padding(.vertical, 4).background(Tw.sky500.opacity(0.15), in: Capsule())
                 }
+            }
+            if rules.home.canEdit {
+                CardEditActions(name: sc.name,
+                                onEdit: { target = RuleTarget(model: .init(shortcut: sc, duplicate: false)) },
+                                onDuplicate: { target = RuleTarget(model: .init(shortcut: sc, duplicate: true)) },
+                                onDelete: { deleting = RuleDeletion(id: sc.id, name: sc.name, mode: .shortcut) })
             }
             VStack(alignment: .leading, spacing: 10) {
                 RuleSection(heading: "If", tint: s.dark ? Tw.slate300 : Tw.brand600, lines: sc.conditions.map(text.describe))
