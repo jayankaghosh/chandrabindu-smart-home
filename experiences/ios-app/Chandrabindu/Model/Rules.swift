@@ -117,6 +117,19 @@ struct Automation: Codable, Hashable, Identifiable {
     var conditions: [AutomationCondition]
     var actions: [AutomationAction]
 }
+extension Automation {
+    private enum CodingKeys: String, CodingKey { case id, name, enabled, match, conditions, actions }
+    // Older records may lack match/enabled; default them instead of failing the whole list.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        name = try c.decode(String.self, forKey: .name)
+        enabled = try c.decodeIfPresent(Bool.self, forKey: .enabled) ?? true
+        match = try c.decodeIfPresent(String.self, forKey: .match) ?? "all"
+        conditions = try c.decodeIfPresent([AutomationCondition].self, forKey: .conditions) ?? []
+        actions = try c.decodeIfPresent([AutomationAction].self, forKey: .actions) ?? []
+    }
+}
 struct AutomationsResponse: Decodable { let automations: [Automation] }
 
 /// A point in the day for a shortcut's time window.
@@ -184,6 +197,18 @@ struct Shortcut: Codable, Hashable, Identifiable {
     var conditions: [ShortcutCondition]
     var actions: [AutomationAction]
     var apiEnabled: Bool = false
+}
+extension Shortcut {
+    private enum CodingKeys: String, CodingKey { case id, name, match, conditions, actions, apiEnabled }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        name = try c.decode(String.self, forKey: .name)
+        match = try c.decodeIfPresent(String.self, forKey: .match) ?? "all"
+        conditions = try c.decodeIfPresent([ShortcutCondition].self, forKey: .conditions) ?? []
+        actions = try c.decodeIfPresent([AutomationAction].self, forKey: .actions) ?? []
+        apiEnabled = try c.decodeIfPresent(Bool.self, forKey: .apiEnabled) ?? false
+    }
 }
 struct ShortcutsResponse: Decodable { let shortcuts: [Shortcut] }
 

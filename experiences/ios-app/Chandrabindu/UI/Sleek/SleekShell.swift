@@ -41,6 +41,13 @@ struct SleekShell: View {
     let router: AppRouter
     let store: HomeStore
     @State private var nav = NavStack()
+    @State private var rules: RulesStore
+
+    init(router: AppRouter, store: HomeStore) {
+        self.router = router
+        self.store = store
+        _rules = State(initialValue: RulesStore(home: store))
+    }
     @State private var confirmSignOut = false
     @State private var syncing = false
     @State private var goodnightOpen = false
@@ -64,7 +71,7 @@ struct SleekShell: View {
                 }
             }
             .navigationDestination(for: Screen.self) { screen in
-                ScreenHost(screen: screen, router: router, store: store, nav: nav)
+                ScreenHost(screen: screen, router: router, store: store, nav: nav, rules: rules)
             }
         }
         .scrollContentBackground(.hidden)
@@ -108,6 +115,7 @@ struct ScreenHost: View {
     let router: AppRouter
     let store: HomeStore
     let nav: NavStack
+    let rules: RulesStore
 
     var body: some View {
         ScreenContainer(title: title, onBack: { nav.back() }, accessory: accessory) {
@@ -137,6 +145,16 @@ struct ScreenHost: View {
                 RoomDetailView(store: store, room: room)
                     .refreshable { await store.refreshStatuses(only: room.devices.map(\.id), fresh: true) }
             }
+        case .favourites:
+            FavouritesView(store: store)
+        case .routines:
+            RoutinesView(rules: rules).task { await rules.load() }.refreshable { await rules.load() }
+        case .automations:
+            AutomationsView(rules: rules).task { await rules.load() }.refreshable { await rules.load() }
+        case .shortcuts:
+            ShortcutsView(rules: rules).task { await rules.load() }.refreshable { await rules.load() }
+        case .switchGroups:
+            SwitchGroupsView(rules: rules).task { await rules.load() }.refreshable { await rules.load() }
         default:
             Text("\(screen.title) is on its way.").foregroundStyle(.secondary).frame(maxWidth: .infinity).padding(.top, 60)
         }
