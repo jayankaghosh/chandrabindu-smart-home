@@ -34,6 +34,8 @@ final class RulesStore {
         if let automations { self.automations = automations.automations }
         if let shortcuts { self.shortcuts = shortcuts.shortcuts }
         if let groups { self.groups = groups.groups }
+        // Siri learns routine and shortcut names for its phrases.
+        if routines != nil || shortcuts != nil { HomeShortcuts.updateAppShortcutParameters() }
         if home.isAdmin, shortcutToken == nil {
             struct TokenResponse: Decodable { let token: String? }
             shortcutToken = (try? await client.get("/api/shortcuts/token") as TokenResponse)?.token

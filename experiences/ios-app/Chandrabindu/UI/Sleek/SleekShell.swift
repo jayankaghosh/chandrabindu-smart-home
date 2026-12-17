@@ -94,6 +94,7 @@ struct SleekShell: View {
         }
         .background { WindowTouchReporter { screensaver.touched() } }
         .onChange(of: scenePhase) { _, phase in screensaver.foreground = phase == .active }
+        .task { HomeShortcuts.updateAppShortcutParameters() }
         .overlay {
             // Same stacking as the web: setup gate over lock over the protected popup (all above the screensaver).
             if store.loaded && store.setupGateOpen {
