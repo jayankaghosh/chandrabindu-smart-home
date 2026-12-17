@@ -33,7 +33,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             return
         }
 
+        // A new item lands at the far left of the menu bar icons, which on a notched
+        // MacBook with a full menu bar is behind the notch. Start near the right
+        // instead; once moved (⌘-drag), macOS keeps the person's own position.
+        let saveName = "ChandrabinduStatusItem"
+        let positionKey = "NSStatusItem Preferred Position \(saveName)"
+        if UserDefaults.standard.object(forKey: positionKey) == nil {
+            UserDefaults.standard.set(260, forKey: positionKey)
+        }
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        item.autosaveName = saveName
         item.button?.target = self
         item.button?.action = #selector(togglePanel)
         item.button?.imagePosition = .imageLeading

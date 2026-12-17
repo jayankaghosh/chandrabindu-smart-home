@@ -104,6 +104,9 @@ struct RoomsResponse: Decodable {
     var locked: Bool?
     var lockInfo: LockInfo?
     var superProtected: SuperProtectedStatus?
+    /// Who is signed in, as the account is now (roles are read live by the hub).
+    var me: Me?
+    struct Me: Decodable { var username: String; var role: String }
 }
 
 struct Favourite: Codable, Hashable {
@@ -136,10 +139,39 @@ struct AutomationsResponse: Decodable { let automations: [Automation] }
 struct StatusEntry: Decodable { let code: String; let value: JSONValue }
 struct StatusResponse: Decodable { let status: [StatusEntry]? }
 
+/// A sign-in answer: a session (`token`), or the authenticator step when the
+/// house requires one (`twoFactor` + `challenge`, plus the new secret for setup).
+/// The code step's answer adds `backupCodes` the first time.
 struct LoginResponse: Decodable {
-    let username: String
-    let role: String
-    let token: String
+    var username: String?
+    var role: String?
+    var token: String?
+    var twoFactor: String?
+    var challenge: String?
+    var secret: String?
+    var otpauthUrl: String?
+    var qr: String?
+    var backupCodes: [String]?
+
+    var challengeStep: TwoFactorChallenge? {
+        guard let twoFactor, let challenge else { return nil }
+        return TwoFactorChallenge(challenge: challenge, isSetup: twoFactor == "setup", secret: secret, otpauthUrl: otpauthUrl, qr: qr)
+    }
+}
+
+/// The authenticator step: redeem `challenge` with a 6-digit code (or a backup code).
+struct TwoFactorChallenge: Equatable {
+    var challenge: String
+    var isSetup: Bool
+    var secret: String?
+    var otpauthUrl: String?
+    var qr: String?
+
+    /// The QR's PNG bytes from its `data:image/png;base64,…` URL.
+    var qrData: Data? {
+        guard let qr, let comma = qr.firstIndex(of: ",") else { return nil }
+        return Data(base64Encoded: String(qr[qr.index(after: comma)...]))
+    }
 }
 
 struct CountsResponse: Decodable {
