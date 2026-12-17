@@ -155,6 +155,8 @@ struct ScreenHost: View {
             ShortcutsView(rules: rules).task { await rules.load() }.refreshable { await rules.load() }
         case .switchGroups:
             SwitchGroupsView(rules: rules).task { await rules.load() }.refreshable { await rules.load() }
+        case .usage:
+            UsageView(store: store)
         default:
             Text("\(screen.title) is on its way.").foregroundStyle(.secondary).frame(maxWidth: .infinity).padding(.top, 60)
         }
