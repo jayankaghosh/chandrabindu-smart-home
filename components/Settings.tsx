@@ -31,6 +31,7 @@ import {
 import { REGIONS } from "@/lib/regions";
 import ManualDeviceForm from "./ManualDeviceForm";
 import UsersManager from "./UsersManager";
+import TwoFactorSettings from "./TwoFactorSettings";
 import ChangePassword from "./ChangePassword";
 import DevicePairing from "./DevicePairing";
 import GatewayControl from "./GatewayControl";
@@ -448,6 +449,11 @@ export default function Settings({ isAdmin }: { isAdmin: boolean }) {
         {/* Change password — available to every signed-in user */}
         <Section icon={<Lock size={16} />} title="Change password">
           <ChangePassword minLength={isAdmin ? 4 : 6} />
+        </Section>
+
+        {/* Authenticator app — everyone sets up their own; admins can require it */}
+        <Section icon={<ShieldCheck size={16} />} title="Sign-in security">
+          <TwoFactorSettings isAdmin={isAdmin} />
         </Section>
 
         {/* Appearance / theme — available to every signed-in user, per device */}

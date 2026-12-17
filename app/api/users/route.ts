@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { guard } from "@/lib/auth";
+import { getSession, guard } from "@/lib/auth";
 import { addUser, listUsers } from "@/lib/config";
 import { logAction } from "@/lib/logger";
 
@@ -9,7 +9,8 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   const denied = guard({ admin: true });
   if (denied) return denied;
-  return NextResponse.json({ users: listUsers() });
+  // `me` lets the list hide changes nobody may make to themselves.
+  return NextResponse.json({ users: listUsers(), me: getSession()!.username });
 }
 
 // Create a user, standard or admin (admins only).
