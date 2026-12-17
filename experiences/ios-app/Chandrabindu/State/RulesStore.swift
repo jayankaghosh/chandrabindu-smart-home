@@ -41,6 +41,36 @@ final class RulesStore {
         loaded = true
     }
 
+    /// Create (id nil) or update a routine. Returns a message on failure (SleekRoutineBuilder.tsx).
+    func saveRoutine(id: String?, name: String, actions: [RoutineAction]) async -> String? {
+        let name = name.trimmingCharacters(in: .whitespaces)
+        if name.isEmpty { return "Give the routine a name" }
+        if actions.isEmpty { return "Add at least one action" }
+        let body: [String: Any] = ["name": name, "actions": actions.map(\.body)]
+        return await write { client in
+            if let id { try await client.send("/api/routines/\(id)", method: "PUT", body: body) }
+            else { try await client.send("/api/routines", body: body) }
+        }
+    }
+
+    func deleteRoutine(_ id: String) async -> String? {
+        await write { try await $0.send("/api/routines/\(id)", method: "DELETE") }
+    }
+
+    /// Runs a hub write, reloads the lists, returns the hub's message on failure.
+    func write(_ work: (HubClient) async throws -> Void) async -> String? {
+        guard let client = home.client else { return nil }
+        do {
+            try await work(client)
+            await load()
+            return nil
+        } catch {
+            if case .unreachable? = error as? HubError { home.onLost() }
+            if case .unauthorized? = error as? HubError { home.onUnauthorized() }
+            return error.localizedDescription
+        }
+    }
+
     /// Runs a routine; returns "3 done · 1 failed · 2 locked" like the web.
     func runRoutine(_ id: String) async -> String {
         guard let r: CountsResponse = await home.perform({ try await $0.call("/api/routines/\(id)/run", timeout: 120) }) else { return "Failed" }

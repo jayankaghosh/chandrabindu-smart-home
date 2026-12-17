@@ -8,6 +8,12 @@ struct RoutineAction: Codable, Hashable {
     var code: String
     var value: JSONValue
     var delayMs: Int?
+
+    var body: [String: Any] {
+        var b: [String: Any] = ["deviceId": deviceId, "code": code, "value": value.any]
+        if let delayMs { b["delayMs"] = delayMs }
+        return b
+    }
 }
 
 struct Routine: Codable, Hashable, Identifiable {

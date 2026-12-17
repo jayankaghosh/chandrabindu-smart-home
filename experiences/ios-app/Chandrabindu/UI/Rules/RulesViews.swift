@@ -120,27 +120,50 @@ struct RoutinesView: View {
     let rules: RulesStore
     @State private var busy: String?
     @State private var results: [String: (text: String, ok: Bool)] = [:]
+    @State private var builder: BuilderTarget<EnrichedRoutine>?
+    @State private var deleting: EnrichedRoutine?
+    @State private var deleteError: String?
 
     var body: some View {
-        if !rules.loaded { ProgressView().frame(maxWidth: .infinity).padding(.top, 60) }
-        else if rules.routines.isEmpty { EmptyState(symbol: "wand.and.stars", title: "No routines yet") }
-        else {
-            LazyVGrid(columns: cardColumns, spacing: 14) {
-                ForEach(rules.routines) { r in
-                    VStack(alignment: .leading, spacing: 14) {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(r.name).font(.title3.weight(.semibold)).foregroundStyle(s.title)
-                            Text("\(r.actions.count) action\(r.actions.count == 1 ? "" : "s")").font(.subheadline).foregroundStyle(s.muted)
-                        }
-                        RuleSection(heading: "Then", tint: s.dark ? Tw.emerald400 : Tw.emerald600,
-                                    lines: r.actions.prefix(6).map { "\($0.controlName ?? $0.code) → \($0.valueLabel ?? "")" }
-                                        + (r.actions.count > 6 ? ["+\(r.actions.count - 6) more"] : []))
-                        RunButton(busy: busy == r.id, result: results[r.id]) { run(r) }
-                    }
-                    .padding(20).frame(maxWidth: .infinity, alignment: .leading).glass(s)
+        VStack(alignment: .leading, spacing: 14) {
+            if rules.home.canEdit {
+                PrimaryButton(title: "New routine", icon: "plus") { builder = .init(mode: .create, item: nil) }.frame(maxWidth: 260)
+            }
+            if !rules.loaded { ProgressView().frame(maxWidth: .infinity).padding(.top, 60) }
+            else if rules.routines.isEmpty { EmptyState(symbol: "wand.and.stars", title: "No routines yet") }
+            else {
+                LazyVGrid(columns: cardColumns, spacing: 14) {
+                    ForEach(rules.routines) { r in card(r) }
                 }
             }
         }
+        .fullScreenCover(item: $builder) { RoutineBuilder(rules: rules, target: $0) }
+        .confirmationDialog("Delete routine \"\(deleting?.name ?? "")\"?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
+                            titleVisibility: .visible, presenting: deleting) { r in
+            Button("Delete", role: .destructive) { Task { deleteError = await rules.deleteRoutine(r.id) } }
+        }
+        .alert("Couldn't delete", isPresented: Binding(get: { deleteError != nil }, set: { if !$0 { deleteError = nil } })) {} message: { Text(deleteError ?? "") }
+    }
+
+    private func card(_ r: EnrichedRoutine) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(r.name).font(.title3.weight(.semibold)).foregroundStyle(s.title)
+                    Text("\(r.actions.count) action\(r.actions.count == 1 ? "" : "s")").font(.subheadline).foregroundStyle(s.muted)
+                }
+                Spacer()
+                if rules.home.canEdit {
+                    CardEditActions(name: r.name, onEdit: { builder = .init(mode: .edit, item: r) },
+                                    onDuplicate: { builder = .init(mode: .duplicate, item: r) }, onDelete: { deleting = r })
+                }
+            }
+            RuleSection(heading: "Then", tint: s.dark ? Tw.emerald400 : Tw.emerald600,
+                        lines: r.actions.prefix(6).map { "\($0.controlName ?? $0.code) → \($0.valueLabel ?? "")" }
+                            + (r.actions.count > 6 ? ["+\(r.actions.count - 6) more"] : []))
+            RunButton(busy: busy == r.id, result: results[r.id]) { run(r) }
+        }
+        .padding(20).frame(maxWidth: .infinity, alignment: .leading).glass(s)
     }
 
     private func run(_ r: EnrichedRoutine) {
