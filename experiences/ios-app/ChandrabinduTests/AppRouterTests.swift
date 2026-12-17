@@ -85,6 +85,34 @@ final class AppRouterTests: XCTestCase {
         XCTAssertEqual(router.phase, .onboarding)
     }
 
+    func testOnboardingStoresAdminTokenAndWaitsForFinish() async {
+        StubProtocol.reset()
+        router = AppRouter(servers: servers, prober: prober, configuration: StubProtocol.configuration)
+        prober.answers["http://a.lan"] = hub("h1", onboarded: false)
+        _ = await router.connect("a.lan")
+        StubProtocol.replies["/api/onboarding/password"] = .init(status: 200, body: #"{"ok":true,"token":"tok"}"#)
+        let err = await router.onboard(password: "abcd", confirm: "abcd", houseName: " Sharma Residence ")
+        XCTAssertNil(err)
+        XCTAssertEqual(router.phase, .onboarding)
+        XCTAssertEqual(router.client?.token, "tok")
+        XCTAssertEqual(StubProtocol.lastBody("/api/onboarding/password")["houseName"] as? String, "Sharma Residence")
+        router.finishOnboarding()
+        XCTAssertEqual(router.phase, .home)
+        XCTAssertEqual(router.session?.isAdmin, true)
+    }
+
+    func testOnboardingChecksPasswordBeforeSending() async {
+        StubProtocol.reset()
+        router = AppRouter(servers: servers, prober: prober, configuration: StubProtocol.configuration)
+        prober.answers["http://a.lan"] = hub("h1", onboarded: false)
+        _ = await router.connect("a.lan")
+        let short = await router.onboard(password: "abc", confirm: "abc", houseName: "")
+        XCTAssertEqual(short, "Password must be at least 4 characters")
+        let mismatch = await router.onboard(password: "abcd", confirm: "abce", houseName: "")
+        XCTAssertEqual(mismatch, "Passwords don't match")
+        XCTAssertTrue(StubProtocol.seen.isEmpty)
+    }
+
     func testSavedSessionGoesHome() async {
         servers.remember("http://a.lan")
         servers.setSession(StoredSession(token: "t", username: "admin", role: "admin"), for: "hub:h1")

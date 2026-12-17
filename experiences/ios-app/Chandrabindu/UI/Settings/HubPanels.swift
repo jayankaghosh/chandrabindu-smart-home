@@ -457,7 +457,9 @@ struct VoiceConfigView: View {
 
 /// ManualDeviceForm.tsx: add a device by id + local key; the hub connects over the LAN.
 struct ManualDeviceView: View {
-    let store: HomeStore
+    let client: HubClient?
+    /// Runs after each device is saved (the count in setup, a house reload in Settings).
+    var onAdded: () async -> Void = {}
     static let types = [("Wall switch", "kg"), ("Socket / plug", "cz"), ("Light", "dj"), ("Fan", "fs"), ("Curtain", "cl"), ("Other", "unknown")]
     private struct Added: Decodable { var reachable: Bool; var functions: Int; var error: String? }
     @State private var id = ""
@@ -491,8 +493,14 @@ struct ManualDeviceView: View {
         }
     }
 
+    /// End the hub's message with exactly one stop ("Wi-Fi?" stays as it is).
+    static func sentence(_ s: String) -> String {
+        let t = s.trimmingCharacters(in: .whitespaces)
+        return t.last.map { ".?!".contains($0) } == true ? t : t + "."
+    }
+
     private func add() {
-        guard let client = store.client else { return }
+        guard let client else { return }
         let t = { (s: String) in s.trimmingCharacters(in: .whitespaces) }
         busy = true
         Task {
@@ -500,10 +508,10 @@ struct ManualDeviceView: View {
                 let r: Added = try await client.call("/api/devices/manual", body: ["id": t(id), "key": t(key), "name": t(name), "type": type,
                                                                                   "roomName": t(room), "version": version, "ip": t(ip)], timeout: 60)
                 result = r.reachable ? ("Added. Found \(r.functions) controllable action(s) over the LAN.", true)
-                                     : ("Saved, but couldn't reach it on the network: \(r.error ?? "no answer"). It will work once it's online.", false)
+                                     : ("Saved, but couldn't reach it on the network: \(Self.sentence(r.error ?? "no answer")) It will work once it's online.", false)
                 id = ""; key = ""; name = ""; room = ""; ip = ""
-                await store.refresh()
-            } catch { result = (error.localizedDescription, false); store.handleTransport(error) }
+                await onAdded()
+            } catch { result = (error.localizedDescription, false) }
             busy = false
         }
     }

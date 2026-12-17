@@ -40,7 +40,7 @@ struct SettingsView: View {
                     link("Tuya credentials", "key.horizontal") { TuyaCredentialsView(store: store) }
                     link("AI features", "sparkles") { AiProviderView(store: store) }
                     link("Voice (Realtime)", "waveform") { VoiceConfigView(store: store) }
-                    link("Add a device manually", "plus.circle") { ManualDeviceView(store: store) }
+                    link("Add a device manually", "plus.circle") { ManualDeviceView(client: store.client) { await store.refresh() } }
                 }
             }
             Section { LabeledContent("App version", value: AppInfo.version) }

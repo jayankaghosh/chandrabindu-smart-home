@@ -74,4 +74,9 @@ final class SettingsTests: XCTestCase {
         XCTAssertTrue(new.supportsLocal)
         XCTAssertEqual(new.local?.model, "qwen3:1.7b")
     }
+
+    func testManualDeviceMessageEndsWithOneStop() {
+        XCTAssertEqual(ManualDeviceView.sentence("Is it on the same Wi-Fi?"), "Is it on the same Wi-Fi?")
+        XCTAssertEqual(ManualDeviceView.sentence("timed out"), "timed out.")
+    }
 }

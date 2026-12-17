@@ -64,7 +64,7 @@ struct RootView: View {
             ServerView(router: router, reason: reason,
                        onCancel: router.session != nil && reason == .firstRun ? { Task { await router.start() } } : nil)
         case .onboarding:
-            Text("Hub setup").foregroundStyle(.secondary)
+            OnboardingView(router: router)
         case .login:
             LoginView(router: router)
         case .home:

@@ -44,9 +44,12 @@ final class AppRouter {
     private var retryTask: Task<Void, Never>?
     private var pathMonitor: NWPathMonitor?
 
-    init(servers: ServerStore = ServerStore(), prober: HubProbing = LiveProber()) {
+    private let configuration: URLSessionConfiguration
+
+    init(servers: ServerStore = ServerStore(), prober: HubProbing = LiveProber(), configuration: URLSessionConfiguration = .default) {
         self.servers = servers
         self.prober = prober
+        self.configuration = configuration
     }
 
     static func unreachableCopy(_ address: String) -> String {
@@ -98,7 +101,7 @@ final class AppRouter {
         case .hub(let meta):
             servers.setHubId(meta.hubId, for: address)
             let key = servers.sessionKey(for: address, hubId: meta.hubId)
-            let c = HubClient(base: address)
+            let c = HubClient(base: address, configuration: configuration)
             sessionKey = key
             session = servers.session(for: key)
             c.token = session?.token
@@ -127,13 +130,45 @@ final class AppRouter {
         }
     }
 
-    /// After sign-in or first-run setup hands back a token.
+    /// After sign-in hands back a token.
     func signedIn(_ s: StoredSession) {
+        keep(s)
+        notice = nil
+        phase = .home
+        homeEntries += 1
+    }
+
+    private func keep(_ s: StoredSession) {
         guard let key = sessionKey else { return }
         servers.setSession(s, for: key)
         session = s
         client?.token = s.token
-        notice = nil
+    }
+
+    private struct OnboardResponse: Decodable { var token: String }
+
+    /// First-run setup, step 1 (OnboardingWizard.tsx): name the home and set the admin password.
+    /// Keeps the admin token but stays on setup for the cloud step.
+    func onboard(password: String, confirm: String, houseName: String) async -> String? {
+        if password.count < 4 { return "Password must be at least 4 characters" }
+        if password != confirm { return "Passwords don't match" }
+        guard let client else { return "Connect to your hub first." }
+        do {
+            let r: OnboardResponse = try await client.call("/api/onboarding/password",
+                body: ["password": password, "houseName": houseName.trimmingCharacters(in: .whitespaces)])
+            keep(StoredSession(token: r.token, username: "admin", role: "admin"))
+            return nil
+        } catch HubError.unreachable {
+            hubLost()
+            return HubError.unreachable.localizedDescription
+        } catch {
+            return error.localizedDescription
+        }
+    }
+
+    /// Setup is done (synced, or devices added by hand): open the house.
+    func finishOnboarding() {
+        guard session != nil else { return }
         phase = .home
         homeEntries += 1
     }
