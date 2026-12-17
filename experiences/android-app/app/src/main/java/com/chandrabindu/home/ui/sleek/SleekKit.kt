@@ -53,7 +53,8 @@ fun FormSheet(
             Text(title, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = sk.title, modifier = Modifier.weight(1f))
             IconBtn(Lucide.X, "Close", onClick = onDismiss)
         }
-        Column(Modifier.heightIn(max = maxH).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp), content = content)
+        // weight keeps the footer above the keyboard; the cap keeps it a sheet on tall screens.
+        Column(Modifier.weight(1f, fill = false).heightIn(max = maxH).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp), content = content)
         footer?.let {
             Spacer(Modifier.padding(top = 14.dp))
             it()
