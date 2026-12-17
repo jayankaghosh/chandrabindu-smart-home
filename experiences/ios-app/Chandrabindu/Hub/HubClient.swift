@@ -31,6 +31,10 @@ final class HubClient: @unchecked Sendable {
     var token: String?
     private let session: URLSession
     private let streamSession: URLSession
+    /// Asks "who are you?" before the answer decides whether this hub may see our
+    /// credentials, so it carries no cookies at all (cookies match by host, not port).
+    private let probeSession: URLSession
+    var probeConfiguration: URLSessionConfiguration { probeSession.configuration }
 
     static let expectedName = "Chandrabindu Smart Home"
 
@@ -51,6 +55,22 @@ final class HubClient: @unchecked Sendable {
         s.httpCookieStorage = .shared
         s.requestCachePolicy = .reloadIgnoringLocalCacheData
         streamSession = URLSession(configuration: s)
+
+        let p = configuration.copy() as! URLSessionConfiguration
+        p.httpCookieStorage = nil
+        p.httpShouldSetCookies = false
+        p.requestCachePolicy = .reloadIgnoringLocalCacheData
+        probeSession = URLSession(configuration: p)
+        HubClient.dropSessionCookie()
+    }
+
+    /// The hub also sets the Bearer token as the `shc_session` cookie (for browsers). We
+    /// authenticate with the header only and keep the token in the Keychain, so the cookie
+    /// is dropped: otherwise any server later found at the same host would receive it.
+    /// `shc_unlocks` (room unlocks) stays.
+    static func dropSessionCookie() {
+        let jar = HTTPCookieStorage.shared
+        jar.cookies?.filter { $0.name == "shc_session" }.forEach(jar.deleteCookie)
     }
 
     static func normalize(_ raw: String) -> String {
@@ -92,6 +112,7 @@ final class HubClient: @unchecked Sendable {
         let data: Data
         let response: URLResponse
         do { (data, response) = try await session.data(for: req) } catch { throw HubClient.mapTransport(error) }
+        HubClient.dropSessionCookie()
         guard let http = response as? HTTPURLResponse else { throw HubError.badResponse }
         if http.statusCode == 401 { throw HubError.unauthorized }
         guard (200..<300).contains(http.statusCode) else {
@@ -124,7 +145,7 @@ final class HubClient: @unchecked Sendable {
         var req = URLRequest(url: url, timeoutInterval: 3)
         req.setValue("application/json", forHTTPHeaderField: "Accept")
         do {
-            let (data, response) = try await session.data(for: req)
+            let (data, response) = try await probeSession.data(for: req)
             guard let http = response as? HTTPURLResponse, http.statusCode == 200,
                   let meta = try? JSONDecoder().decode(Metadata.self, from: data),
                   meta.name == HubClient.expectedName else { return .notHub }

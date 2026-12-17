@@ -15,6 +15,27 @@ final class HubClientTests: XCTestCase {
         XCTAssertEqual(meta.hubId, "h1")
     }
 
+    private var hubURL: URL { URL(string: "http://hub.test")! }
+    private func clearCookies() { HTTPCookieStorage.shared.cookies(for: hubURL)?.forEach(HTTPCookieStorage.shared.deleteCookie) }
+
+    func testSessionCookieIsNeverKept() async throws {
+        clearCookies()
+        // As login, onboarding or a password change would leave it.
+        HTTPCookieStorage.shared.setCookie(HTTPCookie(properties: [.name: "shc_session", .value: "secret", .domain: "hub.test", .path: "/"])!)
+        HTTPCookieStorage.shared.setCookie(HTTPCookie(properties: [.name: "shc_unlocks", .value: "u", .domain: "hub.test", .path: "/"])!)
+        StubProtocol.replies["/api/auth/login"] = .init(status: 200, body: #"{"token":"t","username":"u","role":"admin"}"#)
+        try await client.send("/api/auth/login", body: [:])
+        let names = HTTPCookieStorage.shared.cookies(for: hubURL)?.map(\.name) ?? []
+        XCTAssertFalse(names.contains("shc_session"))
+        XCTAssertTrue(names.contains("shc_unlocks"), "room unlocks must survive")
+        clearCookies()
+    }
+
+    func testProbeCarriesNoCookies() {
+        XCTAssertNil(client.probeConfiguration.httpCookieStorage)
+        XCTAssertFalse(client.probeConfiguration.httpShouldSetCookies)
+    }
+
     func testProbeNotHub() async {
         StubProtocol.replies["/api/metadata"] = .init(status: 200, body: #"{"name":"Other"}"#)
         guard case .notHub = await client.probe() else { return XCTFail("expected notHub") }
