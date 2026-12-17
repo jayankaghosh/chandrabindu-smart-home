@@ -65,6 +65,14 @@ final class IntentTests: XCTestCase {
         XCTAssertEqual(StubProtocol.seen.last?.value(forHTTPHeaderField: "Authorization"), "Bearer tok")
     }
 
+    func testSpokenNamesCoverTheShortNameAndSplitWords() {
+        let c = IntentControl(deviceId: "d", code: "switch_1", name: "MBR striplight", room: "Master bedroom")
+        XCTAssertEqual(c.title, "Master bedroom MBR striplight")
+        XCTAssertEqual(c.spokenNames, ["MBR striplight", "MBR strip light", "Master bedroom MBR strip light"])
+        let plain = IntentControl(deviceId: "d", code: "switch_2", name: "Fan", room: "Kitchen")
+        XCTAssertEqual(plain.spokenNames, ["Fan"])
+    }
+
     func testAllOffPostsMasterOff() async throws {
         signedIn(); meta("h1")
         StubProtocol.replies["/api/master"] = .init(status: 200, body: #"{"ok":7,"skippedProtected":1}"#)

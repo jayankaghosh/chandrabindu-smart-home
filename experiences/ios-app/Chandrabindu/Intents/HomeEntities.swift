@@ -57,7 +57,9 @@ struct ControlEntity: AppEntity {
     static var defaultQuery: ControlQuery { ControlQuery() }
     let id: String
     let control: IntentControl
-    var displayRepresentation: DisplayRepresentation { DisplayRepresentation(title: "\(control.title)") }
+    var displayRepresentation: DisplayRepresentation {
+        DisplayRepresentation(title: "\(control.title)", synonyms: control.spokenNames.map { "\($0)" })
+    }
 
     init(_ control: IntentControl) { id = control.id; self.control = control }
 }
@@ -71,7 +73,11 @@ struct ControlQuery: EntityStringQuery {
     }
     func entities(matching string: String) async throws -> [ControlEntity] {
         // Every word must match, like the web's command bar ("kitchen light").
+        // Spaces are ignored so "strip light" finds "striplight".
         let words = string.split(separator: " ")
-        return try await suggestedEntities().filter { e in words.allSatisfy { e.control.title.localizedCaseInsensitiveContains($0) } }
+        return try await suggestedEntities().filter { e in
+            let title = e.control.title.replacingOccurrences(of: " ", with: "")
+            return words.allSatisfy { title.localizedCaseInsensitiveContains($0) }
+        }
     }
 }
