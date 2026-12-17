@@ -5,8 +5,10 @@ struct InsightsView: View {
     @Environment(\.sleek) private var s
     @State private var model: InsightsModel
     let openSettings: () -> Void
+    var reloads = 0
 
-    init(store: HomeStore, openSettings: @escaping () -> Void) {
+    init(store: HomeStore, reloads: Int = 0, openSettings: @escaping () -> Void) {
+        self.reloads = reloads
         _model = State(initialValue: InsightsModel(home: store))
         self.openSettings = openSettings
     }
@@ -25,8 +27,7 @@ struct InsightsView: View {
             }
         }
         .frame(maxWidth: 720).frame(maxWidth: .infinity)
-        .task { await model.load() }
-        .refreshable { await model.load() }
+        .task(id: reloads) { await model.load() }
     }
 
     private var unavailable: some View {

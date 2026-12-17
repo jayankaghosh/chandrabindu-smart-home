@@ -24,6 +24,7 @@ enum Usage {
 struct UsageView: View {
     @Environment(\.sleek) private var s
     let store: HomeStore
+    var reloads = 0
     @State private var range = "1d"
     @State private var customFrom = Date().addingTimeInterval(-86400)
     @State private var customTo = Date()
@@ -66,7 +67,7 @@ struct UsageView: View {
             }
         }
         .task(id: range) { if range != "custom" { await load() } }
-        .refreshable { await load() }
+        .onChange(of: reloads) { Task { await load() } }
     }
 
     private func chip(_ label: String, key: String) -> some View {

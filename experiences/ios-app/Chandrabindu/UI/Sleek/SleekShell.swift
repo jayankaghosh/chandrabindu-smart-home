@@ -1,8 +1,27 @@
 import SwiftUI
 
 /// Wraps a Sleek screen: sticky header over a scrolling body.
+/// What pulling a page down does. Set from outside the page so it lands on the page's own
+/// vertical scroller only: a refresh set above the header reaches the sideways room pills, and
+/// one set inside the page never reaches the scroller at all.
+private struct PageRefreshKey: EnvironmentKey { static let defaultValue: (() async -> Void)? = nil }
+extension EnvironmentValues {
+    var pageRefresh: (() async -> Void)? {
+        get { self[PageRefreshKey.self] }
+        set { self[PageRefreshKey.self] = newValue }
+    }
+}
+
+private struct PageRefresh: ViewModifier {
+    let action: (() async -> Void)?
+    func body(content: Content) -> some View {
+        if let action { content.refreshable { await action() } } else { content }
+    }
+}
+
 struct ScreenContainer<Content: View, Trailing: View>: View {
     @Environment(\.sleek) private var s
+    @Environment(\.pageRefresh) private var pageRefresh
     let title: String
     var greeting: String?
     var onBack: (() -> Void)?
@@ -18,8 +37,9 @@ struct ScreenContainer<Content: View, Trailing: View>: View {
                     content().padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 120)
                         .frame(maxWidth: 1100).frame(maxWidth: .infinity)
                 }
+                .modifier(PageRefresh(action: pageRefresh))
             } else {
-                content()
+                content().modifier(PageRefresh(action: pageRefresh))
             }
         }
         .safeAreaInset(edge: .top, spacing: 0) {
@@ -76,12 +96,12 @@ struct SleekShell: View {
                     ProgressView().frame(maxWidth: .infinity).padding(.top, 80)
                 }
             }
+            .environment(\.pageRefresh, { await store.refresh() })
             .navigationDestination(for: Screen.self) { screen in
                 ScreenHost(screen: screen, router: router, store: store, nav: nav, rules: rules, screensaver: screensaver)
             }
         }
         .scrollContentBackground(.hidden)
-        .refreshable { await store.refresh() }
         .overlay(alignment: .bottomLeading) { if nav.path.last != .settings { FloatingControls(store: store) } }
         .overlay(alignment: .bottomTrailing) {
             if store.aiAvailable && nav.path.last != .settings { AssistantButton { assistantOpen = true } }
@@ -138,10 +158,13 @@ struct ScreenHost: View {
     let nav: NavStack
     let rules: RulesStore
     let screensaver: ScreensaverController
+    /// Bumped by a pull on screens that reload themselves (Insights, Usage).
+    @State private var reloads = 0
 
     var body: some View {
         if case .settings = screen {
             SettingsView(router: router, store: store)
+                .refreshable { await store.refresh() }
         } else {
             container
         }
@@ -153,6 +176,21 @@ struct ScreenHost: View {
             IconButton(symbol: "house.fill", label: "Home", big: true) { nav.home() }
         } content: {
             content
+        }
+        .environment(\.pageRefresh, refresh)
+    }
+
+    private var refresh: () async -> Void {
+        switch screen {
+        case .room(let id):
+            let ids = store.room(id)?.devices.map(\.id) ?? []
+            return { await store.refreshStatuses(only: ids, fresh: true) }
+        case .routines, .automations, .shortcuts, .switchGroups:
+            return { await rules.load() }
+        case .usage, .insights:
+            return { reloads += 1 }
+        default:
+            return { await store.refresh() }
         }
     }
 
@@ -173,26 +211,25 @@ struct ScreenHost: View {
         case .room(let id):
             if let room = store.room(id) {
                 RoomDetailView(store: store, room: room)
-                    .refreshable { await store.refreshStatuses(only: room.devices.map(\.id), fresh: true) }
             }
         case .favourites:
             FavouritesView(store: store)
         case .routines:
-            RoutinesView(rules: rules).task { await rules.load() }.refreshable { await rules.load() }
+            RoutinesView(rules: rules).task { await rules.load() }
         case .automations:
-            AutomationsView(rules: rules).task { await rules.load() }.refreshable { await rules.load() }
+            AutomationsView(rules: rules).task { await rules.load() }
         case .shortcuts:
-            ShortcutsView(rules: rules).task { await rules.load() }.refreshable { await rules.load() }
+            ShortcutsView(rules: rules).task { await rules.load() }
         case .switchGroups:
-            SwitchGroupsView(rules: rules).task { await rules.load() }.refreshable { await rules.load() }
+            SwitchGroupsView(rules: rules).task { await rules.load() }
         case .usage:
-            UsageView(store: store)
+            UsageView(store: store, reloads: reloads)
         case .screensaver:
             ScreensaverSettingsView(controller: screensaver)
         case .voice:
             VoiceView(store: store)
         case .insights:
-            InsightsView(store: store) { nav.push(.settings) }
+            InsightsView(store: store, reloads: reloads) { nav.push(.settings) }
         default:
             Text("\(screen.title) is on its way.").foregroundStyle(.secondary).frame(maxWidth: .infinity).padding(.top, 60)
         }
