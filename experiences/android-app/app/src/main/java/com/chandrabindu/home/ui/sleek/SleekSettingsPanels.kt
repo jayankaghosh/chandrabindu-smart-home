@@ -43,8 +43,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.chandrabindu.home.data.HomeRepository
 import com.chandrabindu.home.data.HomeState
 import com.chandrabindu.home.data.HubException
@@ -93,12 +91,10 @@ fun PanelPage(title: String, onBack: () -> Unit, content: @Composable ColumnScop
     }
 }
 
-/** A confirm over everything: panels sit inside the screen's scroll, so it gets its own window. */
+/** A confirm that closes itself before acting. */
 @Composable
 fun PanelConfirm(title: String, message: String, confirm: String, danger: Boolean = true, onCancel: () -> Unit, onConfirm: () -> Unit) {
-    Dialog(onDismissRequest = onCancel, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        ConfirmDialog(title, message, confirm, danger = danger, onCancel = onCancel, onConfirm = { onCancel(); onConfirm() })
-    }
+    ConfirmDialog(title, message, confirm, danger = danger, onCancel = onCancel, onConfirm = { onCancel(); onConfirm() })
 }
 
 @Composable
