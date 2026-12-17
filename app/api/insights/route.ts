@@ -18,7 +18,10 @@ export async function GET() {
   if (denied) return denied;
   const status = getAiStatus();
   return NextResponse.json({
-    hasKey: status.hasKey,
+    // "hasKey" = the chosen provider is set up (a key for OpenRouter; a local
+    // model needs none). Kept under this name for older clients.
+    hasKey: status.configured,
+    provider: status.provider,
     available: status.available,
     model: status.model,
     today: today(),

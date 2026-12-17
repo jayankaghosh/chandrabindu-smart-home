@@ -79,6 +79,9 @@ interface AppConfig {
   autoRestoreProtected?: boolean;
   tuya?: TuyaCreds;
   openrouter?: { apiKey: string; model: string; enabled?: boolean };
+  /** Which LLM the AI features use. `openrouter` (default) or a `local` model
+   *  served by Ollama on the hub. The on/off switch stays `openrouter.enabled`. */
+  ai?: { provider: "openrouter" | "local"; local?: { baseUrl: string; model: string } };
   /** OpenAI key + settings for the Realtime (speech-to-speech) voice mode. */
   openaiRealtime?: { apiKey: string; model?: string; voice?: string; enabled?: boolean; idleTimeoutSec?: number };
   /** House location for sunrise/sunset automation triggers. */
@@ -182,6 +185,8 @@ export function setPassword(password: string): void {
     screensaver: existing?.screensaver,
     homekit: existing?.homekit,
     shortcutToken: existing?.shortcutToken,
+    goodnight: existing?.goodnight,
+    ai: existing?.ai,
   };
   write(config);
 }
@@ -771,39 +776,88 @@ export function setTuyaCreds(creds: TuyaCreds): void {
   write({ ...config, tuya: creds });
 }
 
-/**
- * OpenRouter API key + model, used by all AI features. Returns null when there
- * is no key OR the admin has disabled AI features — so every AI consumer is
- * naturally turned off by the same check.
- */
-export function getOpenRouter(): { apiKey: string; model: string } | null {
-  const o = read()?.openrouter;
-  if (!o?.apiKey || o.enabled === false) return null;
-  return { apiKey: o.apiKey, model: o.model || DEFAULT_INSIGHTS_MODEL };
+export const DEFAULT_LOCAL_LLM_URL = "http://127.0.0.1:11434";
+export const DEFAULT_LOCAL_LLM_MODEL = "qwen3:1.7b";
+
+export type AiProvider = "openrouter" | "local";
+
+/** The LLM every AI feature talks to, or null when AI is off / not set up. */
+export type LlmConfig =
+  | { provider: "openrouter"; apiKey: string; model: string }
+  | { provider: "local"; baseUrl: string; model: string };
+
+function localLlm(config: AppConfig | null): { baseUrl: string; model: string } {
+  const l = config?.ai?.local;
+  return { baseUrl: l?.baseUrl || DEFAULT_LOCAL_LLM_URL, model: l?.model || DEFAULT_LOCAL_LLM_MODEL };
 }
 
-/** True if AI features are usable (key present AND enabled). */
+/**
+ * The configured LLM for all AI features (Insights, the Assistant). Returns null
+ * when AI features are switched off, or OpenRouter is chosen without a key, so
+ * every AI consumer is turned off by the same check.
+ */
+export function getLlm(): LlmConfig | null {
+  const config = read();
+  if (config?.openrouter?.enabled === false) return null;
+  if (config?.ai?.provider === "local") return { provider: "local", ...localLlm(config) };
+  const o = config?.openrouter;
+  if (!o?.apiKey) return null;
+  return { provider: "openrouter", apiKey: o.apiKey, model: o.model || DEFAULT_INSIGHTS_MODEL };
+}
+
+/** True if AI features are usable (on, and the chosen provider is set up). */
 export function isAiEnabled(): boolean {
-  const o = read()?.openrouter;
-  return Boolean(o?.apiKey) && o?.enabled !== false;
+  return getLlm() !== null;
 }
 
 /** Non-secret view for the settings UI. */
 export function getAiStatus(): {
+  provider: AiProvider;
   hasKey: boolean;
+  /** The chosen provider has what it needs (a key for OpenRouter; always for local). */
+  configured: boolean;
   enabled: boolean;
   available: boolean;
+  /** Model the AI features use right now. */
   model: string;
+  openrouterModel: string;
+  local: { baseUrl: string; model: string };
 } {
-  const o = read()?.openrouter;
+  const config = read();
+  const o = config?.openrouter;
+  const provider: AiProvider = config?.ai?.provider === "local" ? "local" : "openrouter";
   const hasKey = Boolean(o?.apiKey);
   const enabled = o?.enabled !== false; // default on
+  const local = localLlm(config);
+  const configured = provider === "local" || hasKey;
+  const openrouterModel = o?.model || DEFAULT_INSIGHTS_MODEL;
   return {
+    provider,
     hasKey,
+    configured,
     enabled,
-    available: hasKey && enabled,
-    model: o?.model || DEFAULT_INSIGHTS_MODEL,
+    available: configured && enabled,
+    model: provider === "local" ? local.model : openrouterModel,
+    openrouterModel,
+    local,
   };
+}
+
+/** Choose the LLM provider and/or set the local model server + model. */
+export function setAiProvider(opts: { provider?: AiProvider; localBaseUrl?: string; localModel?: string }): void {
+  const config = read();
+  if (!config) throw new Error("App is not onboarded yet");
+  const prev = localLlm(config);
+  write({
+    ...config,
+    ai: {
+      provider: opts.provider ?? (config.ai?.provider === "local" ? "local" : "openrouter"),
+      local: {
+        baseUrl: (opts.localBaseUrl && opts.localBaseUrl.trim().replace(/\/+$/, "")) || prev.baseUrl,
+        model: (opts.localModel && opts.localModel.trim()) || prev.model,
+      },
+    },
+  });
 }
 
 export function setOpenRouter(opts: {

@@ -1,11 +1,11 @@
 // Assistant chat: answer questions about the home and translate natural-language
 // requests into concrete, validated device actions (which the UI confirms before
-// running). Uses the shared OpenRouter helper.
+// running). Uses the shared LLM helper (OpenRouter or the local model).
 
-import { getOpenRouter, getHouseName } from "./config";
+import { getLlm, getHouseName } from "./config";
 import { getModel, listRoutinesEnriched, readCatalog } from "./store";
 import { getStatusLocal } from "./local";
-import { callOpenRouter, extractJson, type ChatMessage } from "./ai";
+import { callLlm, extractJson, type ChatMessage } from "./ai";
 import { getMemoryForPrompt, applyMemoryUpdate } from "./chatMemory";
 import type { CatalogDevice, DeviceFunction } from "./types";
 
@@ -245,7 +245,7 @@ export async function runAssistant(
   history: ChatMessage[],
   isAdmin = false,
 ): Promise<AssistantReply> {
-  const cfg = getOpenRouter();
+  const cfg = getLlm();
   if (!cfg) {
     throw new Error("AI features are off. Enable them in Settings.");
   }
@@ -271,10 +271,11 @@ export async function runAssistant(
   }
   messages.push(...history.slice(-8));
 
-  const out = await callOpenRouter(cfg.apiKey, cfg.model, messages, {
+  const out = await callLlm(cfg, messages, {
     maxTokens: 900,
     temperature: 0.2,
     jsonObject: true,
+    feature: "chat",
   });
   const parsed = extractJson(out);
   if (!parsed) {
