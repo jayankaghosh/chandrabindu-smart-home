@@ -24,7 +24,6 @@ struct SleekHeader<Trailing: View>: View {
             HStack(spacing: 8) { trailing() }
         }
         .padding(.horizontal, 16).padding(.vertical, 10)
-        .background(.ultraThinMaterial.opacity(0.85))
         .overlay(alignment: .bottom) { Rectangle().fill(s.glassBorder).frame(height: 1) }
     }
 }

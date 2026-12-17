@@ -84,18 +84,19 @@ enum Controls {
         }
     }
 
+    /// Same order as the web's roomIcon (components/sleek/SleekRoomList.tsx).
     static func roomSymbol(_ name: String) -> String {
         let s = name.lowercased()
-        if s.range(of: #"bed|\bmbr\b|\bgbr\b|\bfbr\b"#, options: .regularExpression) != nil { return "bed.double.fill" }
-        if s.contains("living") { return "sofa.fill" }
-        if s.contains("kitchen") { return "fork.knife" }
-        if s.contains("drawing") || s.contains("tv") { return "tv.fill" }
-        if s.contains("pooja") { return "sparkles" }
-        if s.contains("balcony") || s.contains("garden") { return "sun.max.fill" }
-        if s.contains("bar") { return "cup.and.saucer.fill" }
-        if s.contains("park") || s.contains("garage") { return "car.fill" }
-        if s.contains("bath") { return "shower.fill" }
-        if s.contains("study") || s.contains("office") { return "desktopcomputer" }
-        return "house.fill"
+        func has(_ pattern: String) -> Bool { s.range(of: pattern, options: .regularExpression) != nil }
+        if has(#"bed|bedroom|\bbr\b|mbr|gbr|fbr"#) { return "bed.double.fill" }
+        if has("living|lounge|drawing|hall|sofa") { return "sofa.fill" }
+        if has("kitchen") { return "frying.pan.fill" }
+        if has("bath|wash|toilet") { return "bathtub.fill" }
+        if has("dining") { return "fork.knife" }
+        if has("office|study|work") { return "laptopcomputer" }
+        if has("garage|parking|car") { return "car.fill" }
+        if has("balcony|garden|terrace|lawn|outdoor") { return "tree.fill" }
+        if has("pooja|temple|prayer") { return "sparkles" }
+        return "door.left.hand.open"
     }
 }

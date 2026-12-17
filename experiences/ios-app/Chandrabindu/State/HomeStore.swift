@@ -39,6 +39,8 @@ final class HomeStore {
     private(set) var session: StoredSession?
     private(set) var loaded = false
     private(set) var pending: Set<String> = []
+    /// "deviceId::code" of every control that belongs to a switch group.
+    private(set) var grouped: Set<String> = []
     var lastError: String?
     var editMode: Bool {
         didSet { UserDefaults.standard.set(editMode, forKey: "sleek-edit-mode") }
@@ -93,8 +95,10 @@ final class HomeStore {
             setupGateOpen = r.superProtected.map { !$0.configured } ?? false
             async let favs: FavouritesResponse? = try? client.get("/api/favourites")
             async let prot: ProtectedResponse? = isAdmin ? try? client.get("/api/protected", timeout: 30) : nil
-            let (f, p) = await (favs, prot)
+            async let groups: SwitchGroupsResponse? = try? client.get("/api/switch-groups")
+            let (f, p, g) = await (favs, prot, groups)
             if let f { favourites = f.favourites }
+            if let g { grouped = Set(g.groups.flatMap(\.members).map { $0.deviceId + "::" + $0.code }) }
             protectedControls = p?.controls ?? []
             loaded = true
             if !live { await refreshStatuses() }
@@ -234,6 +238,8 @@ final class HomeStore {
                       Blocks.Context(isAdmin: isAdmin, appLocked: appLocked, setupGateOpen: setupGateOpen, offline: offline))
     }
 
+    func inGroup(_ deviceId: String, _ code: String) -> Bool { grouped.contains(deviceId + "::" + code) }
+
     func isFavourite(_ deviceId: String, _ code: String) -> Bool {
         favourites.contains(Favourite(deviceId: deviceId, code: code))
     }
@@ -272,6 +278,19 @@ final class HomeStore {
         } catch {
             favourites = before
             handle(error)
+        }
+    }
+
+    /// Unlocks a password-locked room for this session. Returns the hub's message on failure.
+    func unlockRoom(_ id: String, password: String) async -> String? {
+        guard let client else { return nil }
+        do {
+            try await client.send("/api/rooms/\(id)/unlock", body: ["password": password])
+            await refresh()
+            return nil
+        } catch {
+            if case .unreachable? = error as? HubError { onLost() }
+            return error.localizedDescription
         }
     }
 

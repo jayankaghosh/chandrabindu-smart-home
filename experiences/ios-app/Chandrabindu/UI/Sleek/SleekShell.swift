@@ -7,6 +7,7 @@ struct ScreenContainer<Content: View, Trailing: View>: View {
     var greeting: String?
     var onBack: (() -> Void)?
     var scrolls = true
+    var accessory: AnyView?
     @ViewBuilder var trailing: () -> Trailing
     @ViewBuilder var content: () -> Content
 
@@ -22,7 +23,12 @@ struct ScreenContainer<Content: View, Trailing: View>: View {
             }
         }
         .safeAreaInset(edge: .top, spacing: 0) {
-            SleekHeader(title: title, greeting: greeting, onBack: onBack, trailing: trailing)
+            VStack(spacing: 0) {
+                SleekHeader(title: title, greeting: greeting, onBack: onBack, trailing: trailing)
+                accessory
+            }
+            // Frosted up to the screen edge so scrolled content never shows through.
+            .background(.regularMaterial, ignoresSafeAreaEdges: .top)
         }
         .toolbar(.hidden, for: .navigationBar)
         .background { SleekBackground() }
@@ -91,7 +97,7 @@ struct ScreenHost: View {
     let nav: NavStack
 
     var body: some View {
-        ScreenContainer(title: title, onBack: { nav.back() }) {
+        ScreenContainer(title: title, onBack: { nav.back() }, accessory: accessory) {
             ThemeToggleButton(big: true)
             IconButton(symbol: "house.fill", label: "Home", big: true) { nav.home() }
         } content: {
@@ -104,8 +110,20 @@ struct ScreenHost: View {
         return screen.title
     }
 
+    private var accessory: AnyView? {
+        guard case .room(let id) = screen else { return nil }
+        return AnyView(RoomSwitcher(store: store, activeId: id) { nav.switchRoom($0) })
+    }
+
     @ViewBuilder private var content: some View {
         switch screen {
+        case .rooms:
+            RoomListView(store: store, nav: nav)
+        case .room(let id):
+            if let room = store.room(id) {
+                RoomDetailView(store: store, room: room)
+                    .refreshable { await store.refreshStatuses(only: room.devices.map(\.id), fresh: true) }
+            }
         default:
             Text("\(screen.title) is on its way.").foregroundStyle(.secondary).frame(maxWidth: .infinity).padding(.top, 60)
         }
