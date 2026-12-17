@@ -67,6 +67,16 @@ data class HomeState(
     val statusKnown: Boolean
         get() = live || (statusLoadedAt?.let { System.currentTimeMillis() - it < 5 * 60_000 } ?: false)
 
+    /**
+     * The group members All on / All off may switch: switches still on this hub, never
+     * protected, super-protected, the panel lock, a locked room or Bluetooth.
+     */
+    fun groupTargets(members: List<Favourite>): List<Favourite> = members.filter { m ->
+        val ref = findRef(m.deviceId, m.code) ?: return@filter false
+        ref.fn.type == "Boolean" && !ref.fn.protected && !ref.fn.superProtected && !Controls.isChildLock(ref.fn) &&
+            !ref.room.isBlocked && !ref.device.bluetooth
+    }
+
     fun block(ref: ControlRef): Block = when {
         appLocked -> Block.APP_LOCKED
         setupIncomplete -> Block.SETUP

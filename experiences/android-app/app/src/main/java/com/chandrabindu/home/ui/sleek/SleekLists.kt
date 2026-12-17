@@ -1,5 +1,9 @@
 package com.chandrabindu.home.ui.sleek
 
+import com.chandrabindu.home.data.JsonValue
+import com.chandrabindu.home.data.Favourite
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.async
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -300,6 +304,17 @@ fun SleekSwitchGroups(api: SleekApi, s: HomeState, onLoaded: (List<SwitchGroup>)
             emptyList()
         }
     }
+    var busy by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    // The gateway keeps members in step anyway; this just sends each switchable member at once.
+    fun setGroup(id: String, targets: List<Favourite>, on: Boolean) {
+        busy = id
+        scope.launch {
+            targets.mapNotNull { s.findRef(it.deviceId, it.code) }
+                .map { async { repo().setValueNow(it, JsonValue.Bool(on)) } }.awaitAll()
+            busy = null
+        }
+    }
     val list = groups ?: return Loading()
     if (list.isEmpty()) {
         Column(
@@ -327,6 +342,15 @@ fun SleekSwitchGroups(api: SleekApi, s: HomeState, onLoaded: (List<SwitchGroup>)
                             modifier = Modifier.glass(sk, CircleShape, if (sk.dark) sk.glassBg else Color.White.copy(alpha = 0.5f))
                                 .padding(horizontal = 12.dp, vertical = 4.dp),
                         )
+                    }
+                }
+                val targets = s.groupTargets(g.members)
+                Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    val enabled = busy != g.id && !s.appLocked && targets.isNotEmpty()
+                    BtnGhost(enabled = enabled, onClick = { setGroup(g.id, targets, false) }) { BtnIcon(Lucide.PowerOff); BtnText("All off") }
+                    BtnPrimary(enabled = enabled, onClick = { setGroup(g.id, targets, true) }) {
+                        if (busy == g.id) Spinner(16.dp, LocalContentColor.current) else BtnIcon(Lucide.Power)
+                        BtnText("All on")
                     }
                 }
             }

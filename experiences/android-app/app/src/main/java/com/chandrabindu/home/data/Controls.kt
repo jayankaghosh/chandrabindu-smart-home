@@ -14,9 +14,21 @@ object Controls {
     /** A control shown as a normal row (the panel lock gets its own pill). */
     fun isListed(fn: DeviceFunction) = fn.type in controllable && !isChildLock(fn)
 
-    /** Counts toward "N on": a plain switch that is not protected or a lock. */
-    fun countsAsOn(fn: DeviceFunction, value: JsonValue?) =
-        fn.type == "Boolean" && !fn.protected && !isChildLock(fn) && value?.bool == true
+    /** A fan speed control: an Enum whose every option is a number ("0" = off). */
+    fun isFanLevel(fn: DeviceFunction) = fn.type == "Enum" && fn.range.isNotEmpty() && fn.range.all { it.toIntOrNull() != null }
+
+    /** Counts toward "N on" (lib/onCount.ts): switches on and fans running; never protected controls or the panel lock. */
+    fun countsAsOn(fn: DeviceFunction, value: JsonValue?): Boolean {
+        if (fn.protected || isChildLock(fn) || value == null) return false
+        return when {
+            fn.type == "Boolean" -> value.bool == true
+            isFanLevel(fn) -> (value.string.toDoubleOrNull() ?: 0.0) > 0
+            else -> false
+        }
+    }
+
+    /** "Lights" for shortcut group conditions (lib/shortcuts.ts): light-named switches and dimmers. */
+    fun lightLike(fn: DeviceFunction) = (fn.type == "Boolean" && kind(fn) == Kind.LIGHT) || fn.type == "Integer"
 
     fun isOn(fn: DeviceFunction, value: JsonValue?): Boolean {
         value ?: return false
@@ -64,19 +76,21 @@ object Controls {
 
     enum class Kind { LIGHT, FAN, SOCKET, LOCK, TV, BELL, POWER }
 
+    // The first four follow lib/icons.ts controlKind exactly; TV and bell only refine the system-surface icon.
+    private val fanRe = Regex("""\bfan""")
+    private val socketRe = Regex("sock|plug|outlet|power")
+    private val lightRe = Regex("light|lamp|bulb|strip|chandelier|led|spot|down")
     private val tvRe = Regex("""\btv\b|fire tv|playstation""")
-    private val socketRe = Regex("sock|plug|outlet|modem|alexa|speaker")
-    private val lightRe = Regex("light|lamp|bulb|strip|chandelier|led|spot|deco|elevation|ambient")
 
     fun kind(fn: DeviceFunction): Kind {
         val s = "${fn.name} ${fn.code}".lowercase()
         return when {
-            "fan" in s -> Kind.FAN
-            "doorbell" in s || "bell" in s -> Kind.BELL
-            tvRe.containsMatchIn(s) -> Kind.TV
+            fanRe.containsMatchIn(s) -> Kind.FAN
             socketRe.containsMatchIn(s) -> Kind.SOCKET
             "lock" in s -> Kind.LOCK
             lightRe.containsMatchIn(s) -> Kind.LIGHT
+            tvRe.containsMatchIn(s) -> Kind.TV
+            "bell" in s -> Kind.BELL
             else -> Kind.POWER
         }
     }
