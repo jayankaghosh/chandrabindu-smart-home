@@ -22,8 +22,16 @@
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
-		C00000000000000000000003 /* Chandrabindu */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Chandrabindu; sourceTree = "<group>"; };
-		C00000000000000000000004 /* ChandrabinduTests */ = {isa = PBXFileSystemSynchronizedRootGroup; path = ChandrabinduTests; sourceTree = "<group>"; };
+		C00000000000000000000003 /* Chandrabindu */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Chandrabindu;
+			sourceTree = "<group>";
+		};
+		C00000000000000000000004 /* ChandrabinduTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = ChandrabinduTests;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -244,10 +252,9 @@
 				INFOPLIST_KEY_CFBundleDisplayName = Chandrabindu;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.lifestyle";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Chandrabindu talks to your home hub on your Wi-Fi to control your switches.";
-				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Voice mode listens so you can talk to your home.";
-				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Pick photos to show on the screensaver.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Your location sets sunrise and sunset times for automations.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Voice mode listens so you can talk to your home.";
+				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Pick photos to show on the screensaver.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
@@ -276,10 +283,9 @@
 				INFOPLIST_KEY_CFBundleDisplayName = Chandrabindu;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.lifestyle";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Chandrabindu talks to your home hub on your Wi-Fi to control your switches.";
-				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Voice mode listens so you can talk to your home.";
-				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Pick photos to show on the screensaver.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Your location sets sunrise and sunset times for automations.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Voice mode listens so you can talk to your home.";
+				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Pick photos to show on the screensaver.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
