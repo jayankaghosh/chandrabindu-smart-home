@@ -11,6 +11,7 @@ import {
   authenticate,
   setPassword,
   setUserPassword,
+  SUPERADMIN_USERNAME,
   verifyPassword,
 } from "@/lib/config";
 import { logAction } from "@/lib/logger";
@@ -36,10 +37,11 @@ export async function POST(req: Request) {
   const newPassword =
     typeof body.newPassword === "string" ? body.newPassword : "";
 
-  // Admin's password is the top-level (superadmin) password; standard users
-  // each have their own. Verify the current one against the right credential.
+  // The super admin's password is the top-level one; every other account
+  // (admins included) has its own entry. Verify against the right credential.
+  const isSuper = session.username.toLowerCase() === SUPERADMIN_USERNAME;
   const currentOk =
-    session.role === "admin"
+    isSuper
       ? verifyPassword(currentPassword)
       : authenticate(session.username, currentPassword) !== null;
   if (!currentOk) {
@@ -49,8 +51,8 @@ export async function POST(req: Request) {
     );
   }
 
-  // Admin passwords allow 4+ chars (matching onboarding); user passwords 6+.
-  const minLength = session.role === "admin" ? 4 : 6;
+  // The super admin's password allows 4+ chars (matching onboarding); others 6+.
+  const minLength = isSuper ? 4 : 6;
   if (newPassword.length < minLength) {
     return NextResponse.json(
       { error: `New password must be at least ${minLength} characters` },
@@ -65,7 +67,7 @@ export async function POST(req: Request) {
   }
 
   try {
-    if (session.role === "admin") setPassword(newPassword);
+    if (isSuper) setPassword(newPassword);
     else setUserPassword(session.username, newPassword);
   } catch (err) {
     return NextResponse.json({ error: (err as Error).message }, { status: 400 });

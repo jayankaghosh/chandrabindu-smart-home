@@ -23,12 +23,23 @@ export const SUPERADMIN_USERNAME = "admin";
 
 export type Role = "admin" | "user";
 
-/** A standard user (read + execute only) added by the superadmin. */
+/** A user added by an admin: standard (read + execute) or admin (everything). */
 interface StoredUser {
   username: string;
   passwordHash: string;
   passwordSalt: string;
   createdAt: number;
+  /** Missing means a standard user (accounts made before roles existed). */
+  role?: Role;
+  totp?: TotpRecord;
+}
+
+/** Someone's authenticator app: the shared secret, the last code step used, backup code hashes. */
+interface TotpRecord {
+  secret: string;
+  confirmedAt: number;
+  lastStep?: number;
+  backupCodes: string[];
 }
 
 /** A password lock an admin has placed on a room (scrypt-hashed). */
@@ -43,8 +54,14 @@ interface AppConfig {
   passwordSalt: string;
   sessionSecret: string;
   houseName?: string;
-  /** Regular users (read + execute only). Superadmin is the top-level password. */
+  /** Users added by an admin. Superadmin is the top-level password. */
   users?: StoredUser[];
+  /** The super admin's authenticator app. */
+  totp?: TotpRecord;
+  /** When required, every password sign-in also needs an authenticator code. */
+  twoFactor?: { required: boolean };
+  /** Bumped to end every session at once (part of each credential stamp). */
+  sessionEpoch?: number;
   /** Per-room password locks, keyed by roomId. */
   roomLocks?: Record<string, RoomLock>;
   /** Protected controls (critical — should stay on): deviceId -> control codes. */
@@ -91,6 +108,9 @@ interface AppConfig {
 export interface PublicUser {
   username: string;
   createdAt: number;
+  role: Role;
+  /** Has an authenticator app set up. */
+  twoFactor: boolean;
 }
 
 /** Result of a successful credential check. */
@@ -144,6 +164,9 @@ export function setPassword(password: string): void {
     sessionSecret:
       existing?.sessionSecret ?? crypto.randomBytes(48).toString("hex"),
     houseName: existing?.houseName,
+    totp: existing?.totp,
+    twoFactor: existing?.twoFactor,
+    sessionEpoch: existing?.sessionEpoch,
     users: existing?.users,
     roomLocks: existing?.roomLocks,
     protectedControls: existing?.protectedControls,
@@ -222,43 +245,54 @@ export function authenticate(username: string, password: string): AuthResult | n
   );
   if (!user) return null;
   return verifyHash(password, user.passwordSalt, user.passwordHash)
-    ? { username: user.username, role: "user" }
+    ? { username: user.username, role: user.role === "admin" ? "admin" : "user" }
     : null;
 }
 
 /**
- * A non-reversible fingerprint of an identity's current password hash, or null
- * if the identity no longer exists. Embedded in the session token and re-checked
- * on every request: it changes whenever the password changes and disappears when
- * the user is deleted, so old sessions are invalidated in both cases.
+ * Who a session belongs to right now: the account's current role (read live, so a
+ * role change applies on the next request without signing anyone out) and its
+ * credential stamp, or null if the account no longer exists. The stamp is a
+ * non-reversible fingerprint of the password hash, plus the session epoch and the
+ * authenticator secret when those exist; it is embedded in the session token and
+ * re-checked on every request, so changing the password, resetting someone's
+ * authenticator or bumping the epoch ends the matching sessions. Accounts without
+ * either keep exactly the stamp they had before.
  */
-export function getCredentialStamp(username: string, role: Role): string | null {
+export function currentIdentity(username: string): { username: string; role: Role; stamp: string } | null {
   const config = read();
   if (!config) return null;
-  let hash: string | undefined;
-  if (role === "admin") {
-    if (username.toLowerCase() !== SUPERADMIN_USERNAME) return null;
-    hash = config.passwordHash;
+  const name = username.toLowerCase();
+  let identity: { username: string; role: Role; hash: string; totp?: TotpRecord } | null = null;
+  if (name === SUPERADMIN_USERNAME) {
+    identity = { username: SUPERADMIN_USERNAME, role: "admin", hash: config.passwordHash, totp: config.totp };
   } else {
-    const user = (config.users ?? []).find(
-      (u) => u.username.toLowerCase() === username.toLowerCase(),
-    );
-    hash = user?.passwordHash;
+    const user = (config.users ?? []).find((u) => u.username.toLowerCase() === name);
+    if (user) identity = { username: user.username, role: user.role === "admin" ? "admin" : "user", hash: user.passwordHash, totp: user.totp };
   }
-  if (!hash) return null;
-  return crypto.createHash("sha256").update(hash).digest("hex").slice(0, 16);
+  if (!identity?.hash) return null;
+  const parts = [identity.hash];
+  if (config.sessionEpoch) parts.push(String(config.sessionEpoch));
+  if (identity.totp) parts.push(identity.totp.secret);
+  const stamp = crypto.createHash("sha256").update(parts.join("|")).digest("hex").slice(0, 16);
+  return { username: identity.username, role: identity.role, stamp };
 }
 
 export function listUsers(): PublicUser[] {
   return (read()?.users ?? [])
-    .map((u) => ({ username: u.username, createdAt: u.createdAt }))
+    .map((u) => ({
+      username: u.username,
+      createdAt: u.createdAt,
+      role: (u.role === "admin" ? "admin" : "user") as Role,
+      twoFactor: Boolean(u.totp),
+    }))
     .sort((a, b) => a.username.localeCompare(b.username));
 }
 
 const USERNAME_RE = /^[a-zA-Z0-9._-]{2,32}$/;
 
-/** Create a new standard user. Throws with a user-facing message on bad input. */
-export function addUser(username: string, password: string): void {
+/** Create a user (standard unless `role` says admin). Throws with a user-facing message on bad input. */
+export function addUser(username: string, password: string, role: Role = "user"): void {
   const config = read();
   if (!config) throw new Error("App is not onboarded yet");
   const name = username.trim();
@@ -283,12 +317,22 @@ export function addUser(username: string, password: string): void {
     passwordHash: hashPassword(password, salt),
     passwordSalt: salt,
     createdAt: Date.now(),
+    ...(role === "admin" ? { role } : {}),
   });
   write({ ...config, users });
 }
 
-/** Remove a user by username. No-op if they don't exist. */
-export function removeUser(username: string): void {
+/** Refuses changes to the super admin, and to yourself. */
+function checkTarget(username: string, by: string | undefined, self: string): void {
+  if (username.trim().toLowerCase() === SUPERADMIN_USERNAME) {
+    throw new Error("The super admin account can't be changed here");
+  }
+  if (by && by.toLowerCase() === username.trim().toLowerCase()) throw new Error(self);
+}
+
+/** Remove a user by username (`by`: who is asking). No-op if they don't exist. */
+export function removeUser(username: string, by?: string): void {
+  checkTarget(username, by, "You can't delete yourself");
   const config = read();
   if (!config) throw new Error("App is not onboarded yet");
   const users = (config.users ?? []).filter(
@@ -313,6 +357,93 @@ export function setUserPassword(username: string, password: string): void {
   user.passwordSalt = salt;
   user.passwordHash = hashPassword(password, salt);
   write({ ...config, users });
+}
+
+/** Make a user standard or admin (`by`: who is asking; not yourself, not the super admin). */
+export function setUserRole(username: string, role: Role, by?: string): void {
+  checkTarget(username, by, "You can't change your own role");
+  const config = read();
+  if (!config) throw new Error("App is not onboarded yet");
+  const users = config.users ?? [];
+  const user = users.find((u) => u.username.toLowerCase() === username.trim().toLowerCase());
+  if (!user) throw new Error("User not found");
+  if (role === "admin") user.role = "admin";
+  else delete user.role;
+  write({ ...config, users });
+}
+
+// ── Two-factor sign-in ───────────────────────────────────────────────────────
+
+export function getTwoFactorRequired(): boolean {
+  return read()?.twoFactor?.required === true;
+}
+
+export function setTwoFactorRequired(required: boolean): void {
+  const config = read();
+  if (!config) throw new Error("App is not onboarded yet");
+  write({ ...config, twoFactor: { required } });
+}
+
+/** Ends every session (each stamp includes the epoch). */
+export function bumpSessionEpoch(): void {
+  const config = read();
+  if (!config) throw new Error("App is not onboarded yet");
+  write({ ...config, sessionEpoch: (config.sessionEpoch ?? 0) + 1 });
+}
+
+/** Runs `change` on someone's authenticator slot and saves; returns its result. */
+function withTotp<T>(username: string, change: (holder: { totp?: TotpRecord }) => T): T {
+  const config = read();
+  if (!config) throw new Error("App is not onboarded yet");
+  const name = username.toLowerCase();
+  const holder: { totp?: TotpRecord } | undefined =
+    name === SUPERADMIN_USERNAME ? config : (config.users ?? []).find((u) => u.username.toLowerCase() === name);
+  if (!holder) throw new Error("User not found");
+  const result = change(holder);
+  if (!holder.totp) delete holder.totp;
+  write(config);
+  return result;
+}
+
+/** Someone's authenticator, without the secret's backup hashes. Null when not set up. */
+export function getTotp(username: string): { secret: string; lastStep?: number; backupLeft: number } | null {
+  const config = read();
+  const name = username.toLowerCase();
+  const totp = name === SUPERADMIN_USERNAME
+    ? config?.totp
+    : config?.users?.find((u) => u.username.toLowerCase() === name)?.totp;
+  return totp ? { secret: totp.secret, lastStep: totp.lastStep, backupLeft: totp.backupCodes.length } : null;
+}
+
+/** Saves a confirmed authenticator (replacing any old one) and its backup code hashes. */
+export function setTotp(username: string, secret: string, backupHashes: string[]): void {
+  withTotp(username, (h) => { h.totp = { secret, confirmedAt: Date.now(), backupCodes: backupHashes }; });
+}
+
+/** Removes someone's authenticator; they set it up again at the next sign-in. */
+export function clearTotp(username: string): void {
+  withTotp(username, (h) => { h.totp = undefined; });
+}
+
+/** An admin resetting someone else's authenticator (not yours, not the super admin's). */
+export function resetTotp(username: string, by: string): void {
+  checkTarget(username, by, "Set up a new authenticator from Settings > Security instead");
+  clearTotp(username);
+}
+
+/** Remembers the code step just used, so it can't be used again. */
+export function useTotpStep(username: string, step: number): void {
+  withTotp(username, (h) => { if (h.totp) h.totp.lastStep = step; });
+}
+
+/** Uses up a backup code by its hash. True when it was valid (and is now spent). */
+export function useBackupCode(username: string, hash: string): boolean {
+  return withTotp(username, (h) => {
+    const i = h.totp?.backupCodes.indexOf(hash) ?? -1;
+    if (i < 0 || !h.totp) return false;
+    h.totp.backupCodes.splice(i, 1);
+    return true;
+  });
 }
 
 // ── Room locks ───────────────────────────────────────────────────────────────

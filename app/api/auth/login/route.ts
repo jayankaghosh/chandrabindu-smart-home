@@ -1,18 +1,13 @@
 import { NextResponse } from "next/server";
-import { authenticate, isOnboarded } from "@/lib/config";
-import {
-  COOKIE_NAME,
-  UNLOCK_COOKIE,
-  createSessionToken,
-  authCookieOptions,
-  SESSION_MAX_AGE,
-} from "@/lib/auth";
+import { authenticate, getTwoFactorRequired, isOnboarded } from "@/lib/config";
+import { sessionResponse } from "@/lib/auth";
 import { logAction } from "@/lib/logger";
+import { recordFailure, tooManyAttempts } from "@/lib/signInAttempts";
+import { challengeFor } from "@/lib/twoFactorServer";
 
-// Tiny in-memory brute-force speed bump (per server instance).
-let recentFailures = 0;
-let windowStart = Date.now();
-
+// Password sign-in. When the house requires an authenticator app, a correct
+// password returns a challenge instead of a session: `{twoFactor: "verify" |
+// "setup", challenge, ...}`, finished at POST /api/auth/2fa with a code.
 export async function POST(req: Request) {
   if (!isOnboarded()) {
     return NextResponse.json(
@@ -21,11 +16,7 @@ export async function POST(req: Request) {
     );
   }
 
-  if (Date.now() - windowStart > 60_000) {
-    recentFailures = 0;
-    windowStart = Date.now();
-  }
-  if (recentFailures > 10) {
+  if (tooManyAttempts()) {
     return NextResponse.json(
       { error: "Too many attempts. Wait a minute and try again." },
       { status: 429 },
@@ -47,29 +38,17 @@ export async function POST(req: Request) {
 
   const identity = authenticate(username, password);
   if (!identity) {
-    recentFailures++;
+    recordFailure();
     return NextResponse.json(
       { error: "Invalid username or password" },
       { status: 401 },
     );
   }
 
+  if (getTwoFactorRequired()) {
+    return NextResponse.json({ username: identity.username, ...(await challengeFor(identity.username)) });
+  }
+
   logAction("LOGIN", { username: identity.username, role: identity.role });
-  const token = createSessionToken(identity);
-  const res = NextResponse.json({
-    ok: true,
-    username: identity.username,
-    role: identity.role,
-    // Native mobile clients store this and send it as `Authorization: Bearer`.
-    // Web clients ignore it and rely on the HttpOnly cookie set below.
-    token,
-  });
-  res.cookies.set(
-    COOKIE_NAME,
-    token,
-    authCookieOptions(req, SESSION_MAX_AGE),
-  );
-  // Start each session with no rooms unlocked.
-  res.cookies.set(UNLOCK_COOKIE, "", authCookieOptions(req, 0));
-  return res;
+  return sessionResponse(req, identity);
 }
