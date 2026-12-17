@@ -88,6 +88,9 @@ struct SleekShell: View {
             }
         }
         .animation(.easeInOut(duration: 0.25), value: store.appLocked)
+        .fullScreenCover(isPresented: $goodnightOpen) {
+            GoodnightView(store: store) { goodnightOpen = false }
+        }
         .confirmationDialog("Log out of \(store.houseName)?", isPresented: $confirmSignOut, titleVisibility: .visible) {
             Button("Log out", role: .destructive) { store.detach(); router.signOut() }
         }

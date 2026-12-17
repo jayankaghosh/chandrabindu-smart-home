@@ -131,6 +131,12 @@ final class HomeStore {
         }
     }
 
+    /// Asks one panel directly (?fresh=1). True when it answered.
+    func fetchFresh(_ deviceId: String) async -> Bool {
+        await refreshStatuses(only: [deviceId], fresh: true)
+        return !offline.contains(deviceId)
+    }
+
     // MARK: - Live events
 
     private func startEvents() {
