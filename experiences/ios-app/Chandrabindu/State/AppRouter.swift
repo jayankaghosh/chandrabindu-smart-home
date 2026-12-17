@@ -1,0 +1,189 @@
+import Foundation
+import Network
+import Observation
+
+protocol HubProbing {
+    func probe(_ address: String) async -> Probe
+}
+
+struct LiveProber: HubProbing {
+    func probe(_ address: String) async -> Probe { await HubClient(base: address).probe() }
+}
+
+enum ServerReason: Equatable {
+    case firstRun
+    case unreachable(String)
+    case notHub(String)
+}
+
+/// Where the app is: splash, the hub address screen, setup, sign-in or home.
+@MainActor
+@Observable
+final class AppRouter {
+    enum Phase: Equatable {
+        case splash
+        case server(ServerReason)
+        case onboarding
+        case login
+        case home
+    }
+
+    private(set) var phase: Phase = .splash
+    /// True while the address screen covers a home screen that lost the hub,
+    /// so the app comes back to the same place when the hub answers again.
+    private(set) var homeBehind = false
+    private(set) var client: HubClient?
+    private(set) var session: StoredSession?
+    /// One-off message for the sign-in screen ("Your session ended…").
+    var notice: String?
+    let servers: ServerStore
+    private let prober: HubProbing
+    private var sessionKey: String?
+    private var retryTask: Task<Void, Never>?
+    private var pathMonitor: NWPathMonitor?
+
+    init(servers: ServerStore = ServerStore(), prober: HubProbing = LiveProber()) {
+        self.servers = servers
+        self.prober = prober
+    }
+
+    static func unreachableCopy(_ address: String) -> String {
+        "Can't reach your home at \(address). Has it moved, or do you have another address?"
+    }
+
+    var address: String? { servers.current }
+
+    /// Check the saved hub and go wherever that leads.
+    func start() async {
+        guard let address = servers.current else { phase = .server(.firstRun); return }
+        route(address, await prober.probe(address))
+    }
+
+    /// The address screen's Connect (typed or tapped). Returns an error to show, or nil.
+    func connect(_ raw: String) async -> String? {
+        guard let address = ServerStore.normalize(raw) else {
+            return "That doesn't look like an address. Try something like 192.168.68.68."
+        }
+        let probe = await prober.probe(address)
+        switch probe {
+        case .unreachable:
+            return "Nothing answered at \(address). Check the address and that you're on your home Wi-Fi."
+        case .notHub:
+            return "That address answered, but it isn't your Chandrabindu hub."
+        case .hub:
+            servers.remember(address)
+            route(address, probe)
+            return nil
+        }
+    }
+
+    private func route(_ address: String, _ probe: Probe) {
+        switch probe {
+        case .unreachable:
+            phase = .server(.unreachable(address))
+        case .notHub:
+            phase = .server(.notHub(address))
+        case .hub(let meta):
+            servers.setHubId(meta.hubId, for: address)
+            let key = servers.sessionKey(for: address, hubId: meta.hubId)
+            let c = HubClient(base: address)
+            sessionKey = key
+            session = servers.session(for: key)
+            c.token = session?.token
+            client = c
+            homeBehind = false
+            if meta.onboarded == false { phase = .onboarding }
+            else if session != nil { phase = .home }
+            else { phase = .login }
+        }
+    }
+
+    /// Sign in with a username and password. Returns an error to show, or nil.
+    func login(username: String, password: String) async -> String? {
+        guard let client else { return "Connect to your hub first." }
+        do {
+            let r: LoginResponse = try await client.call("/api/auth/login", body: ["username": username, "password": password])
+            signedIn(StoredSession(token: r.token, username: r.username, role: r.role))
+            return nil
+        } catch HubError.unauthorized {
+            return "Wrong username or password."
+        } catch HubError.unreachable {
+            hubLost()
+            return HubError.unreachable.localizedDescription
+        } catch {
+            return error.localizedDescription
+        }
+    }
+
+    /// After sign-in or first-run setup hands back a token.
+    func signedIn(_ s: StoredSession) {
+        guard let key = sessionKey else { return }
+        servers.setSession(s, for: key)
+        session = s
+        client?.token = s.token
+        notice = nil
+        phase = .home
+    }
+
+    /// A request failed in transport: show the address screen over the app.
+    func hubLost() {
+        guard case .home = phase, let address = servers.current else { return }
+        homeBehind = true
+        phase = .server(.unreachable(address))
+    }
+
+    /// The hub rejected the token (password changed, user removed).
+    func unauthorized() {
+        clearSession()
+        notice = "Your session ended. Please sign in again."
+        phase = .login
+    }
+
+    func signOut() {
+        if let client { Task { try? await client.send("/api/auth/logout") } }
+        clearSession()
+        phase = .login
+    }
+
+    /// Settings > Hub address: open the address screen on purpose.
+    func changeServer() {
+        homeBehind = false
+        phase = .server(.firstRun)
+    }
+
+    private func clearSession() {
+        if let key = sessionKey { servers.setSession(nil, for: key) }
+        session = nil
+        client?.token = nil
+        homeBehind = false
+    }
+
+    // MARK: - Coming back on its own
+
+    /// Retry every 20 s while the hub is unreachable, and at once when the
+    /// network changes. Call `foregrounded()` when the app becomes active.
+    func startMonitoring() {
+        guard pathMonitor == nil else { return }
+        let monitor = NWPathMonitor()
+        monitor.pathUpdateHandler = { [weak self] path in
+            guard path.status == .satisfied else { return }
+            Task { @MainActor in await self?.retryIfWaiting() }
+        }
+        monitor.start(queue: .global(qos: .utility))
+        pathMonitor = monitor
+        retryTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(20))
+                await self?.retryIfWaiting()
+            }
+        }
+    }
+
+    func foregrounded() async { await retryIfWaiting() }
+
+    private func retryIfWaiting() async {
+        guard case .server(.unreachable(let address)) = phase, address == servers.current else { return }
+        let probe = await prober.probe(address)
+        if case .hub = probe { route(address, probe) }
+    }
+}

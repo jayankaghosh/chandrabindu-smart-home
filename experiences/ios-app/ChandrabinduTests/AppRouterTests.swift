@@ -1,0 +1,127 @@
+import XCTest
+@testable import Chandrabindu
+
+private final class FakeProber: HubProbing {
+    var answers: [String: Probe] = [:]
+    func probe(_ address: String) async -> Probe { answers[address] ?? .unreachable }
+}
+
+private func hub(_ id: String?, onboarded: Bool = true) -> Probe {
+    .hub(Metadata(name: HubClient.expectedName, hubId: id, onboarded: onboarded))
+}
+
+@MainActor
+final class AppRouterTests: XCTestCase {
+    private var servers: ServerStore!
+    private var prober: FakeProber!
+    private var router: AppRouter!
+
+    override func setUp() {
+        let suite = "test.\(UUID().uuidString)"
+        servers = ServerStore(defaults: UserDefaults(suiteName: suite)!, keychainService: suite)
+        prober = FakeProber()
+        router = AppRouter(servers: servers, prober: prober)
+    }
+
+    func testFirstRunGoesToServer() async {
+        await router.start()
+        XCTAssertEqual(router.phase, .server(.firstRun))
+    }
+
+    func testUnreachableSavedAddressShowsServerWithAddress() async {
+        servers.remember("http://a.lan")
+        await router.start()
+        XCTAssertEqual(router.phase, .server(.unreachable("http://a.lan")))
+    }
+
+    func testConnectSuccessRemembersAndGoesToLogin() async {
+        prober.answers["http://192.168.68.68"] = hub("h1")
+        let error = await router.connect(" 192.168.68.68/ ")
+        XCTAssertNil(error)
+        XCTAssertEqual(servers.current, "http://192.168.68.68")
+        XCTAssertEqual(servers.history, ["http://192.168.68.68"])
+        XCTAssertEqual(router.phase, .login)
+    }
+
+    func testConnectNotHubIsNotRemembered() async {
+        prober.answers["http://other.lan"] = .notHub
+        let error = await router.connect("other.lan")
+        XCTAssertEqual(error, "That address answered, but it isn't your Chandrabindu hub.")
+        XCTAssertTrue(servers.history.isEmpty)
+    }
+
+    func testConnectUnreachableIsNotRemembered() async {
+        let error = await router.connect("10.0.0.9")
+        XCTAssertNotNil(error)
+        XCTAssertTrue(servers.history.isEmpty)
+    }
+
+    func testConnectRejectsGarbage() async {
+        let error = await router.connect("not a url")
+        XCTAssertNotNil(error)
+    }
+
+    func testNotOnboardedGoesToOnboarding() async {
+        prober.answers["http://a.lan"] = hub("h1", onboarded: false)
+        _ = await router.connect("a.lan")
+        XCTAssertEqual(router.phase, .onboarding)
+    }
+
+    func testSavedSessionGoesHome() async {
+        servers.remember("http://a.lan")
+        servers.setSession(StoredSession(token: "t", username: "admin", role: "admin"), for: "hub:h1")
+        prober.answers["http://a.lan"] = hub("h1")
+        await router.start()
+        XCTAssertEqual(router.phase, .home)
+        XCTAssertEqual(router.client?.token, "t")
+    }
+
+    func testHubLostThenProbeOkReturnsHome() async {
+        servers.remember("http://a.lan")
+        servers.setSession(StoredSession(token: "t", username: "u", role: "user"), for: "hub:h1")
+        prober.answers["http://a.lan"] = hub("h1")
+        await router.start()
+        router.hubLost()
+        XCTAssertEqual(router.phase, .server(.unreachable("http://a.lan")))
+        XCTAssertTrue(router.homeBehind)
+        await router.start()
+        XCTAssertEqual(router.phase, .home)
+    }
+
+    func testHubLostOnlyOnce() async {
+        servers.remember("http://a.lan")
+        servers.setSession(StoredSession(token: "t", username: "u", role: "user"), for: "hub:h1")
+        prober.answers["http://a.lan"] = hub("h1")
+        await router.start()
+        router.hubLost(); router.hubLost()
+        XCTAssertEqual(router.phase, .server(.unreachable("http://a.lan")))
+    }
+
+    func testUnauthorizedGoesToLoginKeepsHistory() async {
+        servers.remember("http://a.lan")
+        servers.setSession(StoredSession(token: "t", username: "u", role: "user"), for: "hub:h1")
+        prober.answers["http://a.lan"] = hub("h1")
+        await router.start()
+        router.unauthorized()
+        XCTAssertEqual(router.phase, .login)
+        XCTAssertNil(servers.session(for: "hub:h1"))
+        XCTAssertEqual(servers.history, ["http://a.lan"])
+        XCTAssertNotNil(router.notice)
+    }
+
+    func testSameHubNewAddressKeepsToken() async {
+        servers.setSession(StoredSession(token: "t1", username: "u", role: "user"), for: "hub:h1")
+        prober.answers["http://b.lan"] = hub("h1")
+        _ = await router.connect("b.lan")
+        XCTAssertEqual(router.phase, .home)
+        XCTAssertEqual(router.client?.token, "t1")
+    }
+
+    func testNewHubIdNeverGetsOldToken() async {
+        servers.setSession(StoredSession(token: "t1", username: "u", role: "user"), for: "hub:h1")
+        prober.answers["http://b.lan"] = hub("h2")
+        _ = await router.connect("b.lan")
+        XCTAssertEqual(router.phase, .login)
+        XCTAssertNil(router.client?.token)
+    }
+}
