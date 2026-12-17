@@ -90,15 +90,16 @@ struct ServerView: View {
                             if busy == address { ProgressView() }
                             else if address == router.address { Image(systemName: "checkmark").foregroundStyle(Tw.brand500) }
                         }
-                        .frame(minHeight: 34)
+                        .frame(height: 56)
                     }
                     .disabled(busy != nil)
                     .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
                     .swipeActions { Button("Forget", role: .destructive) { router.servers.forget(address) } }
                 }
             }
             .listStyle(.plain).scrollDisabled(true).scrollContentBackground(.hidden)
-            .frame(height: CGFloat(router.servers.history.count) * 52)
+            .frame(height: CGFloat(router.servers.history.count) * 57)   // 56 pt row + separator
             .glass(s, radius: 20)
             Text("Swipe left to forget an address.").font(.caption2).foregroundStyle(s.faint).padding(.leading, 6)
         }

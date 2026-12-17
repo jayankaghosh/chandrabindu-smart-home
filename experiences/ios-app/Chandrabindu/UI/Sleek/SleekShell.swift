@@ -48,6 +48,7 @@ struct SleekShell: View {
         self.store = store
         _rules = State(initialValue: RulesStore(home: store))
         _assistant = State(initialValue: AssistantModel(home: store))
+        _screensaver = State(initialValue: ScreensaverController(home: store))
     }
     @State private var confirmSignOut = false
     @State private var syncing = false
@@ -55,6 +56,8 @@ struct SleekShell: View {
     @State private var protectedDismissed = false
     @State private var assistant: AssistantModel
     @State private var assistantOpen = false
+    @State private var screensaver: ScreensaverController
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         NavigationStack(path: $nav.path) {
@@ -74,7 +77,7 @@ struct SleekShell: View {
                 }
             }
             .navigationDestination(for: Screen.self) { screen in
-                ScreenHost(screen: screen, router: router, store: store, nav: nav, rules: rules)
+                ScreenHost(screen: screen, router: router, store: store, nav: nav, rules: rules, screensaver: screensaver)
             }
         }
         .scrollContentBackground(.hidden)
@@ -87,7 +90,12 @@ struct SleekShell: View {
             AssistantView(model: assistant)
         }
         .overlay {
-            // Same stacking as the web: setup gate over lock over the protected popup.
+            if screensaver.active { ScreensaverOverlay(controller: screensaver).transition(.opacity) }
+        }
+        .background { WindowTouchReporter { screensaver.touched() } }
+        .onChange(of: scenePhase) { _, phase in screensaver.foreground = phase == .active }
+        .overlay {
+            // Same stacking as the web: setup gate over lock over the protected popup (all above the screensaver).
             if store.loaded && store.setupGateOpen {
                 SetupGateView(store: store)
             } else if store.appLocked {
@@ -128,6 +136,7 @@ struct ScreenHost: View {
     let store: HomeStore
     let nav: NavStack
     let rules: RulesStore
+    let screensaver: ScreensaverController
 
     var body: some View {
         if case .settings = screen {
@@ -177,6 +186,8 @@ struct ScreenHost: View {
             SwitchGroupsView(rules: rules).task { await rules.load() }.refreshable { await rules.load() }
         case .usage:
             UsageView(store: store)
+        case .screensaver:
+            ScreensaverSettingsView(controller: screensaver)
         case .voice:
             VoiceView(store: store)
         case .insights:
