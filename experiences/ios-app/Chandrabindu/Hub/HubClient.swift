@@ -155,6 +155,16 @@ final class HubClient: @unchecked Sendable {
         return try await perform(req)
     }
 
+    /// Change your own password. The hub re-issues the session only as the shc_session cookie
+    /// (every older token for the account is now stale), so hand that value back to be stored.
+    func changePassword(current: String, new: String) async throws -> String? {
+        let req = try request("/api/auth/password", method: "POST", body: ["currentPassword": current, "newPassword": new], timeout: 15)
+        let (_, response) = try await raw(req)
+        guard let http = response as? HTTPURLResponse, let url = http.url,
+              let fields = http.allHeaderFields as? [String: String] else { return nil }
+        return HTTPCookie.cookies(withResponseHeaderFields: fields, for: url).first { $0.name == "shc_session" }?.value
+    }
+
     /// Raw POST body (item import).
     @discardableResult
     func sendRaw(_ path: String, data: Data, contentType: String = "application/json", timeout: TimeInterval = 60) async throws -> Data {

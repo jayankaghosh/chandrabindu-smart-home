@@ -158,6 +158,15 @@ final class AppRouter {
         phase = .login
     }
 
+    /// A password change re-issued the session: keep this phone signed in, without leaving the screen.
+    func replaceToken(_ token: String) {
+        guard var s = session, let key = sessionKey else { return }
+        s.token = token
+        servers.setSession(s, for: key)
+        session = s
+        client?.token = token
+    }
+
     /// Settings > Hub address: open the address screen on purpose.
     func changeServer() {
         homeBehind = false

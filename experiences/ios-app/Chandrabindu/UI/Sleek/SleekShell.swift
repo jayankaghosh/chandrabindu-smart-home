@@ -76,7 +76,7 @@ struct SleekShell: View {
         }
         .scrollContentBackground(.hidden)
         .refreshable { await store.refresh() }
-        .overlay(alignment: .bottomLeading) { FloatingControls(store: store) }
+        .overlay(alignment: .bottomLeading) { if nav.path.last != .settings { FloatingControls(store: store) } }
         .overlay {
             // Same stacking as the web: setup gate over lock over the protected popup.
             if store.loaded && store.setupGateOpen {
@@ -121,6 +121,14 @@ struct ScreenHost: View {
     let rules: RulesStore
 
     var body: some View {
+        if case .settings = screen {
+            SettingsView(router: router, store: store)
+        } else {
+            container
+        }
+    }
+
+    private var container: some View {
         ScreenContainer(title: title, onBack: { nav.back() }, accessory: accessory) {
             ThemeToggleButton(big: true)
             IconButton(symbol: "house.fill", label: "Home", big: true) { nav.home() }

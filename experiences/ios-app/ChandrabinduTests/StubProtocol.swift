@@ -2,7 +2,7 @@ import Foundation
 
 /// Serves canned responses for any request, keyed by URL path.
 final class StubProtocol: URLProtocol {
-    struct Reply { var status: Int; var body: String }
+    struct Reply { var status: Int; var body: String; var headers: [String: String] = [:] }
     nonisolated(unsafe) static var replies: [String: Reply] = [:]
     nonisolated(unsafe) static var failAll = false
     nonisolated(unsafe) static var seen: [URLRequest] = []
@@ -39,7 +39,7 @@ final class StubProtocol: URLProtocol {
         }
         let reply = Self.replies[request.url?.path ?? ""] ?? Reply(status: 404, body: #"{"error":"Not found"}"#)
         let resp = HTTPURLResponse(url: request.url!, statusCode: reply.status, httpVersion: nil,
-                                   headerFields: ["Content-Type": "application/json"])!
+                                   headerFields: ["Content-Type": "application/json"].merging(reply.headers) { $1 })!
         client?.urlProtocol(self, didReceive: resp, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: Data(reply.body.utf8))
         client?.urlProtocolDidFinishLoading(self)

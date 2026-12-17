@@ -35,7 +35,7 @@ extension HomeStore {
         await edit { try await $0.send("/api/rooms/\(id)/lock", method: "DELETE") }
     }
 
-    private func edit(_ work: (HubClient) async throws -> Void) async -> String? {
+    func edit(_ work: (HubClient) async throws -> Void) async -> String? {
         guard let client else { return nil }
         do {
             try await work(client)
@@ -46,5 +46,21 @@ extension HomeStore {
             if case .unauthorized? = error as? HubError { onUnauthorized() }
             return error.localizedDescription
         }
+    }
+
+    /// A settings write: nil on success (house reloaded), else the hub's message.
+    func write(_ path: String, method: String = "POST", body: [String: Any]? = nil, timeout: TimeInterval = 25) async -> String? {
+        await edit { try await $0.send(path, method: method, body: body, timeout: timeout) }
+    }
+
+    /// Route a failed call's transport errors (lost hub, ended session) the shared way.
+    func handleTransport(_ error: Error) {
+        if case .unreachable? = error as? HubError { onLost() }
+        if case .unauthorized? = error as? HubError { onUnauthorized() }
+    }
+
+    /// A settings read; failures go through the shared handler and return nil.
+    func load<T: Decodable>(_ path: String, timeout: TimeInterval = 15) async -> T? {
+        await perform { try await $0.get(path, timeout: timeout) }
     }
 }

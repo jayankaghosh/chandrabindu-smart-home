@@ -2,6 +2,10 @@ import SwiftUI
 
 enum AppInfo {
     static let bundleID = Bundle.main.bundleIdentifier ?? "com.chandrabindu.home"
+    static var version: String {
+        let i = Bundle.main.infoDictionary
+        return "\(i?["CFBundleShortVersionString"] as? String ?? "1.0") (\(i?["CFBundleVersion"] as? String ?? "1"))"
+    }
 }
 
 @main
