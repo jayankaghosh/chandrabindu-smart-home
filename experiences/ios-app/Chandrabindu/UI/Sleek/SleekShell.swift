@@ -177,6 +177,8 @@ struct ScreenHost: View {
             SwitchGroupsView(rules: rules).task { await rules.load() }.refreshable { await rules.load() }
         case .usage:
             UsageView(store: store)
+        case .voice:
+            VoiceView(store: store)
         case .insights:
             InsightsView(store: store) { nav.push(.settings) }
         default:
