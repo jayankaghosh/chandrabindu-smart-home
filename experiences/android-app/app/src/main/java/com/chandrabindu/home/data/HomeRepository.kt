@@ -488,7 +488,7 @@ class HomeRepository(context: Context) {
         servers.setSession(key(), session)
         client.token = token
         _state.update { it.copy(session = session, signingIn = false) }
-        checkAndLoad()
+        reconnect() // not the sign-in screen's scope, which ends when the house loads
     }
 
     /** A fresh token for this device (after a password change or an authenticator change). */
@@ -600,7 +600,8 @@ class HomeRepository(context: Context) {
                     client.setBase(normalized)
                 }
                 _state.update { it.copy(serverAddress = normalized, history = servers.history, phase = Phase.CHECKING) }
-                route(p.meta)
+                // On the repository's scope: the address screen (and its scope) goes away with CHECKING.
+                scope.launch { route(p.meta) }
                 null
             }
         }
