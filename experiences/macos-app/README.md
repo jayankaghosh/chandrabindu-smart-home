@@ -64,6 +64,10 @@ login, sign out.
 
 ### Notes
 
+- When the hub requires an authenticator app, sign-in asks for the 6-digit code
+  (or a backup code) after the password; someone without one sets it up from the
+  QR code, and the backup codes are shown once. Your role is refreshed from the
+  hub on every load, so a role change needs no new sign-in.
 - The session token is stored in the login **Keychain**. Builds are ad-hoc
   signed unless `CODESIGN_IDENTITY` is set, so after a rebuild macOS may ask once
   to let the new build read it ("Always Allow").

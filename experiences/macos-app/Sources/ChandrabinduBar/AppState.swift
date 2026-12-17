@@ -71,6 +71,11 @@ final class AppState: ObservableObject {
     @Published var selection = 0
     @Published private(set) var signingIn = false
     @Published var loginError: String?
+    /// The authenticator step after a correct password, while it is open.
+    @Published private(set) var twoFactor: TwoFactorChallenge?
+    /// Backup codes to show once, after setting up an authenticator.
+    @Published private(set) var backupCodes: [String]?
+    private var pendingSession: StoredSession?
 
     let client: HubClient
     var openFullApp: () -> Void = {}
@@ -219,6 +224,12 @@ final class AppState: ObservableObject {
     func loadAll() async throws {
         let response: RoomsResponse = try await client.get("/api/rooms")
         rooms = response.rooms
+        // A role change on the hub shows here on the next load, no sign-out.
+        if let me = response.me, var s = session, me.username.lowercased() == s.username.lowercased(), me.role != s.role {
+            s.role = me.role
+            session = s
+            if !ephemeral { SessionStore.save(s) }
+        }
         if let name = response.houseName, !name.isEmpty { houseName = name }
         appLocked = response.locked == true
         lockReason = response.lockInfo?.reason
@@ -368,11 +379,9 @@ final class AppState: ObservableObject {
         do {
             let r: LoginResponse = try await client.call(
                 "/api/auth/login", body: ["username": username, "password": password])
-            let s = StoredSession(token: r.token, username: r.username, role: r.role, server: client.base)
-            session = s
-            client.token = r.token
-            if !ephemeral { SessionStore.save(s) }
-            await checkAndLoad()
+            if let step = r.challengeStep { twoFactor = step; return }
+            guard let s = stored(r) else { loginError = "Unexpected answer from the hub."; return }
+            await adopt(s)
         } catch HubError.unauthorized {
             loginError = "Wrong username or password."
         } catch HubError.server(_, let message) {
@@ -380,6 +389,58 @@ final class AppState: ObservableObject {
         } catch {
             loginError = "Can't reach your home hub."
         }
+    }
+
+    private func stored(_ r: LoginResponse) -> StoredSession? {
+        guard let token = r.token, let username = r.username else { return nil }
+        return StoredSession(token: token, username: username, role: r.role ?? "user", server: client.base)
+    }
+
+    private func adopt(_ s: StoredSession) async {
+        session = s
+        client.token = s.token
+        if !ephemeral { SessionStore.save(s) }
+        await checkAndLoad()
+    }
+
+    /// Redeems the code step with an authenticator or backup code. A first-time
+    /// setup shows the backup codes before the house.
+    func verifyCode(_ code: String) async {
+        guard let step = twoFactor else { return }
+        signingIn = true
+        loginError = nil
+        defer { signingIn = false }
+        do {
+            let r: LoginResponse = try await client.call("/api/auth/2fa",
+                body: ["challenge": step.challenge, "code": code.trimmingCharacters(in: .whitespacesAndNewlines)])
+            guard let s = stored(r) else { loginError = "Unexpected answer from the hub."; return }
+            twoFactor = nil
+            if let codes = r.backupCodes, !codes.isEmpty {
+                pendingSession = s
+                backupCodes = codes
+            } else {
+                await adopt(s)
+            }
+        } catch HubError.unauthorized {
+            twoFactor = nil
+            loginError = "That took too long. Sign in again."
+        } catch HubError.server(_, let message) {
+            loginError = message
+        } catch {
+            loginError = "Can't reach your home hub."
+        }
+    }
+
+    /// The backup codes were seen: open the house.
+    func finishTwoFactor() async {
+        backupCodes = nil
+        if let s = pendingSession { pendingSession = nil; await adopt(s) }
+    }
+
+    /// Back to the password from the code step.
+    func cancelTwoFactor() {
+        twoFactor = nil
+        loginError = nil
     }
 
     func signOut() {

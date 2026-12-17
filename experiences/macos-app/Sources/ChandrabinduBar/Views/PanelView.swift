@@ -125,6 +125,11 @@ private struct LoginView: View {
                 Text("Sign in to Chandrabindu").font(.system(size: 16, weight: .semibold))
                 Text("Use the same account as the web app.").font(.system(size: 12)).foregroundStyle(.secondary)
             }
+            if let codes = state.backupCodes {
+                BackupCodesStep(codes: codes).frame(width: 260)
+            } else if let step = state.twoFactor {
+                CodeStep(step: step).frame(width: 260)
+            } else {
             VStack(spacing: 8) {
                 TextField("Username", text: $username)
                     .textFieldStyle(.roundedBorder)
@@ -152,6 +157,7 @@ private struct LoginView: View {
                 .disabled(username.isEmpty || password.isEmpty || state.signingIn)
             }
             .frame(width: 260)
+            }
             Spacer()
             HStack(spacing: 4) {
                 Text(state.client.host).font(.system(size: 10.5, design: .monospaced)).foregroundStyle(.tertiary)
@@ -181,6 +187,105 @@ private struct LoginView: View {
         Task {
             await state.signIn(username: u, password: p)
             if state.session != nil { password = "" }
+        }
+    }
+}
+
+/// The authenticator step (TwoFactorSteps.tsx CodeStep). Setup shows the QR and key,
+/// and can hand the account to an authenticator on this Mac (the Passwords app).
+private struct CodeStep: View {
+    @EnvironmentObject var state: AppState
+    let step: TwoFactorChallenge
+    @State private var code = ""
+    @FocusState private var focused: Bool
+
+    private var ready: Bool { code.filter { !$0.isWhitespace }.count >= 6 && !state.signingIn }
+
+    var body: some View {
+        VStack(spacing: 8) {
+            Text(step.isSetup
+                 ? "This home needs an authenticator app. Scan the code, then type the 6 digits it shows."
+                 : "Type the 6-digit code from your authenticator, or a backup code.")
+                .font(.system(size: 11.5)).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            if step.isSetup {
+                if let data = step.qrData, let image = NSImage(data: data) {
+                    Image(nsImage: image).interpolation(.none).resizable().frame(width: 130, height: 130)
+                        .padding(5).background(RoundedRectangle(cornerRadius: 8).fill(.white))
+                }
+                if let secret = step.secret {
+                    Text(secret).font(.system(size: 10.5, design: .monospaced)).textSelection(.enabled)
+                        .multilineTextAlignment(.center)
+                }
+                if let url = step.otpauthUrl.flatMap(URL.init(string:)) {
+                    Button("Add to this Mac") { NSWorkspace.shared.open(url) }
+                        .buttonStyle(.link).font(.system(size: 11))
+                }
+            }
+            TextField(step.isSetup ? "123456" : "123456 or backup code", text: $code)
+                .textFieldStyle(.roundedBorder)
+                .textContentType(.oneTimeCode)
+                .multilineTextAlignment(.center)
+                .focused($focused)
+                .onSubmit(submit)
+            if let error = state.loginError {
+                Text(error).font(.system(size: 11)).foregroundStyle(.red).frame(maxWidth: .infinity, alignment: .leading)
+            }
+            Button(action: submit) {
+                HStack(spacing: 6) {
+                    if state.signingIn { ProgressView().controlSize(.small) }
+                    Text(step.isSetup ? "Turn on" : "Verify").frame(maxWidth: .infinity)
+                }
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(brand)
+            .controlSize(.large)
+            .keyboardShortcut(.defaultAction)
+            .disabled(!ready)
+            Button("Back") { state.cancelTwoFactor() }
+                .buttonStyle(.plain).font(.system(size: 11)).foregroundStyle(.secondary)
+        }
+        .onAppear { focused = true }
+    }
+
+    private func submit() {
+        guard ready else { return }
+        let c = code
+        Task {
+            await state.verifyCode(c)
+            if state.loginError != nil { code = "" }
+        }
+    }
+}
+
+/// Ten one-time backup codes, shown once after setup.
+private struct BackupCodesStep: View {
+    @EnvironmentObject var state: AppState
+    let codes: [String]
+    @State private var copied = false
+
+    var body: some View {
+        VStack(spacing: 8) {
+            Text("Keep these backup codes safe. Each signs you in once if you lose your phone. They won't be shown again.")
+                .font(.system(size: 11.5)).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 4) {
+                ForEach(codes, id: \.self) { Text($0).font(.system(size: 12, design: .monospaced)) }
+            }
+            .textSelection(.enabled)
+            .padding(8)
+            .background(RoundedRectangle(cornerRadius: 8).fill(.quaternary))
+            Button(copied ? "Copied" : "Copy codes") {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(codes.joined(separator: "\n"), forType: .string)
+                copied = true
+            }
+            .buttonStyle(.link).font(.system(size: 11))
+            Button { Task { await state.finishTwoFactor() } } label: {
+                Text("I've saved them").frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(brand)
+            .controlSize(.large)
+            .keyboardShortcut(.defaultAction)
         }
     }
 }
