@@ -7,6 +7,7 @@ little as possible.
 | Task | Cost |
 |------|------|
 | See how many switches are on | 0 clicks (the count sits next to the icon) |
+| See that the mains is out | 0 clicks (an amber bolt next to the count) |
 | Open the panel | 1 click, or **⌃⌥H** from any app |
 | Toggle a switch / fan level by keyboard | ⌃⌥H, type a few letters, **Return** |
 | Toggle a favourite / run a routine | 1 click |
@@ -15,6 +16,16 @@ little as possible.
 
 ## What's in the panel
 
+- **Mains power** (when the house has a mains plug): a bolt in the header with a
+  status dot (green on grid, amber when the grid is out or the plug is switched
+  off, grey while checking) and the live watts and volts. Click it for the
+  readings (power, current, voltage, refreshed every second while open). The
+  superadmin (the `admin` account) gets **Turn off** (asks once, in the web
+  app's words) and **Turn on**; everyone else sees who can switch it. An amber
+  line "Mains out · on inverter since …" shows only while the grid is out (after
+  30 seconds without an answer, so a Wi-Fi blip doesn't count) or the plug is
+  switched off. The mains plug isn't listed in its room, the count, search,
+  favourites or room-off.
 - **Search** (focused the moment the panel opens): matches rooms, panels,
   controls and routines. ↑/↓ move, Return toggles a switch, steps a fan, flips a
   dimmer, or runs a routine.
@@ -22,21 +33,32 @@ little as possible.
   control to add or remove).
 - **Routines**: one-click chips with the result shown inline.
 - **Rooms**: expand inline (no page changes), with switches, fan levels as
-  one-click segments and dimmer sliders. Each panel shows its **physical button
+  one-click segments and dimmer sliders. A smart plug is one control named
+  after the plug, with its live watts where it measures them. Each panel shows its **physical button
   lock** (admins can toggle it).
 - **Automations**: enable or disable (admin).
 - **All off / All on**, with a confirm click.
 - **Open the full app** (window icon): the complete web app in a native window,
-  already signed in, for builders, switch groups, usage, insights, screensaver,
-  voice and settings. File uploads, downloads (backups) and confirm dialogs work.
+  already signed in, for builders, switch groups, usage with cost, insights,
+  screensaver, voice and settings (electricity tariff and the mains plug too). File uploads, downloads (backups) and confirm dialogs work.
 
 The app follows the same rules as the web UI and the hub enforces them anyway:
-protected controls are admin-only (with a confirm click), the super-protected
-lifeline switch is shown as "Always on", locked rooms ask for their password,
+protected controls are admin-only (with a confirm click), the main network
+switch (the one that powers the internet and the hub) is shown as "Always on", locked rooms ask for their password,
 and the app lock and the setup gate pause all control.
 
 Updates are **live** when the hub runs the device gateway (SSE). Without it the
-panel reads device states when you open it and every 20 seconds while it's open.
+panel reads device states when you open it and every 20 seconds while it's open
+(and, with a mains plug, reads just that plug every 20 seconds while it's closed).
+
+## Power cut notifications
+
+With a mains plug, the app posts **Power cut** when the mains goes out and
+**Power is back** when it returns (macOS asks once to allow notifications). They
+come from the app's own live connection, which runs the whole time the app sits
+in the menu bar, so they need the app running but no push service. The first
+state seen after launch is the starting point, so starting the Mac during a cut
+doesn't announce it as new. Clicking one opens the panel.
 
 ## Away from home
 
@@ -74,7 +96,14 @@ login, sign out.
 - `--snapshot <file.png>` renders the panel offscreen and quits (used to check
   the UI without screen recording). Extra flags: `--delay`, `--appearance
   light|dark`, `--expand <room>`, `--query <text>`, `--settings`, and
-  `-serverURL <url>` to point at another hub for that run.
+  `--mains` (mains readings open), and `-serverURL <url>` to point at another
+  hub for that run.
+
+## Tests
+
+```bash
+swift test   # mains state and grace, power cut alerts, plugs, mains filtering, superadmin switch-off
+```
 
 ## Code map
 
@@ -84,5 +113,6 @@ login, sign out.
 | `AppState.swift` | All state + actions: reachability, sign-in, loading, live events, polling fallback, commands |
 | `HubClient.swift` | REST (Bearer token) + the `/api/events` SSE stream |
 | `Models.swift` / `Controls.swift` | Hub types and control semantics (mirror `lib/types.ts`, `labels.ts`, `icons.ts`, `panelLock.ts`) |
+| `Power.swift` | Plug readings, the mains state with its 30 s grace, power cut alerts (mirror `lib/powerReadings.ts`, `SleekReadings.tsx`) |
 | `FullAppWindow.swift` | WKWebView window with the session cookie, downloads, file pickers, dialogs |
-| `Views/` | Panel, home sections, control rows, unreachable / sign-in / settings screens |
+| `Views/` | Panel, home sections, control rows, mains header and readings, unreachable / sign-in / settings screens |
