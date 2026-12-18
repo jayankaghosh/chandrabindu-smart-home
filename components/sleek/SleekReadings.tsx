@@ -126,8 +126,10 @@ export function ReadingsPopup({
 
 const OUT_AFTER_MS = 30_000; // a Wi-Fi blip or gateway restart isn't a power cut
 
-// The mains plug's state, with a 30 s grace before "out": "grid" | "out" | "checking".
-export function useMainsState(reachable: boolean | null | undefined): "grid" | "out" | "checking" {
+type MainsState = "grid" | "out" | "checking";
+
+// The mains plug's state with a 30 s grace before "out", and when it went down.
+function useMainsState(reachable: boolean | null | undefined): { state: MainsState; since: number | null } {
   const [downSince, setDownSince] = useState<number | null>(null);
   const [, tick] = useState(0);
   useEffect(() => {
@@ -139,87 +141,92 @@ export function useMainsState(reachable: boolean | null | undefined): "grid" | "
     const t = setTimeout(() => tick((n) => n + 1), OUT_AFTER_MS - (Date.now() - downSince) + 50);
     return () => clearTimeout(t);
   }, [downSince]);
-  if (reachable === true) return "grid";
-  if (downSince !== null && Date.now() - downSince >= OUT_AFTER_MS) return "out";
-  return "checking";
+  if (reachable === true) return { state: "grid", since: null };
+  if (downSince !== null && Date.now() - downSince >= OUT_AFTER_MS) return { state: "out", since: downSince };
+  return { state: "checking", since: null };
 }
 
-// Floating mains status on every screen: grid power and voltage, or "Mains out".
-export function MainsPill({
-  device,
-  values,
-  reachable,
-}: {
+export type MainsInfo = {
   device: UiDevice;
   values: Record<string, unknown>;
-  reachable: boolean | null | undefined;
-}) {
-  const [open, setOpen] = useState(false);
-  const state = useMainsState(reachable);
-  const fn = (code: string) => device.functions.find((f) => f.code === code);
-  const power = fn("cur_power");
-  const volts = fn("cur_voltage");
+  reachable: boolean | null;
+  state: MainsState;
+  since: number | null;
+};
 
+// The chosen mains plug and its live state, or null when none is chosen.
+export function useMains(
+  rooms: { devices: UiDevice[] }[] | null,
+  mains: { deviceId: string } | null,
+  statusByDevice: Record<string, { reachable: boolean | null; values: Record<string, unknown> }>,
+): MainsInfo | null {
+  const device = (mains && rooms?.flatMap((r) => r.devices).find((d) => d.id === mains.deviceId)) || null;
+  const st = device ? statusByDevice[device.id] : undefined;
+  const { state, since } = useMainsState(device ? (st?.reachable ?? null) : null);
+  if (!device) return null;
+  return { device, values: st?.values ?? {}, reachable: st?.reachable ?? null, state, since };
+}
+
+function MainsPopup({ info, onClose }: { info: MainsInfo; onClose: () => void }) {
+  const at = info.since ? new Date(info.since).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "";
+  return (
+    <ReadingsPopup
+      device={info.device}
+      values={info.values}
+      reachable={info.reachable}
+      title="Mains power"
+      note={
+        info.state === "out"
+          ? `The mains plug can't be reached${at ? ` since ${at}` : ""}, so the grid supply is out. The house is running on the inverter.`
+          : info.state === "grid"
+            ? "On grid. Live, updating every second."
+            : "Checking the mains plug…"
+      }
+      onClose={onClose}
+    />
+  );
+}
+
+// A small top-bar button on every screen: a bolt with a status dot (and the
+// voltage on wider screens). Tap for the full readings.
+export function MainsButton({ info, className }: { info: MainsInfo; className: string }) {
+  const [open, setOpen] = useState(false);
+  const volts = info.device.functions.find((f) => f.code === "cur_voltage");
+  const label =
+    info.state === "out" ? "Mains out, on inverter" : info.state === "grid" ? "Mains power: on grid" : "Mains power: checking";
   return (
     <>
-      <button
-        onClick={() => setOpen(true)}
-        aria-label="Mains power"
-        className={`fixed bottom-5 left-1/2 z-[60] flex -translate-x-1/2 items-center gap-2 rounded-full px-3.5 py-2 text-xs font-semibold tabular-nums shadow-lg backdrop-blur-md transition ${
-          state === "out"
-            ? "bg-amber-500 text-white"
-            : "bg-white/80 text-slate-700 dark:bg-slate-900/80 dark:text-slate-200"
-        }`}
-      >
-        {state === "out" ? (
-          <>
-            <BatteryCharging size={14} /> Mains out · on inverter
-          </>
-        ) : state === "grid" ? (
-          <>
-            <span className="h-2 w-2 rounded-full bg-emerald-500" />
-            On grid
-            {power && <span>· {formatReading(power, values[power.code])}</span>}
-            {volts && <span>· {formatReading(volts, values[volts.code])}</span>}
-          </>
-        ) : (
-          <>
-            <span className="h-2 w-2 rounded-full bg-slate-400" /> Mains · checking
-          </>
+      <button onClick={() => setOpen(true)} aria-label={label} title={label} className={`${className} relative sm:w-auto sm:gap-1.5 sm:px-3`}>
+        <Zap size={16} className={info.state === "out" ? "text-amber-500" : ""} />
+        {info.state === "grid" && volts && (
+          <span className="hidden text-xs font-semibold tabular-nums sm:inline">{formatReading(volts, info.values[volts.code])}</span>
         )}
-      </button>
-      {open && (
-        <ReadingsPopup
-          device={device}
-          values={values}
-          reachable={reachable ?? null}
-          title="Mains power"
-          note={
-            state === "out"
-              ? "The mains plug can't be reached, so the grid supply is out. The house is running on the inverter."
-              : state === "grid"
-                ? "On grid. Live, updating every second."
-                : "Checking the mains plug…"
-          }
-          onClose={() => setOpen(false)}
+        <span
+          className={`absolute right-1.5 top-1.5 h-2 w-2 rounded-full ring-2 ring-white dark:ring-slate-900 ${
+            info.state === "out" ? "bg-amber-500" : info.state === "grid" ? "bg-emerald-500" : "bg-slate-400"
+          }`}
         />
-      )}
+      </button>
+      {open && <MainsPopup info={info} onClose={() => setOpen(false)} />}
     </>
   );
 }
 
-// The mains pill wired to the shared live data: renders nothing until a mains plug is chosen.
-export function MainsStatus({
-  rooms,
-  mains,
-  statusByDevice,
-}: {
-  rooms: { devices: UiDevice[] }[] | null;
-  mains: { deviceId: string } | null;
-  statusByDevice: Record<string, { reachable: boolean | null; values: Record<string, unknown> }>;
-}) {
-  const device = mains && rooms?.flatMap((r) => r.devices).find((d) => d.id === mains.deviceId);
-  if (!device) return null;
-  const st = statusByDevice[device.id];
-  return <MainsPill device={device} values={st?.values ?? {}} reachable={st?.reachable} />;
+// Shown only while the grid is out: a slim amber strip under the top bar.
+export function MainsBanner({ info, className = "" }: { info: MainsInfo; className?: string }) {
+  const [open, setOpen] = useState(false);
+  if (info.state !== "out") return null;
+  const at = info.since ? new Date(info.since).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "";
+  return (
+    <>
+      <button
+        onClick={() => setOpen(true)}
+        className={`flex w-full items-center justify-center gap-2 bg-amber-500 px-4 py-1.5 text-sm font-semibold text-white ${className}`}
+      >
+        <BatteryCharging size={15} />
+        Mains out · on inverter{at && ` since ${at}`}
+      </button>
+      {open && <MainsPopup info={info} onClose={() => setOpen(false)} />}
+    </>
+  );
 }

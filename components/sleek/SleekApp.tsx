@@ -28,7 +28,7 @@ import ProtectedAlert from "../ProtectedAlert";
 import LockedOverlay from "../LockedOverlay";
 import SuperProtectedGate from "../SuperProtectedGate";
 import SleekMasterControl from "./SleekMasterControl";
-import { MainsStatus } from "./SleekReadings";
+import { MainsBanner, MainsButton, useMains } from "./SleekReadings";
 import SleekScreensaver from "./SleekScreensaver";
 import { screenTransition, screenVariants } from "./motion";
 import { greeting, houseStats, loadNav, roomPills, saveNav, screenTitle, type Screen } from "./nav";
@@ -40,6 +40,7 @@ export default function SleekApp({ role, username }: { role: "admin" | "user"; u
   const router = useRouter();
   const data = useHomeData();
   const { rooms, statusByDevice, favourites } = data;
+  const mainsInfo = useMains(rooms, data.mains, statusByDevice);
 
   const [stack, setStack] = useState<Screen[]>(() => loadNav(NAV_KEY));
   const [dir, setDir] = useState(1);
@@ -171,6 +172,7 @@ export default function SleekApp({ role, username }: { role: "admin" | "user"; u
                     {syncing ? <Loader2 size={16} className="animate-spin" /> : <CloudDownload size={16} />}
                   </button>
                 )}
+                {mainsInfo && <MainsButton info={mainsInfo} className="icon-btn" />}
                 <ThemeToggle />
                 <Link href="/settings" aria-label="Settings" className="icon-btn">
                   <SettingsIcon size={16} />
@@ -181,6 +183,7 @@ export default function SleekApp({ role, username }: { role: "admin" | "user"; u
               </>
             ) : (
               <>
+                {mainsInfo && <MainsButton info={mainsInfo} className={iconBtn} />}
                 <ThemeToggle className={iconBtn} />
                 <motion.button whileTap={{ scale: 0.92 }} onClick={goHome} aria-label="Home" className={iconBtn}>
                   <HomeIcon size={22} />
@@ -189,6 +192,7 @@ export default function SleekApp({ role, username }: { role: "admin" | "user"; u
             )}
           </div>
         </div>
+        {mainsInfo && <MainsBanner info={mainsInfo} />}
       </header>
 
       {/* Room switcher — jump between rooms without going back to the list. */}
@@ -285,7 +289,6 @@ export default function SleekApp({ role, username }: { role: "admin" | "user"; u
       )}
 
       <SleekMasterControl onDone={data.reload} raised={isAdmin} />
-      <MainsStatus rooms={rooms} mains={data.mains} statusByDevice={data.statusByDevice} />
       {/* Small Run / Edit button bottom-left under Master on every screen; it
           opens the toggle on tap. */}
       {isAdmin && <SleekModeFab editMode={editMode} onChange={toggleEditMode} />}
