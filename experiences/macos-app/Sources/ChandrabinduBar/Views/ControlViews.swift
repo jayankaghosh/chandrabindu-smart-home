@@ -122,12 +122,12 @@ struct ControlRow: View {
 
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 4) {
-                    Text(fn.name).font(.system(size: 12.5, weight: .medium)).lineLimit(1)
+                    Text(ref.title).font(.system(size: 12.5, weight: .medium)).lineLimit(1)
                     if state.isPending(ref.id) { ProgressView().controlSize(.mini) }
                 }
                 if let hint = hintText(block: block) {
                     Text(hint).font(.system(size: 10.5)).foregroundStyle(hintColor(block)).lineLimit(1)
-                } else if let subtitle {
+                } else if let subtitle = [subtitle, watts].compactMap({ $0 }).joined(separator: " · ").nilIfEmpty {
                     Text(subtitle).font(.system(size: 10.5)).foregroundStyle(.secondary).lineLimit(1)
                 }
             }
@@ -188,6 +188,13 @@ struct ControlRow: View {
         }
     }
 
+    /// A plug's live power draw, where it reports one.
+    private var watts: String? {
+        guard ref.device.plug == true, let fn = Power.reading(ref.device, "cur_power"),
+              let v = state.value(ref.device.id, fn.code) else { return nil }
+        return Power.format(fn, v)
+    }
+
     /// Protected controls (admin) need a second click within 3s.
     private func needsConfirm() -> Bool {
         guard ref.fn.protected == true, !confirming else { confirming = false; return false }
@@ -207,7 +214,7 @@ struct ControlRow: View {
     private func hintText(block: Block) -> String? {
         if confirming { return "Protected. Click again to confirm" }
         switch block {
-        case .superProtected: return "Powers the whole house"
+        case .superProtected: return "Main network switch"
         case .adminOnly: return "Protected · admin only"
         case .offline: return "Offline"
         case .roomLocked: return "Room locked"
@@ -226,7 +233,7 @@ struct ControlRow: View {
 
     private func helpText(block: Block) -> String {
         switch block {
-        case .superProtected: return "This switch powers your internet and hub, so it can't be turned off."
+        case .superProtected: return "The main network switch powers your internet and hub, so it can't be turned off."
         case .adminOnly: return "Only an admin can change this."
         case .appLocked: return "The app is locked."
         case .setup: return "Setup isn't finished yet."
@@ -258,7 +265,7 @@ struct FavouriteTile: View {
                     .foregroundStyle(on ? tint : Color.secondary)
                     .frame(width: 18)
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(fn.name).font(.system(size: 12, weight: .medium)).lineLimit(1)
+                    Text(ref.title).font(.system(size: 12, weight: .medium)).lineLimit(1)
                     // The room disambiguates the many controls simply called "Fan".
                     (Text(Controls.valueLabel(fn, value)).foregroundColor(on ? tint : Color.secondary)
                         + Text(" · \(ref.room.name)").foregroundColor(Color.secondary.opacity(0.8)))
@@ -359,4 +366,8 @@ struct FlowLayout: Layout {
             rowHeight = max(rowHeight, size.height)
         }
     }
+}
+
+extension String {
+    var nilIfEmpty: String? { isEmpty ? nil : self }
 }

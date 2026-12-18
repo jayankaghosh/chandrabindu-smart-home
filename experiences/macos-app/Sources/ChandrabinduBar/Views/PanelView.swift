@@ -325,6 +325,7 @@ private struct SettingsView: View {
                                                           set: { state.setLaunchAtLogin($0) }))
                     LabeledContent("Open this panel", value: "⌃⌥H")
                     Button("Open the full app…") { state.openFullApp() }
+                        .help("Usage and cost, electricity tariff, mains and every other setting")
                 }
                 if let session = state.session {
                     Section("Account") {

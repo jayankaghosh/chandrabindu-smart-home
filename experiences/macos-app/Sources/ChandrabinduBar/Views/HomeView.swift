@@ -7,6 +7,11 @@ struct HomeView: View {
         VStack(spacing: 0) {
             HeaderView()
             Divider().opacity(0.5)
+            if state.mainsDevice != nil { MainsBanner() }
+            if state.mainsExpanded, let device = state.mainsDevice {
+                MainsPanel(device: device)
+                Divider().opacity(0.5)
+            }
             if state.appLocked { LockBanner() }
             if state.setupIncomplete { SetupBanner() }
             ScrollViewReader { proxy in
@@ -61,7 +66,8 @@ private struct HeaderView: View {
                     }
                 }
                 Spacer()
-                IconButton(systemImage: "macwindow", help: "Open the full app (automations, usage, insights, settings)") {
+                if let device = state.mainsDevice { MainsButton(device: device) }
+                IconButton(systemImage: "macwindow", help: "Open the full app (usage and cost, automations, insights, settings)") {
                     state.openFullApp()
                 }
                 IconButton(systemImage: "gearshape", help: "Settings") { state.showingSettings = true }
@@ -172,7 +178,7 @@ private struct SetupBanner: View {
     var body: some View {
         Banner(icon: "bolt.trianglebadge.exclamationmark.fill", tint: .orange, title: "Setup incomplete",
                message: state.isAdmin
-                   ? "Choose the switch that powers your internet before controlling anything."
+                   ? "Choose the main network switch before controlling anything."
                    : "Ask your administrator to finish setting up the app.") {
             if state.isAdmin {
                 Button("Finish setup") { state.openFullApp() }.controlSize(.small)
@@ -359,7 +365,11 @@ private struct RoomControls: View {
                         .padding(.horizontal, 8)
                 } else if !listed.isEmpty {
                     VStack(alignment: .leading, spacing: 0) {
-                        DeviceHeader(room: room, device: device)
+                        // A plug is one control named after the plug; its header only carries the lock.
+                        if device.plug != true || device.functions.contains(where: Controls.isChildLock)
+                            || state.offline.contains(device.id) {
+                            DeviceHeader(room: room, device: device)
+                        }
                         ForEach(listed) { fn in
                             ControlRow(ref: ControlRef(room: room, device: device, fn: fn))
                         }
@@ -377,7 +387,7 @@ private struct DeviceHeader: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            Text(device.name.uppercased())
+            Text(device.plug == true ? "" : device.name.uppercased())
                 .font(.system(size: 9.5, weight: .semibold))
                 .kerning(0.5)
                 .foregroundStyle(.tertiary)

@@ -71,6 +71,8 @@ struct DeviceFunction: Decodable, Hashable, Identifiable {
     var max: Double?
     var step: Double?
     var unit: String?
+    /// Readings are sent as integers: the real value is raw / 10^scale.
+    var scale: Double?
     var `protected`: Bool?
     var superProtected: Bool?
     var id: String { code }
@@ -81,6 +83,10 @@ struct UiDevice: Decodable, Hashable, Identifiable {
     let name: String
     var category: String?
     var bluetooth: Bool?
+    /// A one-outlet smart plug: one control, not a panel of switches.
+    var plug: Bool?
+    /// The mains power plug: it lives in the panel header, not in its room.
+    var mains: Bool?
     let functions: [DeviceFunction]
 }
 
@@ -104,10 +110,14 @@ struct RoomsResponse: Decodable {
     var locked: Bool?
     var lockInfo: LockInfo?
     var superProtected: SuperProtectedStatus?
+    /// The mains power plug's switch, nil when none is chosen.
+    var mains: MainsRef?
     /// Who is signed in, as the account is now (roles are read live by the hub).
     var me: Me?
     struct Me: Decodable { var username: String; var role: String }
 }
+
+struct MainsRef: Decodable, Hashable { let deviceId: String; let code: String }
 
 struct Favourite: Codable, Hashable {
     let deviceId: String
