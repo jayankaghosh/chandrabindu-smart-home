@@ -28,6 +28,7 @@ import ProtectedAlert from "../ProtectedAlert";
 import LockedOverlay from "../LockedOverlay";
 import SuperProtectedGate from "../SuperProtectedGate";
 import SleekMasterControl from "./SleekMasterControl";
+import SleekEnergy from "./SleekEnergy";
 import { MainsBanner, MainsButton, useMains } from "./SleekReadings";
 import SleekScreensaver from "./SleekScreensaver";
 import { screenTransition, screenVariants } from "./motion";
@@ -40,7 +41,10 @@ export default function SleekApp({ role, username }: { role: "admin" | "user"; u
   const router = useRouter();
   const data = useHomeData();
   const { rooms, statusByDevice, favourites } = data;
-  const mainsInfo = useMains(rooms, data.mains, statusByDevice);
+  const mainsInfo = useMains(data.mainsDevice, statusByDevice, {
+    canSwitch: data.me?.username === "admin",
+    sendCommand: data.sendCommand,
+  });
 
   const [stack, setStack] = useState<Screen[]>(() => loadNav(NAV_KEY));
   const [dir, setDir] = useState(1);
@@ -270,6 +274,7 @@ export default function SleekApp({ role, username }: { role: "admin" | "user"; u
                 <SleekSwitchGroups rooms={rooms ?? []} isAdmin={isAdmin} editMode={editMode} />
               )}
               {screen.k === "usage" && <SleekUsage />}
+              {screen.k === "energy" && <SleekEnergy />}
               {screen.k === "screensaver" && <SleekScreensaverSettings isAdmin={isAdmin} />}
               {screen.k === "voice" && <SleekVoice />}
               {screen.k === "insights" && <Insights isAdmin={isAdmin} />}

@@ -41,6 +41,7 @@ import GatewayControl from "./GatewayControl";
 import ThemeSelect from "./ThemeSelect";
 import SuperProtectedSettings from "./SuperProtectedSettings";
 import MainsSettings from "./MainsSettings";
+import TariffSettings from "./TariffSettings";
 import HomeKitSettings from "./HomeKitSettings";
 import ShortcutTokenSettings from "./ShortcutTokenSettings";
 import GoodnightSettings from "./GoodnightSettings";
@@ -589,6 +590,11 @@ export default function Settings({ isAdmin }: { isAdmin: boolean }) {
         {/* Mains power plug: grid status and readings on every screen */}
         <Section icon={<Zap size={16} />} title="Main power (mains)">
           <MainsSettings />
+        </Section>
+
+        {/* Electricity tariff for the Energy screen's bill estimate */}
+        <Section icon={<Coins size={16} />} title="Electricity tariff">
+          <TariffSettings />
         </Section>
 
         {/* Apple Home (HomeKit bridge in the device gateway) */}

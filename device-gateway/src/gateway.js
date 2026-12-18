@@ -12,8 +12,11 @@ class Gateway extends EventEmitter {
     this.connections = new Map(); // deviceId -> DeviceConnection
     this.locked = false; // set by LoopGuard; when true, all commands are refused
     // Switches that can never be turned off, from any source: the lifeline
-    // switch and the mains power plug, each {deviceId,code}. Set by ProtectedGuard.
+    // switch and the mains power plug, each {deviceId,code,kind}. Set by ProtectedGuard.
     this.alwaysOn = [];
+    // "deviceId::code" of a mains plug the superadmin switched off on purpose:
+    // ProtectedGuard leaves it off until it is turned on again.
+    this.deliberateOff = new Set();
   }
 
   // Is a datapoint value "off"? Lifeline switches are Boolean; be lenient.
@@ -84,16 +87,18 @@ class Gateway extends EventEmitter {
     conn.watchReadings();
   }
 
-  async command(id, commands) {
+  // allowMainsOff: the superadmin's own tap in the app (never routines, rules or voice).
+  async command(id, commands, { allowMainsOff = false } = {}) {
     // Hard stop: while the loop-protection lock is engaged, refuse every command
     // from every source (automations, groups, protect-restore, the app).
     if (this.locked) throw new Error("app is locked (loop protection)");
     // The lifeline switch can never be turned off, from any source (group sync,
     // rule engine, the app). Turning it ON is fine (that is how it self-restores).
     for (const c of commands || []) {
-      if (c && this._isOff(c.value) && this.alwaysOn.some((a) => a.deviceId === id && a.code === c.code)) {
-        throw new Error("super-protected switch cannot be turned off");
-      }
+      const held = c && this._isOff(c.value) && this.alwaysOn.find((a) => a.deviceId === id && a.code === c.code);
+      if (!held) continue;
+      if (held.kind === "mains" && allowMainsOff) this.deliberateOff.add(`${id}::${c.code}`);
+      else throw new Error("super-protected switch cannot be turned off");
     }
     const conn = this.get(id);
     if (!conn) throw new Error("unknown device");

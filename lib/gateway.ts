@@ -128,14 +128,18 @@ export async function gatewayWatchReadings(id: string): Promise<void> {
 }
 
 /** Send commands via the gateway. Same fallback semantics as gatewayGetStatus. */
-export async function gatewayCommand(id: string, commands: CommandRequest[]): Promise<void> {
+export async function gatewayCommand(
+  id: string,
+  commands: CommandRequest[],
+  { allowMainsOff = false }: { allowMainsOff?: boolean } = {},
+): Promise<void> {
   if (!gatewayConfigured() || breakerOpen()) throw new GatewayUnavailable();
   let res: Response;
   try {
     res = await gwFetch(`/command/${encodeURIComponent(id)}`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ commands }),
+      body: JSON.stringify(allowMainsOff ? { commands, allowMainsOff } : { commands }),
     });
   } catch {
     downUntil = Date.now() + BREAKER_MS;

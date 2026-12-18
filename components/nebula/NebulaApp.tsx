@@ -32,6 +32,7 @@ import NebulaPanel, { ManageTabs } from "./NebulaPanel";
 import CommandBar, { type CommandAction } from "./CommandBar";
 import NebulaMasterControl from "./NebulaMasterControl";
 import { MainsBanner, useMains } from "../sleek/SleekReadings";
+import SleekEnergy from "../sleek/SleekEnergy";
 import RoutinesPanel from "./panels/RoutinesPanel";
 import { AutomationsPanel, ShortcutsPanel } from "./panels/RulesPanels";
 import { FavouritesPanel, GroupsPanel } from "./panels/ControlPanels";
@@ -39,7 +40,7 @@ import UsagePanel from "./panels/UsagePanel";
 import { SOUND_EVENT, emitWarp, setSoundOn, sfx, soundOn } from "./fx";
 
 const VIEW_KEY = "nebula-view";
-const PANELS: PanelKind[] = ["favourites", "routines", "automations", "shortcuts", "switchGroups", "usage", "insights", "voice", "screensaver"];
+const PANELS: PanelKind[] = ["favourites", "routines", "automations", "shortcuts", "switchGroups", "usage", "energy", "insights", "voice", "screensaver"];
 /** Panels whose authoring (admin, Edit Mode) reuses the shared editors. */
 const MANAGED: PanelKind[] = ["routines", "automations", "shortcuts", "switchGroups"];
 
@@ -68,7 +69,10 @@ export default function NebulaApp({ role }: { role: "admin" | "user"; username: 
   const router = useRouter();
   const data = useHomeData();
   const { rooms, statusByDevice, favourites } = data;
-  const mainsInfo = useMains(rooms, data.mains, statusByDevice);
+  const mainsInfo = useMains(data.mainsDevice, statusByDevice, {
+    canSwitch: data.me?.username === "admin",
+    sendCommand: data.sendCommand,
+  });
 
   const [view, setView] = useState<View>(loadView);
   const [origin, setOrigin] = useState<Anchor>({ x: 0, y: 0 });
@@ -238,6 +242,8 @@ export default function NebulaApp({ role }: { role: "admin" | "user"; username: 
         return <GroupsPanel {...controlProps} />;
       case "usage":
         return <UsagePanel />;
+      case "energy":
+        return <SleekEnergy />;
       case "insights":
         return <Insights isAdmin={isAdmin} />;
       case "voice":

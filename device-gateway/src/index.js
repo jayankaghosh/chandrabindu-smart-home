@@ -13,6 +13,8 @@ const { ProtectedGuard } = require("./protect");
 const { GroupSyncEngine } = require("./groups");
 const { LoopGuard } = require("./loopguard");
 const history = require("./history");
+const { EnergyRecorder } = require("./energy");
+const { READING_CODES } = require("./readings");
 const { HomeKitBridge } = require("./homekit");
 
 const PORT = Number(process.env.GATEWAY_PORT || 4000);
@@ -44,9 +46,13 @@ loopGuard.start();
 const homekit = new HomeKitBridge(gateway, { runRoutine: (id) => rules.runRoutine(id) });
 homekit.start();
 
+// Energy use of every power-monitoring plug, in 10-minute windows (data/energy/).
+new EnergyRecorder(gateway).start();
+
 // Log changes to stdout so `journalctl`/pm2 logs show live activity, and record
 // Boolean on/off transitions to the usage-history store.
 gateway.on("change", (e) => {
+  if (READING_CODES.has(e.code)) return; // power readings change every few seconds; not worth a log line
   console.log(`[change] ${e.deviceName} · ${e.name} (${e.code}) = ${JSON.stringify(e.value)} [${e.source}]`);
   history.record(e);
 });

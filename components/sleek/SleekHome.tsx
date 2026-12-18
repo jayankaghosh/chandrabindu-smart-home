@@ -1,11 +1,11 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { Star, LayoutGrid, Play, Zap, Sparkles, Lightbulb, WifiOff, Mic, Link2, BarChart3, Monitor, Command, Moon } from "lucide-react";
+import { Star, LayoutGrid, Play, Zap, Sparkles, Lightbulb, WifiOff, Mic, Link2, BarChart3, Monitor, Command, Moon, Gauge } from "lucide-react";
 import NavTile from "./NavTile";
 import { gridContainer } from "./motion";
 
-export type Section = "favourites" | "rooms" | "goodnight" | "routines" | "automations" | "shortcuts" | "switchGroups" | "usage" | "screensaver" | "insights" | "voice";
+export type Section = "favourites" | "rooms" | "goodnight" | "routines" | "automations" | "shortcuts" | "switchGroups" | "usage" | "energy" | "screensaver" | "insights" | "voice";
 
 const SECTIONS: { key: Section; title: string; subtitle: string; icon: any; accent: string }[] = [
   { key: "favourites", title: "Favourites", subtitle: "Your starred switches", icon: Star, accent: "from-amber-400 to-orange-500" },
@@ -16,6 +16,7 @@ const SECTIONS: { key: Section; title: string; subtitle: string; icon: any; acce
   { key: "shortcuts", title: "Shortcuts", subtitle: "Run on demand or by URL", icon: Command, accent: "from-sky-500 to-indigo-500" },
   { key: "switchGroups", title: "Switch Groups", subtitle: "Keep switches in sync", icon: Link2, accent: "from-indigo-500 to-blue-500" },
   { key: "usage", title: "Usage", subtitle: "On/off time per switch", icon: BarChart3, accent: "from-rose-400 to-red-500" },
+  { key: "energy", title: "Energy", subtitle: "Units, bill and power cuts", icon: Gauge, accent: "from-amber-400 to-yellow-500" },
   { key: "screensaver", title: "Screensaver", subtitle: "Clock & photos when idle", icon: Monitor, accent: "from-slate-500 to-slate-400" },
   { key: "insights", title: "Insights", subtitle: "Your home at a glance", icon: Sparkles, accent: "from-sky-400 to-cyan-500" },
   { key: "voice", title: "Voice", subtitle: "Talk to your home", icon: Mic, accent: "from-violet-500 to-purple-600" },

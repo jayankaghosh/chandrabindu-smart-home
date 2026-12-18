@@ -7,7 +7,7 @@ import { READING_TYPE } from "@/lib/powerReadings";
 
 // Settings card: choose the mains power plug (an energy-monitoring plug on a
 // grid-only socket). Admin-only. Its readings show on every screen, its being
-// unreachable means the grid is out, and its switch can never be turned off.
+// unreachable means the grid is out. Only the superadmin can switch it off, from the top bar.
 export default function MainsSettings() {
   const [rooms, setRooms] = useState<Room[]>([]);
   const [mains, setMains] = useState<{ deviceId: string } | null>(null);
@@ -63,9 +63,11 @@ export default function MainsSettings() {
   return (
     <div>
       <p className="mb-3 text-sm text-slate-500 dark:text-slate-400">
-        A power-monitoring plug on a socket fed only by the grid. Its voltage and power show on every
-        screen. When it can&apos;t be reached for 30 seconds, the grid is out and the house is on the
-        inverter. Its switch is locked on and can never be turned off.
+        A power-monitoring plug on a socket fed only by the grid. It leaves its room and lives in the
+        top bar of every screen, with its voltage and power. When it can&apos;t be reached for 30
+        seconds, the grid is out and the house is on the inverter. It stays on: only the superadmin
+        can switch it off, from the top bar, and nothing else (routines, automations, the assistant)
+        ever can.
       </p>
 
       <div className="mb-3 flex items-center gap-2 rounded-2xl border border-amber-500/25 bg-amber-500/10 px-4 py-3 text-sm text-amber-800 dark:text-amber-200">

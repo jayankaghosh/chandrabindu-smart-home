@@ -36,3 +36,11 @@ test("clearing the mains plug frees its switch from the always-on rule", () => {
   assert.equal(c.isSuperProtectedControl("plug", "switch_1"), false);
   assert.equal(c.isSuperProtectedControl("panel", "switch_2"), true);
 });
+
+test("isMainsControl names only the mains plug's switch", () => {
+  c.setMains({ deviceId: "plug", code: "switch_1" });
+  assert.equal(c.isMainsControl("plug", "switch_1"), true);
+  assert.equal(c.isMainsControl("panel", "switch_2"), false);
+  c.setMains(null);
+  assert.equal(c.isMainsControl("plug", "switch_1"), false);
+});
