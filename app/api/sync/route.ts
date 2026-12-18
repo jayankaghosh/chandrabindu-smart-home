@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { guard } from "@/lib/auth";
 import { syncCatalog, TuyaError } from "@/lib/tuya";
 import { applyCloudCatalog } from "@/lib/store";
+import { locateNewDevices } from "@/lib/local";
 import { getTuyaCreds, setTuyaCreds } from "@/lib/config";
 import { logAction } from "@/lib/logger";
 import type { TuyaCreds } from "@/lib/types";
@@ -45,6 +46,12 @@ export async function POST(req: Request) {
     const catalog = await syncCatalog(creds);
     await applyCloudCatalog(catalog);
     if (fromBody) setTuyaCreds(creds); // persist only after a successful sync
+    // New devices arrive without a LAN address; look them up in the background.
+    if (catalog.devices.some((d) => !d.ip)) {
+      void locateNewDevices()
+        .then((matched) => matched && logAction("SCAN", { matched, after: "sync" }))
+        .catch(() => undefined);
+    }
     logAction("SYNC", {
       devices: catalog.devices.length,
       rooms: catalog.rooms.length,
