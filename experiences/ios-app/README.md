@@ -44,17 +44,43 @@ needs you.
 ## What's in it
 
 Rooms, live updates, favourites, routines, the goodnight round, master on/off,
-automations, shortcuts, switch groups, usage, insights, the assistant, voice,
-the screensaver, Edit Mode authoring with export and import, and every Settings
-panel, with the same rules as the web app (app lock, setup gate, protected and
-main power switches, panel locks, locked rooms).
+automations, shortcuts, switch groups, usage, insights, the assistant, the
+screensaver, Edit Mode authoring with export and import, and every Settings
+panel, with the same rules as the web app (app lock, setup gate, protected
+controls, the main network switch, panel locks, locked rooms).
+
+Power:
+
+- A smart plug gets its own card in its room. If it measures power, a chip
+  shows the watts; tap it for the full readings, refreshed while the sheet is
+  open.
+- The mains plug (Settings, Main power) leaves its room and sits in the top bar
+  of every screen as a bolt with a status dot, plus the voltage on an iPad. Tap
+  it for its readings. Only the `admin` account can switch it off (it asks
+  first) or back on. An amber bar under the header shows while the grid is out
+  (the plug hasn't answered for 30 seconds) or the plug is switched off.
+- "Power cut" and "Power is back" notifications. The app asks for permission
+  once a mains plug is set. There is no push service, so they only arrive while
+  the app is open, or for the short time iOS lets it finish in the background
+  after you leave it (usually about 30 seconds). A cut that starts after that
+  shows as the amber bar when you next open the app.
+- Usage is one screen: the last day, 7 days, 30 days or your own dates; power
+  used and its cost, a bar per day for longer ranges, power cuts, the bill so
+  far this billing cycle, then on and off time per switch. The rates come from
+  Settings, Electricity tariff (slabs, fixed charge per kW, sanctioned load,
+  tax, meter reading day and free units).
+
+The assistant takes typing and talking in one thread: the mic starts a voice
+conversation (when Voice is set up on the hub) and what you both say appears
+in the chat.
 
 Native extras: Siri and the Shortcuts app get four actions: run a routine, run a
 home shortcut, turn a switch on or off, and turn everything off (asks first).
 Your routine, shortcut and switch names appear as ready-made Siri phrases, for
 example "Run Warm & Cozy in Chandrabindu" or "Turn on the MBR strip light in
 Chandrabindu". A switch answers to its full name (room first), its own name, and
-joined words split ("striplight" as "strip light").
+joined words split ("striplight" as "strip light"). The mains plug is never
+offered to Siri or Shortcuts.
 
 Not yet: Home Screen and Lock Screen widgets and Control Center, because with a
 free account they would expire every 7 days along with the app.
