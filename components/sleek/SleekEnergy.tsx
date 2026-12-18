@@ -14,7 +14,11 @@ type Report = {
   last30: number;
   cycle: { start: string; end: string; units: number; projectedUnits: number; bill: Bill; projectedBill: Bill };
   cuts: { start: number; minutes: number }[];
+  range: { from: string; to: string; days: { date: string; kwh: number }[]; units: number; bill: Bill } | null;
 };
+
+const pad = (n: number) => String(n).padStart(2, "0");
+const isoDay = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
 const rupees = (n: number) => `₹${n.toLocaleString("en-IN", { maximumFractionDigits: 0 })}`;
 const kwh = (n: number) => `${n.toLocaleString("en-IN", { maximumFractionDigits: n < 10 ? 2 : 1 })} kWh`;
@@ -28,17 +32,20 @@ const card = "rounded-[22px] bg-white/55 p-4 backdrop-blur-xl dark:bg-white/[0.0
 export default function SleekEnergy() {
   const [report, setReport] = useState<Report | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
+  const today = isoDay(new Date());
+  const [from, setFrom] = useState(() => isoDay(new Date(Date.now() - 6 * 86_400_000)));
+  const [to, setTo] = useState(today);
 
   useEffect(() => {
     const load = () =>
-      fetch("/api/energy")
+      fetch(`/api/energy?from=${from}&to=${to}`)
         .then((r) => r.json())
         .then((d) => setReport(d.report ?? null))
         .catch(() => setError("Couldn't load energy use."));
     load();
     const t = setInterval(load, 60_000);
     return () => clearInterval(t);
-  }, []);
+  }, [from, to]);
 
   if (error) return <p className="py-10 text-center text-slate-500">{error}</p>;
   if (report === undefined) return <Loader2 className="mx-auto my-12 animate-spin text-slate-400" />;
@@ -96,6 +103,44 @@ export default function SleekEnergy() {
           </div>
         ))}
       </div>
+
+      {report.range && (
+        <div className={card}>
+          <p className="text-[13px] font-semibold uppercase tracking-wide text-slate-400">Between dates</p>
+          <div className="mt-2 flex flex-wrap items-end gap-3">
+            <label className="text-sm text-slate-500 dark:text-slate-400">
+              <span className="mb-1 block text-xs">From</span>
+              <input type="date" value={from} max={today} onChange={(e) => e.target.value && setFrom(e.target.value)} className="field" />
+            </label>
+            <label className="text-sm text-slate-500 dark:text-slate-400">
+              <span className="mb-1 block text-xs">To</span>
+              <input type="date" value={to} max={today} onChange={(e) => e.target.value && setTo(e.target.value)} className="field" />
+            </label>
+          </div>
+          <div className="mt-4 flex flex-wrap gap-x-8 gap-y-2">
+            <div>
+              <p className="text-sm text-slate-500 dark:text-slate-400">Used</p>
+              <p className="text-2xl font-semibold tabular-nums text-slate-800 dark:text-white">{kwh(report.range.units)}</p>
+            </div>
+            <div>
+              <p className="text-sm text-slate-500 dark:text-slate-400">Cost</p>
+              <p className="text-2xl font-semibold tabular-nums text-slate-800 dark:text-white">{rupees(report.range.bill.total)}</p>
+            </div>
+            <div>
+              <p className="text-sm text-slate-500 dark:text-slate-400">Per day</p>
+              <p className="text-2xl font-semibold tabular-nums">{kwh(report.range.units / report.range.days.length)}</p>
+            </div>
+          </div>
+          <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+            {report.range.days.length} {report.range.days.length === 1 ? "day" : "days"}, {dateLabel(report.range.from)} to {dateLabel(report.range.to)}.{" "}
+            {report.range.bill.free
+              ? "Within the free units for that many days."
+              : `Energy ${rupees(report.range.bill.energy)} · fixed ${rupees(report.range.bill.fixed)} · tax ${rupees(report.range.bill.tax)}; the monthly fixed charge is counted for ${report.range.days.length} of 30 days.`}
+            {report.recordingSince && report.recordingSince > new Date(`${report.range.from}T00:00:00`).getTime() &&
+              ` Recording started ${dateLabel(isoDay(new Date(report.recordingSince)))}, so earlier days show nothing.`}
+          </p>
+        </div>
+      )}
 
       <div className={card}>
         <p className="mb-3 text-[13px] font-semibold uppercase tracking-wide text-slate-400">Units per day, last 30 days</p>

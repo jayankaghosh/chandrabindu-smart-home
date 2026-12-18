@@ -1,7 +1,7 @@
 // Run: node --test tests/
 import test from "node:test";
 import assert from "node:assert/strict";
-import { billFor, summarize, DEFAULT_TARIFF } from "../lib/energyMath.ts";
+import { billFor, summarize, rangeReport, DEFAULT_TARIFF } from "../lib/energyMath.ts";
 
 const tariff = { slabs: [{ upTo: 100, rate: 4 }, { upTo: null, rate: 6 }], fixedPerKw: 150, sanctionedKw: 2, taxPct: 10, cycleDay: 1, freeUnits: 0 };
 
@@ -19,7 +19,7 @@ test("within the free units the bill is zero", () => {
 });
 
 test("the default tariff is a complete Bescom domestic tariff", () => {
-  assert.ok(DEFAULT_TARIFF.slabs.length >= 1 && DEFAULT_TARIFF.slabs.at(-1).upTo === null);
+  assert.ok(DEFAULT_TARIFF.slabs.at(-1).upTo === null);
   assert.ok(billFor(120, DEFAULT_TARIFF).total > 0);
 });
 
@@ -64,4 +64,28 @@ test("the projection counts from when recording started, if that was mid-cycle",
   const s = summarize(windows, "plug", at(21, 0), tariff);
   assert.equal(s.cycle.units, 144);
   assert.equal(s.cycle.projectedUnits, 446.4); // still 14.4 a day over 31 days
+});
+
+test("a date range gives its units, one bar per day, and a cost with monthly charges scaled to its length", () => {
+  const windows = [];
+  for (let d = 1; d <= 20; d++) for (let h = 0; h < 24; h++) for (let m = 0; m < 60; m += 10) windows.push(win(at(d, h, m), 100));
+  const r = rangeReport(windows, "plug", "2026-12-05", "2026-12-07", at(20, 12), tariff);
+  assert.equal(r.days.length, 3);
+  assert.equal(r.units, 43.2);
+  // 3 of 30 days: slab limit 10 units, fixed 30, free units scaled the same way
+  assert.deepEqual(r.bill, billFor(43.2, tariff, 3 / 30));
+  assert.equal(r.bill.energy, 239.2); // 10 at 4 + 33.2 at 6
+  assert.equal(r.bill.fixed, 30);
+});
+
+test("a range is clipped to today and swapped dates are put in order", () => {
+  const r = rangeReport([], "plug", "2026-12-25", "2026-12-18", at(20, 12), tariff);
+  assert.equal(r.from, "2026-12-18");
+  assert.equal(r.to, "2026-12-20");
+  assert.equal(r.days.length, 3);
+});
+
+test("the default tariff is Bescom's FY 2026-27 domestic rate", () => {
+  assert.deepEqual(DEFAULT_TARIFF.slabs, [{ upTo: null, rate: 6.15 }]);
+  assert.equal(DEFAULT_TARIFF.fixedPerKw, 150);
 });

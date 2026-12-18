@@ -2,7 +2,7 @@ import fs from "fs";
 import path from "path";
 import { getMains, getSavedTariff } from "./config";
 import { readCatalog } from "./store";
-import { DEFAULT_TARIFF, summarize, type EnergyWindow, type Tariff } from "./energyMath";
+import { DEFAULT_TARIFF, rangeReport, summarize, type EnergyWindow, type Tariff } from "./energyMath";
 
 export function getTariff(): Tariff {
   return { ...DEFAULT_TARIFF, ...(getSavedTariff() ?? {}) };
@@ -35,13 +35,15 @@ function readWindows(from: number): EnergyWindow[] {
 }
 
 /** Energy report for the mains plug (else the first power-monitoring plug), or null. */
-export async function energyReport(now = Date.now()) {
+/** `range` (YYYY-MM-DD dates) adds the units and cost between two dates. */
+export async function energyReport(now = Date.now(), range?: { from: string; to: string }) {
   const catalog = await readCatalog();
   const metered = (catalog?.devices ?? []).filter((d) => d.functions.some((f) => f.code === "cur_power"));
   const mainsId = getMains()?.deviceId;
   const device = metered.find((d) => d.id === mainsId) ?? metered[0];
   if (!device) return null;
-  const windows = readWindows(now - 62 * 86_400_000);
+  const rangeFrom = range ? Math.min(new Date(`${range.from}T00:00:00`).getTime(), new Date(`${range.to}T00:00:00`).getTime()) : now;
+  const windows = readWindows(Math.min(now - 62 * 86_400_000, rangeFrom - 86_400_000));
   const tariff = getTariff();
   const mine = windows.filter((w) => w.id === device.id);
   return {
@@ -50,5 +52,6 @@ export async function energyReport(now = Date.now()) {
     recordingSince: mine.length ? Math.min(...mine.map((w) => w.at)) : null,
     tariff,
     ...summarize(windows, device.id, now, tariff),
+    range: range ? rangeReport(windows, device.id, range.from, range.to, now, tariff) : null,
   };
 }
