@@ -86,11 +86,18 @@ everything the Sleek view has:
   Shortcuts show "Conditions not met" when their IF fails.
 - **Goodnight**: the room-by-room bedtime dial (re-reads each room from the panels,
   one-tap Turn off, "what changed since your last check").
-- **Usage**: pick the last 1 day, 7 days, 30 days or your own dates. It shows the power
-  used through the mains plug and what it cost (with the energy, fixed and tax split),
-  a per-day figure and daily bars for longer spans, the power cuts in that range, the
-  billing cycle so far with a projection for the full cycle, and then each switch's on
-  and off time and toggle count. Costs come from Settings, Electricity tariff.
+- **Usage**: pick the last 1 day, 7 days, 30 days or your own dates, and it draws the
+  range as charts like the web: four tiles (units used with a per-day figure for longer
+  spans, cost with the energy, fixed and tax split, time on battery and on grid, and the
+  number of power cuts with the longest), a strip across the range in green with each
+  cut in amber and a table of when the power went and came back ("still out" while it
+  is), wattage over time (average with a lighter band up to the peak), voltage over time
+  (min to max band, axis zoomed to the readings, gaps where nothing was read), units per
+  day, the hub's own downtime (when the hub computer was off), the billing cycle so far
+  with a projection, and the most used switches as bars. "Every switch, in detail"
+  opens each switch's on and off time and toggle count. Touch and drag across a chart
+  to read a point. Costs come from Settings, Electricity tariff. Parts an older hub
+  doesn't send are left out.
 - **Insights**: load or generate the AI report.
 - **Assistant**: one conversation you can type into or talk to. Open it from its home
   tile (or the button at the bottom-right when the hub has AI on). Typed questions go
@@ -197,13 +204,13 @@ controls and widget, and you sign in again.
 | `data/HomeState.kt` | Immutable state plus derived rules (blocks, counts, search, favourites, tile bindings) |
 | `data/Models.kt`, `data/Controls.kt` | Hub types and control semantics (mirror the web app and the macOS app) |
 | `data/Storage.kt` | Keystore-encrypted token and cookies, plain prefs (address, tile choices, a names-only cache) |
-| `ui/sleek/` | The Sleek screens (port of `components/sleek/`): style tokens, backdrop, nav, tiles, rooms, lists, usage, insights, assistant, overlays, settings; `Lucide.kt` is generated from lucide-react so icons match the web |
+| `ui/sleek/` | The Sleek screens (port of `components/sleek/`): style tokens, backdrop, nav, tiles, rooms, lists, usage and its Canvas charts (`UsageCharts.kt`), insights, assistant, overlays, settings; `Lucide.kt` is generated from lucide-react so icons match the web |
 | `ui/` | `MainActivity` (theme + routing) and the full-app WebView |
 | `data/SleekApi.kt` | Endpoints only the Sleek screens use (shortcuts, switch groups, usage, insights, assistant, setup gate) |
 | `data/Rules.kt`, `data/RulesStore.kt` | Routines, automations, shortcuts and switch groups: parsing, builders' logic, export/import |
 | `data/Goodnight.kt`, `data/Settings.kt`, `data/TwoFactor.kt` | Goodnight round, the Settings panels' logic, authenticator sign-in |
 | `data/RealtimeSession.kt` | The assistant's voice: OpenAI Realtime over a WebSocket, mic capture and playback |
-| `data/Power.kt`, `data/Energy.kt` | Mains state (30-second grace), power cut alerts, plug readings, usage ranges, the tariff |
+| `data/Power.kt`, `data/Energy.kt` | Mains state (half-second grace on top of the gateway's 5 s), power cut alerts, plug readings, usage ranges, the tariff |
 | `PowerWatchService.kt` | The optional "Watch for power cuts" foreground service |
 | `data/Extras.kt`, `Glanceables.kt` | Launcher shortcuts and alert notifications (what to show, when) |
 | `controls/HomeControlsService.kt` | Device controls provider |

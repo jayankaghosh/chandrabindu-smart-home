@@ -9,6 +9,10 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Date
 import java.util.Locale
+import kotlin.math.ceil
+import kotlin.math.floor
+import kotlin.math.log10
+import kotlin.math.pow
 
 // GET /api/energy and /api/energy/tariff (lib/energyMath.ts, components/sleek/SleekUsage.tsx,
 // components/TariffSettings.tsx).
@@ -25,13 +29,26 @@ data class EnergyReport(
     data class Cycle(val start: String, val end: String, val units: Double, val projectedUnits: Double, val bill: Bill, val projectedBill: Bill)
     data class Cut(val start: Long, val minutes: Int)
     data class Day(val date: String, val kwh: Double)
-    data class Range(val from: Long, val to: Long, val days: List<Day>, val units: Double, val bill: Bill)
+    /** series and power are null from hubs older than the charts. */
+    data class Range(
+        val from: Long, val to: Long, val days: List<Day>, val units: Double, val bill: Bill,
+        val series: List<Sample>? = null, val power: PowerSummary? = null,
+    )
+
+    /** One point of wattage and voltage over time; volts are null where nothing was read. */
+    data class Sample(val at: Long, val w: Double, val maxW: Double, val v: Double?, val minV: Double?, val maxV: Double?)
+
+    /** A cut inside the range; end null = still out. */
+    data class RangeCut(val start: Long, val end: Long?, val minutes: Int)
+    data class PowerSummary(val gridSec: Long, val batterySec: Long, val cuts: List<RangeCut>, val longestMin: Int)
 
     companion object {
         private fun bill(o: JSONObject?) = Bill(
             o?.optDouble("energy", 0.0) ?: 0.0, o?.optDouble("fixed", 0.0) ?: 0.0, o?.optDouble("tax", 0.0) ?: 0.0,
             o?.optDouble("total", 0.0) ?: 0.0, o?.optBoolean("free", false) ?: false,
         )
+
+        private fun JSONObject.num(k: String): Double? = if (isNull(k)) null else optDouble(k).takeIf { it.isFinite() }
 
         private inline fun <T> JSONArray?.each(f: (JSONObject) -> T): List<T> =
             if (this == null) emptyList() else (0 until length()).mapNotNull { optJSONObject(it)?.let(f) }
@@ -53,10 +70,36 @@ data class EnergyReport(
                         g.optLong("from"), g.optLong("to"),
                         g.optJSONArray("days").each { Day(it.optString("date"), it.optDouble("kwh", 0.0)) },
                         g.optDouble("units", 0.0), bill(g.optJSONObject("bill")),
+                        series = g.optJSONArray("series")?.each {
+                            Sample(it.optLong("at"), it.optDouble("w", 0.0), it.optDouble("maxW", 0.0), it.num("v"), it.num("minV"), it.num("maxV"))
+                        },
+                        power = g.optJSONObject("power")?.let { p ->
+                            PowerSummary(
+                                p.optLong("gridSec"), p.optLong("batterySec"),
+                                p.optJSONArray("cuts").each { RangeCut(it.optLong("start"), if (it.isNull("end")) null else it.optLong("end"), it.optInt("minutes")) },
+                                p.optInt("longestMin"),
+                            )
+                        },
                     )
                 },
             )
         }
+    }
+}
+
+/** The hub computer itself being off: last sign of life, booted, services running again. */
+data class HubOutage(val down: Long, val up: Long, val back: Long, val minutes: Int)
+
+/** GET /api/energy: the report (null when no plug measures power) and the hub's own downtime (null on older hubs). */
+data class EnergyResponse(val report: EnergyReport?, val hubDown: List<HubOutage>?) {
+    companion object {
+        fun parse(o: JSONObject) = EnergyResponse(
+            EnergyReport.parse(o),
+            o.optJSONArray("hubDown")?.let { a ->
+                (0 until a.length()).mapNotNull { a.optJSONObject(it) }
+                    .map { HubOutage(it.optLong("down"), it.optLong("up"), it.optLong("back"), it.optInt("minutes")) }
+            },
+        )
     }
 }
 
@@ -176,6 +219,33 @@ object Energy {
     fun rupees(n: Double) = "₹" + number(n)
     fun kwh(n: Double) = "${number(n, if (n < 10) 2 else 1)} kWh"
     fun minutes(m: Int) = if (m >= 60) "${m / 60} h ${m % 60} m" else "$m min"
+
+    /** A friendly axis top: 1, 2, 2.5, 5 or 10 times a power of ten (UsageCharts.tsx niceMax). */
+    fun niceMax(v: Double): Double {
+        if (v <= 0) return 1.0
+        val p = 10.0.pow(floor(log10(v)))
+        return listOf(1.0, 2.0, 2.5, 5.0, 10.0).map { it * p }.first { it >= v }
+    }
+
+    /** The voltage axis, zoomed to the data in steps of 5 V with 5 V to spare; null without readings. */
+    fun voltAxis(values: List<Double?>): Pair<Double, Double>? {
+        val v = values.filterNotNull().ifEmpty { return null }
+        return floor(v.min() / 5) * 5 - 5 to ceil(v.max() / 5) * 5 + 5
+    }
+
+    /** Where each cut sits on the strip across the range, as start/end fractions; a cut still out runs to the end. */
+    fun stripSpans(from: Long, to: Long, cuts: List<EnergyReport.RangeCut>): List<Pair<Float, Float>> {
+        if (to <= from) return emptyList()
+        fun pct(t: Long) = ((t - from).toDouble() / (to - from)).coerceIn(0.0, 1.0).toFloat()
+        return cuts.map { pct(it.start) to pct(it.end ?: to) }
+    }
+
+    data class TopSwitch(val key: String, val label: String, val onMs: Long, val toggles: Int)
+
+    /** The switches on longest in the range ("Room · Device · Control"), never-on ones left out. */
+    fun topSwitches(rooms: List<UsageRoom>, n: Int = 8): List<TopSwitch> =
+        rooms.flatMap { r -> r.devices.flatMap { d -> d.controls.map { c -> TopSwitch("${d.id}:${c.code}", "${r.name} · ${d.name} · ${c.name}", c.onMs, c.toggles) } } }
+            .filter { it.onMs > 0 }.sortedByDescending { it.onMs }.take(n)
 
     /** "18 Dec" for a "2026-12-18" day key. */
     fun dateLabel(key: String): String = runCatching {

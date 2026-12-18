@@ -136,7 +136,7 @@ class SleekApi(private val repo: HomeRepository) {
     }
 
     /** Power through the mains plug, cost and cuts (null when no plug measures power). */
-    suspend fun energy(from: Long, to: Long): EnergyReport? = call { EnergyReport.parse(client.get("/api/energy?from=$from&to=$to")) }
+    suspend fun energy(from: Long, to: Long): EnergyResponse = call { EnergyResponse.parse(client.get("/api/energy?from=$from&to=$to")) }
 
     suspend fun usage(from: Long, to: Long): List<UsageRoom> = call {
         client.get("/api/usage?from=$from&to=$to").optJSONArray("rooms").objects { r ->

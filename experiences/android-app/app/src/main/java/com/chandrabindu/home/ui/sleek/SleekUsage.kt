@@ -8,7 +8,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -26,9 +29,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -37,6 +39,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.chandrabindu.home.data.Energy
 import com.chandrabindu.home.data.EnergyReport
+import com.chandrabindu.home.data.EnergyResponse
+import com.chandrabindu.home.data.HubOutage
 import com.chandrabindu.home.data.SleekApi
 import com.chandrabindu.home.data.UsageRoom
 import kotlinx.coroutines.async
@@ -57,8 +61,9 @@ fun fmtDur(ms: Long): String {
 }
 
 /**
- * One screen for usage over a range (SleekUsage.tsx): power used through the mains plug and what
- * it cost, power cuts, the billing cycle, and on/off time per switch.
+ * One screen for usage over a range, as charts (SleekUsage.tsx): power used and its cost, power cuts,
+ * wattage and voltage over time, units per day, the hub's own downtime, the billing cycle, and the
+ * most-used switches (every switch's on/off time on request).
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -68,8 +73,9 @@ fun SleekUsage(api: SleekApi) {
     var range by rememberSaveable { mutableStateOf("1d") }
     var customFrom by rememberSaveable { mutableStateOf(LocalDate.now().minusDays(6).toEpochDay()) }
     var customTo by rememberSaveable { mutableStateOf(LocalDate.now().toEpochDay()) }
-    // Null once loaded means no plug measures power.
-    var energy by remember { mutableStateOf<EnergyReport?>(null) }
+    // report null once loaded means no plug measures power.
+    var energy by remember { mutableStateOf<EnergyResponse?>(null) }
+    var allSwitches by rememberSaveable { mutableStateOf(false) }
     var loaded by remember { mutableStateOf(false) }
     var rooms by remember { mutableStateOf<List<UsageRoom>?>(null) }
     var loading by remember { mutableStateOf(true) }
@@ -130,11 +136,37 @@ fun SleekUsage(api: SleekApi) {
             return@Column
         }
         val (from, to) = span
-        val report = energy
+        val report = energy?.report
+        val r = report?.range
         val spanDays = Energy.spanDays(from, to)
-        report?.range?.let { r -> PowerUsedCard(report, r, from, spanDays) }
+        if (report != null && r != null) {
+            Tiles(r, spanDays)
+            r.power?.let { CutsCard(from, to, it.cuts) }
+            r.series?.let { series ->
+                UsageCard {
+                    Heading("Wattage over time", Modifier.padding(bottom = 16.dp))
+                    TimeChart(series.map { ChartPoint(it.at, it.w, it.w, it.maxW) }, "W", "Average power over time, with peaks", area = true)
+                }
+                UsageCard {
+                    Heading("Voltage over time", Modifier.padding(bottom = 16.dp))
+                    TimeChart(series.map { ChartPoint(it.at, it.v, it.minV, it.maxV) }, "V", "Average voltage over time, with its range")
+                }
+            }
+            if (spanDays >= 2) UsageCard {
+                Heading("Units per day", Modifier.padding(bottom = 16.dp))
+                DayBars(r.days, "Units used per day")
+            }
+            val note = buildString {
+                append(
+                    if (report.isMains) "Measured by the mains plug feeding the inverter: backed-up circuits plus battery charging, not loads wired straight to the board."
+                    else "Measured by the first power-monitoring plug; choose the mains plug in Settings to track the house supply.",
+                )
+                report.recordingSince?.takeIf { it > from }?.let { append(" Recording started ${Energy.stamp(it)}, so earlier time shows nothing.") }
+            }
+            Text(note, fontSize = 12.sp, lineHeight = 17.sp, color = sk.muted, modifier = Modifier.padding(horizontal = 4.dp))
+        }
+        energy?.hubDown?.let { HubDowntimeCard(it) }
         if (report != null) {
-            CutsCard(report.cuts.filter { it.start in from until to })
             UsageCard {
                 Heading("This billing cycle · ${Energy.dateLabel(report.cycle.start)} to ${Energy.dateLabel(report.cycle.end)}")
                 FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(32.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -144,89 +176,125 @@ fun SleekUsage(api: SleekApi) {
                 Text("Rates from Settings › Electricity tariff.", fontSize = 12.sp, color = sk.muted, modifier = Modifier.padding(top = 8.dp))
             }
         }
-        Column {
-            Heading("Switches, on and off time", Modifier.padding(start = 4.dp, bottom = 8.dp))
-            SwitchList(rooms)
-        }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun PowerUsedCard(report: EnergyReport, r: EnergyReport.Range, from: Long, spanDays: Double) {
-    val sk = LocalSleek.current
-    UsageCard {
-        Heading("Power used")
-        FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(32.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Figure("Used", Energy.kwh(r.units), null, 30)
-            Figure("Cost", Energy.rupees(r.bill.total), null, 30)
-            if (spanDays >= 2) Figure("Per day", Energy.kwh(r.units / spanDays), null, 30)
-        }
-        val counted = if (spanDays < 1) "${(spanDays * 24).roundToInt()} hours" else "${spanDays.roundToInt()} of 30 days"
-        val note = buildString {
-            append(
-                if (r.bill.free) "Within the free units for this many days."
-                else "Energy ${Energy.rupees(r.bill.energy)} · fixed ${Energy.rupees(r.bill.fixed)} · tax ${Energy.rupees(r.bill.tax)}, with the monthly fixed charge counted for $counted.",
-            )
-            report.recordingSince?.takeIf { it > from }?.let { append(" Recording started ${Energy.stamp(it)}, so earlier time shows nothing.") }
-            append(
-                if (report.isMains) " Measured by the mains plug feeding the inverter: backed-up circuits plus battery charging, not loads wired straight to the board."
-                else " Measured by the first power-monitoring plug; choose the mains plug in Settings to track the house supply.",
-            )
-        }
-        Text(note, fontSize = 12.sp, lineHeight = 17.sp, color = sk.muted, modifier = Modifier.padding(top = 8.dp))
-        if (spanDays >= 2 && r.days.isNotEmpty()) {
-            val max = maxOf(r.days.maxOf { it.kwh }, 0.01)
-            Row(Modifier.fillMaxWidth().padding(top = 16.dp).height(112.dp), horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.Bottom) {
-                for (d in r.days) {
-                    Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.BottomCenter) {
-                        Box(
-                            Modifier.fillMaxWidth().fillMaxHeight(maxOf(d.kwh / max, 0.02).toFloat())
-                                .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp))
-                                .background(
-                                    when {
-                                        d.kwh <= 0 -> SolidColor(if (sk.dark) Color.White.copy(alpha = 0.1f) else Tw.slate300.copy(alpha = 0.4f))
-                                        sk.dark -> Brush.verticalGradient(listOf(Color.White, Color.White.copy(alpha = 0.7f)))
-                                        else -> Brush.verticalGradient(listOf(Tw.amber300, Tw.amber500))
-                                    },
-                                ),
-                        )
-                    }
+        UsageCard {
+            Heading("Most used switches", Modifier.padding(bottom = 12.dp))
+            val top = Energy.topSwitches(rooms.orEmpty())
+            if (top.isEmpty()) Text("No switch was on in this range, or history isn't recorded yet.", fontSize = 14.sp, color = sk.muted)
+            else TopBars(top)
+            if (!rooms.isNullOrEmpty()) {
+                Row(Modifier.padding(top = 12.dp).pressable { allSwitches = !allSwitches }, verticalAlignment = Alignment.CenterVertically) {
+                    SIcon(Lucide.ChevronDown, 15.dp, if (sk.dark) Tw.slate300 else Tw.slate600, Modifier.rotate(if (allSwitches) 180f else 0f))
+                    Text(
+                        if (allSwitches) " Hide switch details" else " Every switch, in detail",
+                        fontSize = 14.sp, fontWeight = FontWeight.Medium, color = if (sk.dark) Tw.slate300 else Tw.slate600,
+                    )
                 }
             }
-            Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
-                Text(Energy.dateLabel(r.days.first().date), fontSize = 11.sp, color = Tw.slate400, modifier = Modifier.weight(1f))
-                Text(Energy.dateLabel(r.days.last().date), fontSize = 11.sp, color = Tw.slate400)
+        }
+        if (allSwitches) SwitchList(rooms)
+    }
+}
+
+/** Used, Cost, On battery and Power cuts, two to a row. */
+@Composable
+private fun Tiles(r: EnergyReport.Range, spanDays: Double) {
+    val hm = { sec: Long -> Energy.minutes((sec / 60.0).roundToInt()) }
+    val tiles = buildList {
+        add(Triple("Used", Energy.kwh(r.units), if (spanDays >= 2) "${Energy.kwh(r.units / spanDays)} a day" else null))
+        add(Triple("Cost", Energy.rupees(r.bill.total), if (r.bill.free) "within free units" else "energy ${Energy.rupees(r.bill.energy)} · fixed ${Energy.rupees(r.bill.fixed)} · tax ${Energy.rupees(r.bill.tax)}"))
+        r.power?.let { p ->
+            add(Triple("On battery", hm(p.batterySec), "on grid ${hm(p.gridSec)}"))
+            add(Triple("Power cuts", p.cuts.size.toString(), if (p.cuts.isEmpty()) "none" else "longest ${Energy.minutes(p.longestMin)}"))
+        }
+    }
+    val sk = LocalSleek.current
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        for (pair in tiles.chunked(2)) {
+            Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                for ((label, value, note) in pair) {
+                    Box(Modifier.weight(1f).fillMaxHeight()) {
+                        UsageCard(Modifier.fillMaxHeight()) {
+                            Text(label, fontSize = 14.sp, color = sk.muted)
+                            Text(value, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = sk.title, lineHeight = 26.sp)
+                            if (note != null) Text(note, fontSize = 12.sp, lineHeight = 16.sp, color = sk.muted)
+                        }
+                    }
+                }
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
             }
         }
     }
 }
 
+/** Three columns of rows: the web's tables for power cuts and hub downtime. */
 @Composable
-private fun CutsCard(cuts: List<EnergyReport.Cut>) {
+private fun TableRows(heads: List<String>, rows: List<List<Pair<String, Color?>>>) {
     val sk = LocalSleek.current
+    val line = if (sk.dark) Color.White.copy(alpha = 0.1f) else Tw.slate400.copy(alpha = 0.15f)
+    @Composable
+    fun RowScope.cells(texts: List<Pair<String, Color?>>, size: Int, base: Color) {
+        texts.forEachIndexed { i, (t, c) ->
+            Text(
+                t, fontSize = size.sp, color = c ?: base, textAlign = if (i == 2) TextAlign.End else TextAlign.Start,
+                modifier = Modifier.weight(if (i == 2) 0.8f else 1f),
+            )
+        }
+    }
+    Column {
+        Row(Modifier.padding(bottom = 4.dp)) { cells(heads.map { it to null }, 12, Tw.slate400) }
+        for (r in rows) {
+            Box(Modifier.fillMaxWidth().height(1.dp).background(line))
+            Row(Modifier.padding(vertical = 6.dp)) { cells(r, 14, if (sk.dark) Tw.slate200 else Tw.slate700) }
+        }
+    }
+}
+
+@Composable
+private fun CutsCard(from: Long, to: Long, cuts: List<EnergyReport.RangeCut>) {
+    val sk = LocalSleek.current
+    var all by rememberSaveable { mutableStateOf(false) }
     UsageCard {
-        Row(Modifier.padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             SIcon(Lucide.BatteryCharging, 14.dp, Tw.slate400)
             Heading("  Power cuts")
         }
+        PowerStrip(from, to, cuts)
         if (cuts.isEmpty()) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 SIcon(Lucide.Zap, 13.dp, Tw.emerald500)
-                Text(" None recorded in this range.", fontSize = 14.sp, color = sk.muted)
+                Text(" No power cuts recorded in this range.", fontSize = 14.sp, color = sk.muted)
             }
         } else {
-            Text(
-                "${cuts.size} ${if (cuts.size == 1) "cut" else "cuts"}, ${Energy.minutes(cuts.sumOf { it.minutes })} on the inverter in total.",
-                fontSize = 14.sp, color = sk.text, modifier = Modifier.padding(bottom = 8.dp),
-            )
-            for (c in cuts.take(8)) {
-                Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
-                    Text(Energy.stamp(c.start), fontSize = 14.sp, color = sk.muted, modifier = Modifier.weight(1f))
-                    Text(Energy.minutes(c.minutes), fontSize = 14.sp, color = sk.muted)
-                }
+            val amber = if (sk.dark) Tw.amber400 else Tw.amber600
+            Box(Modifier.padding(top = 12.dp)) {
+                TableRows(
+                    listOf("Power went", "Came back", "On battery"),
+                    (if (all) cuts else cuts.take(6)).map { c ->
+                        listOf(Energy.stamp(c.start) to null, (c.end?.let(Energy::stamp) ?: "still out") to (if (c.end == null) amber else null), Energy.minutes(c.minutes) to null)
+                    },
+                )
+            }
+            if (cuts.size > 6) {
+                Text(
+                    if (all) "Show fewer" else "Show all ${cuts.size}", fontSize = 14.sp, fontWeight = FontWeight.Medium,
+                    color = if (sk.dark) Tw.slate300 else Tw.slate600, modifier = Modifier.padding(top = 8.dp).pressable { all = !all },
+                )
             }
         }
+    }
+}
+
+@Composable
+private fun HubDowntimeCard(list: List<HubOutage>) {
+    val sk = LocalSleek.current
+    UsageCard {
+        Heading("Hub downtime", Modifier.padding(bottom = 4.dp))
+        Text(
+            "When the hub computer itself was off (its power went or it shut down). Nothing was switched or recorded meanwhile.",
+            fontSize = 12.sp, lineHeight = 16.sp, color = sk.muted, modifier = Modifier.padding(bottom = 8.dp),
+        )
+        if (list.isEmpty()) Text("The hub stayed on through this range.", fontSize = 14.sp, color = sk.muted)
+        else TableRows(listOf("Went down", "Back on", "Off for"), list.map { listOf(Energy.stamp(it.down) to null, Energy.stamp(it.up) to null, Energy.minutes(it.minutes) to null) })
     }
 }
 
@@ -287,10 +355,10 @@ private fun SwitchList(rooms: List<UsageRoom>?) {
 
 /** `rounded-[22px] bg-white/55 p-4`: one Usage card. */
 @Composable
-private fun UsageCard(content: @Composable ColumnScope.() -> Unit) {
+private fun UsageCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     val sk = LocalSleek.current
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
+        modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
             .background(if (sk.dark) Color.White.copy(alpha = 0.06f) else Color.White.copy(alpha = 0.55f)).padding(16.dp),
         content = content,
     )
