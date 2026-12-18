@@ -91,3 +91,34 @@ test("the default tariff is Bescom's FY 2026-27 domestic rate", () => {
   assert.deepEqual(DEFAULT_TARIFF.slabs, [{ upTo: null, rate: 6.15 }]);
   assert.equal(DEFAULT_TARIFF.fixedPerKw, 150);
 });
+
+test("a range carries wattage and voltage over time, thinned out for long ranges", () => {
+  const windows = [];
+  for (let d = 1; d <= 10; d++) for (let h = 0; h < 24; h++) for (let m = 0; m < 60; m += 10)
+    windows.push({ ...win(at(d, h, m), 100), avgW: 600, maxW: 900, avgV: 230, minV: 220, maxV: 240 });
+  const short = rangeReport(windows, "plug", at(5, 0), at(5, 2), tariff);
+  assert.equal(short.series.length, 12); // every 10-minute window
+  assert.deepEqual(short.series[0], { at: at(5, 0), w: 600, maxW: 900, v: 230, minV: 220, maxV: 240 });
+  const long = rangeReport(windows, "plug", at(1, 0), at(11, 0), tariff);
+  assert.ok(long.series.length <= 300 && long.series.length >= 100, `got ${long.series.length}`);
+  assert.equal(long.series[0].w, 600);
+  assert.equal(long.series[0].maxV, 240);
+});
+
+test("power cuts come from the exact drop and return times, with time on grid and on battery", () => {
+  const windows = [];
+  for (let h = 0; h < 24; h++) for (let m = 0; m < 60; m += 10) windows.push(win(at(5, h, m), 100, h === 10 && m < 30 ? 0 : 600));
+  const events = [
+    { at: at(5, 10, 0), id: "plug", up: false },
+    { at: at(5, 10, 30), id: "plug", up: true },
+    { at: at(5, 23, 50), id: "plug", up: false }, // still out at the end of the range
+  ];
+  const r = rangeReport(windows, "plug", at(5, 0), at(6, 0), tariff, events);
+  assert.deepEqual(r.power.cuts, [
+    { start: at(5, 23, 50), end: null, minutes: 10 },
+    { start: at(5, 10, 0), end: at(5, 10, 30), minutes: 30 },
+  ]);
+  assert.equal(r.power.longestMin, 30);
+  assert.equal(r.power.batterySec, 30 * 60);
+  assert.equal(r.power.gridSec, 24 * 3600 - 30 * 60);
+});
