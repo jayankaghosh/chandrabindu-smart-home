@@ -66,6 +66,8 @@ enum class VoiceState { IDLE, CONNECTING, LIVE, ERROR }
 data class VoiceUi(
     val state: VoiceState = VoiceState.IDLE,
     val turns: List<VoiceTurn> = emptyList(),
+    /** Every turn in the order it started, blanks included (speech still being transcribed). */
+    val log: List<VoiceTurn> = emptyList(),
     val available: Boolean? = null,
     val speaking: Boolean = false,
     val level: Float = 0f,
@@ -105,7 +107,7 @@ class VoiceSession(
 
     private val state get() = _ui.value.state
 
-    private fun publish() = _ui.update { it.copy(turns = log.filter { t -> t.text.isNotEmpty() }) }
+    private fun publish() = _ui.update { it.copy(turns = log.filter { t -> t.text.isNotEmpty() }, log = log.toList()) }
 
     suspend fun checkAvailable() {
         hub("/api/voice/session", "GET", null, 25).getOrNull()?.let { r ->
