@@ -6,6 +6,7 @@ import { getCatalogDevice, getDeviceRoomId, getDeviceRoomName } from "@/lib/stor
 import { setCommandLocal } from "@/lib/local";
 import { logAction } from "@/lib/logger";
 import type { CommandRequest, CatalogFunction } from "@/lib/types";
+import { isReadOnly } from "@/lib/powerReadings";
 
 export const dynamic = "force-dynamic";
 
@@ -104,7 +105,7 @@ export async function POST(
       );
     }
     const fn = byCode.get(cmd.code);
-    if (!fn) {
+    if (!fn || isReadOnly(cmd.code)) {
       return NextResponse.json(
         { error: `Unknown function "${cmd.code}" for this device` },
         { status: 400 },

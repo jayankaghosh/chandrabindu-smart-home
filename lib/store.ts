@@ -4,6 +4,7 @@
 import { promises as fs } from "fs";
 import path from "path";
 import { isControlProtected, isSuperProtectedControl } from "./config";
+import { isHiddenControl, isReading, readingName, READING_TYPE } from "./powerReadings";
 import type {
   Catalog,
   CatalogDevice,
@@ -160,6 +161,12 @@ export async function ensureRoomByName(name: string): Promise<string> {
 }
 
 /** The effective room → device model: catalog merged with local overrides. */
+// A single-socket plug's switch is just "the socket"; Tuya calls it "Switch 1".
+function plugName(d: CatalogDevice, name: string): string {
+  const single = d.category === "cz" && !d.functions.some((f) => f.code === "switch_2");
+  return single && name === "Switch 1" ? "Socket" : name;
+}
+
 export async function getModel(): Promise<{
   syncedAt: number | null;
   rooms: Room[];
@@ -196,10 +203,10 @@ export async function getModel(): Promise<{
       // Bluetooth-only devices can't be controlled over the LAN. Detected from
       // the stable cloud name (Tuya names them "BLE …"), not the display name.
       bluetooth: /\b(ble|bluetooth)\b/i.test(d.cloudName),
-      functions: d.functions.map((f) => ({
+      functions: d.functions.filter((f) => !isHiddenControl(f.code)).map((f) => ({
         code: f.code,
-        name: overrides.controlName[d.id]?.[f.code] ?? f.name,
-        type: f.type,
+        name: overrides.controlName[d.id]?.[f.code] ?? (isReading(f.code) ? readingName(f.code) : plugName(d, f.name)),
+        type: isReading(f.code) ? READING_TYPE : f.type,
         range: f.range,
         min: f.min,
         max: f.max,
