@@ -59,7 +59,7 @@ final class AppState: ObservableObject {
     @Published private(set) var offline: Set<String> = [] { didSet { updateMains() } }
     /// The mains power plug's switch, nil when none is chosen.
     @Published private(set) var mains: MainsRef?
-    /// Grid / off / out / checking, with the 30 s grace before "out".
+    /// Grid / off / out / checking, about 5 s after the power goes.
     @Published private(set) var mainsState = MainsWatch.State.checking
     /// The mains readings are open in the panel (the hub re-measures every second meanwhile).
     @Published var mainsExpanded = false { didSet { if mainsExpanded != oldValue { watchMainsReadings() } } }

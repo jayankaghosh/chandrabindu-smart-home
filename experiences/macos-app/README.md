@@ -22,9 +22,9 @@ little as possible.
   readings (power, current, voltage, refreshed every second while open). The
   superadmin (the `admin` account) gets **Turn off** (asks once, in the web
   app's words) and **Turn on**; everyone else sees who can switch it. An amber
-  line "Mains out · on inverter since …" shows only while the grid is out (after
-  30 seconds without an answer, so a Wi-Fi blip doesn't count) or the plug is
-  switched off. The mains plug isn't listed in its room, the count, search,
+  line "Mains out · on inverter since …" shows only while the grid is out (about
+  5 seconds after the power goes: the hub drops the plug after 5 s without an
+  answer) or the plug is switched off. The mains plug isn't listed in its room, the count, search,
   favourites or room-off.
 - **Search** (focused the moment the panel opens): matches rooms, panels,
   controls and routines. ↑/↓ move, Return toggles a switch, steps a fan, flips a
@@ -113,6 +113,6 @@ swift test   # mains state and grace, power cut alerts, plugs, mains filtering, 
 | `AppState.swift` | All state + actions: reachability, sign-in, loading, live events, polling fallback, commands |
 | `HubClient.swift` | REST (Bearer token) + the `/api/events` SSE stream |
 | `Models.swift` / `Controls.swift` | Hub types and control semantics (mirror `lib/types.ts`, `labels.ts`, `icons.ts`, `panelLock.ts`) |
-| `Power.swift` | Plug readings, the mains state with its 30 s grace, power cut alerts (mirror `lib/powerReadings.ts`, `SleekReadings.tsx`) |
+| `Power.swift` | Plug readings, the mains state, power cut alerts (mirror `lib/powerReadings.ts`, `SleekReadings.tsx`) |
 | `FullAppWindow.swift` | WKWebView window with the session cookie, downloads, file pickers, dialogs |
 | `Views/` | Panel, home sections, control rows, mains header and readings, unreachable / sign-in / settings screens |

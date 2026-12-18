@@ -54,10 +54,10 @@ enum Power {
     }
 }
 
-/// The mains plug's state: unreachable for 30 s means the grid is out (useMainsState).
+/// The mains plug's state: reported unreachable means the grid is out (useMainsState).
 struct MainsWatch {
-    /// A Wi-Fi blip or gateway restart isn't a power cut.
-    var grace: TimeInterval = 30
+    /// The hub already waits 5 s of silence from the plug; this only rides out a flicker on the live stream.
+    var grace: TimeInterval = 0.5
 
     enum State: Equatable { case grid, off, out, checking }
 

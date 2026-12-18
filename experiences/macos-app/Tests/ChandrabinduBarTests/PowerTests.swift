@@ -14,26 +14,27 @@ final class PowerTests: XCTestCase {
         XCTAssertEqual(w.state(reachable: nil, switchOn: true, now: t0), .checking)
     }
 
-    func testMainsIsOutOnlyAfterThirtySecondsUnreachable() {
+    // The hub already waits 5 s of silence from the plug, so the app only rides out a flicker.
+    func testMainsIsOutHalfASecondAfterTheHubSaysUnreachable() {
         var w = MainsWatch()
         w.observe(reachable: false, now: t0)
-        XCTAssertEqual(w.state(reachable: false, switchOn: true, now: t0.addingTimeInterval(29)), .checking)
-        w.observe(reachable: false, now: t0.addingTimeInterval(20))
+        XCTAssertEqual(w.state(reachable: false, switchOn: true, now: t0.addingTimeInterval(0.4)), .checking)
+        w.observe(reachable: false, now: t0.addingTimeInterval(0.3))
         XCTAssertEqual(w.downSince, t0, "staying down keeps the first time it went down")
-        XCTAssertEqual(w.outAt, t0.addingTimeInterval(30))
-        XCTAssertEqual(w.state(reachable: false, switchOn: true, now: t0.addingTimeInterval(30)), .out)
-        w.observe(reachable: true, now: t0.addingTimeInterval(40))
+        XCTAssertEqual(w.outAt, t0.addingTimeInterval(0.5))
+        XCTAssertEqual(w.state(reachable: false, switchOn: true, now: t0.addingTimeInterval(0.5)), .out)
+        w.observe(reachable: true, now: t0.addingTimeInterval(10))
         XCTAssertNil(w.downSince)
-        XCTAssertEqual(w.state(reachable: true, switchOn: true, now: t0.addingTimeInterval(40)), .grid)
+        XCTAssertEqual(w.state(reachable: true, switchOn: true, now: t0.addingTimeInterval(10)), .grid)
     }
 
     func testABlipShorterThanTheGraceStartsOver() {
         var w = MainsWatch()
         w.observe(reachable: false, now: t0)
-        w.observe(reachable: true, now: t0.addingTimeInterval(10))
-        w.observe(reachable: false, now: t0.addingTimeInterval(25))
-        XCTAssertEqual(w.state(reachable: false, switchOn: true, now: t0.addingTimeInterval(40)), .checking)
-        XCTAssertEqual(w.state(reachable: false, switchOn: true, now: t0.addingTimeInterval(55)), .out)
+        w.observe(reachable: true, now: t0.addingTimeInterval(0.2))
+        w.observe(reachable: false, now: t0.addingTimeInterval(1))
+        XCTAssertEqual(w.state(reachable: false, switchOn: true, now: t0.addingTimeInterval(1.3)), .checking)
+        XCTAssertEqual(w.state(reachable: false, switchOn: true, now: t0.addingTimeInterval(1.5)), .out)
     }
 
     // MARK: Power notifications
