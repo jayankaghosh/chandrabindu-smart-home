@@ -11,10 +11,13 @@
 
 const TuyAPI = require("tuyapi");
 const EventEmitter = require("events");
+const { READING_CODES } = require("./readings");
 
 const CONNECT_TIMEOUT_MS = 8000;
 const OP_TIMEOUT_MS = 6000;
 const RETRY_MS = 4000;
+// Plugs only re-measure power/voltage/current when asked, so ask on a timer.
+const READING_REFRESH_MS = 5000;
 const VERSIONS = ["3.4", "3.3", "3.5", "3.1"];
 
 const delay = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -45,6 +48,25 @@ class DeviceConnection extends EventEmitter {
     // Until the first snapshot has primed the cache, absorb datapoints silently
     // (the initial values aren't "changes"). Set true once connected.
     this.ready = false;
+    this.readingDps = meta.functions.filter((f) => READING_CODES.has(f.code)).map((f) => f.dpId).sort((a, b) => a - b);
+    this.readingRefreshMs = READING_REFRESH_MS;
+  }
+
+  // Ask the device to re-measure its readings every few seconds; the answers
+  // arrive as dp-refresh packets and flow out as normal "change" events.
+  // At most one refresh is in flight. Returns a stop function.
+  startReadingRefresh() {
+    if (!this.readingDps.length) return () => {};
+    let busy = false;
+    const timer = setInterval(() => {
+      const dev = this.dev;
+      if (busy || !dev || !this.connected) return;
+      busy = true;
+      this.enqueue(() => withTimeout(dev.refresh({ requestedDPS: this.readingDps }), OP_TIMEOUT_MS, "refresh"))
+        .catch(() => {})
+        .finally(() => { busy = false; });
+    }, this.readingRefreshMs);
+    return () => clearInterval(timer);
   }
 
   versionOrder() {
@@ -133,7 +155,9 @@ class DeviceConnection extends EventEmitter {
       this.dev = dev;
       this.ready = true; // cache primed by connectOnce's verify get; changes now count
       this.setConnected(true);
+      const stopReadings = this.startReadingRefresh();
       await new Promise((resolve) => dev.once("disconnected", resolve));
+      stopReadings();
       this.dev = null;
       this.ready = false;
       this.setConnected(false);
