@@ -43,7 +43,7 @@ controlling the house **without opening the app at all**.
   no push service, so nothing arrives while the app is fully closed. Android asks for
   notification permission once, shortly after you first sign in.
 - **Power cut notifications**. When a mains power plug is chosen on the hub, the
-  phone says "Power cut" once the plug has been unreachable for 30 seconds (the grid
+  phone says "Power cut" once the plug has been unreachable for about 5 seconds (the grid
   is out and the house is on the inverter), and "Power is back" when it answers again.
   Opening the app during a cut doesn't announce it; only changes seen while the live
   connection runs do.
@@ -71,7 +71,7 @@ everything the Sleek view has:
   every screen with a green, amber or grey dot. It opens the plug's live voltage,
   current and power. Only the superadmin (the `admin` account) can turn the plug off
   there, after a confirm, or back on. An amber bar under the top bar shows while the
-  mains is out ("Mains out · on inverter since …", after 30 seconds unreachable) or the
+  mains is out ("Mains out · on inverter since …", about 5 seconds after it stops answering) or the
   plug is switched off. The mains plug lives only there, not in its room.
 - Inner screens have Back / title / theme / Home and slide like the web's nav stack
   (restored on relaunch). The system Back gesture steps back through screens,

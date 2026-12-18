@@ -698,7 +698,7 @@ fun NetworkSwitchPanel(repo: HomeRepository, s: HomeState) {
 
 /**
  * MainsSettings.tsx: the mains power plug, a power-monitoring plug on a grid-only socket. It
- * leaves its room for the top bar; unreachable for 30 s means the grid is out.
+ * leaves its room for the top bar; unreachable means the grid is out.
  */
 @Composable
 fun MainsPanel(repo: HomeRepository, s: HomeState) {
@@ -717,7 +717,7 @@ fun MainsPanel(repo: HomeRepository, s: HomeState) {
         }
     }
     Card {
-        Note("A power-monitoring plug on a socket fed only by the grid. It leaves its room and lives in the top bar of every screen, with its voltage and power. When it can't be reached for 30 seconds, the grid is out and the house is on the inverter. It stays on: only the superadmin can switch it off, from the top bar, and nothing else (routines, automations, the assistant) ever can.")
+        Note("A power-monitoring plug on a socket fed only by the grid. It leaves its room and lives in the top bar of every screen, with its voltage and power. When it stops answering for about 5 seconds, the grid is out and the house is on the inverter. It stays on: only the superadmin can switch it off, from the top bar, and nothing else (routines, automations, the assistant) ever can.")
         InfoRow("Current", s.mains?.let { m -> options.firstOrNull { it.first == m.deviceId }?.second ?: "A device that is no longer in the catalog" } ?: "None")
     }
     Card {

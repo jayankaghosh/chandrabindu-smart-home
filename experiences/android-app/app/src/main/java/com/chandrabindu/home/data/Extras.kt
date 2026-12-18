@@ -94,7 +94,7 @@ class AlertDecider {
         }
         locked = s.appLocked
 
-        // Power cut / back, after the same 30 s grace as the top bar (MainsState).
+        // Power cut / back, after the same short grace as the top bar (MainsState).
         if (s.mains == null) power = PowerAlerts()
         else when (power.next(s.mainsState)) {
             PowerAlerts.Kind.CUT -> out += Alert.PowerCut(s.houseName, s.mainsDownSince)

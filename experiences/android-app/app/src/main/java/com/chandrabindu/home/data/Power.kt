@@ -44,8 +44,11 @@ object Power {
 /** grid = on grid; off = reachable but switched off; out = unreachable past the grace; checking = not known yet. */
 enum class MainsState { GRID, OFF, OUT, CHECKING }
 
-/** The mains plug's state: unreachable for 30 s means the grid is out (useMainsState). */
-class MainsWatch(var graceMs: Long = 30_000) {
+/**
+ * The mains plug's state: unreachable means the grid is out (useMainsState). The gateway already
+ * waits 5 s of silence before dropping the plug; the 0.5 s here only rides out a flicker on the stream.
+ */
+class MainsWatch(var graceMs: Long = 500) {
     /** When the plug stopped answering, null while it answers (or isn't known yet). */
     var downSince: Long? = null
         private set

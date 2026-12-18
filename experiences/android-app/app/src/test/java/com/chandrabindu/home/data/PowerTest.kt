@@ -25,26 +25,26 @@ class PowerTest {
         assertEquals(MainsState.CHECKING, w.state(null, true, t0))
     }
 
-    @Test fun mainsIsOutOnlyAfterThirtySecondsUnreachable() {
+    @Test fun mainsIsOutHalfASecondAfterTheGatewayDropsThePlug() {
         val w = MainsWatch()
         w.observe(false, t0)
-        assertEquals(MainsState.CHECKING, w.state(false, true, t0 + 29_000))
-        w.observe(false, t0 + 20_000)
+        assertEquals(MainsState.CHECKING, w.state(false, true, t0 + 499))
+        w.observe(false, t0 + 200)
         assertEquals("staying down keeps the first time it went down", t0, w.downSince)
-        assertEquals(t0 + 30_000, w.outAt)
-        assertEquals(MainsState.OUT, w.state(false, true, t0 + 30_000))
-        w.observe(true, t0 + 40_000)
+        assertEquals(t0 + 500, w.outAt)
+        assertEquals(MainsState.OUT, w.state(false, true, t0 + 500))
+        w.observe(true, t0 + 2_000)
         assertNull(w.downSince)
-        assertEquals(MainsState.GRID, w.state(true, true, t0 + 40_000))
+        assertEquals(MainsState.GRID, w.state(true, true, t0 + 2_000))
     }
 
     @Test fun aBlipShorterThanTheGraceStartsOver() {
         val w = MainsWatch()
         w.observe(false, t0)
-        w.observe(true, t0 + 10_000)
-        w.observe(false, t0 + 25_000)
-        assertEquals(MainsState.CHECKING, w.state(false, true, t0 + 40_000))
-        assertEquals(MainsState.OUT, w.state(false, true, t0 + 55_000))
+        w.observe(true, t0 + 300)
+        w.observe(false, t0 + 1_000)
+        assertEquals(MainsState.CHECKING, w.state(false, true, t0 + 1_400))
+        assertEquals(MainsState.OUT, w.state(false, true, t0 + 1_500))
     }
 
     // endregion
