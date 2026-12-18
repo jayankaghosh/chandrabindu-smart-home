@@ -2,10 +2,10 @@
 
 import { useRef } from "react";
 import { motion, useMotionValue, useSpring, useTransform, type MotionValue } from "framer-motion";
-import { Star, Play, Zap, Command, Link2, BarChart3, Sparkles, Mic, Moon, Monitor, Search, Gauge, type LucideIcon } from "lucide-react";
+import { Star, Play, Zap, Command, Link2, BarChart3, Sparkles, Mic, Moon, Monitor, Search, type LucideIcon } from "lucide-react";
 import { sfx } from "./fx";
 
-export type PanelKind = "favourites" | "routines" | "automations" | "shortcuts" | "switchGroups" | "usage" | "energy" | "insights" | "voice" | "screensaver";
+export type PanelKind = "favourites" | "routines" | "automations" | "shortcuts" | "switchGroups" | "usage" | "insights" | "voice" | "screensaver";
 export type DockKey = PanelKind | "goodnight" | "search";
 
 export const DOCK: { key: DockKey; label: string; icon: LucideIcon; hue: string }[] = [
@@ -15,7 +15,6 @@ export const DOCK: { key: DockKey; label: string; icon: LucideIcon; hue: string 
   { key: "shortcuts", label: "Shortcuts", icon: Command, hue: "96 165 250" },
   { key: "switchGroups", label: "Switch Groups", icon: Link2, hue: "167 139 250" },
   { key: "usage", label: "Usage", icon: BarChart3, hue: "251 113 133" },
-  { key: "energy", label: "Energy", icon: Gauge, hue: "251 191 36" },
   { key: "insights", label: "Insights", icon: Sparkles, hue: "34 211 238" },
   { key: "voice", label: "Voice", icon: Mic, hue: "192 132 252" },
   { key: "goodnight", label: "Goodnight", icon: Moon, hue: "129 140 248" },

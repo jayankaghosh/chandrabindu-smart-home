@@ -6,7 +6,7 @@ import { CheckCircle2, Loader2, Plus, Trash2 } from "lucide-react";
 type Slab = { upTo: number | null; rate: number };
 type Tariff = { slabs: Slab[]; fixedPerKw: number; sanctionedKw: number; taxPct: number; cycleDay: number; freeUnits: number };
 
-// Settings card: the electricity tariff behind the Energy screen's bill estimate.
+// Settings card: the electricity tariff behind the cost shown in Usage.
 // Starts from Bescom domestic figures; copy the real ones from a bill.
 export default function TariffSettings() {
   const [t, setT] = useState<Tariff | null>(null);
@@ -55,7 +55,7 @@ export default function TariffSettings() {
   return (
     <div>
       <p className="mb-3 text-sm text-slate-500 dark:text-slate-400">
-        Used for the bill estimate on the Energy screen. Rates start as Bescom&apos;s standard domestic tariff for
+        Used for the cost shown in Usage. Rates start as Bescom&apos;s standard domestic tariff for
         2026-27 (₹5.80 a unit plus 35 paise pension surcharge, ₹150 per kW, 9% tax). Set your sanctioned load,
         meter reading day and any Gruha Jyothi free units from your bill.
       </p>

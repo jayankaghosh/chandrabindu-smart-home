@@ -130,27 +130,18 @@ export function summarize(windows: EnergyWindow[], id: string, now: number, t: T
   };
 }
 
-const parseDay = (d: string) => {
-  const [y, m, day] = d.split("-").map(Number);
-  return new Date(y, m - 1, day).getTime();
-};
-
-/** Units and cost between two dates (YYYY-MM-DD, both included, up to today). Monthly charges count as 30-day months. */
-export function rangeReport(windows: EnergyWindow[], id: string, fromDay: string, toDay: string, now: number, t: Tariff) {
-  let a = parseDay(fromDay);
-  let b = parseDay(toDay);
-  if (a > b) [a, b] = [b, a];
-  b = Math.min(b, midnight(now));
-  a = Math.min(a, b);
-  const end = b + DAY + DAY / 2; // through the end of the last day, safe across DST
+/** Units and cost between two times (ms). Monthly charges are scaled to the span, counting a month as 30 days. */
+export function rangeReport(windows: EnergyWindow[], id: string, from: number, to: number, t: Tariff) {
   const byDay = new Map<string, number>();
   for (const w of windows) {
-    if (w.id !== id || w.at < a || w.at >= midnight(end)) continue;
+    if (w.id !== id || w.at < from || w.at >= to) continue;
     const k = dayKey(w.at);
     byDay.set(k, (byDay.get(k) ?? 0) + w.wh);
   }
   const days: { date: string; kwh: number }[] = [];
-  for (let t0 = a; t0 <= b; t0 = midnight(t0 + DAY + DAY / 2)) days.push({ date: dayKey(t0), kwh: r2((byDay.get(dayKey(t0)) ?? 0) / 1000) });
+  for (let d = midnight(from); d < to; d = midnight(d + DAY + DAY / 2)) {
+    days.push({ date: dayKey(d), kwh: r2((byDay.get(dayKey(d)) ?? 0) / 1000) });
+  }
   const units = r2(days.reduce((s, d) => s + d.kwh, 0));
-  return { from: dayKey(a), to: dayKey(b), days, units, bill: billFor(units, t, days.length / 30) };
+  return { from, to, days, units, bill: billFor(units, t, (to - from) / (30 * DAY)) };
 }

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { guard } from "@/lib/auth";
 import { getModel } from "@/lib/store";
 import { aggregateUsage } from "@/lib/history";
+import { isChildLock } from "@/lib/panelLock";
 
 export const dynamic = "force-dynamic";
 
@@ -25,12 +26,13 @@ export async function GET(req: Request) {
       id: room.id,
       name: room.name,
       devices: room.devices
-        .filter((d) => !d.bluetooth)
+        // The mains plug lives in the top bar only.
+        .filter((d) => !d.bluetooth && !d.mains)
         .map((d) => ({
           id: d.id,
           name: d.name,
           controls: d.functions
-            .filter((f) => f.type === "Boolean")
+            .filter((f) => f.type === "Boolean" && !isChildLock(f.code))
             .map((f) => {
               const s = stats.get(`${d.id}::${f.code}`);
               return {
