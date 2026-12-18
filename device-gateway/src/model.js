@@ -4,6 +4,7 @@
 // gateway's HomeKit bridge uses exactly the names and rooms the user set.
 
 const fs = require("fs");
+const { isReadOnly } = require("./readings");
 const path = require("path");
 
 const DATA_DIR = path.join(__dirname, "..", "..", "data");
@@ -66,8 +67,8 @@ function buildModel() {
       id: d.id,
       name: overrides.deviceName[d.id] || d.cloudName,
       bluetooth: /\b(ble|bluetooth)\b/i.test(d.cloudName || ""),
-      // Plug readings and calibration values are never exposed (matches lib/powerReadings.ts).
-      functions: (d.functions || []).filter((f) => !READ_ONLY.test(f.code)).map((f) => ({
+      // Plug readings and calibration values are never exposed.
+      functions: (d.functions || []).filter((f) => !isReadOnly(f.code)).map((f) => ({
         code: f.code,
         name: (overrides.controlName[d.id] && overrides.controlName[d.id][f.code]) || f.name,
         type: f.type,
@@ -90,7 +91,5 @@ function loadRoutines() {
   const r = readJson(PATHS.routines, []);
   return Array.isArray(r) ? r : Array.isArray(r.routines) ? r.routines : [];
 }
-
-const READ_ONLY = /^(cur_power|cur_voltage|cur_current|add_ele|test_bit|[a-z]+_coe|overcharge_switch)$/;
 
 module.exports = { buildModel, loadRoutines, readConfig, controlFlags, PATHS };
