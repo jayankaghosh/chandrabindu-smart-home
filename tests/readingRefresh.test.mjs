@@ -64,3 +64,42 @@ test("while a popup watches, readings refresh every tick, then drop back to the 
   stop();
   assert.ok(calls - before <= 2, `expected the slow pace after the watch lapsed, got ${calls - before}`);
 });
+
+test("the mains plug is always on the fast pace", async () => {
+  let calls = 0;
+  const c = connected(plug, async () => { calls++; c.lastSeenAt = Date.now(); return {}; });
+  c.keepWatching = () => true;
+  const stop = c.startReadingRefresh();
+  await wait(55);
+  stop();
+  assert.ok(calls >= 4, `expected a refresh every tick, got ${calls}`);
+});
+
+test("the mains plug going silent is marked unreachable quickly", async () => {
+  const states = [];
+  let disconnected = 0;
+  const c = connected(plug, () => new Promise(() => {})); // never answers: power is gone
+  c.dev.disconnect = () => { disconnected++; };
+  c.keepWatching = () => true;
+  c.silentMs = 30; // stands in for 4 s
+  c.lastSeenAt = Date.now();
+  c.on("state", (s) => states.push(s.connected));
+  const stop = c.startReadingRefresh();
+  await wait(70);
+  stop();
+  assert.deepEqual(states, [false]);
+  assert.equal(disconnected, 1, "the dead socket is dropped so the reconnect loop takes over");
+});
+
+test("an ordinary plug isn't dropped for being quiet", async () => {
+  const states = [];
+  const c = connected(plug, () => new Promise(() => {}));
+  c.dev.disconnect = () => {};
+  c.silentMs = 30;
+  c.lastSeenAt = Date.now();
+  c.on("state", (s) => states.push(s.connected));
+  const stop = c.startReadingRefresh();
+  await wait(70);
+  stop();
+  assert.deepEqual(states, []);
+});

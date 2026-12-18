@@ -1,10 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { BatteryCharging, Loader2, Power, Zap } from "lucide-react";
+import { BatteryCharging, ChevronDown, Loader2, Power, Zap } from "lucide-react";
+import { DayBars, PowerStrip, TimeChart, TopBars } from "./UsageCharts";
 
-// One screen for usage over a range: power used through the mains plug and
-// what it cost, power cuts, the billing cycle, and on/off time per switch.
+// One screen for usage over a range, as charts: power used and its cost,
+// power cuts (when the power went and came back, time on grid and on battery),
+// wattage and voltage over time, units per day, the billing cycle, and the
+// most-used switches (every switch's on/off time on request).
 // Used by Sleek and inside Nebula's Usage panel.
 
 type Bill = { energy: number; fixed: number; tax: number; total: number; free: boolean };
@@ -13,7 +16,15 @@ type Energy = {
   recordingSince: number | null;
   cycle: { start: string; end: string; units: number; projectedUnits: number; bill: Bill; projectedBill: Bill };
   cuts: { start: number; minutes: number }[];
-  range: { from: number; to: number; days: { date: string; kwh: number }[]; units: number; bill: Bill } | null;
+  range: {
+    from: number;
+    to: number;
+    days: { date: string; kwh: number }[];
+    units: number;
+    bill: Bill;
+    series: { at: number; w: number; maxW: number; v: number | null; minV: number | null; maxV: number | null }[];
+    power: { gridSec: number; batterySec: number; cuts: { start: number; end: number | null; minutes: number }[]; longestMin: number };
+  } | null;
 };
 interface Control {
   code: string;
@@ -71,6 +82,8 @@ export default function SleekUsage() {
   const [rooms, setRooms] = useState<RoomUsage[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [allSwitches, setAllSwitches] = useState(false);
+  const [allCuts, setAllCuts] = useState(false);
 
   // The span asked for, in ms. Custom dates run from the start of the first day to the end of the last (or now).
   function span(): [number, number] {
@@ -116,10 +129,21 @@ export default function SleekUsage() {
   }, [range, customFrom, customTo]);
 
   const r = energy?.range;
-  const cuts = (energy?.cuts ?? []).filter((c) => c.start >= from && c.start < to);
-  const cutMinutes = cuts.reduce((a, x) => a + x.minutes, 0);
-  const max = Math.max(...(r?.days ?? []).map((d) => d.kwh), 0.01);
   const spanDays = Math.max((to - from) / DAY, 1 / 24);
+  const cuts = r?.power.cuts ?? [];
+  const hm = (sec: number) => minutes(Math.round(sec / 60));
+  const when = (t: number) => new Date(t).toLocaleString([], { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+  const switches = (rooms ?? [])
+    .flatMap((room) => room.devices.flatMap((d) => d.controls.map((c) => ({ key: `${d.id}:${c.code}`, label: `${room.name} · ${d.name} · ${c.name}`, c }))))
+    .filter((x) => x.c.onMs > 0)
+    .sort((a, b) => b.c.onMs - a.c.onMs);
+  const tile = (label: string, value: string, note?: string) => (
+    <div className={card}>
+      <p className="text-sm text-slate-500 dark:text-slate-400">{label}</p>
+      <p className="text-xl font-semibold tabular-nums text-slate-800 sm:text-2xl dark:text-white">{value}</p>
+      {note && <p className="text-xs text-slate-500 dark:text-slate-400">{note}</p>}
+    </div>
+  );
 
   return (
     <div className="space-y-4 text-slate-700 dark:text-slate-200">
@@ -155,81 +179,80 @@ export default function SleekUsage() {
       ) : (
         <>
           {energy && r && (
-            <div className={card}>
-              <p className={heading}>Power used</p>
-              <div className="mt-2 flex flex-wrap gap-x-8 gap-y-2">
-                <div>
-                  <p className="text-sm text-slate-500 dark:text-slate-400">Used</p>
-                  <p className="text-3xl font-semibold tabular-nums text-slate-800 dark:text-white">{kwh(r.units)}</p>
-                </div>
-                <div>
-                  <p className="text-sm text-slate-500 dark:text-slate-400">Cost</p>
-                  <p className="text-3xl font-semibold tabular-nums text-slate-800 dark:text-white">{rupees(r.bill.total)}</p>
-                </div>
-                {spanDays >= 2 && (
-                  <div>
-                    <p className="text-sm text-slate-500 dark:text-slate-400">Per day</p>
-                    <p className="text-3xl font-semibold tabular-nums">{kwh(r.units / spanDays)}</p>
-                  </div>
+            <>
+              <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                {tile("Used", kwh(r.units), spanDays >= 2 ? `${kwh(r.units / spanDays)} a day` : undefined)}
+                {tile("Cost", rupees(r.bill.total), r.bill.free ? "within free units" : `energy ${rupees(r.bill.energy)} · fixed ${rupees(r.bill.fixed)} · tax ${rupees(r.bill.tax)}`)}
+                {tile("On battery", hm(r.power.batterySec), `on grid ${hm(r.power.gridSec)}`)}
+                {tile("Power cuts", String(cuts.length), cuts.length ? `longest ${minutes(r.power.longestMin)}` : "none")}
+              </div>
+
+              <div className={card}>
+                <p className={`${heading} mb-3 flex items-center gap-2`}>
+                  <BatteryCharging size={14} /> Power cuts
+                </p>
+                <PowerStrip from={from} to={to} cuts={cuts} />
+                {cuts.length === 0 ? (
+                  <p className="mt-3 text-sm text-slate-500 dark:text-slate-400">
+                    <Zap size={13} className="mr-1 inline text-emerald-500" />
+                    No power cuts recorded in this range.
+                  </p>
+                ) : (
+                  <table className="mt-3 w-full text-sm tabular-nums">
+                    <thead>
+                      <tr className="text-left text-xs text-slate-400">
+                        <th className="pb-1 font-medium">Power went</th>
+                        <th className="pb-1 font-medium">Came back</th>
+                        <th className="pb-1 text-right font-medium">On battery</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {(allCuts ? cuts : cuts.slice(0, 6)).map((c) => (
+                        <tr key={c.start} className="border-t border-slate-400/15 dark:border-white/10">
+                          <td className="py-1.5">{when(c.start)}</td>
+                          <td className="py-1.5">{c.end ? when(c.end) : <span className="text-amber-600 dark:text-amber-400">still out</span>}</td>
+                          <td className="py-1.5 text-right">{minutes(c.minutes)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+                {cuts.length > 6 && (
+                  <button onClick={() => setAllCuts((v) => !v)} className="mt-2 text-sm font-medium text-slate-600 dark:text-slate-300">
+                    {allCuts ? "Show fewer" : `Show all ${cuts.length}`}
+                  </button>
                 )}
               </div>
-              <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
-                {r.bill.free
-                  ? "Within the free units for this many days."
-                  : `Energy ${rupees(r.bill.energy)} · fixed ${rupees(r.bill.fixed)} · tax ${rupees(r.bill.tax)}, with the monthly fixed charge counted for ${spanDays < 1 ? `${Math.round(spanDays * 24)} hours` : `${Math.round(spanDays)} of 30 days`}.`}
-                {energy.recordingSince && energy.recordingSince > from && ` Recording started ${new Date(energy.recordingSince).toLocaleString([], { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}, so earlier time shows nothing.`}
-                {energy.isMains
-                  ? " Measured by the mains plug feeding the inverter: backed-up circuits plus battery charging, not loads wired straight to the board."
-                  : " Measured by the first power-monitoring plug; choose the mains plug in Settings to track the house supply."}
-              </p>
+
+              <div className={card}>
+                <p className={`${heading} mb-4`}>Wattage over time</p>
+                <TimeChart
+                  label="Average power over time, with peaks"
+                  unit="W"
+                  area
+                  points={r.series.map((p) => ({ at: p.at, value: p.w, low: p.w, high: p.maxW }))}
+                />
+              </div>
+
+              <div className={card}>
+                <p className={`${heading} mb-4`}>Voltage over time</p>
+                <TimeChart label="Average voltage over time, with its range" unit="V" points={r.series.map((p) => ({ at: p.at, value: p.v, low: p.minV, high: p.maxV }))} />
+              </div>
 
               {spanDays >= 2 && (
-                <>
-                  <div className="mt-4 flex h-28 items-end gap-[3px]" role="img" aria-label="Units per day">
-                    {r.days.map((d) => (
-                      <div key={d.date} className="flex h-full flex-1 flex-col justify-end" title={`${dateLabel(d.date)}: ${kwh(d.kwh)}`}>
-                        <div
-                          className={`w-full rounded-t ${d.kwh ? "bg-gradient-to-t from-amber-500 to-amber-300 dark:from-white/70 dark:to-white" : "bg-slate-300/40 dark:bg-white/10"}`}
-                          style={{ height: `${Math.max((d.kwh / max) * 100, 2)}%` }}
-                        />
-                      </div>
-                    ))}
-                  </div>
-                  <div className="mt-1.5 flex justify-between text-[11px] text-slate-400">
-                    <span>{dateLabel(r.days[0].date)}</span>
-                    <span>{dateLabel(r.days[r.days.length - 1].date)}</span>
-                  </div>
-                </>
+                <div className={card}>
+                  <p className={`${heading} mb-4`}>Units per day</p>
+                  <DayBars days={r.days} label="Units used per day" />
+                </div>
               )}
-            </div>
-          )}
 
-          {energy && (
-            <div className={card}>
-              <p className={`${heading} mb-2 flex items-center gap-2`}>
-                <BatteryCharging size={14} /> Power cuts
+              <p className="px-1 text-xs text-slate-500 dark:text-slate-400">
+                {energy.isMains
+                  ? "Measured by the mains plug feeding the inverter: backed-up circuits plus battery charging, not loads wired straight to the board."
+                  : "Measured by the first power-monitoring plug; choose the mains plug in Settings to track the house supply."}
+                {energy.recordingSince && energy.recordingSince > from && ` Recording started ${when(energy.recordingSince)}, so earlier time shows nothing.`}
               </p>
-              {cuts.length === 0 ? (
-                <p className="text-sm text-slate-500 dark:text-slate-400">
-                  <Zap size={13} className="mr-1 inline text-emerald-500" />
-                  None recorded in this range.
-                </p>
-              ) : (
-                <>
-                  <p className="mb-2 text-sm">
-                    {cuts.length} {cuts.length === 1 ? "cut" : "cuts"}, {minutes(cutMinutes)} on the inverter in total.
-                  </p>
-                  <ul className="space-y-1 text-sm tabular-nums text-slate-500 dark:text-slate-400">
-                    {cuts.slice(0, 8).map((x) => (
-                      <li key={x.start} className="flex justify-between">
-                        <span>{new Date(x.start).toLocaleString([], { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}</span>
-                        <span>{minutes(x.minutes)}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </>
-              )}
-            </div>
+            </>
           )}
 
           {energy && (
@@ -253,8 +276,22 @@ export default function SleekUsage() {
             </div>
           )}
 
-          <div>
-            <p className={`${heading} mb-2 px-1`}>Switches, on and off time</p>
+          <div className={card}>
+            <p className={`${heading} mb-3`}>Most used switches</p>
+            {switches.length ? (
+              <TopBars rows={switches.slice(0, 8).map((x) => ({ key: x.key, label: x.label, ms: x.c.onMs, sub: `${fmtDur(x.c.onMs)} on · ${x.c.toggles}×` }))} />
+            ) : (
+              <p className="text-sm text-slate-500 dark:text-slate-400">No switch was on in this range, or history isn't recorded yet.</p>
+            )}
+            {rooms && rooms.length > 0 && (
+              <button onClick={() => setAllSwitches((v) => !v)} className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-slate-600 dark:text-slate-300">
+                <ChevronDown size={15} className={`transition ${allSwitches ? "rotate-180" : ""}`} />
+                {allSwitches ? "Hide switch details" : "Every switch, in detail"}
+              </button>
+            )}
+          </div>
+
+          {allSwitches && <div>
             {rooms && rooms.length > 0 ? (
               <div className="space-y-5">
                 {rooms.map((room) => (
@@ -294,7 +331,7 @@ export default function SleekUsage() {
                 No switch activity for this range yet. History records going forward once the gateway is running.
               </p>
             )}
-          </div>
+          </div>}
         </>
       )}
     </div>

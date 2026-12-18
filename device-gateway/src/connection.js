@@ -21,6 +21,9 @@ const RETRY_MS = 4000;
 const READING_TICK_MS = 1000;
 const READING_SLOW_MS = 5000;
 const READING_WATCH_MS = 6000; // one "watch" from a popup keeps the fast pace this long
+// The mains plug is asked every second and counts as gone after this long with
+// no answer, so a power cut shows in about 5 s instead of the socket's own ~15 s.
+const SILENT_MS = 5000; // measured on the real plug: answers every ~2 s, longest gap 4.2 s
 const VERSIONS = ["3.4", "3.3", "3.5", "3.1"];
 
 const delay = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -55,6 +58,9 @@ class DeviceConnection extends EventEmitter {
     this.readingTickMs = READING_TICK_MS;
     this.readingSlowMs = READING_SLOW_MS;
     this.readingWatchMs = READING_WATCH_MS;
+    this.silentMs = SILENT_MS;
+    // Set by the gateway: true for the mains plug (always fast, dropped when silent).
+    this.keepWatching = () => false;
     this.watchedUntil = 0;
   }
 
@@ -74,8 +80,16 @@ class DeviceConnection extends EventEmitter {
     const timer = setInterval(() => {
       const dev = this.dev;
       const now = Date.now();
-      if (busy || !dev || !this.connected) return;
-      if (now >= this.watchedUntil && now - last < this.readingSlowMs) return;
+      if (!dev || !this.connected) return;
+      const mains = this.keepWatching();
+      if (mains && this.lastSeenAt && now - this.lastSeenAt > this.silentMs) {
+        // No answer for a while: the plug has lost power. Drop the socket; the run loop reconnects when it's back.
+        this.setConnected(false);
+        try { dev.disconnect(); } catch {}
+        return;
+      }
+      if (busy) return;
+      if (!mains && now >= this.watchedUntil && now - last < this.readingSlowMs) return;
       busy = true;
       last = now;
       this.enqueue(() => withTimeout(dev.refresh({ requestedDPS: this.readingDps }), OP_TIMEOUT_MS, "refresh"))
@@ -170,6 +184,7 @@ class DeviceConnection extends EventEmitter {
       }
       this.dev = dev;
       this.ready = true; // cache primed by connectOnce's verify get; changes now count
+      this.lastSeenAt = Date.now(); // it just answered; the silence watch starts from here
       this.setConnected(true);
       const stopReadings = this.startReadingRefresh();
       await new Promise((resolve) => dev.once("disconnected", resolve));

@@ -1,7 +1,23 @@
 // Energy totals, power cuts and the electricity bill, from the gateway's
 // 10-minute energy windows (data/energy/*.jsonl). No imports, so it can be tested directly.
 
-export type EnergyWindow = { at: number; id: string; wh: number; avgW: number; upSec: number; seenSec: number };
+export type EnergyWindow = {
+  at: number;
+  id: string;
+  wh: number;
+  avgW: number;
+  upSec: number;
+  seenSec: number;
+  maxW?: number;
+  avgV?: number;
+  minV?: number;
+  maxV?: number;
+};
+/** The plug dropping off (the power went) or coming back, from data/energy/power-*.jsonl. */
+export type PowerEvent = { at: number; id: string; up: boolean };
+export type SeriesPoint = { at: number; w: number; maxW: number; v: number | null; minV: number | null; maxV: number | null };
+
+const MAX_POINTS = 300;
 
 /** A slab applies to units up to `upTo` (cumulative); the last slab has upTo null. */
 export type Tariff = {
@@ -130,18 +146,60 @@ export function summarize(windows: EnergyWindow[], id: string, now: number, t: T
   };
 }
 
-/** Units and cost between two times (ms). Monthly charges are scaled to the span, counting a month as 30 days. */
-export function rangeReport(windows: EnergyWindow[], id: string, from: number, to: number, t: Tariff) {
+/** Units and cost between two times (ms), wattage and voltage over time, and power cuts. Monthly charges are scaled to the span, counting a month as 30 days. */
+export function rangeReport(windows: EnergyWindow[], id: string, from: number, to: number, t: Tariff, events: PowerEvent[] = []) {
+  const mine = windows.filter((w) => w.id === id && w.at >= from && w.at < to).sort((a, b) => a.at - b.at);
   const byDay = new Map<string, number>();
-  for (const w of windows) {
-    if (w.id !== id || w.at < from || w.at >= to) continue;
-    const k = dayKey(w.at);
-    byDay.set(k, (byDay.get(k) ?? 0) + w.wh);
-  }
+  for (const w of mine) byDay.set(dayKey(w.at), (byDay.get(dayKey(w.at)) ?? 0) + w.wh);
   const days: { date: string; kwh: number }[] = [];
   for (let d = midnight(from); d < to; d = midnight(d + DAY + DAY / 2)) {
     days.push({ date: dayKey(d), kwh: r2((byDay.get(dayKey(d)) ?? 0) / 1000) });
   }
   const units = r2(days.reduce((s, d) => s + d.kwh, 0));
-  return { from, to, days, units, bill: billFor(units, t, (to - from) / (30 * DAY)) };
+
+  // Wattage and voltage over time: every window, or buckets of them averaged (by time up) for long ranges.
+  const size = Math.ceil(mine.length / MAX_POINTS) || 1;
+  const series: SeriesPoint[] = [];
+  for (let i = 0; i < mine.length; i += size) {
+    const b = mine.slice(i, i + size);
+    const up = b.reduce((s, w) => s + w.upSec, 0);
+    const withV = b.filter((w) => w.avgV != null && w.upSec > 0);
+    const vUp = withV.reduce((s, w) => s + w.upSec, 0);
+    series.push({
+      at: b[0].at,
+      w: up ? Math.round(b.reduce((s, w) => s + w.avgW * w.upSec, 0) / up) : 0,
+      maxW: Math.max(0, ...b.map((w) => w.maxW ?? w.avgW)),
+      v: vUp ? Math.round(withV.reduce((s, w) => s + w.avgV! * w.upSec, 0) / vUp) : null,
+      minV: withV.length ? Math.min(...withV.map((w) => w.minV ?? w.avgV!)) : null,
+      maxV: withV.length ? Math.max(...withV.map((w) => w.maxV ?? w.avgV!)) : null,
+    });
+  }
+
+  // Power cuts from the exact drop/return times; a cut still going runs to the end of the range.
+  const cuts: { start: number; end: number | null; minutes: number }[] = [];
+  let down: number | null = null;
+  for (const e of events.filter((e) => e.id === id && e.at < to).sort((a, b) => a.at - b.at)) {
+    if (!e.up && down === null) down = e.at;
+    else if (e.up && down !== null) {
+      if (e.at > from) cuts.push({ start: down, end: e.at, minutes: Math.round((e.at - down) / 60_000) });
+      down = null;
+    }
+  }
+  if (down !== null) cuts.push({ start: down, end: null, minutes: Math.round((to - down) / 60_000) });
+  cuts.reverse();
+
+  return {
+    from,
+    to,
+    days,
+    units,
+    bill: billFor(units, t, (to - from) / (30 * DAY)),
+    series,
+    power: {
+      gridSec: mine.reduce((s, w) => s + w.upSec, 0),
+      batterySec: mine.reduce((s, w) => s + Math.max(0, w.seenSec - w.upSec), 0),
+      cuts,
+      longestMin: Math.max(0, ...cuts.map((c) => c.minutes)),
+    },
+  };
 }

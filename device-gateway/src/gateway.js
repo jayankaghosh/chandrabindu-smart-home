@@ -35,6 +35,7 @@ class Gateway extends EventEmitter {
     for (const meta of devices) {
       if (!meta.key || (meta.key || "").length !== 16) continue; // can't control without a valid key
       const conn = new DeviceConnection(meta);
+      conn.keepWatching = () => this.alwaysOn.some((a) => a.kind === "mains" && a.deviceId === meta.id);
       conn.on("change", (evt) => this.emit("change", evt));
       conn.on("state", (evt) => this.emit("state", evt));
       this.connections.set(meta.id, conn);

@@ -62,3 +62,35 @@ test("a gateway start mid-window records only the part it saw", () => {
   assert.equal(w.upSec, 180);
   assert.equal(w.wh, 30);
 });
+
+test("each window also records voltage (average, lowest, highest) and peak power", () => {
+  const conn = plug(true, 6000);
+  conn.meta.functions.push({ code: "cur_voltage", scale: 1 });
+  const { rec } = setup(conn);
+  const dir = rec.dir;
+  const t0 = Date.UTC(2026, 11, 18, 10, 0, 0);
+  for (let t = t0; t <= t0 + 600_000; t += 5_000) {
+    conn.status.cur_voltage = t < t0 + 300_000 ? 2300 : 2400; // 230 V then 240 V
+    conn.status.cur_power = t === t0 + 100_000 ? 9000 : 6000; // one 900 W spike
+    rec.sample(t);
+  }
+  const [w] = fs.readdirSync(dir).flatMap((f) => fs.readFileSync(path.join(dir, f), "utf8").trim().split("\n").map((l) => JSON.parse(l)));
+  assert.equal(w.minV, 230);
+  assert.equal(w.maxV, 240);
+  assert.equal(w.avgV, 235);
+  assert.equal(w.maxW, 900);
+});
+
+test("the plug losing and regaining its connection is logged with exact times", () => {
+  const conn = plug(true, 6000);
+  const { rec } = setup(conn);
+  conn.lastSeenAt = Date.UTC(2026, 11, 18, 10, 0, 1);
+  rec.onState({ deviceId: "plug", connected: false }, Date.UTC(2026, 11, 18, 10, 0, 5));
+  rec.onState({ deviceId: "plug", connected: true }, Date.UTC(2026, 11, 18, 10, 30, 0));
+  rec.onState({ deviceId: "panel", connected: false }, Date.UTC(2026, 11, 18, 10, 31, 0)); // not metered: ignored
+  const ev = fs.readFileSync(path.join(rec.dir, "power-2026-12.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l));
+  assert.deepEqual(ev, [
+    { at: Date.UTC(2026, 11, 18, 10, 0, 1), id: "plug", up: false }, // from its last answer
+    { at: Date.UTC(2026, 11, 18, 10, 30, 0), id: "plug", up: true },
+  ]);
+});
