@@ -17,5 +17,10 @@ let package = Package(
                 .linkedFramework("ServiceManagement"),
             ]
         ),
+        .testTarget(
+            name: "ChandrabinduBarTests",
+            dependencies: ["ChandrabinduBar"],
+            path: "Tests/ChandrabinduBarTests"
+        ),
     ]
 )

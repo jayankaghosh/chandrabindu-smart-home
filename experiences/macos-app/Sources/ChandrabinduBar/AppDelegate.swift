@@ -2,6 +2,7 @@ import AppKit
 import Carbon
 import Combine
 import SwiftUI
+import UserNotifications
 
 @main
 enum ChandrabinduBarMain {
@@ -18,7 +19,7 @@ enum ChandrabinduBarMain {
 }
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, UNUserNotificationCenterDelegate {
     let state = AppState()
     private var statusItem: NSStatusItem?
     private let popover = NSPopover()
@@ -60,11 +61,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             .store(in: &cancellables)
         refreshStatusItem()
 
+        state.onPowerAlert = { [weak self] alert, since in self?.notify(alert, since: since) }
+        UNUserNotificationCenter.current().delegate = self
+        // Asked once there is a mains plug to watch.
+        state.$mains.compactMap { $0 }.first()
+            .sink { _ in UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in } }
+            .store(in: &cancellables)
+
         // ⌃⌥H toggles the panel from anywhere: keyboard-only control in two keystrokes.
         hotKey = HotKey(keyCode: kVK_ANSI_H, modifiers: controlKey | optionKey) { [weak self] in
             self?.togglePanel()
         }
         state.start()
+    }
+
+    /// "Power cut" / "Power is back". They come from the app's own live connection, which
+    /// runs whenever the app is in the menu bar, so no push service is needed.
+    private func notify(_ alert: PowerAlerts.Alert, since: Date?) {
+        let c = UNMutableNotificationContent()
+        c.title = alert.title
+        c.body = alert.body(house: state.houseName, since: since)
+        c.sound = .default
+        // One of each at a time: a new cut replaces an old one still in Notification Center.
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "power-\(alert)", content: c, trigger: nil))
     }
 
     /// Menu bar glyph + the number of switches on (glanceable, zero clicks).
@@ -78,14 +97,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         button.image = image
         let count = state.onCount
         let showCount = ready && state.statusKnown && count > 0 && !state.appLocked
-        button.attributedTitle = NSAttributedString(
+        let title = NSMutableAttributedString(
             string: showCount ? " \(count)" : "",
             attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 12.5, weight: .semibold)])
+        // Mains out or switched off: an amber bolt next to the count, seen without opening the panel.
+        let onInverter = ready && (state.mainsState == .out || state.mainsState == .off)
+        if onInverter, let bolt = NSImage(systemSymbolName: "bolt.slash.fill", accessibilityDescription: "On inverter")?
+            .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 11, weight: .bold)
+                .applying(NSImage.SymbolConfiguration(paletteColors: [.systemOrange]))) {
+            let attachment = NSTextAttachment()
+            attachment.image = bolt
+            attachment.bounds = CGRect(x: 0, y: -1, width: bolt.size.width, height: bolt.size.height)
+            title.append(NSAttributedString(string: " "))
+            title.append(NSAttributedString(attachment: attachment))
+        }
+        button.attributedTitle = title
         button.appearsDisabled = !ready
         switch state.phase {
         case .ready:
             button.toolTip = state.appLocked ? "\(state.houseName): app is locked"
                 : "\(state.houseName): \(count) switch\(count == 1 ? "" : "es") on"
+                + (state.mainsState == .out ? "\nMains out · on inverter" : state.mainsState == .off ? "\nMains plug switched off · on inverter" : "")
         case .unreachable: button.toolTip = "Chandrabindu: not on your home network"
         case .needsLogin: button.toolTip = "Chandrabindu: sign in"
         case .checking: button.toolTip = "Chandrabindu: connecting…"
@@ -134,6 +166,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
 
     @objc func reloadFullApp() { fullApp?.reload() }
 
+    /// Show the power notifications even while the panel is open.
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
+        [.banner, .list, .sound]
+    }
+
+    /// Clicking a power notification opens the panel.
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+        await MainActor.run {
+            if !popover.isShown { togglePanel() }
+        }
+    }
+
     /// Hidden for an accessory app, but its key equivalents are what make
     /// ⌘C / ⌘V / ⌘A work in the panel's text fields and the web window.
     private static func makeMainMenu() -> NSMenu {
@@ -171,7 +215,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
 /// `--snapshot <file.png>`: render the panel offscreen and save it, then quit.
 /// The app draws its own view, so this needs no Screen Recording permission.
 /// Options: --delay <s>, --appearance light|dark, --expand <room,room>,
-/// --query <text>, --settings. A token in CHANDRABINDU_TOKEN signs in for the
+/// --query <text>, --settings, --mains (readings open). A token in CHANDRABINDU_TOKEN signs in for the
 /// run only (never written to the Keychain).
 @MainActor
 struct Snapshot {
@@ -181,6 +225,7 @@ struct Snapshot {
     let expand: [String]
     let query: String?
     let settings: Bool
+    let mains: Bool
 
     static func fromArguments() -> Snapshot? {
         let args = CommandLine.arguments
@@ -194,7 +239,8 @@ struct Snapshot {
                         appearance: value("--appearance"),
                         expand: value("--expand")?.split(separator: ",").map(String.init) ?? [],
                         query: value("--query"),
-                        settings: args.contains("--settings"))
+                        settings: args.contains("--settings"),
+                        mains: args.contains("--mains"))
     }
 
     func run(state: AppState) {
@@ -221,6 +267,7 @@ struct Snapshot {
         let expand = self.expand
         let query = self.query
         let settings = self.settings
+        let mains = self.mains
         let delay = self.delay
         let path = self.path
         Task { @MainActor in
@@ -232,6 +279,7 @@ struct Snapshot {
             }
             if let query { state.query = query }
             if settings { state.showingSettings = true }
+            if mains { state.mainsExpanded = true }
             try? await Task.sleep(nanoseconds: UInt64(delay * 0.4 * 1_000_000_000))
             host.layoutSubtreeIfNeeded()
             guard let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { exit(2) }

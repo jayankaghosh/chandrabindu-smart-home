@@ -13,6 +13,8 @@ struct ControlRef: Hashable, Identifiable {
     let device: UiDevice
     let fn: DeviceFunction
     var id: String { device.id + "::" + fn.code }
+    /// A plug is one control, so it goes by the plug's name, not "Socket".
+    var title: String { device.plug == true ? device.name : fn.name }
 }
 
 enum SearchHit: Identifiable, Hashable {
@@ -49,10 +51,29 @@ final class AppState: ObservableObject {
     @Published private(set) var serverAddress: String
     @Published private(set) var session: StoredSession?
 
+    /// Every room as the hub sends it; `rooms` leaves the mains plug out.
+    @Published private(set) var allRooms: [Room] = []
     @Published private(set) var rooms: [Room] = []
     @Published private(set) var houseName = "Home"
-    @Published private(set) var values: [String: [String: JSONValue]] = [:]
-    @Published private(set) var offline: Set<String> = []
+    @Published private(set) var values: [String: [String: JSONValue]] = [:] { didSet { updateMains() } }
+    @Published private(set) var offline: Set<String> = [] { didSet { updateMains() } }
+    /// The mains power plug's switch, nil when none is chosen.
+    @Published private(set) var mains: MainsRef?
+    /// Grid / off / out / checking, with the 30 s grace before "out".
+    @Published private(set) var mainsState = MainsWatch.State.checking
+    /// The mains readings are open in the panel (the hub re-measures every second meanwhile).
+    @Published var mainsExpanded = false { didSet { if mainsExpanded != oldValue { watchMainsReadings() } } }
+    private var mainsWatch = MainsWatch()
+    /// How long the mains plug must stay unreachable before it counts as a power cut (tests shorten it).
+    var mainsGrace: TimeInterval {
+        get { mainsWatch.grace }
+        set { mainsWatch.grace = newValue }
+    }
+    private var powerAlerts = PowerAlerts()
+    private var mainsTimer: Task<Void, Never>?
+    private var readingsTask: Task<Void, Never>?
+    /// Power cut / power back (a notification; set by the app delegate).
+    var onPowerAlert: (PowerAlerts.Alert, Date?) -> Void = { _, _ in }
     @Published private(set) var favourites: [Favourite] = []
     @Published private(set) var routines: [Routine] = []
     @Published private(set) var automations: [Automation] = []
@@ -152,7 +173,7 @@ final class AppState: ObservableObject {
             // No live stream after a moment (hub without the gateway)? Read states directly.
             try? await Task.sleep(nanoseconds: 1_500_000_000)
             if !live { await refreshStatuses() }
-            if panelOpen { startPolling() }
+            if panelOpen || mains != nil { startPolling() }
         } catch HubError.unauthorized {
             expireSession()
         } catch {
@@ -215,15 +236,35 @@ final class AppState: ObservableObject {
     func panelClosed() {
         panelOpen = false
         showingSettings = false
-        pollTask?.cancel()
-        pollTask = nil
+        mainsExpanded = false
+        // With a mains plug the polling fallback keeps reading it (power cut alerts).
+        if mains == nil {
+            pollTask?.cancel()
+            pollTask = nil
+        }
     }
 
     // MARK: - Loading
 
     func loadAll() async throws {
-        let response: RoomsResponse = try await client.get("/api/rooms")
-        rooms = response.rooms
+        apply(try await client.get("/api/rooms"))
+
+        async let favs: FavouritesResponse? = try? client.get("/api/favourites")
+        async let rts: RoutinesResponse? = try? client.get("/api/routines")
+        async let autos: AutomationsResponse? = try? client.get("/api/automations")
+        let (f, r, a) = await (favs, rts, autos)
+        if let f { favourites = f.favourites }
+        if let r { routines = r.routines }
+        if let a { automations = a.automations }
+        lastLoad = Date()
+    }
+
+    /// The house from GET /api/rooms (split out so tests can feed it without a hub).
+    func apply(_ response: RoomsResponse) {
+        mains = response.mains
+        allRooms = response.rooms
+        rooms = Power.withoutMains(response.rooms, response.mains?.deviceId)
+        updateMains()
         // A role change on the hub shows here on the next load, no sign-out.
         if let me = response.me, var s = session, me.username.lowercased() == s.username.lowercased(), me.role != s.role {
             s.role = me.role
@@ -234,15 +275,6 @@ final class AppState: ObservableObject {
         appLocked = response.locked == true
         lockReason = response.lockInfo?.reason
         setupIncomplete = response.superProtected.map { !$0.configured } ?? false
-
-        async let favs: FavouritesResponse? = try? client.get("/api/favourites")
-        async let rts: RoutinesResponse? = try? client.get("/api/routines")
-        async let autos: AutomationsResponse? = try? client.get("/api/automations")
-        let (f, r, a) = await (favs, rts, autos)
-        if let f { favourites = f.favourites }
-        if let r { routines = r.routines }
-        if let a { automations = a.automations }
-        lastLoad = Date()
     }
 
     func reloadQuietly() async {
@@ -255,7 +287,7 @@ final class AppState: ObservableObject {
 
     /// Direct status reads (only used when the hub has no live event stream).
     func refreshStatuses(only ids: [String]? = nil) async {
-        let targets = ids ?? rooms.flatMap(\.devices).filter { $0.bluetooth != true }.map(\.id)
+        let targets = ids ?? allRooms.flatMap(\.devices).filter { $0.bluetooth != true }.map(\.id)
         let client = self.client
         // A few at a time: without the gateway each read is a LAN round-trip on the hub.
         for start in stride(from: 0, to: targets.count, by: 4) {
@@ -293,8 +325,17 @@ final class AppState: ObservableObject {
         pollTask = Task { [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: 20_000_000_000)
-                guard let self, !Task.isCancelled, self.panelOpen, !self.live else { return }
-                await self.refreshStatuses()
+                guard let self, !Task.isCancelled, !self.live, self.phase == .ready else { return }
+                if self.panelOpen {
+                    await self.refreshStatuses()
+                } else if let id = self.mains?.deviceId {
+                    // Panel closed: only the mains plug, for the menu bar and power cut alerts.
+                    // A hub we can't reach isn't a power cut, so check it answers first.
+                    guard await self.client.ping() == .ok else { self.goUnreachable(notHub: false); return }
+                    await self.refreshStatuses(only: [id])
+                } else {
+                    return
+                }
             }
         }
     }
@@ -468,7 +509,10 @@ final class AppState: ObservableObject {
                 HTTPCookieStorage.shared.deleteCookie(cookie)
             }
         }
+        allRooms = []
         rooms = []
+        mains = nil
+        mainsExpanded = false
         values = [:]
         offline = []
         favourites = []
@@ -517,6 +561,65 @@ final class AppState: ObservableObject {
     /// Whether the menu bar count can be trusted (live stream, or a recent read).
     var statusKnown: Bool {
         live || (statusLoadedAt.map { Date().timeIntervalSince($0) < 300 } ?? false)
+    }
+
+    // MARK: - Mains
+
+    var mainsDevice: UiDevice? {
+        guard let id = mains?.deviceId else { return nil }
+        return allRooms.lazy.flatMap(\.devices).first { $0.id == id }
+    }
+
+    /// true answering, false not answering, nil not heard from yet.
+    func reachable(_ deviceId: String) -> Bool? {
+        offline.contains(deviceId) ? false : values[deviceId] != nil ? true : nil
+    }
+
+    /// When the mains plug went down (shown as "since 9:40 PM" while out).
+    var mainsDownSince: Date? { mainsState == .out ? mainsWatch.downSince : nil }
+
+    var isSuperadmin: Bool { Power.canSwitchMains(username: session?.username) }
+
+    /// Re-reads the mains state after any change to its plug, and once more when the grace runs out.
+    private func updateMains() {
+        guard let m = mains else { mainsTimer?.cancel(); if mainsState != .checking { mainsState = .checking }; return }
+        let now = Date(), reach = reachable(m.deviceId)
+        mainsWatch.observe(reachable: reach, now: now)
+        let st = mainsWatch.state(reachable: reach, switchOn: value(m.deviceId, m.code)?.bool, now: now)
+        if st != mainsState { mainsState = st }
+        if let alert = powerAlerts.next(st) { onPowerAlert(alert, mainsWatch.downSince) }
+        mainsTimer?.cancel(); mainsTimer = nil
+        if st == .checking, let at = mainsWatch.outAt {
+            mainsTimer = Task { [weak self] in
+                try? await Task.sleep(nanoseconds: UInt64((max(at.timeIntervalSinceNow, 0) + 0.05) * 1_000_000_000))
+                guard !Task.isCancelled else { return }
+                self?.updateMains()
+            }
+        }
+    }
+
+    /// While the readings are open: ask the hub every 3 s to re-measure every second (for 6 s).
+    private func watchMainsReadings() {
+        readingsTask?.cancel()
+        readingsTask = nil
+        guard mainsExpanded, let id = mains?.deviceId else { return }
+        let client = self.client
+        readingsTask = Task { [weak self] in
+            while !Task.isCancelled, self?.mainsExpanded == true {
+                _ = try? await client.send("/api/devices/\(id)/readings", timeout: 10)
+                try? await Task.sleep(nanoseconds: 3_000_000_000)
+            }
+        }
+    }
+
+    /// Superadmin-only off, on for anyone allowed to see the button. The hub checks it again.
+    func setMains(on: Bool) {
+        guard let m = mains, let device = mainsDevice, let fn = device.functions.first(where: { $0.code == m.code }),
+              Power.mainsCommandAllowed(on: on, username: session?.username),
+              !appLocked, !setupIncomplete else { return }
+        let ref = ControlRef(room: allRooms.first { $0.devices.contains(device) } ?? Room(id: "", name: "", devices: []),
+                             device: device, fn: fn)
+        send(ref, .bool(on))
     }
 
     func block(_ ref: ControlRef) -> Block {
@@ -608,6 +711,10 @@ final class AppState: ObservableObject {
 
     func setValue(_ ref: ControlRef, _ newValue: JSONValue) {
         guard block(ref) == .none else { return }
+        send(ref, newValue)
+    }
+
+    private func send(_ ref: ControlRef, _ newValue: JSONValue) {
         let key = ref.id
         let deviceId = ref.device.id
         let code = ref.fn.code
