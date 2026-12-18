@@ -69,7 +69,7 @@ export default function SuperProtectedGate({
   function saveChoice() {
     const opt = options.find((o) => o.key === choice);
     if (!opt) {
-      setError("Choose a switch first, or select that your main switch is not smart.");
+      setError("Choose a switch first, or select that your network switch is not smart.");
       return;
     }
     save({ deviceId: opt.deviceId, code: opt.code });
@@ -99,7 +99,7 @@ export default function SuperProtectedGate({
         ) : (
           <>
             <h1 className="mb-1 text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
-              Choose the main power switch
+              Choose the main network switch
             </h1>
             <p className="mb-5 text-sm text-slate-600 dark:text-slate-300">
               Select the switch that powers your internet, router and this hub. It will be locked
@@ -133,7 +133,7 @@ export default function SuperProtectedGate({
               className="btn-primary w-full justify-center !py-3.5 text-base"
             >
               {busy ? <Loader2 size={18} className="animate-spin" /> : <ShieldCheck size={18} />}
-              Set as main switch
+              Set as network switch
             </button>
 
             <div className="my-4 flex items-center gap-3 text-xs text-slate-400 dark:text-slate-500">
@@ -147,7 +147,7 @@ export default function SuperProtectedGate({
               disabled={busy}
               className="btn-ghost w-full justify-center"
             >
-              <Ban size={15} /> My main switch isn&apos;t a smart switch
+              <Ban size={15} /> My network switch isn&apos;t a smart switch
             </button>
 
             <p className="mt-4 text-xs text-slate-400 dark:text-slate-500">
