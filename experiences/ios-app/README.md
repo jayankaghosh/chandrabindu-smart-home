@@ -58,15 +58,19 @@ Power:
   of every screen as a bolt with a status dot, plus the voltage on an iPad. Tap
   it for its readings. Only the `admin` account can switch it off (it asks
   first) or back on. An amber bar under the header shows while the grid is out
-  (the plug hasn't answered for 30 seconds) or the plug is switched off.
+  (the hub reports the plug gone about 5 seconds after the power goes) or the plug is switched off.
 - "Power cut" and "Power is back" notifications. The app asks for permission
   once a mains plug is set. There is no push service, so they only arrive while
   the app is open, or for the short time iOS lets it finish in the background
   after you leave it (usually about 30 seconds). A cut that starts after that
   shows as the amber bar when you next open the app.
-- Usage is one screen: the last day, 7 days, 30 days or your own dates; power
-  used and its cost, a bar per day for longer ranges, power cuts, the bill so
-  far this billing cycle, then on and off time per switch. The rates come from
+- Usage is one screen of charts for the last day, 7 days, 30 days or your own
+  dates: used, cost, time on battery and the number of power cuts; a strip of
+  the range with each cut marked and a list of when the power went and came
+  back; wattage and voltage over time (touch and drag for a readout); units per
+  day for longer ranges; the bill so far this billing cycle; and the most used
+  switches, with every switch's on and off time on request. Older hubs that
+  don't send the chart data just leave those cards out. The rates come from
   Settings, Electricity tariff (slabs, fixed charge per kW, sanctioned load,
   tax, meter reading day and free units).
 

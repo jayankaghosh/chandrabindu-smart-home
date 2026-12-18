@@ -7,6 +7,18 @@ enum Usage {
     struct RoomUsage: Decodable, Hashable, Identifiable { let id: String; let name: String; let devices: [Device] }
     struct Response: Decodable { let rooms: [RoomUsage] }
 
+    struct TopRow: Hashable { let key: String; let label: String; let ms: Double; let sub: String }
+
+    /// The switches on longest in the range, most first (idle ones left out).
+    static func topSwitches(_ rooms: [RoomUsage], limit: Int = 8) -> [TopRow] {
+        rooms.flatMap { room in room.devices.flatMap { d in d.controls.map { c in
+            TopRow(key: "\(d.id):\(c.code)", label: "\(room.name) · \(d.name) · \(c.name)", ms: c.onMs, sub: "\(duration(c.onMs)) on · \(c.toggles)×")
+        } } }
+        .filter { $0.ms > 0 }
+        .sorted { $0.ms > $1.ms }
+        .prefix(limit).map { $0 }
+    }
+
     static func duration(_ ms: Double) -> String {
         let s = Int((ms / 1000).rounded())
         let h = s / 3600, m = (s % 3600) / 60
@@ -16,8 +28,8 @@ enum Usage {
     }
 }
 
-/// One screen for a range: power used through the mains plug and what it cost, power cuts,
-/// the billing cycle, and on/off time per switch.
+/// One screen for a range, as charts: power used and its cost, power cuts, wattage and voltage
+/// over time, units per day, the billing cycle, and the most-used switches (every switch on request).
 struct UsageView: View {
     @Environment(\.sleek) private var s
     let store: HomeStore
@@ -29,6 +41,8 @@ struct UsageView: View {
     @State private var rooms: [Usage.RoomUsage]?
     @State private var loaded = false
     @State private var error: String?
+    @State private var allCuts = false
+    @State private var allSwitches = false
 
     private var span: (from: Date, to: Date) { Energy.span(range: range, customFrom: customFrom, customTo: customTo) }
     private var spanDays: Double { max(span.to.timeIntervalSince(span.from) / Energy.day, 1.0 / 24) }
@@ -56,11 +70,8 @@ struct UsageView: View {
             if !loaded {
                 ProgressView().frame(maxWidth: .infinity).padding(.vertical, 50)
             } else {
-                if let energy, let r = energy.range { powerUsed(energy, r) }
-                if let energy {
-                    cuts(energy)
-                    cycle(energy)
-                }
+                if let energy, let r = energy.range { rangeCards(energy, r) }
+                if let energy { cycle(energy) }
                 switches
             }
         }
@@ -75,72 +86,80 @@ struct UsageView: View {
 
     // MARK: Cards
 
-    private func powerUsed(_ e: EnergyReport, _ r: EnergyReport.Range) -> some View {
-        card {
-            heading("Power used")
-            FlowRow(spacing: 16) {
-                stat("Used", Energy.kwh(r.units))
-                stat("Cost", Energy.rupees(r.bill.total))
-                if spanDays >= 2 { stat("Per day", Energy.kwh(r.units / spanDays)) }
-            }
-            Text(note(e, r)).font(.caption).foregroundStyle(s.muted)
-            if spanDays >= 2, let first = r.days.first, let last = r.days.last {
-                let top = max(r.days.map(\.kwh).max() ?? 0, 0.01)
-                HStack(alignment: .bottom, spacing: 3) {
-                    ForEach(r.days, id: \.date) { d in
-                        RoundedRectangle(cornerRadius: 3, style: .continuous)
-                            .fill(d.kwh > 0
-                                  ? AnyShapeStyle(LinearGradient(colors: s.dark ? [.white.opacity(0.7), .white] : [Tw.amber500, Tw.amber300], startPoint: .bottom, endPoint: .top))
-                                  : AnyShapeStyle((s.dark ? Color.white.opacity(0.1) : Tw.slate300.opacity(0.4))))
-                            .frame(maxWidth: .infinity)
-                            .frame(height: max(d.kwh / top * 112, 2))
-                    }
-                }
-                .frame(height: 112, alignment: .bottom)
-                .padding(.top, 8)
-                .accessibilityElement().accessibilityLabel("Units per day")
-                HStack {
-                    Text(Energy.dateLabel(first.date))
-                    Spacer()
-                    Text(Energy.dateLabel(last.date))
-                }
-                .font(.system(size: 11)).foregroundStyle(Tw.slate400)
+    @ViewBuilder private func rangeCards(_ e: EnergyReport, _ r: EnergyReport.Range) -> some View {
+        let cuts = r.power?.cuts ?? []
+        LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+            tile("Used", Energy.kwh(r.units), spanDays >= 2 ? "\(Energy.kwh(r.units / spanDays)) a day" : nil)
+            tile("Cost", Energy.rupees(r.bill.total), r.bill.free ? "within free units"
+                 : "energy \(Energy.rupees(r.bill.energy)) · fixed \(Energy.rupees(r.bill.fixed)) · tax \(Energy.rupees(r.bill.tax))")
+            if let p = r.power {
+                tile("On battery", Energy.hm(p.batterySec), "on grid \(Energy.hm(p.gridSec))")
+                tile("Power cuts", "\(cuts.count)", cuts.isEmpty ? "none" : "longest \(Energy.minutes(p.longestMin))")
             }
         }
+        if r.power != nil { cutsCard(cuts) }
+        if let series = r.series {
+            card {
+                heading("Wattage over time").padding(.bottom, 6)
+                TimeChart(points: series.map { .init(at: date($0.at), value: $0.w, low: $0.w, high: $0.maxW) }, unit: "W", area: true,
+                          label: "Average power over time, with peaks")
+            }
+            card {
+                heading("Voltage over time").padding(.bottom, 6)
+                TimeChart(points: series.map { .init(at: date($0.at), value: $0.v, low: $0.minV, high: $0.maxV) }, unit: "V",
+                          label: "Average voltage over time, with its range")
+            }
+        }
+        if spanDays >= 2, !r.days.isEmpty {
+            card {
+                heading("Units per day").padding(.bottom, 6)
+                DayBars(days: r.days)
+            }
+        }
+        Text(note(e)).font(.caption).foregroundStyle(s.muted).padding(.horizontal, 4)
     }
 
-    private func note(_ e: EnergyReport, _ r: EnergyReport.Range) -> String {
-        var text = r.bill.free
-            ? "Within the free units for this many days."
-            : "Energy \(Energy.rupees(r.bill.energy)) · fixed \(Energy.rupees(r.bill.fixed)) · tax \(Energy.rupees(r.bill.tax)), with the monthly fixed charge counted for \(spanDays < 1 ? "\(Int((spanDays * 24).rounded())) hours" : "\(Int(spanDays.rounded())) of 30 days")."
+    private func date(_ ms: Double) -> Date { Date(timeIntervalSince1970: ms / 1000) }
+
+    private func note(_ e: EnergyReport) -> String {
+        var text = e.isMains
+            ? "Measured by the mains plug feeding the inverter: backed-up circuits plus battery charging, not loads wired straight to the board."
+            : "Measured by the first power-monitoring plug; choose the mains plug in Settings to track the house supply."
         if let since = e.recordingSince, since > span.from.timeIntervalSince1970 * 1000 {
             text += " Recording started \(Energy.stamp(since)), so earlier time shows nothing."
         }
-        text += e.isMains
-            ? " Measured by the mains plug feeding the inverter: backed-up circuits plus battery charging, not loads wired straight to the board."
-            : " Measured by the first power-monitoring plug; choose the mains plug in Settings to track the house supply."
         return text
     }
 
-    private func cuts(_ e: EnergyReport) -> some View {
-        let from = span.from.timeIntervalSince1970 * 1000, to = span.to.timeIntervalSince1970 * 1000
-        let list = e.cuts.filter { $0.start >= from && $0.start < to }
-        let total = list.reduce(0) { $0 + $1.minutes }
-        return card {
+    private func cutsCard(_ cuts: [EnergyReport.PowerCut]) -> some View {
+        card {
             Label { heading("Power cuts") } icon: { Image(systemName: "battery.100percent.bolt").font(.system(size: 12)).foregroundStyle(Tw.slate400) }
-            if list.isEmpty {
-                Label { Text("None recorded in this range.") } icon: { Image(systemName: "bolt.fill").foregroundStyle(Tw.emerald500) }
-                    .font(.subheadline).foregroundStyle(s.muted)
+                .padding(.bottom, 4)
+            PowerStrip(from: span.from.timeIntervalSince1970 * 1000, to: span.to.timeIntervalSince1970 * 1000, cuts: cuts)
+            if cuts.isEmpty {
+                Label { Text("No power cuts recorded in this range.") } icon: { Image(systemName: "bolt.fill").foregroundStyle(Tw.emerald500) }
+                    .font(.subheadline).foregroundStyle(s.muted).padding(.top, 4)
             } else {
-                Text("\(list.count) \(list.count == 1 ? "cut" : "cuts"), \(Energy.minutes(total)) on the inverter in total.")
-                    .font(.subheadline).foregroundStyle(s.text)
-                ForEach(list.prefix(8), id: \.start) { c in
-                    HStack {
-                        Text(Energy.stamp(c.start))
-                        Spacer()
-                        Text(Energy.minutes(c.minutes))
+                Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 6) {
+                    GridRow {
+                        Text("Power went"); Text("Came back")
+                        Text("On battery").gridColumnAlignment(.trailing)
                     }
-                    .font(.subheadline).monospacedDigit().foregroundStyle(s.muted)
+                    .font(.caption.weight(.medium)).foregroundStyle(Tw.slate400)
+                    ForEach(allCuts ? cuts : Array(cuts.prefix(6)), id: \.start) { c in
+                        Divider().overlay(s.dark ? Color.white.opacity(0.1) : Tw.slate400.opacity(0.15))
+                        GridRow {
+                            Text(Energy.stamp(c.start))
+                            if let end = c.end { Text(Energy.stamp(end)) } else { Text("still out").foregroundStyle(s.dark ? Tw.amber400 : Tw.amber600) }
+                            Text(Energy.minutes(c.minutes))
+                        }
+                        .font(.subheadline).monospacedDigit().foregroundStyle(s.text).lineLimit(1).minimumScaleFactor(0.75)
+                    }
+                }
+                .padding(.top, 6)
+                if cuts.count > 6 {
+                    Button(allCuts ? "Show fewer" : "Show all \(cuts.count)") { allCuts.toggle() }
+                        .font(.subheadline.weight(.medium)).foregroundStyle(s.dark ? Tw.slate300 : Tw.slate600).padding(.top, 2)
                 }
             }
         }
@@ -158,20 +177,37 @@ struct UsageView: View {
     }
 
     @ViewBuilder private var switches: some View {
-        heading("Switches, on and off time").padding(.horizontal, 4)
-        if let rooms, !rooms.isEmpty {
-            ForEach(rooms) { room in
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(room.name.uppercased()).font(.system(size: 13, weight: .semibold)).tracking(0.6).foregroundStyle(s.faint).padding(.horizontal, 4)
-                    ForEach(room.devices, id: \.id) { d in
-                        ForEach(d.controls, id: \.code) { c in row(d, c) }
+        let top = Usage.topSwitches(rooms ?? [])
+        card {
+            heading("Most used switches").padding(.bottom, 4)
+            if top.isEmpty {
+                Text("No switch was on in this range, or history isn't recorded yet.").font(.subheadline).foregroundStyle(s.muted)
+            } else {
+                TopBars(rows: top)
+            }
+            if let rooms, !rooms.isEmpty {
+                Button { withAnimation(.snappy) { allSwitches.toggle() } } label: {
+                    Label(allSwitches ? "Hide switch details" : "Every switch, in detail", systemImage: allSwitches ? "chevron.up" : "chevron.down")
+                        .font(.subheadline.weight(.medium)).foregroundStyle(s.dark ? Tw.slate300 : Tw.slate600)
+                }
+                .padding(.top, 6)
+            }
+        }
+        if allSwitches {
+            if let rooms, !rooms.isEmpty {
+                ForEach(rooms) { room in
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(room.name.uppercased()).font(.system(size: 13, weight: .semibold)).tracking(0.6).foregroundStyle(s.faint).padding(.horizontal, 4)
+                        ForEach(room.devices, id: \.id) { d in
+                            ForEach(d.controls, id: \.code) { c in row(d, c) }
+                        }
                     }
                 }
+            } else {
+                Text("No switch activity for this range yet. History records going forward once the gateway is running.")
+                    .font(.subheadline).foregroundStyle(s.muted).multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity).padding(.vertical, 30)
             }
-        } else {
-            Text("No switch activity for this range yet. History records going forward once the gateway is running.")
-                .font(.subheadline).foregroundStyle(s.muted).multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity).padding(.vertical, 30)
         }
     }
 
@@ -184,6 +220,16 @@ struct UsageView: View {
 
     private func heading(_ text: String) -> some View {
         Text(text.uppercased()).font(.system(size: 13, weight: .semibold)).tracking(0.6).foregroundStyle(Tw.slate400)
+    }
+
+    private func tile(_ label: String, _ value: String, _ note: String?) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(label).font(.subheadline).foregroundStyle(s.muted)
+            Text(value).font(.system(size: 22, weight: .semibold)).monospacedDigit().foregroundStyle(s.title).lineLimit(1).minimumScaleFactor(0.7)
+            if let note { Text(note).font(.caption).foregroundStyle(s.muted).fixedSize(horizontal: false, vertical: true) }
+            Spacer(minLength: 0)
+        }
+        .padding(16).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).glass(s, radius: 22)
     }
 
     private func stat(_ label: String, _ value: String, sub: String? = nil, size: CGFloat = 28) -> some View {

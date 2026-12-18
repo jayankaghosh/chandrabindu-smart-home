@@ -13,7 +13,16 @@ struct EnergyReport: Decodable, Hashable {
     }
     struct Cut: Decodable, Hashable { var start: Double; var minutes: Int }
     struct Day: Decodable, Hashable { var date: String; var kwh: Double }
-    struct Range: Decodable, Hashable { var from: Double; var to: Double; var days: [Day]; var units: Double; var bill: Bill }
+    /// One chart point: average and peak watts, average and min/max volts (nil without a reading).
+    struct Sample: Decodable, Hashable { var at: Double; var w: Double; var maxW: Double; var v: Double?; var minV: Double?; var maxV: Double? }
+    /// A cut in the range; `end` nil means still out.
+    struct PowerCut: Decodable, Hashable { var start: Double; var end: Double?; var minutes: Int }
+    struct PowerSummary: Decodable, Hashable { var gridSec: Double; var batterySec: Double; var cuts: [PowerCut]; var longestMin: Int }
+    /// `series` and `power` are missing from older hubs.
+    struct Range: Decodable, Hashable {
+        var from: Double; var to: Double; var days: [Day]; var units: Double; var bill: Bill
+        var series: [Sample]?; var power: PowerSummary?
+    }
 
     var isMains: Bool
     var recordingSince: Double?
@@ -107,6 +116,21 @@ enum Energy {
     static func rupees(_ n: Double) -> String { "₹" + number(n) }
     static func kwh(_ n: Double) -> String { "\(number(n, digits: n < 10 ? 2 : 1)) kWh" }
     static func minutes(_ m: Int) -> String { m >= 60 ? "\(m / 60) h \(m % 60) m" : "\(m) min" }
+    static func hm(_ sec: Double) -> String { minutes(Int((sec / 60).rounded())) }
+
+    /// Each cut as a 0...1 slice of the strip across the range (a cut still going runs to the end).
+    static func strip(from: Double, to: Double, cuts: [EnergyReport.PowerCut]) -> [(start: Double, end: Double)] {
+        guard to > from else { return [] }
+        let f = { (t: Double) in min(max((t - from) / (to - from), 0), 1) }
+        return cuts.map { (f($0.start), f($0.end ?? to)) }
+    }
+
+    /// Voltage sits far from zero, so its axis is zoomed to the data with 5 V of room each side.
+    static func voltDomain(_ values: [Double?]) -> ClosedRange<Double>? {
+        let v = values.compactMap { $0 }
+        guard let lo = v.min(), let hi = v.max() else { return nil }
+        return (floor(lo / 5) * 5 - 5)...(ceil(hi / 5) * 5 + 5)
+    }
 
     /// "18 Dec" for a "2026-12-18" day key (read at noon so no time zone moves it).
     static func dateLabel(_ key: String) -> String {
