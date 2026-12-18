@@ -18,6 +18,7 @@ private struct RoomsPayload: Decodable {
     var locked: Bool?
     var lockInfo: LockInfo?
     var superProtected: SuperProtectedStatus?
+    var mains: MainsRef?
     var me: Me?
     struct Me: Decodable { var username: String; var role: String }
 }
@@ -27,10 +28,26 @@ private struct RoomsPayload: Decodable {
 @MainActor
 @Observable
 final class HomeStore {
+    /// Every room as the hub sends it; `rooms` leaves the mains plug out.
+    private(set) var allRooms: [Room] = []
     private(set) var rooms: [Room] = []
+    /// The mains power plug's switch, nil when none is chosen.
+    private(set) var mains: MainsRef?
     private(set) var houseName = "Home"
-    private(set) var values: [String: [String: JSONValue]] = [:]
-    private(set) var offline: Set<String> = []
+    private(set) var values: [String: [String: JSONValue]] = [:] { didSet { updateMains() } }
+    private(set) var offline: Set<String> = [] { didSet { updateMains() } }
+    /// Grid / off / out / checking, with the 30 s grace before "out".
+    private(set) var mainsState = MainsWatch.State.checking
+    private var mainsWatch = MainsWatch()
+    /// How long the mains plug must stay unreachable before it counts as a power cut (tests shorten it).
+    var mainsGrace: TimeInterval {
+        get { mainsWatch.grace }
+        set { mainsWatch.grace = newValue }
+    }
+    private var powerAlerts = PowerAlerts()
+    private var mainsTimer: Task<Void, Never>?
+    /// Power cut / power back (a local notification in the app; tests swap it).
+    var onPowerAlert: (PowerAlerts.Alert, Date?) -> Void = { _, _ in }
     private(set) var live = false
     private(set) var favourites: [Favourite] = []
     private(set) var appLocked = false
@@ -107,7 +124,10 @@ final class HomeStore {
         guard let client else { return }
         do {
             let r: RoomsPayload = try await client.get("/api/rooms")
-            rooms = r.rooms
+            mains = r.mains
+            allRooms = r.rooms
+            rooms = Self.withoutMains(r.rooms, r.mains?.deviceId)
+            updateMains()
             // The hub reads roles live, so a role change shows on the next refresh.
             if let me = r.me, me.username.lowercased() == session?.username.lowercased() { session?.role = me.role }
             if let name = r.houseName, !name.isEmpty { houseName = name }
@@ -132,7 +152,7 @@ final class HomeStore {
     /// Reads device states directly (no gateway stream), four at a time.
     func refreshStatuses(only ids: [String]? = nil, fresh: Bool = false) async {
         guard let client else { return }
-        let targets = ids ?? rooms.filter { !$0.isBlocked }.flatMap(\.devices).filter { $0.bluetooth != true }.map(\.id)
+        let targets = ids ?? allRooms.filter { !$0.isBlocked }.flatMap(\.devices).filter { $0.bluetooth != true }.map(\.id)
         for start in stride(from: 0, to: targets.count, by: 4) {
             let chunk = Array(targets[start..<min(start + 4, targets.count)])
             let results = await withTaskGroup(of: (String, [String: JSONValue]?).self) { group in
@@ -210,8 +230,9 @@ final class HomeStore {
         case "snapshot":
             guard let s = try? d.decode(SnapshotEvent.self, from: data) else { return }
             for device in s.devices {
-                if let status = device.status { values[device.id] = status }
+                // Reachability first, so a down plug's cached values never read as "answering".
                 if device.connected { offline.remove(device.id) } else { offline.insert(device.id) }
+                if let status = device.status { values[device.id] = status }
             }
             live = true
             pollTask?.cancel()
@@ -245,10 +266,60 @@ final class HomeStore {
         }
     }
 
+    /// The mains plug lives in the top bar only: rooms leave it out, and a room left empty by
+    /// that goes too (a room that was empty already stays, like the web).
+    nonisolated static func withoutMains(_ rooms: [Room], _ mainsId: String?) -> [Room] {
+        guard let mainsId else { return rooms }
+        return rooms.compactMap { r in
+            let kept = r.devices.filter { $0.id != mainsId }
+            if kept.isEmpty && !r.devices.isEmpty { return nil }
+            return Room(id: r.id, name: r.name, devices: kept, locked: r.locked, unlocked: r.unlocked)
+        }
+    }
+
+    var mainsDevice: UiDevice? {
+        guard let id = mains?.deviceId else { return nil }
+        return allRooms.lazy.flatMap(\.devices).first { $0.id == id }
+    }
+
+    /// true answering, false not answering, nil not heard from yet.
+    func reachable(_ deviceId: String) -> Bool? {
+        offline.contains(deviceId) ? false : values[deviceId] != nil ? true : nil
+    }
+
+    /// When the mains plug went down (shown as "since 9:40 PM" while out).
+    var mainsDownSince: Date? { mainsState == .out ? mainsWatch.downSince : nil }
+
+    var isSuperadmin: Bool { Power.canSwitchMains(username: username) }
+
+    /// Re-reads the mains state after any change to its plug, and once more when the grace runs out.
+    private func updateMains() {
+        guard let m = mains else { mainsTimer?.cancel(); mainsState = .checking; return }
+        let now = Date(), reach = reachable(m.deviceId)
+        mainsWatch.observe(reachable: reach, now: now)
+        let st = mainsWatch.state(reachable: reach, switchOn: value(m.deviceId, m.code)?.bool, now: now)
+        if st != mainsState { mainsState = st }
+        if let alert = powerAlerts.next(st) { onPowerAlert(alert, mainsWatch.downSince) }
+        mainsTimer?.cancel(); mainsTimer = nil
+        if st == .checking, let at = mainsWatch.outAt {
+            mainsTimer = Task { [weak self] in
+                try? await Task.sleep(for: .seconds(max(at.timeIntervalSinceNow, 0) + 0.05))
+                guard !Task.isCancelled else { return }
+                self?.updateMains()
+            }
+        }
+    }
+
+    /// While a readings sheet is open: asks the hub to re-measure every second for the next 6 s.
+    func watchReadings(_ deviceId: String) async {
+        _ = try? await client?.send("/api/devices/\(deviceId)/readings", timeout: 10)
+    }
+
     /// Protected controls that are off right now (live value wins over the hub's last read).
+    /// The mains plug shows its own state in the top bar, so it isn't listed.
     var protectedOff: [ProtectedControl] {
         protectedControls.filter { c in
-            if c.state == "na" { return false }
+            if c.state == "na" || c.deviceId == mains?.deviceId { return false }
             if let v = value(c.deviceId, c.code) { return v.bool != true }
             return c.state == "off"
         }
@@ -268,7 +339,8 @@ final class HomeStore {
 
     func block(_ fn: DeviceFunction, _ device: UiDevice, _ room: Room, newValue: JSONValue?) -> Blocks.Reason? {
         Blocks.reason(fn, device, room, newValue: newValue,
-                      Blocks.Context(isAdmin: isAdmin, appLocked: appLocked, setupGateOpen: setupGateOpen, offline: offline))
+                      Blocks.Context(isAdmin: isAdmin, appLocked: appLocked, setupGateOpen: setupGateOpen, offline: offline,
+                                     isSuperadmin: isSuperadmin))
     }
 
     func inGroup(_ deviceId: String, _ code: String) -> Bool { grouped.contains(deviceId + "::" + code) }
@@ -348,7 +420,7 @@ final class HomeStore {
         var id: String { deviceId + "::" + code }
     }
 
-    /// Every on/off switch that could be the main power switch (SuperProtectedGate.tsx).
+    /// Every on/off switch that could be the main network switch (SuperProtectedGate.tsx).
     var lifelineOptions: [LifelineOption] {
         rooms.flatMap { room in
             room.devices.filter { $0.bluetooth != true }.flatMap { d in
@@ -358,7 +430,7 @@ final class HomeStore {
         }
     }
 
-    /// Admin: name the main power switch, or nil for "my main switch isn't smart".
+    /// Admin: name the main network switch, or nil for "my network switch isn't smart".
     func setLifeline(_ option: LifelineOption?) async -> String? {
         guard let client else { return nil }
         let body: [String: Any] = option.map { ["deviceId": $0.deviceId, "code": $0.code] } ?? ["none": true]

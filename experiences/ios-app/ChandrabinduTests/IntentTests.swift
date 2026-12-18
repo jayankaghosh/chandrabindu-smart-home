@@ -65,6 +65,20 @@ final class IntentTests: XCTestCase {
         XCTAssertEqual(StubProtocol.seen.last?.value(forHTTPHeaderField: "Authorization"), "Bearer tok")
     }
 
+    func testControlsNeverOfferTheMainsPlug() async throws {
+        signedIn(); meta("h1")
+        StubProtocol.replies["/api/rooms"] = .init(status: 200, body: """
+        {"mains":{"deviceId":"m","code":"switch_1"},"rooms":[
+          {"id":"h","name":"Hall","devices":[
+            {"id":"d1","name":"Panel","functions":[{"code":"switch_1","name":"Light","type":"Boolean"}]},
+            {"id":"m","name":"Mains","plug":true,"mains":true,"functions":[{"code":"switch_1","name":"Socket","type":"Boolean"}]}]}
+        ]}
+        """)
+        let hub = try await IntentHub.connect(servers: servers, configuration: StubProtocol.configuration)
+        let ids = try await hub.controls().map(\.id)
+        XCTAssertEqual(ids, ["d1:switch_1"])
+    }
+
     func testSpokenNamesCoverTheShortNameAndSplitWords() {
         let c = IntentControl(deviceId: "d", code: "switch_1", name: "MBR striplight", room: "Master bedroom")
         XCTAssertEqual(c.title, "Master bedroom MBR striplight")

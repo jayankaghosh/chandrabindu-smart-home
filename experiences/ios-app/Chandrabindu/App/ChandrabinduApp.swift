@@ -20,11 +20,13 @@ struct ChandrabinduApp: App {
             RootView(router: router, store: store)
                 .preferredColorScheme(theme.scheme)
                 .task {
+                    store.onPowerAlert = { [store] alert, since in PowerNotifications.post(alert, house: store.houseName, since: since) }
                     await router.start()
                     router.startMonitoring()
                 }
                 .onChange(of: scenePhase) { _, phase in
                     store.foreground = phase == .active
+                    PowerNotifications.keepAlive(phase == .background)
                     if phase == .active { Task { await router.foregrounded() } }
                 }
         }
