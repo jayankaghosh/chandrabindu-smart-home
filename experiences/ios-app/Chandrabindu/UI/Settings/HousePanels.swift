@@ -240,8 +240,8 @@ struct GoodnightSettingsView: View {
     }
 }
 
-/// SuperProtectedSettings.tsx: the lifeline switch that can never be turned off.
-struct MainPowerSwitchView: View {
+/// SuperProtectedSettings.tsx: the main network switch (the lifeline), which can never be turned off.
+struct MainNetworkSwitchView: View {
     let store: HomeStore
     @State private var status: LifelineStatus?
     @State private var choice: HomeStore.LifelineOption?
@@ -254,10 +254,10 @@ struct MainPowerSwitchView: View {
             Section {
                 LabeledContent("Current", value: status.map { SettingsLogic.lifelineLabel($0, options: store.lifelineOptions) } ?? "…")
             } footer: {
-                Text("The switch that powers the internet, router and this hub. It's locked so it can never be turned off. If your main switch isn't smart, say so and the app runs without one.")
+                Text("The switch that powers your internet, router and this hub. It is locked so it can never be turned off. If that switch is a plain (non-smart) one, mark it as such so the app can run.")
             }
             Section {
-                Picker("Change lifeline switch", selection: $choice) {
+                Picker("Change network switch", selection: $choice) {
                     Text(store.lifelineOptions.isEmpty ? "No on/off switches found" : "Select a switch…").tag(HomeStore.LifelineOption?.none)
                     ForEach(store.lifelineOptions) { Text($0.label).tag(Optional($0)) }
                 }
@@ -268,7 +268,7 @@ struct MainPowerSwitchView: View {
             }
         }
         .task { await reload() }
-        .confirmationDialog("Say your main switch isn't smart? The app then protects no switch from being turned off.",
+        .confirmationDialog("Say your network switch isn't smart? The app then protects no switch from being turned off.",
                             isPresented: $confirmNone, titleVisibility: .visible) {
             Button("Not a smart switch", role: .destructive) { save(nil) }
         }
