@@ -70,4 +70,12 @@ final class UsageTests: XCTestCase {
         XCTAssertEqual(Energy.hm(9420), "2 h 37 m")
         XCTAssertEqual(Energy.hm(60), "1 min")
     }
+
+    func testHubDowntimeDecodesWhenPresentEmptyOrMissing() throws {
+        let some = try JSONDecoder().decode(EnergyResponse.self, from: Data(#"{"report":null,"hubDown":[{"down":1000,"up":2000,"back":2500,"minutes":42}]}"#.utf8))
+        XCTAssertEqual(some.hubDown?.first?.minutes, 42)
+        XCTAssertEqual(some.hubDown?.first?.up, 2000)
+        XCTAssertEqual(try JSONDecoder().decode(EnergyResponse.self, from: Data(#"{"report":null,"hubDown":[]}"#.utf8)).hubDown?.count, 0)
+        XCTAssertNil(try JSONDecoder().decode(EnergyResponse.self, from: Data(#"{"report":null}"#.utf8)).hubDown, "older hubs don't send it")
+    }
 }

@@ -68,7 +68,8 @@ Power:
   dates: used, cost, time on battery and the number of power cuts; a strip of
   the range with each cut marked and a list of when the power went and came
   back; wattage and voltage over time (touch and drag for a readout); units per
-  day for longer ranges; the bill so far this billing cycle; and the most used
+  day for longer ranges; when the hub computer itself was off (Hub downtime);
+  the bill so far this billing cycle; and the most used
   switches, with every switch's on and off time on request. Older hubs that
   don't send the chart data just leave those cards out. The rates come from
   Settings, Electricity tariff (slabs, fixed charge per kW, sanctioned load,

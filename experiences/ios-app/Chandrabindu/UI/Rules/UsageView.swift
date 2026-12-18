@@ -38,6 +38,7 @@ struct UsageView: View {
     @State private var customFrom = Date().addingTimeInterval(-6 * Energy.day)
     @State private var customTo = Date()
     @State private var energy: EnergyReport?
+    @State private var hubDown: [HubOutage]?
     @State private var rooms: [Usage.RoomUsage]?
     @State private var loaded = false
     @State private var error: String?
@@ -71,6 +72,7 @@ struct UsageView: View {
                 ProgressView().frame(maxWidth: .infinity).padding(.vertical, 50)
             } else {
                 if let energy, let r = energy.range { rangeCards(energy, r) }
+                if let hubDown { hubCard(hubDown) }
                 if let energy { cycle(energy) }
                 switches
             }
@@ -161,6 +163,33 @@ struct UsageView: View {
                     Button(allCuts ? "Show fewer" : "Show all \(cuts.count)") { allCuts.toggle() }
                         .font(.subheadline.weight(.medium)).foregroundStyle(s.dark ? Tw.slate300 : Tw.slate600).padding(.top, 2)
                 }
+            }
+        }
+    }
+
+    private func hubCard(_ list: [HubOutage]) -> some View {
+        card {
+            heading("Hub downtime")
+            Text("When the hub computer itself was off (its power went or it shut down). Nothing was switched or recorded meanwhile.")
+                .font(.caption).foregroundStyle(s.muted).padding(.bottom, 2)
+            if list.isEmpty {
+                Text("The hub stayed on through this range.").font(.subheadline).foregroundStyle(s.muted)
+            } else {
+                Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 6) {
+                    GridRow {
+                        Text("Went down"); Text("Back on")
+                        Text("Off for").gridColumnAlignment(.trailing)
+                    }
+                    .font(.caption.weight(.medium)).foregroundStyle(Tw.slate400)
+                    ForEach(list, id: \.down) { o in
+                        Divider().overlay(s.dark ? Color.white.opacity(0.1) : Tw.slate400.opacity(0.15))
+                        GridRow {
+                            Text(Energy.stamp(o.down)); Text(Energy.stamp(o.up)); Text(Energy.minutes(o.minutes))
+                        }
+                        .font(.subheadline).monospacedDigit().foregroundStyle(s.text).lineLimit(1).minimumScaleFactor(0.75)
+                    }
+                }
+                .padding(.top, 4)
             }
         }
     }
@@ -279,6 +308,7 @@ struct UsageView: View {
             async let u: Usage.Response = client.get("/api/usage?\(q)", timeout: 30)
             let (er, ur) = try await (e, u)
             energy = er.report
+            hubDown = er.hubDown
             rooms = ur.rooms
             error = nil
         } catch {
