@@ -23,7 +23,10 @@ const READING_SLOW_MS = 5000;
 const READING_WATCH_MS = 6000; // one "watch" from a popup keeps the fast pace this long
 // The mains plug is asked every second and counts as gone after this long with
 // no answer, so a power cut shows in about 5 s instead of the socket's own ~15 s.
-const SILENT_MS = 5000; // measured on the real plug: answers every ~2 s, longest gap 4.2 s
+// The mains plug answers about every 2 s but now and then ignores a request, so it is asked
+// again after MAINS_ASK_MS, and only SILENT_MS without any answer (three unanswered requests) is a cut.
+const SILENT_MS = 6500;
+const MAINS_ASK_MS = 2000;
 const VERSIONS = ["3.4", "3.3", "3.5", "3.1"];
 
 const delay = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -59,6 +62,7 @@ class DeviceConnection extends EventEmitter {
     this.readingSlowMs = READING_SLOW_MS;
     this.readingWatchMs = READING_WATCH_MS;
     this.silentMs = SILENT_MS;
+    this.mainsAskMs = MAINS_ASK_MS;
     // Set by the gateway: true for the mains plug (always fast, dropped when silent).
     this.keepWatching = () => false;
     this.watchedUntil = 0;
@@ -92,7 +96,8 @@ class DeviceConnection extends EventEmitter {
       if (!mains && now >= this.watchedUntil && now - last < this.readingSlowMs) return;
       busy = true;
       last = now;
-      this.enqueue(() => withTimeout(dev.refresh({ requestedDPS: this.readingDps }), OP_TIMEOUT_MS, "refresh"))
+      const wait = mains ? this.mainsAskMs : OP_TIMEOUT_MS; // a missed mains answer is asked again, not waited out
+      this.enqueue(() => withTimeout(dev.refresh({ requestedDPS: this.readingDps }), wait, "refresh"))
         .catch(() => {})
         .finally(() => { busy = false; });
     }, this.readingTickMs);
