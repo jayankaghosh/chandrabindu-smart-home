@@ -61,6 +61,8 @@ data class DeviceFunction(
     val unit: String?,
     val protected: Boolean,
     val superProtected: Boolean,
+    /** Tuya integer scale for readings: real value = raw / 10^scale. */
+    val scale: Double? = null,
 )
 
 data class UiDevice(
@@ -69,6 +71,8 @@ data class UiDevice(
     val category: String?,
     val bluetooth: Boolean,
     val functions: List<DeviceFunction>,
+    /** A one-outlet smart plug: one card, not a panel of switches. */
+    val plug: Boolean = false,
 )
 
 data class Room(
@@ -104,6 +108,8 @@ data class RoomsResponse(
     val lockReason: String?,
     val setupConfigured: Boolean,
     val aiAvailable: Boolean = false,
+    /** The mains power plug's switch, null when none is chosen. */
+    val mains: Favourite? = null,
 )
 
 data class LoginResult(val username: String, val role: String, val token: String)
@@ -156,6 +162,7 @@ object Parse {
             unit = o.optStringOrNull("unit"),
             protected = o.optBoolean("protected", false),
             superProtected = o.optBoolean("superProtected", false),
+            scale = o.optDoubleOrNull("scale"),
         )
     }
 
@@ -167,6 +174,7 @@ object Parse {
             category = o.optStringOrNull("category"),
             bluetooth = o.optBoolean("bluetooth", false),
             functions = o.optJSONArray("functions").mapObjects(::function),
+            plug = o.optBoolean("plug", false),
         )
     }
 
@@ -188,6 +196,10 @@ object Parse {
             lockReason = o.optJSONObject("lockInfo")?.optStringOrNull("reason"),
             setupConfigured = o.optJSONObject("superProtected")?.optBoolean("configured", true) ?: true,
             aiAvailable = o.optBoolean("aiAvailable", false),
+            mains = o.optJSONObject("mains")?.let { m ->
+                val d = m.optStringOrNull("deviceId") ?: return@let null
+                Favourite(d, m.optStringOrNull("code") ?: return@let null)
+            },
         )
     }
 
