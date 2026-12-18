@@ -106,6 +106,16 @@ function createServer(gateway, { secret, onReinit, homekit } = {}) {
       }
     }
 
+    // POST /readings/:id/watch: a readings popup is open; refresh every second for a few seconds.
+    if (req.method === "POST" && parts[0] === "readings" && parts[1] && parts[2] === "watch") {
+      try {
+        gateway.watchReadings(parts[1]);
+        return json(res, 200, { ok: true });
+      } catch (e) {
+        return json(res, 404, { error: e.message });
+      }
+    }
+
     // POST /command/:id   body: { commands: [{code, value}] }
     if (req.method === "POST" && parts[0] === "command" && parts[1]) {
       let body = "";

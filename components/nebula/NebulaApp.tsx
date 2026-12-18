@@ -31,6 +31,7 @@ import RoomFocus from "./RoomFocus";
 import NebulaPanel, { ManageTabs } from "./NebulaPanel";
 import CommandBar, { type CommandAction } from "./CommandBar";
 import NebulaMasterControl from "./NebulaMasterControl";
+import { MainsStatus } from "../sleek/SleekReadings";
 import RoutinesPanel from "./panels/RoutinesPanel";
 import { AutomationsPanel, ShortcutsPanel } from "./panels/RulesPanels";
 import { FavouritesPanel, GroupsPanel } from "./panels/ControlPanels";
@@ -344,6 +345,7 @@ export default function NebulaApp({ role }: { role: "admin" | "user"; username: 
 
         <Dock active={view.panel} onPick={openPanel} />
         <NebulaMasterControl onDone={data.reload} />
+        <MainsStatus rooms={rooms} mains={data.mains} statusByDevice={data.statusByDevice} />
         <Assistant available={data.aiAvailable} big />
 
         <AnimatePresence>

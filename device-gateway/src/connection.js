@@ -16,8 +16,11 @@ const { READING_CODES } = require("./readings");
 const CONNECT_TIMEOUT_MS = 8000;
 const OP_TIMEOUT_MS = 6000;
 const RETRY_MS = 4000;
-// Plugs only re-measure power/voltage/current when asked, so ask on a timer.
-const READING_REFRESH_MS = 5000;
+// Plugs only re-measure power/voltage/current when asked, so ask on a timer:
+// every 5 s normally, every second while someone has the readings popup open.
+const READING_TICK_MS = 1000;
+const READING_SLOW_MS = 5000;
+const READING_WATCH_MS = 6000; // one "watch" from a popup keeps the fast pace this long
 const VERSIONS = ["3.4", "3.3", "3.5", "3.1"];
 
 const delay = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -49,23 +52,36 @@ class DeviceConnection extends EventEmitter {
     // (the initial values aren't "changes"). Set true once connected.
     this.ready = false;
     this.readingDps = meta.functions.filter((f) => READING_CODES.has(f.code)).map((f) => f.dpId).sort((a, b) => a - b);
-    this.readingRefreshMs = READING_REFRESH_MS;
+    this.readingTickMs = READING_TICK_MS;
+    this.readingSlowMs = READING_SLOW_MS;
+    this.readingWatchMs = READING_WATCH_MS;
+    this.watchedUntil = 0;
   }
 
-  // Ask the device to re-measure its readings every few seconds; the answers
-  // arrive as dp-refresh packets and flow out as normal "change" events.
-  // At most one refresh is in flight. Returns a stop function.
+  // Someone is looking at the readings popup: refresh every tick for a while.
+  watchReadings() {
+    this.watchedUntil = Date.now() + this.readingWatchMs;
+  }
+
+  // Ask the device to re-measure its readings: every readingSlowMs normally,
+  // every readingTickMs while watched. The answers arrive as dp-refresh packets
+  // and flow out as normal "change" events. At most one refresh is in flight.
+  // Returns a stop function.
   startReadingRefresh() {
     if (!this.readingDps.length) return () => {};
     let busy = false;
+    let last = 0;
     const timer = setInterval(() => {
       const dev = this.dev;
+      const now = Date.now();
       if (busy || !dev || !this.connected) return;
+      if (now >= this.watchedUntil && now - last < this.readingSlowMs) return;
       busy = true;
+      last = now;
       this.enqueue(() => withTimeout(dev.refresh({ requestedDPS: this.readingDps }), OP_TIMEOUT_MS, "refresh"))
         .catch(() => {})
         .finally(() => { busy = false; });
-    }, this.readingRefreshMs);
+    }, this.readingTickMs);
     return () => clearInterval(timer);
   }
 

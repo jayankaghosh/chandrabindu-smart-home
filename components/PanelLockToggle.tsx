@@ -11,16 +11,20 @@ export default function PanelLockToggle({
   isAdmin,
   disabled,
   onToggle,
+  single,
 }: {
   locked: boolean;
   isAdmin: boolean;
   /** True when the panel is offline, so a command would fail. */
   disabled?: boolean;
   onToggle: (next: boolean) => void;
+  /** A plug has one button, not a panel of them. */
+  single?: boolean;
 }) {
   const interactive = isAdmin && !disabled;
   const Icon = locked ? Lock : LockOpen;
-  const label = locked ? "Buttons locked" : "Buttons unlocked";
+  const what = single ? "Button" : "Buttons";
+  const label = locked ? `${what} locked` : `${what} unlocked`;
   const title = !isAdmin
     ? locked
       ? "The physical buttons on this panel are locked by an admin."

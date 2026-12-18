@@ -11,9 +11,9 @@ class Gateway extends EventEmitter {
     super();
     this.connections = new Map(); // deviceId -> DeviceConnection
     this.locked = false; // set by LoopGuard; when true, all commands are refused
-    // The lifeline switch {deviceId,code}, set by ProtectedGuard from config.
-    // It can never be turned off, from any source. null when unset / non-smart.
-    this.superProtected = null;
+    // Switches that can never be turned off, from any source: the lifeline
+    // switch and the mains power plug, each {deviceId,code}. Set by ProtectedGuard.
+    this.alwaysOn = [];
   }
 
   // Is a datapoint value "off"? Lifeline switches are Boolean; be lenient.
@@ -77,17 +77,22 @@ class Gateway extends EventEmitter {
     };
   }
 
+  // A readings popup is open for this device: refresh its readings every second for a while.
+  watchReadings(id) {
+    const conn = this.get(id);
+    if (!conn) throw new Error("unknown device");
+    conn.watchReadings();
+  }
+
   async command(id, commands) {
     // Hard stop: while the loop-protection lock is engaged, refuse every command
     // from every source (automations, groups, protect-restore, the app).
     if (this.locked) throw new Error("app is locked (loop protection)");
     // The lifeline switch can never be turned off, from any source (group sync,
     // rule engine, the app). Turning it ON is fine (that is how it self-restores).
-    if (this.superProtected && id === this.superProtected.deviceId) {
-      for (const c of commands || []) {
-        if (c && c.code === this.superProtected.code && this._isOff(c.value)) {
-          throw new Error("super-protected switch cannot be turned off");
-        }
+    for (const c of commands || []) {
+      if (c && this._isOff(c.value) && this.alwaysOn.some((a) => a.deviceId === id && a.code === c.code)) {
+        throw new Error("super-protected switch cannot be turned off");
       }
     }
     const conn = this.get(id);

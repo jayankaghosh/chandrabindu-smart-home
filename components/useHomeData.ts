@@ -36,6 +36,8 @@ export function useHomeData() {
   const [lockInfo, setLockInfo] = useState<{ at: number; reason?: string; deviceId?: string; code?: string } | null>(null);
   // Lifeline-switch setup state. undefined = not loaded yet (don't gate).
   const [superProtectedConfigured, setSuperProtectedConfigured] = useState<boolean | undefined>(undefined);
+  // The mains power plug's switch, or null when none is chosen.
+  const [mains, setMains] = useState<{ deviceId: string; code: string } | null>(null);
   const liveRef = useRef(live);
   liveRef.current = live;
 
@@ -55,6 +57,7 @@ export function useHomeData() {
       setLocked(Boolean(data.locked));
       setLockInfo(data.lockInfo ?? null);
       setSuperProtectedConfigured(Boolean(data.superProtected?.configured));
+      setMains(data.mains ?? null);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -278,6 +281,7 @@ export function useHomeData() {
     locked,
     lockInfo,
     superProtectedConfigured,
+    mains,
     reload: load,
   };
 }

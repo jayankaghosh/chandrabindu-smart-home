@@ -3,7 +3,7 @@
 
 import { promises as fs } from "fs";
 import path from "path";
-import { isControlProtected, isSuperProtectedControl } from "./config";
+import { getMains, isControlProtected, isSuperProtectedControl } from "./config";
 import { isHiddenControl, isReading, readingName, READING_TYPE } from "./powerReadings";
 import type {
   Catalog,
@@ -162,9 +162,11 @@ export async function ensureRoomByName(name: string): Promise<string> {
 
 /** The effective room → device model: catalog merged with local overrides. */
 // A single-socket plug's switch is just "the socket"; Tuya calls it "Switch 1".
+// A one-outlet smart plug (Tuya "cz" with no second switch): one device, one outlet.
+const isSinglePlug = (d: CatalogDevice) => d.category === "cz" && !d.functions.some((f) => f.code === "switch_2");
+
 function plugName(d: CatalogDevice, name: string): string {
-  const single = d.category === "cz" && !d.functions.some((f) => f.code === "switch_2");
-  return single && name === "Switch 1" ? "Socket" : name;
+  return isSinglePlug(d) && name === "Switch 1" ? "Socket" : name;
 }
 
 export async function getModel(): Promise<{
@@ -191,6 +193,7 @@ export async function getModel(): Promise<{
   }));
   const byId = new Map(rooms.map((r) => [r.id, r]));
   const unassigned: Room = { id: UNASSIGNED_ID, name: "Unassigned", devices: [] };
+  const mainsId = getMains()?.deviceId;
 
   for (const d of catalog.devices) {
     const roomId = overrides.deviceRoom[d.id] ?? d.cloudRoomId ?? "";
@@ -203,6 +206,8 @@ export async function getModel(): Promise<{
       // Bluetooth-only devices can't be controlled over the LAN. Detected from
       // the stable cloud name (Tuya names them "BLE …"), not the display name.
       bluetooth: /\b(ble|bluetooth)\b/i.test(d.cloudName),
+      ...(isSinglePlug(d) ? { plug: true } : {}),
+      ...(d.id === mainsId ? { mains: true } : {}),
       functions: d.functions.filter((f) => !isHiddenControl(f.code)).map((f) => ({
         code: f.code,
         name: overrides.controlName[d.id]?.[f.code] ?? (isReading(f.code) ? readingName(f.code) : plugName(d, f.name)),

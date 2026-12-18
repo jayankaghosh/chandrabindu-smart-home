@@ -5,6 +5,7 @@
 import { getLlm, getHouseName } from "./config";
 import { getModel, listRoutinesEnriched, readCatalog } from "./store";
 import { getStatusLocal } from "./local";
+import { mainsReport } from "./mains";
 import { callLlm, extractJson, type ChatMessage } from "./ai";
 import { getMemoryForPrompt, applyMemoryUpdate } from "./chatMemory";
 import type { CatalogDevice, DeviceFunction } from "./types";
@@ -73,8 +74,15 @@ async function buildContext(includeLive: boolean): Promise<{
   }
 
   const deviceCount = rooms.reduce((n, r) => n + r.devices.length, 0);
+  const mains = await mainsReport();
   const lines: string[] = [
     `Home "${getHouseName()}": ${rooms.length} rooms, ${deviceCount} devices.`,
+    ...(mains
+      ? [
+          mains,
+          'Use this to answer "is there power?", "is the house on battery / inverter?" and similar. The mains plug is not a device to switch off.',
+        ]
+      : []),
     "",
     "Rooms and devices (use the exact deviceId and control code in actions):",
   ];

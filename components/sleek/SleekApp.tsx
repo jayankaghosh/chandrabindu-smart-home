@@ -28,6 +28,7 @@ import ProtectedAlert from "../ProtectedAlert";
 import LockedOverlay from "../LockedOverlay";
 import SuperProtectedGate from "../SuperProtectedGate";
 import SleekMasterControl from "./SleekMasterControl";
+import { MainsStatus } from "./SleekReadings";
 import SleekScreensaver from "./SleekScreensaver";
 import { screenTransition, screenVariants } from "./motion";
 import { greeting, houseStats, loadNav, roomPills, saveNav, screenTitle, type Screen } from "./nav";
@@ -284,6 +285,7 @@ export default function SleekApp({ role, username }: { role: "admin" | "user"; u
       )}
 
       <SleekMasterControl onDone={data.reload} raised={isAdmin} />
+      <MainsStatus rooms={rooms} mains={data.mains} statusByDevice={data.statusByDevice} />
       {/* Small Run / Edit button bottom-left under Master on every screen; it
           opens the toggle on tap. */}
       {isAdmin && <SleekModeFab editMode={editMode} onChange={toggleEditMode} />}

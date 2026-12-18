@@ -41,3 +41,20 @@ export function formatReading(fn: { code: string; scale?: number; unit?: string 
   const digits = v === 0 || v >= 100 ? 0 : 1;
   return `${v.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits })} ${unit}`.trim();
 }
+
+type MainsFn = { code: string; scale?: number; unit?: string };
+
+/**
+ * One line for the assistants on the house's mains supply. `values` is the
+ * mains plug's live status, or null when it can't be reached (the grid is out).
+ */
+export function describeMains(name: string, functions: MainsFn[], values: Record<string, unknown> | null): string {
+  if (!values) {
+    return `MAINS POWER: OUT. The mains plug "${name}" can't be reached, so the grid supply is out and the house is running on the inverter battery.`;
+  }
+  const parts = ["cur_power", "cur_voltage", "cur_current"]
+    .map((code) => functions.find((f) => f.code === code))
+    .filter((f): f is MainsFn => Boolean(f) && values[f!.code] !== undefined)
+    .map((f) => formatReading(f, values[f.code]));
+  return `MAINS POWER: ON GRID. The mains plug "${name}" is reachable, so the house has grid power${parts.length ? ` (${parts.join(", ")})` : ""}.`;
+}
