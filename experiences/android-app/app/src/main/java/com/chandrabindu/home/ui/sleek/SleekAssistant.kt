@@ -29,6 +29,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -216,90 +217,94 @@ fun BoxScope.SleekAssistant(api: SleekApi, repo: HomeRepository, open: Boolean, 
         val count = messages.size + (if (sending) 1 else 0)
         if (count > 0) listState.animateScrollToItem(count - 1)
     }
-    Box(
-        if (fullscreen) Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().padding(12.dp)
-        else Modifier.align(Alignment.BottomEnd).navigationBarsPadding().imePadding().padding(end = 16.dp, bottom = 16.dp, start = 16.dp)
-            .widthIn(max = 400.dp).fillMaxWidth()
-            // h-[min(78vh,600px)] like the web window.
-            .height(minOf(LocalConfiguration.current.screenHeightDp * 0.78f, 600f).dp),
-    ) {
-        Column(
-            Modifier.fillMaxSize().shadow(24.dp, Rounded3xl)
-                .glass(sk, Rounded3xl, if (sk.dark) Color(0xFF1C1F27).copy(alpha = 0.96f) else Color.White.copy(alpha = 0.96f)),
+    // White-on-white glass edges would vanish on the solid light panel, so its lines go slate there.
+    CompositionLocalProvider(LocalSleek provides if (sk.dark) sk else sk.copy(glassBorder = Tw.slate200)) {
+        Box(
+            if (fullscreen) Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().padding(12.dp)
+            else Modifier.align(Alignment.BottomEnd).navigationBarsPadding().imePadding().padding(end = 16.dp, bottom = 16.dp, start = 16.dp)
+                .widthIn(max = 400.dp).fillMaxWidth()
+                // h-[min(78vh,600px)] like the web window.
+                .height(minOf(LocalConfiguration.current.screenHeightDp * 0.78f, 600f).dp),
         ) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier.size(32.dp).clip(CircleShape).background(if (sk.dark) Color.White.copy(alpha = 0.1f) else Tw.brand500.copy(alpha = 0.15f)),
-                    contentAlignment = Alignment.Center,
-                ) { SIcon(Lucide.Bot, 16.dp, if (sk.dark) Tw.slate200 else Tw.brand600) }
-                Spacer(Modifier.width(8.dp))
-                Text("Assistant", fontWeight = FontWeight.SemiBold, color = sk.title, modifier = Modifier.weight(1f))
-                SmallIconBtn(if (fullscreen) Lucide.Minimize2 else Lucide.Maximize2, "Fullscreen") { fullscreen = !fullscreen }
-                Spacer(Modifier.width(4.dp))
-                SmallIconBtn(Lucide.X, "Close") { setOpen(false) }
-            }
-            Box(Modifier.fillMaxWidth().padding(horizontal = 0.dp).background(if (sk.dark) Color.White.copy(alpha = 0.1f) else Color.White.copy(alpha = 0.5f)).heightIn(min = 1.dp, max = 1.dp))
-
-            Box(Modifier.weight(1f).fillMaxWidth()) {
-                if (messages.none { it.content.isNotBlank() } && !sending) {
-                    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                        SIcon(Lucide.Sparkles, 24.dp, if (sk.dark) Tw.slate200 else Tw.brand500)
-                        Spacer(Modifier.size(12.dp))
-                        Text("Ask about your home or give a command", fontWeight = FontWeight.Medium, color = if (sk.dark) Tw.slate200 else Tw.slate700, textAlign = TextAlign.Center)
-                        if (v.available == true) Text("Type below, or tap the mic and just talk.", fontSize = 14.sp, color = sk.muted, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp))
-                        Text(
-                            "e.g. \"How many lights are on?\" or \"Turn on all the striplights and turn the other lights off.\"",
-                            fontSize = 14.sp, color = sk.muted, textAlign = TextAlign.Center, modifier = Modifier.widthIn(max = 300.dp).padding(top = 4.dp),
-                        )
-                    }
+            Column(
+                Modifier.fillMaxSize().shadow(24.dp, Rounded3xl)
+                    // Solid, so the home tiles behind never show through the text.
+                    .glass(sk, Rounded3xl, if (sk.dark) Color(0xFF1C1F27) else Color.White),
+            ) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        Modifier.size(32.dp).clip(CircleShape).background(if (sk.dark) Color.White.copy(alpha = 0.1f) else Tw.brand500.copy(alpha = 0.15f)),
+                        contentAlignment = Alignment.Center,
+                    ) { SIcon(Lucide.Bot, 16.dp, if (sk.dark) Tw.slate200 else Tw.brand600) }
+                    Spacer(Modifier.width(8.dp))
+                    Text("Assistant", fontWeight = FontWeight.SemiBold, color = sk.title, modifier = Modifier.weight(1f))
+                    SmallIconBtn(if (fullscreen) Lucide.Minimize2 else Lucide.Maximize2, "Fullscreen") { fullscreen = !fullscreen }
+                    Spacer(Modifier.width(4.dp))
+                    SmallIconBtn(Lucide.X, "Close") { setOpen(false) }
                 }
-                LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    items(messages.filter { it.content.isNotBlank() }, key = { it.id }) { m -> Bubble(m) }
-                    if (sending) item(key = "thinking") {
-                        Row {
-                            Avatar(false)
-                            Spacer(Modifier.width(10.dp))
-                            Row(
-                                Modifier.clip(Rounded2xl).background(if (sk.dark) Color.White.copy(alpha = 0.07f) else Color.White.copy(alpha = 0.6f)).padding(horizontal = 14.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Spinner(14.dp, sk.muted)
-                                Text("  Thinking…", fontSize = 14.sp, color = if (sk.dark) Tw.slate300 else Tw.slate500)
+                Box(Modifier.fillMaxWidth().padding(horizontal = 0.dp).background(if (sk.dark) Color.White.copy(alpha = 0.1f) else Tw.slate200).heightIn(min = 1.dp, max = 1.dp))
+
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                    if (messages.none { it.content.isNotBlank() } && !sending) {
+                        Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                            SIcon(Lucide.Sparkles, 24.dp, if (sk.dark) Tw.slate200 else Tw.brand500)
+                            Spacer(Modifier.size(12.dp))
+                            Text("Ask about your home or give a command", fontWeight = FontWeight.Medium, color = if (sk.dark) Tw.slate200 else Tw.slate700, textAlign = TextAlign.Center)
+                            if (v.available == true) Text("Type below, or tap the mic and just talk.", fontSize = 14.sp, color = sk.muted, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp))
+                            Text(
+                                "e.g. \"How many lights are on?\" or \"Turn on all the striplights and turn the other lights off.\"",
+                                fontSize = 14.sp, color = sk.muted, textAlign = TextAlign.Center, modifier = Modifier.widthIn(max = 300.dp).padding(top = 4.dp),
+                            )
+                        }
+                    }
+                    LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        items(messages.filter { it.content.isNotBlank() }, key = { it.id }) { m -> Bubble(m) }
+                        if (sending) item(key = "thinking") {
+                            Row {
+                                Avatar(false)
+                                Spacer(Modifier.width(10.dp))
+                                Row(
+                                    Modifier.clip(Rounded2xl).background(if (sk.dark) Color.White.copy(alpha = 0.07f) else Color.White.copy(alpha = 0.6f)).padding(horizontal = 14.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Spinner(14.dp, sk.muted)
+                                    Text("  Thinking…", fontSize = 14.sp, color = if (sk.dark) Tw.slate300 else Tw.slate500)
+                                }
                             }
                         }
                     }
                 }
-            }
-            error?.let { Text(it, color = Tw.red500, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) }
-            Box(Modifier.fillMaxWidth().background(if (sk.dark) Color.White.copy(alpha = 0.1f) else Color.White.copy(alpha = 0.5f)).heightIn(min = 1.dp, max = 1.dp))
-            val voiceStatus = when {
-                connecting -> "Connecting…"
-                live -> if (v.speaking) "Speaking…" else "Listening… just talk"
-                v.state == VoiceState.ERROR -> v.error ?: "Something went wrong"
-                else -> v.notice
-            }
-            if (voiceStatus != null) {
-                Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (live) {
-                        Box(Modifier.size(8.dp).clip(CircleShape).background(if (v.speaking) Tw.sky500 else Tw.emerald500))
+                error?.let { Text(it, color = Tw.red500, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) }
+                Box(Modifier.fillMaxWidth().background(if (sk.dark) Color.White.copy(alpha = 0.1f) else Tw.slate200).heightIn(min = 1.dp, max = 1.dp))
+                val voiceStatus = when {
+                    connecting -> "Connecting…"
+                    live -> if (v.speaking) "Speaking…" else "Listening… just talk"
+                    v.state == VoiceState.ERROR -> v.error ?: "Something went wrong"
+                    else -> v.notice
+                }
+                if (voiceStatus != null) {
+                    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (live) {
+                            Box(Modifier.size(8.dp).clip(CircleShape).background(if (v.speaking) Tw.sky500 else Tw.emerald500))
+                            Spacer(Modifier.width(8.dp))
+                        }
+                        Text(voiceStatus, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = if (v.state == VoiceState.ERROR) Tw.red500 else sk.muted)
+                        if (live) v.error?.let { Text("  $it", fontSize = 13.sp, color = Tw.red500) }
+                    }
+                }
+                Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (v.available == true) {
+                        MicButton(live, connecting, v.speaking, v.level, ::toggleMic)
                         Spacer(Modifier.width(8.dp))
                     }
-                    Text(voiceStatus, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = if (v.state == VoiceState.ERROR) Tw.red500 else sk.muted)
-                    if (live) v.error?.let { Text("  $it", fontSize = 13.sp, color = Tw.red500) }
-                }
-            }
-            Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (v.available == true) {
-                    MicButton(live, connecting, v.speaking, v.level, ::toggleMic)
+                    GlassField(
+                        input, { input = it }, "Ask or command your home…", Modifier.weight(1f),
+                        imeAction = ImeAction.Go, onDone = ::send, enabled = !sending,
+                    )
                     Spacer(Modifier.width(8.dp))
-                }
-                GlassField(
-                    input, { input = it }, "Ask or command your home…", Modifier.weight(1f),
-                    imeAction = ImeAction.Go, onDone = ::send, enabled = !sending,
-                )
-                Spacer(Modifier.width(8.dp))
-                BtnPrimary(enabled = !sending && input.isNotBlank(), onClick = ::send) {
-                    if (sending) Spinner(15.dp, LocalContentColor.current) else BtnIcon(Lucide.Send)
+                    BtnPrimary(enabled = !sending && input.isNotBlank(), onClick = ::send) {
+                        if (sending) Spinner(15.dp, LocalContentColor.current) else BtnIcon(Lucide.Send)
+                    }
                 }
             }
         }
