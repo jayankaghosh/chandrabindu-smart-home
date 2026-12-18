@@ -592,7 +592,7 @@ export default function Settings({ isAdmin }: { isAdmin: boolean }) {
           <MainsSettings />
         </Section>
 
-        {/* Electricity tariff for the Energy screen's bill estimate */}
+        {/* Electricity tariff for the cost shown in Usage */}
         <Section icon={<Coins size={16} />} title="Electricity tariff">
           <TariffSettings />
         </Section>

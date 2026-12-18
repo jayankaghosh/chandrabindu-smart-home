@@ -15,13 +15,11 @@ export type Tariff = {
   freeUnits: number;
 };
 
-// Bescom domestic (LT-2a) as a starting point; the admin copies the real
-// figures from a bill in Settings.
+// Bescom domestic (LT-2a), FY 2026-27 (KERC order of 27 March 2025): one rate
+// of ₹5.80 a unit plus the 35 paise pension and gratuity surcharge, ₹150 per kW.
+// Sanctioned load, meter day and free units come from the house's own bill.
 export const DEFAULT_TARIFF: Tariff = {
-  slabs: [
-    { upTo: 100, rate: 4.75 },
-    { upTo: null, rate: 5.9 },
-  ],
+  slabs: [{ upTo: null, rate: 6.15 }],
   fixedPerKw: 150,
   sanctionedKw: 3,
   taxPct: 9,
@@ -31,18 +29,19 @@ export const DEFAULT_TARIFF: Tariff = {
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
-export function billFor(units: number, t: Tariff) {
+/** `months` scales the monthly parts (slab limits, fixed charge, free units) for a shorter or longer span. */
+export function billFor(units: number, t: Tariff, months = 1) {
   let energy = 0;
   let from = 0;
   for (const s of t.slabs) {
-    const to = s.upTo ?? Infinity;
+    const to = s.upTo === null ? Infinity : s.upTo * months;
     if (units > from) energy += (Math.min(units, to) - from) * s.rate;
     from = to;
   }
   energy = r2(energy);
-  const fixed = r2(t.fixedPerKw * t.sanctionedKw);
+  const fixed = r2(t.fixedPerKw * t.sanctionedKw * months);
   const tax = r2((energy * t.taxPct) / 100);
-  const free = t.freeUnits > 0 && units <= t.freeUnits;
+  const free = t.freeUnits > 0 && units <= t.freeUnits * months;
   return { energy, fixed, tax, total: free ? 0 : r2(energy + fixed + tax), free };
 }
 
@@ -129,4 +128,20 @@ export function summarize(windows: EnergyWindow[], id: string, now: number, t: T
     },
     cuts: cuts.filter((c) => c.start >= today0 - 29 * DAY).reverse(),
   };
+}
+
+/** Units and cost between two times (ms). Monthly charges are scaled to the span, counting a month as 30 days. */
+export function rangeReport(windows: EnergyWindow[], id: string, from: number, to: number, t: Tariff) {
+  const byDay = new Map<string, number>();
+  for (const w of windows) {
+    if (w.id !== id || w.at < from || w.at >= to) continue;
+    const k = dayKey(w.at);
+    byDay.set(k, (byDay.get(k) ?? 0) + w.wh);
+  }
+  const days: { date: string; kwh: number }[] = [];
+  for (let d = midnight(from); d < to; d = midnight(d + DAY + DAY / 2)) {
+    days.push({ date: dayKey(d), kwh: r2((byDay.get(dayKey(d)) ?? 0) / 1000) });
+  }
+  const units = r2(days.reduce((s, d) => s + d.kwh, 0));
+  return { from, to, days, units, bill: billFor(units, t, (to - from) / (30 * DAY)) };
 }

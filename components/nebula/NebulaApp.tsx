@@ -32,15 +32,14 @@ import NebulaPanel, { ManageTabs } from "./NebulaPanel";
 import CommandBar, { type CommandAction } from "./CommandBar";
 import NebulaMasterControl from "./NebulaMasterControl";
 import { MainsBanner, useMains } from "../sleek/SleekReadings";
-import SleekEnergy from "../sleek/SleekEnergy";
+import SleekUsage from "../sleek/SleekUsage";
 import RoutinesPanel from "./panels/RoutinesPanel";
 import { AutomationsPanel, ShortcutsPanel } from "./panels/RulesPanels";
 import { FavouritesPanel, GroupsPanel } from "./panels/ControlPanels";
-import UsagePanel from "./panels/UsagePanel";
 import { SOUND_EVENT, emitWarp, setSoundOn, sfx, soundOn } from "./fx";
 
 const VIEW_KEY = "nebula-view";
-const PANELS: PanelKind[] = ["favourites", "routines", "automations", "shortcuts", "switchGroups", "usage", "energy", "insights", "voice", "screensaver"];
+const PANELS: PanelKind[] = ["favourites", "routines", "automations", "shortcuts", "switchGroups", "usage", "insights", "voice", "screensaver"];
 /** Panels whose authoring (admin, Edit Mode) reuses the shared editors. */
 const MANAGED: PanelKind[] = ["routines", "automations", "shortcuts", "switchGroups"];
 
@@ -241,9 +240,7 @@ export default function NebulaApp({ role }: { role: "admin" | "user"; username: 
       case "switchGroups":
         return <GroupsPanel {...controlProps} />;
       case "usage":
-        return <UsagePanel />;
-      case "energy":
-        return <SleekEnergy />;
+        return <SleekUsage />;
       case "insights":
         return <Insights isAdmin={isAdmin} />;
       case "voice":
