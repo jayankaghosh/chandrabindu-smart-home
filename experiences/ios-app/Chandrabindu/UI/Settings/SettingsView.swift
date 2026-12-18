@@ -29,7 +29,9 @@ struct SettingsView: View {
                     link("Home name", "house") { HouseNameView(store: store) }
                     link("Location", "location") { LocationView(store: store) }
                     link("Goodnight round", "moon.stars") { GoodnightSettingsView(store: store) }
-                    link("Main power switch", "bolt.shield") { MainPowerSwitchView(store: store) }
+                    link("Main network switch", "bolt.shield") { MainNetworkSwitchView(store: store) }
+                    link("Main power (mains)", "bolt") { MainsSettingsView(store: store) }
+                    link("Electricity tariff", "indianrupeesign.circle") { TariffSettingsView(store: store) }
                     link("Apple Home", "homekit") { AppleHomeView(store: store) }
                     link("Shortcut API", "command") { ShortcutTokenView(store: store) }
                     link("Loop protection", "arrow.triangle.2.circlepath") { LoopProtectionView(store: store) }

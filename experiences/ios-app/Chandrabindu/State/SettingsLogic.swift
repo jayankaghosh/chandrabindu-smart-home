@@ -36,6 +36,17 @@ enum SettingsLogic {
         return ["lat": a, "lng": b]
     }
 
+    /// Plugs that can be the mains: anything reporting power readings (MainsSettings.tsx).
+    static func mainsOptions(_ rooms: [Room]) -> [(deviceId: String, label: String)] {
+        rooms.flatMap { room in room.devices.filter(Power.hasReadings).map { (deviceId: $0.id, label: "\(room.name) · \($0.name)") } }
+    }
+
+    /// The "Current:" line of MainsSettings.tsx.
+    static func mainsLabel(_ mains: MainsRef?, options: [(deviceId: String, label: String)]) -> String {
+        guard let mains else { return "None" }
+        return options.first { $0.deviceId == mains.deviceId }?.label ?? "A device that is no longer in the catalog"
+    }
+
     /// The "Current:" line of SuperProtectedSettings.tsx.
     static func lifelineLabel(_ s: LifelineStatus, options: [HomeStore.LifelineOption]) -> String {
         guard s.configured, let v = s.value else { return "Not set yet" }

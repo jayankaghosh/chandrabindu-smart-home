@@ -24,6 +24,10 @@ struct UiDevice: Codable, Hashable, Identifiable {
     var online: Bool?
     var roomId: String?
     var bluetooth: Bool?
+    /// A one-outlet smart plug: one card, not a panel of switches.
+    var plug: Bool?
+    /// The mains power plug: it lives in the top bar, not in its room.
+    var mains: Bool?
     let functions: [DeviceFunction]
 }
 
@@ -40,6 +44,8 @@ struct Room: Codable, Hashable, Identifiable {
 
 struct LockInfo: Decodable, Hashable { var reason: String? }
 struct SuperProtectedStatus: Decodable, Hashable { var configured: Bool }
+/// The mains power plug's switch (`mains` in GET /api/rooms).
+struct MainsRef: Decodable, Hashable { let deviceId: String; let code: String }
 
 struct RoomsResponse: Decodable {
     let rooms: [Room]
@@ -47,6 +53,7 @@ struct RoomsResponse: Decodable {
     var locked: Bool?
     var lockInfo: LockInfo?
     var superProtected: SuperProtectedStatus?
+    var mains: MainsRef?
 }
 
 struct Favourite: Codable, Hashable {

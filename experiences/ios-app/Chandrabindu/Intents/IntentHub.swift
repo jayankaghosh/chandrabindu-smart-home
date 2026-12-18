@@ -71,12 +71,12 @@ final class IntentHub {
         return r.shortcuts
     }
 
-    /// On/off switches only. Protected, the main power switch, panel locks, locked
-    /// rooms and Bluetooth devices are left out (the hub refuses them anyway).
+    /// On/off switches only. Protected, the main network switch, the mains plug, panel locks,
+    /// locked rooms and Bluetooth devices are left out (the hub refuses them anyway).
     func controls() async throws -> [IntentControl] {
         let r: RoomsResponse = try await client.get("/api/rooms")
-        return r.rooms.filter { !$0.isBlocked }.flatMap { room in
-            room.devices.filter { $0.bluetooth != true }.flatMap { d in
+        return HomeStore.withoutMains(r.rooms, r.mains?.deviceId).filter { !$0.isBlocked }.flatMap { room in
+            room.devices.filter { $0.bluetooth != true && $0.mains != true }.flatMap { d in
                 d.functions
                     .filter { $0.type == "Boolean" && $0.protected != true && $0.superProtected != true && !Controls.isChildLock($0) }
                     .map { IntentControl(deviceId: d.id, code: $0.code, name: $0.name.isEmpty ? d.name : $0.name, room: room.name) }

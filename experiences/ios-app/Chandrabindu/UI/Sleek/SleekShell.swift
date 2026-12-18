@@ -27,6 +27,8 @@ struct ScreenContainer<Content: View, Trailing: View>: View {
     var onBack: (() -> Void)?
     var scrolls = true
     var accessory: AnyView?
+    /// Shows the mains banner under the header while the grid is out.
+    var store: HomeStore?
     @ViewBuilder var trailing: () -> Trailing
     @ViewBuilder var content: () -> Content
 
@@ -45,6 +47,7 @@ struct ScreenContainer<Content: View, Trailing: View>: View {
         .safeAreaInset(edge: .top, spacing: 0) {
             VStack(spacing: 0) {
                 SleekHeader(title: title, greeting: greeting, onBack: onBack, trailing: trailing)
+                if let store { MainsBanner(store: store) }
                 accessory
             }
             // Frosted up to the screen edge so scrolled content never shows through.
@@ -68,6 +71,7 @@ struct SleekShell: View {
         self.store = store
         _rules = State(initialValue: RulesStore(home: store))
         _assistant = State(initialValue: AssistantModel(home: store))
+        _voice = State(initialValue: VoiceSession(home: store, audio: AudioIO()) { RealtimeSocket(model: $0, secret: $1) })
         _screensaver = State(initialValue: ScreensaverController(home: store))
     }
     @State private var confirmSignOut = false
@@ -75,23 +79,26 @@ struct SleekShell: View {
     @State private var goodnightOpen = false
     @State private var protectedDismissed = false
     @State private var assistant: AssistantModel
+    /// Talking in the assistant: one session per app run, so the thread survives closing the sheet.
+    @State private var voice: VoiceSession
     @State private var assistantOpen = false
     @State private var screensaver: ScreensaverController
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         NavigationStack(path: $nav.path) {
-            ScreenContainer(title: store.houseName, greeting: Greeting.text()) {
+            ScreenContainer(title: store.houseName, greeting: Greeting.text(), store: store) {
                 if store.canEdit {
                     IconButton(symbol: syncing ? "hourglass" : "icloud.and.arrow.down", label: "Sync from cloud") { sync() }
                         .disabled(syncing)
                 }
+                MainsButton(store: store)
                 ThemeToggleButton()
                 IconButton(symbol: "gearshape", label: "Settings") { nav.push(.settings) }
                 IconButton(symbol: "rectangle.portrait.and.arrow.right", label: "Log out") { confirmSignOut = true }
             } content: {
                 if store.loaded {
-                    HomeView(store: store, nav: nav, openGoodnight: { goodnightOpen = true })
+                    HomeView(store: store, nav: nav, openGoodnight: { goodnightOpen = true }, openAssistant: { assistantOpen = true })
                 } else {
                     ProgressView().frame(maxWidth: .infinity).padding(.top, 80)
                 }
@@ -107,8 +114,9 @@ struct SleekShell: View {
             if store.aiAvailable && nav.path.last != .settings { AssistantButton { assistantOpen = true } }
         }
         .sheet(isPresented: $assistantOpen) {
-            AssistantView(model: assistant)
+            AssistantView(model: assistant, voice: voice)
         }
+        .task(id: store.mains) { if store.mains != nil { PowerNotifications.askOnce() } }
         .overlay {
             if screensaver.active { ScreensaverOverlay(controller: screensaver).transition(.opacity) }
         }
@@ -171,7 +179,8 @@ struct ScreenHost: View {
     }
 
     private var container: some View {
-        ScreenContainer(title: title, onBack: { nav.back() }, accessory: accessory) {
+        ScreenContainer(title: title, onBack: { nav.back() }, accessory: accessory, store: store) {
+            MainsButton(store: store, big: true)
             ThemeToggleButton(big: true)
             IconButton(symbol: "house.fill", label: "Home", big: true) { nav.home() }
         } content: {
@@ -226,8 +235,6 @@ struct ScreenHost: View {
             UsageView(store: store, reloads: reloads)
         case .screensaver:
             ScreensaverSettingsView(controller: screensaver)
-        case .voice:
-            VoiceView(store: store)
         case .insights:
             InsightsView(store: store, reloads: reloads) { nav.push(.settings) }
         default:

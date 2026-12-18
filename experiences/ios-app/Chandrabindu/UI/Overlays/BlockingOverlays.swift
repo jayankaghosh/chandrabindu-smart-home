@@ -73,7 +73,7 @@ struct LockedOverlayView: View {
     }
 }
 
-/// Setup gate until the main power switch is named (SuperProtectedGate.tsx).
+/// Setup gate until the main network switch is named (SuperProtectedGate.tsx).
 struct SetupGateView: View {
     @Environment(\.sleek) private var s
     let store: HomeStore
@@ -89,7 +89,7 @@ struct SetupGateView: View {
                 Text("This home hasn't been fully set up yet. Please contact your administrator.")
                     .font(.subheadline).foregroundStyle(s.muted).multilineTextAlignment(.center).padding(.top, 4)
             } else {
-                Text("Choose the main power switch").font(.title2.weight(.bold)).foregroundStyle(s.title).multilineTextAlignment(.center)
+                Text("Choose the main network switch").font(.title2.weight(.bold)).foregroundStyle(s.title).multilineTextAlignment(.center)
                 Text("Select the switch that powers your internet, router and this hub. It will be locked so it can never be turned off by accident. The app can't run until this is set.")
                     .font(.subheadline).foregroundStyle(s.muted).multilineTextAlignment(.center).padding(.top, 4).padding(.bottom, 18)
                 Menu {
@@ -105,14 +105,14 @@ struct SetupGateView: View {
                 }
                 .disabled(busy || store.lifelineOptions.isEmpty)
                 .padding(.bottom, 12)
-                PrimaryButton(title: "Set as main switch", icon: "checkmark.shield.fill", busy: busy, enabled: choice != nil) { save(choice) }
+                PrimaryButton(title: "Set as network switch", icon: "checkmark.shield.fill", busy: busy, enabled: choice != nil) { save(choice) }
                 HStack(spacing: 12) {
                     Rectangle().fill(s.glassBorder).frame(height: 1)
                     Text("or").font(.caption).foregroundStyle(s.faint)
                     Rectangle().fill(s.glassBorder).frame(height: 1)
                 }
                 .padding(.vertical, 14)
-                GhostButton(title: "My main switch isn't a smart switch", icon: "nosign") { save(nil) }
+                GhostButton(title: "My network switch isn't a smart switch", icon: "nosign") { save(nil) }
                 Text("You can change this later in Settings.").font(.caption).foregroundStyle(s.faint).padding(.top, 14)
                 if let error { Text(error).font(.subheadline).foregroundStyle(s.danger).padding(.top, 8) }
             }

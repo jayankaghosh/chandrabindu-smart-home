@@ -66,6 +66,7 @@ struct RoomDetailView: View {
     let store: HomeStore
     let room: Room
     @State private var editing: UiDevice?
+    @State private var readingsFor: UiDevice?
 
     var body: some View {
         if room.isBlocked {
@@ -81,12 +82,21 @@ struct RoomDetailView: View {
                 ForEach(devices) { device in panel(device) }
             }
             .sheet(item: $editing) { DeviceEditSheet(store: store, device: $0, roomId: room.id) }
+            .sheet(item: $readingsFor) { ReadingsSheet(store: store, device: $0) }
         }
     }
 
     @ViewBuilder private func panel(_ device: UiDevice) -> some View {
+        if device.plug == true && device.bluetooth != true {
+            PlugCard(store: store, device: device, room: room, onEdit: { editing = device }, onReadings: { readingsFor = device })
+        } else {
+            board(device)
+        }
+    }
+
+    private func board(_ device: UiDevice) -> some View {
         let offline = store.offline.contains(device.id)
-        VStack(alignment: .leading, spacing: 10) {
+        return VStack(alignment: .leading, spacing: 10) {
             HStack {
                 HStack(spacing: 6) {
                     Text(device.name.uppercased()).font(.system(size: 13, weight: .semibold)).tracking(0.6).foregroundStyle(s.faint)
@@ -100,6 +110,7 @@ struct RoomDetailView: View {
                     }
                 }
                 Spacer()
+                ReadingsChip(store: store, device: device) { readingsFor = device }
                 if device.bluetooth != true, let lockFn = device.functions.first(where: Controls.isChildLock) {
                     PanelLockToggle(locked: store.value(device.id, lockFn.code)?.bool == true,
                                     isAdmin: store.isAdmin, disabled: offline) { next in
@@ -136,12 +147,15 @@ struct PanelLockToggle: View {
     let locked: Bool
     let isAdmin: Bool
     var disabled = false
+    /// A plug has one button, not a panel of them.
+    var single = false
     let onToggle: (Bool) -> Void
 
     var body: some View {
         let interactive = isAdmin && !disabled
+        let what = single ? "Button" : "Buttons"
         Button { if interactive { onToggle(!locked) } } label: {
-            Label(locked ? "Buttons locked" : "Buttons unlocked", systemImage: locked ? "lock.fill" : "lock.open")
+            Label(locked ? "\(what) locked" : "\(what) unlocked", systemImage: locked ? "lock.fill" : "lock.open")
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(locked ? (s.dark ? Tw.amber300 : Tw.amber600) : (s.dark ? Tw.slate300 : Tw.slate500))
                 .padding(.horizontal, 12).padding(.vertical, 6)
