@@ -17,6 +17,7 @@ import type {
 } from "./types";
 import { readCatalog, writeCatalog } from "./store";
 import { getSuperProtected, isAppLocked } from "./config";
+import { isReadOnly } from "./powerReadings";
 import {
   gatewayConfigured,
   gatewayGetStatus,
@@ -561,6 +562,7 @@ export async function setCommandLocal(
   // Safety lock: when the loop-protection kill switch has tripped, refuse ALL
   // actuation (manual, routines, voice, AI, scheduler) until an admin unlocks.
   if (isAppLocked()) throw new AppLockedError();
+  if (commands.some((c) => isReadOnly(c.code))) throw new Error("That reading can't be changed.");
   // The super-protected lifeline switch can never be turned off, from any path
   // (manual, routine, automation, master-off, voice, AI, scheduler).
   const sp = getSuperProtected();

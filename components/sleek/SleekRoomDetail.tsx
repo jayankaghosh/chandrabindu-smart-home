@@ -8,6 +8,8 @@ import type { DeviceStatusState } from "../useHomeData";
 import { favKey } from "../favKey";
 import { isChildLock } from "@/lib/panelLock";
 import { CONTROLLABLE } from "./labels";
+import { READING_TYPE } from "@/lib/powerReadings";
+import SleekReadingsTile from "./SleekReadingsTile";
 import { gridContainer, gridItem } from "./motion";
 import SleekControlTile from "./SleekControlTile";
 import PanelLockToggle from "../PanelLockToggle";
@@ -83,6 +85,8 @@ export default function SleekRoomDetail({
       {devices.map((device) => {
         const controls = device.functions.filter((f) => CONTROLLABLE.includes(f.type) && !isChildLock(f.code));
         const lockFn = device.functions.find((f) => isChildLock(f.code));
+        // Energy is a per-report increment, not a running total, so it isn't shown yet.
+        const readings = device.functions.filter((f) => f.type === READING_TYPE && f.code !== "add_ele");
         const values = statusByDevice[device.id]?.values ?? {};
         const reachable = statusByDevice[device.id]?.reachable ?? null;
         if (device.bluetooth) {
@@ -142,6 +146,11 @@ export default function SleekRoomDetail({
                   />
                 </motion.div>
               ))}
+              {readings.length > 0 && (
+                <motion.div variants={gridItem} className="col-span-2">
+                  <SleekReadingsTile readings={readings} values={values} offline={reachable === false} />
+                </motion.div>
+              )}
             </motion.div>
           </div>
         );
