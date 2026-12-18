@@ -21,8 +21,10 @@ controlling the house **without opening the app at all**.
   structure, room = zone, control = title, panel = subtitle. Switches are toggles,
   dimmers and fan regulators are sliders (fan levels snap to the nearest option, and a
   tap turns a fan off or back to its last level). Updates are live. Protected
-  switches, panel button locks, the super-protected "lifeline" switch, locked rooms
-  and Bluetooth panels are left out on purpose. Use the app for those.
+  switches, panel button locks, the main network switch (the super-protected
+  "lifeline"), the mains power plug, locked rooms and Bluetooth panels are left out on
+  purpose. Use the app for those. The mains plug is also left out of the tiles, the
+  widget, the launcher shortcuts, the "N on" counts and All off.
 - **Quick Settings tiles**. "All off" (asks before acting; the subtitle shows how
   many are on), **three favourite tiles** and a **routine tile**. By default the
   favourite tiles follow your first three favourites and the routine tile runs your
@@ -40,6 +42,18 @@ controlling the house **without opening the app at all**.
   protected switch turns off. The notification clears itself once it's fixed. There is
   no push service, so nothing arrives while the app is fully closed. Android asks for
   notification permission once, shortly after you first sign in.
+- **Power cut notifications**. When a mains power plug is chosen on the hub, the
+  phone says "Power cut" once the plug has been unreachable for 30 seconds (the grid
+  is out and the house is on the inverter), and "Power is back" when it answers again.
+  Opening the app during a cut doesn't announce it; only changes seen while the live
+  connection runs do.
+- **Watch for power cuts** (Settings, Power cuts; off by default). Normally the alerts
+  above only arrive while the app or a tile, widget or Device controls panel is in use.
+  Turn this on and a small, silent "Watching mains power" notification keeps the live
+  connection open in the background, so a cut and the power coming back are announced
+  even with the app closed. It uses a little more battery, still needs the home Wi-Fi
+  and the device gateway, and stops when you turn it off or sign out. It doesn't start
+  by itself after the phone restarts: open the app once.
 - **Themed icon** (Android 13+) follows the wallpaper colours when themed icons are on.
 
 ## The app
@@ -52,26 +66,40 @@ everything the Sleek view has:
 - **Home**: greeting and house name, sun/moon theme toggle (defaults to the system,
   remembered), settings, log out, the "N on" pill, Cloud sync (admins in Edit Mode),
   and the section tiles: Favourites, Rooms, Goodnight, Routines, Automations,
-  Shortcuts, Switch Groups, Usage, Insights, Screensaver, Voice.
+  Shortcuts, Switch Groups, Usage, Screensaver, Insights, Assistant.
+- **Mains power** (when the hub has a mains plug): a lightning button in the top bar of
+  every screen with a green, amber or grey dot. It opens the plug's live voltage,
+  current and power. Only the superadmin (the `admin` account) can turn the plug off
+  there, after a confirm, or back on. An amber bar under the top bar shows while the
+  mains is out ("Mains out · on inverter since …", after 30 seconds unreachable) or the
+  plug is switched off. The mains plug lives only there, not in its room.
 - Inner screens have Back / title / theme / Home and slide like the web's nav stack
   (restored on relaunch). The system Back gesture steps back through screens,
   settings panels, sheets and dialogs, with Android 14's predictive back preview.
 - **Rooms**: cards with "N on" badges. A room: switcher pills with on-count badges,
   per-panel sections with the "Buttons locked/unlocked" pill (admins toggle), and the
   web's control tiles (lit gradient per kind, fan levels as segments, dimmer sliders
-  that send on release, favourite star, switch-group link). Locked rooms ask for
-  their password.
+  that send on release, favourite star, switch-group link). Power-monitoring plugs
+  get their own card with a live power chip; tap it for the plug's readings, updated
+  every few seconds while open. Locked rooms ask for their password.
 - **Routines, Automations, Shortcuts, Switch Groups**: run, view and enable/disable.
   Shortcuts show "Conditions not met" when their IF fails.
 - **Goodnight**: the room-by-room bedtime dial (re-reads each room from the panels,
   one-tap Turn off, "what changed since your last check").
-- **Usage** (on/off time and toggles per switch over a range), **Insights** (load or
-  generate the AI report) and the **Assistant** chat (bottom-right when the hub has AI
-  on; proposed actions need your OK).
-- **Voice**: hands-free speech with the hub's OpenAI Realtime voice (the hub hands out
-  a short-lived key; the real key never reaches the phone). Asks for the microphone on
-  the first Connect; you can also type. Shows "Voice isn't set up" until an admin adds
-  a key.
+- **Usage**: pick the last 1 day, 7 days, 30 days or your own dates. It shows the power
+  used through the mains plug and what it cost (with the energy, fixed and tax split),
+  a per-day figure and daily bars for longer spans, the power cuts in that range, the
+  billing cycle so far with a projection for the full cycle, and then each switch's on
+  and off time and toggle count. Costs come from Settings, Electricity tariff.
+- **Insights**: load or generate the AI report.
+- **Assistant**: one conversation you can type into or talk to. Open it from its home
+  tile (or the button at the bottom-right when the hub has AI on). Typed questions go
+  to the hub's chat, and any actions it proposes need your OK. Tap the mic to talk
+  instead: it uses the hub's OpenAI Realtime voice (the hub hands out a short-lived
+  key; the real key never reaches the phone), and what you say and what it answers
+  join the same thread. Android asks for the microphone the first time. The mic only
+  shows once an admin has set up voice, and it stops when you close the assistant or
+  leave the app.
 - **Screensaver**: the clock-and-photos idle screen, switched on per device; admins
   set the delay and add or remove photos (picked from the phone, downscaled to
   1920 px before upload).
@@ -82,7 +110,9 @@ everything the Sleek view has:
   Settings tile choices, account (change password, sign-in security with the
   authenticator and backup codes, link a device, sign out) and, for admins, every hub
   panel: Users, Device gateway, Protected controls, Home name, Location, Goodnight
-  round, Main power switch, Apple Home, Shortcut API, Loop protection, Backup &
+  round, Main network switch, Main power (mains), Electricity tariff (slabs, fixed
+  charge, sanctioned load, tax, meter reading day, free units), Apple Home, Shortcut
+  API, Loop protection, Backup &
   restore, Re-sync from cloud, Scan LAN for devices, Tuya credentials, AI features,
   Voice (Realtime) and Add a device manually.
 - Everywhere: the All On / All Off button (bottom-left, with a confirm), the
@@ -90,8 +120,8 @@ everything the Sleek view has:
   setup gate.
 
 The app follows the web app's rules, and the hub enforces them anyway. Protected
-controls are admin-only and need a second tap. The lifeline switch shows "Always
-on". Locked rooms ask for their password. The panel lock pill is admin-only. The app
+controls are admin-only and need a second tap. The main network switch shows "Always
+on". Only the superadmin can switch the mains plug off. Locked rooms ask for their password. The panel lock pill is admin-only. The app
 lock and the setup gate pause all control.
 
 Updates are **live** over the hub's event stream when the device gateway runs.
@@ -172,7 +202,9 @@ controls and widget, and you sign in again.
 | `data/SleekApi.kt` | Endpoints only the Sleek screens use (shortcuts, switch groups, usage, insights, assistant, setup gate) |
 | `data/Rules.kt`, `data/RulesStore.kt` | Routines, automations, shortcuts and switch groups: parsing, builders' logic, export/import |
 | `data/Goodnight.kt`, `data/Settings.kt`, `data/TwoFactor.kt` | Goodnight round, the Settings panels' logic, authenticator sign-in |
-| `data/RealtimeSession.kt` | Voice: OpenAI Realtime over a WebSocket, mic capture and playback |
+| `data/RealtimeSession.kt` | The assistant's voice: OpenAI Realtime over a WebSocket, mic capture and playback |
+| `data/Power.kt`, `data/Energy.kt` | Mains state (30-second grace), power cut alerts, plug readings, usage ranges, the tariff |
+| `PowerWatchService.kt` | The optional "Watch for power cuts" foreground service |
 | `data/Extras.kt`, `Glanceables.kt` | Launcher shortcuts and alert notifications (what to show, when) |
 | `controls/HomeControlsService.kt` | Device controls provider |
 | `tiles/Tiles.kt` | Quick Settings tiles (All off, three favourites, routine) |
