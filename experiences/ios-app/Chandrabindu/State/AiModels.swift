@@ -164,7 +164,9 @@ private struct RunResult: Decodable { var ok: Int?; var failed: Int?; var ignore
 struct ChatMessage: Identifiable, Hashable {
     let id = UUID()
     let role: String
-    let content: String
+    var content: String
+    /// Set for what was said or answered out loud, so a transcript that grows updates in place.
+    var voiceId: String?
 }
 
 @MainActor
@@ -187,7 +189,7 @@ final class AssistantModel {
         sending = true; error = nil
         defer { sending = false }
         do {
-            let history = messages.map { ["role": $0.role, "content": $0.content] }
+            let history = messages.filter { !$0.content.isEmpty }.map { ["role": $0.role, "content": $0.content] }
             let r: ChatReply = try await client.call("/api/ai/chat", body: ["messages": history], timeout: 120)
             messages.append(ChatMessage(role: "assistant", content: r.reply?.isEmpty == false ? r.reply! : "…"))
             let actions = r.actions ?? [], routines = r.routines ?? []
@@ -195,6 +197,18 @@ final class AssistantModel {
         } catch {
             home.handleTransport(error)
             self.error = error.localizedDescription
+        }
+    }
+
+    /// Talking and typing share one thread: spoken turns land here in the order they started
+    /// (a blank slot keeps your words above the reply while they're still being transcribed).
+    func mergeVoice(_ turns: [VoiceTurn]) {
+        for t in turns {
+            if let i = messages.firstIndex(where: { $0.voiceId == t.id }) {
+                if messages[i].content != t.text { messages[i].content = t.text }
+            } else {
+                messages.append(ChatMessage(role: t.role, content: t.text, voiceId: t.id))
+            }
         }
     }
 

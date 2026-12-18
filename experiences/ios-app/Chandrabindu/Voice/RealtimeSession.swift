@@ -32,7 +32,7 @@ final class VoiceSession {
     private(set) var state = State.idle
     /// Includes a blank slot for speech still being transcribed, so your words keep their
     /// place above the reply even though their text arrives after the reply starts.
-    private var log: [VoiceTurn] = []
+    private(set) var log: [VoiceTurn] = []
     var turns: [VoiceTurn] { log.filter { !$0.text.isEmpty } }
     private(set) var available: Bool?
     private(set) var speaking = false
