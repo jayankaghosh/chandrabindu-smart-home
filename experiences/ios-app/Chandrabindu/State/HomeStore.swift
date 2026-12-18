@@ -36,7 +36,7 @@ final class HomeStore {
     private(set) var houseName = "Home"
     private(set) var values: [String: [String: JSONValue]] = [:] { didSet { updateMains() } }
     private(set) var offline: Set<String> = [] { didSet { updateMains() } }
-    /// Grid / off / out / checking, with the 30 s grace before "out".
+    /// Grid / off / out / checking, with a short grace before "out".
     private(set) var mainsState = MainsWatch.State.checking
     private var mainsWatch = MainsWatch()
     /// How long the mains plug must stay unreachable before it counts as a power cut (tests shorten it).
