@@ -14,6 +14,7 @@ const { GroupSyncEngine } = require("./groups");
 const { LoopGuard } = require("./loopguard");
 const history = require("./history");
 const { EnergyRecorder } = require("./energy");
+const { HubUptime } = require("./hubUptime");
 const { READING_CODES } = require("./readings");
 const { HomeKitBridge } = require("./homekit");
 
@@ -48,6 +49,7 @@ homekit.start();
 
 // Energy use of every power-monitoring plug, in 10-minute windows (data/energy/).
 new EnergyRecorder(gateway).start();
+new HubUptime().start();
 
 // Log changes to stdout so `journalctl`/pm2 logs show live activity, and record
 // Boolean on/off transitions to the usage-history store.

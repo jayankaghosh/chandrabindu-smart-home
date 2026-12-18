@@ -203,3 +203,14 @@ export function rangeReport(windows: EnergyWindow[], id: string, from: number, t
     },
   };
 }
+
+/** The hub machine going down and coming back, from data/hub/downtime.jsonl. */
+export type HubOutage = { down: number; up: number; back: number };
+
+/** Hub outages overlapping a range, newest first, with how long the machine was off. */
+export function hubDowntimeIn(list: HubOutage[], from: number, to: number) {
+  return list
+    .filter((o) => o.up > from && o.down < to)
+    .sort((a, b) => b.down - a.down)
+    .map((o) => ({ ...o, minutes: Math.round((o.up - o.down) / 60_000) }));
+}
