@@ -22,6 +22,7 @@ import {
   gatewayConfigured,
   gatewayGetStatus,
   gatewayCommand,
+  gatewayReinit,
   GatewayUnavailable,
 } from "./gateway";
 
@@ -134,6 +135,17 @@ function triggerBackgroundScan(): void {
     });
 }
 
+/**
+ * After a cloud sync: find the LAN address of devices that have none (devices
+ * that never broadcast, like newer plugs, are otherwise never reached), then
+ * reload the gateway so it connects to them. Only unclaimed addresses are probed.
+ */
+export async function locateNewDevices(): Promise<number> {
+  const { matched } = await scanLan(false);
+  if (matched > 0 && gatewayConfigured()) await gatewayReinit().catch(() => undefined);
+  return matched;
+}
+
 /** Resolve a device's LAN IP: stored IP → cache → UDP broadcast discovery. */
 async function resolveIp(meta: CatalogDevice): Promise<string | undefined> {
   if (meta.ip) {
@@ -164,10 +176,10 @@ function localSubnets(): string[] {
 }
 
 /** TCP-scan a /24 for hosts with the Tuya local port open. */
-async function scanSubnet(prefix: string): Promise<string[]> {
+async function scanSubnet(prefix: string, skip: Set<string> = new Set()): Promise<string[]> {
   const hits: string[] = [];
   const all: number[] = [];
-  for (let i = 1; i <= 254; i++) all.push(i);
+  for (let i = 1; i <= 254; i++) if (!skip.has(prefix + i)) all.push(i);
   const CONCURRENCY = 48;
   for (let start = 0; start < all.length; start += CONCURRENCY) {
     const batch = all.slice(start, start + CONCURRENCY);
@@ -283,9 +295,10 @@ async function runScanOnce(
 
   let ips: string[] = [];
   for (const prefix of localSubnets()) {
-    ips.push(...(await scanSubnet(prefix)));
+    // A background scan never even knocks on a known device's address: the
+    // gateway may hold that device's single connection.
+    ips.push(...(await scanSubnet(prefix, full ? undefined : claimedIps)));
   }
-  if (!full) ips = ips.filter((ip) => !claimedIps.has(ip));
 
   // Probe IPs in parallel (a device's key only works on its own IP, so each
   // IP is independent); probes within one IP are sequential — single TCP client.
