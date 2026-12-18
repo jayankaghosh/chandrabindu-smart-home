@@ -140,7 +140,9 @@ fun SleekRoomDetail(
     if (room.isBlocked) return LockedRoom(repo, room)
     val devices = room.devices.filter { d -> d.functions.any { it.type in setOf("Boolean", "Enum", "Integer") } }
     var editingDevice by remember { mutableStateOf<UiDevice?>(null) }
+    var readingsFor by remember { mutableStateOf<UiDevice?>(null) }
     editingDevice?.let { d -> DeviceEditSheet(repo, s, d, room.id) { editingDevice = null } }
+    readingsFor?.let { d -> ReadingsSheet(repo, s, d, onClose = { readingsFor = null }) }
     Column(verticalArrangement = Arrangement.spacedBy(28.dp)) {
         if (s.editing) RoomEditBar(repo, room)
         if (devices.isEmpty()) {
@@ -150,6 +152,15 @@ fun SleekRoomDetail(
             )
         }
         for (device in devices) {
+            val plugFn = plugSwitch(device)
+            if (plugFn != null && !device.bluetooth) {
+                PlugCard(
+                    repo, s, ControlRef(room, device, plugFn), requestProtected,
+                    onEdit = if (s.editing) ({ editingDevice = device }) else null,
+                    onReadings = { readingsFor = device },
+                )
+                continue
+            }
             Column {
                 val offline = device.id in s.offline
                 Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -166,6 +177,7 @@ fun SleekRoomDetail(
                         Text("· offline", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (sk.dark) Tw.amber300 else Tw.amber600, modifier = Modifier.padding(end = 8.dp))
                     }
                     if (!device.bluetooth) {
+                        ReadingsChip(s, device) { readingsFor = device }
                         device.functions.firstOrNull(Controls::isChildLock)?.let { lockFn ->
                             PanelLockToggle(repo, s, ControlRef(room, device, lockFn))
                         }
@@ -215,7 +227,7 @@ fun ControlGrid(refs: List<ControlRef>, tile: @Composable (ControlRef) -> Unit) 
 
 /** The panel's physical-button lock (PanelLockToggle.tsx). Admins toggle; others read-only. */
 @Composable
-fun PanelLockToggle(repo: HomeRepository, s: HomeState, ref: ControlRef) {
+fun PanelLockToggle(repo: HomeRepository, s: HomeState, ref: ControlRef, single: Boolean = false) {
     val sk = LocalSleek.current
     val locked = s.value(ref.device.id, ref.fn.code)?.bool == true
     val interactive = s.isAdmin && s.block(ref) == Block.NONE
@@ -243,7 +255,9 @@ fun PanelLockToggle(repo: HomeRepository, s: HomeState, ref: ControlRef) {
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         SIcon(if (locked) Lucide.Lock else Lucide.LockOpen, 13.dp, fg)
-        Text(if (locked) "Buttons locked" else "Buttons unlocked", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = fg)
+        // A plug has one button, not a panel of them.
+        val what = if (single) "Button" else "Buttons"
+        Text(if (locked) "$what locked" else "$what unlocked", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = fg)
     }
 }
 

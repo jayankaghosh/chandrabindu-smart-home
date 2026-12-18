@@ -211,7 +211,9 @@ fun SleekApp(repo: HomeRepository, api: SleekApi, s: HomeState, theme: ThemeStor
                 dark = LocalSleek.current.dark, toggleTheme = toggleTheme,
                 back = ::back, home = ::home,
                 settings = { go(Screen.Settings) }, logout = { repo.signOut() },
+                mains = { MainsButton(repo, s, big = screen != Screen.Home) },
             )
+            MainsBanner(repo, s)
             if (screen is Screen.Room) SleekRoomSwitcher(s, screen.roomId, ::switchRoom)
 
             AnimatedContent(
@@ -287,6 +289,7 @@ private fun Header(
     home: () -> Unit,
     settings: () -> Unit,
     logout: () -> Unit,
+    mains: @Composable () -> Unit,
 ) {
     val sk = LocalSleek.current
     Column(Modifier.fillMaxWidth().background(sk.headerBg)) {
@@ -315,6 +318,7 @@ private fun Header(
             Spacer(Modifier.width(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 val themeIcon = if (dark) Lucide.Sun else Lucide.Moon
+                mains()
                 if (atHome) {
                     IconBtn(themeIcon, "Toggle theme", onClick = toggleTheme)
                     IconBtn(Lucide.Settings, "Settings", onClick = settings)

@@ -121,7 +121,8 @@ fun <T> TwoColumnGrid(items: List<T>, gap: Int, cell: @Composable (T, Modifier) 
 @Composable
 fun SleekHomeScreen(s: HomeState, extra: @Composable () -> Unit = {}, open: (Section) -> Unit) {
     val sk = LocalSleek.current
-    val offline = s.offline.size
+    // Over the rooms only (nav.ts houseStats): the mains plug's outage is the top bar's job.
+    val offline = s.rooms.flatMap { it.devices }.map { it.id }.distinct().count { it in s.offline }
     Column {
         Row(Modifier.padding(bottom = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Pill(sk.chipBg) {
