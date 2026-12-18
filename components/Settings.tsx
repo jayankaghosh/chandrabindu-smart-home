@@ -28,6 +28,7 @@ import {
   Command,
   Moon,
   Coins,
+  Zap,
 } from "lucide-react";
 import { REGIONS } from "@/lib/regions";
 import ManualDeviceForm from "./ManualDeviceForm";
@@ -39,6 +40,7 @@ import DevicePairing from "./DevicePairing";
 import GatewayControl from "./GatewayControl";
 import ThemeSelect from "./ThemeSelect";
 import SuperProtectedSettings from "./SuperProtectedSettings";
+import MainsSettings from "./MainsSettings";
 import HomeKitSettings from "./HomeKitSettings";
 import ShortcutTokenSettings from "./ShortcutTokenSettings";
 import GoodnightSettings from "./GoodnightSettings";
@@ -582,6 +584,11 @@ export default function Settings({ isAdmin }: { isAdmin: boolean }) {
         {/* Super-protected switch (the lifeline that powers internet / router) */}
         <Section icon={<ShieldCheck size={16} />} title="Main power switch">
           <SuperProtectedSettings />
+        </Section>
+
+        {/* Mains power plug: grid status and readings on every screen */}
+        <Section icon={<Zap size={16} />} title="Mains power">
+          <MainsSettings />
         </Section>
 
         {/* Apple Home (HomeKit bridge in the device gateway) */}

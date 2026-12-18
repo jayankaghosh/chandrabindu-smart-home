@@ -73,6 +73,12 @@ interface AppConfig {
    */
   superProtected?: SuperProtected;
   /**
+   * The mains power plug: an energy-monitoring plug on a grid-only socket. Its
+   * readings are the house's mains supply; unreachable means the grid is out.
+   * Its switch can never be turned off, like the lifeline. null/unset = none.
+   */
+  mains?: { deviceId: string; code: string } | null;
+  /**
    * When true, the gateway turns a protected control back ON the moment it goes
    * off (physically, from SmartLife, anywhere). Superadmin toggle; default off.
    */
@@ -174,6 +180,7 @@ export function setPassword(password: string): void {
     roomLocks: existing?.roomLocks,
     protectedControls: existing?.protectedControls,
     superProtected: existing?.superProtected,
+    mains: existing?.mains,
     autoRestoreProtected: existing?.autoRestoreProtected,
     tuya: existing?.tuya,
     openrouter: existing?.openrouter,
@@ -544,10 +551,38 @@ export function isSuperProtectedConfigured(): boolean {
   return getSuperProtected() !== null;
 }
 
-/** True if this control IS the super-protected lifeline switch. */
+/** True if this control can never be turned off: the lifeline switch or the mains plug's switch. */
 export function isSuperProtectedControl(deviceId: string, code: string): boolean {
   const sp = getSuperProtected();
-  return Boolean(sp && "deviceId" in sp && sp.deviceId === deviceId && sp.code === code);
+  const mains = getMains();
+  return (
+    Boolean(sp && "deviceId" in sp && sp.deviceId === deviceId && sp.code === code) ||
+    Boolean(mains && mains.deviceId === deviceId && mains.code === code)
+  );
+}
+
+// ── Mains power plug ───────────────────────────────────────────────────────
+
+/** The chosen mains power plug's switch, or null when none is set. */
+export function getMains(): { deviceId: string; code: string } | null {
+  const m = read()?.mains;
+  return m && m.deviceId && m.code ? { deviceId: m.deviceId, code: m.code } : null;
+}
+
+/**
+ * Choose (or clear, with null) the mains power plug. Like the lifeline, the
+ * switch also joins the protected set; clearing leaves it protected.
+ */
+export function setMains(value: { deviceId: string; code: string } | null): void {
+  const config = read();
+  if (!config) throw new Error("App is not onboarded yet");
+  if (!value) {
+    write({ ...config, mains: null });
+    return;
+  }
+  const map = { ...(config.protectedControls ?? {}) };
+  map[value.deviceId] = [...new Set([...(map[value.deviceId] ?? []), value.code])];
+  write({ ...config, mains: { deviceId: value.deviceId, code: value.code }, protectedControls: map });
 }
 
 /**

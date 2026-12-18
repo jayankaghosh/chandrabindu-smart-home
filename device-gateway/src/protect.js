@@ -41,10 +41,12 @@ function loadConfig() {
   }
   // The lifeline switch (powers internet / router). Only the {deviceId,code}
   // form is enforceable; {none:true} means the main switch isn't smart.
-  const sp = cfg && cfg.superProtected;
-  const superProtected = sp && sp.deviceId && sp.code ? { deviceId: sp.deviceId, code: sp.code } : null;
-  const superKey = superProtected ? `${superProtected.deviceId}::${superProtected.code}` : null;
-  return { set, enabled: cfg.autoRestoreProtected === true, superProtected, superKey };
+  // The mains power plug is held on the same way.
+  const alwaysOn = [cfg && cfg.superProtected, cfg && cfg.mains]
+    .filter((x) => x && x.deviceId && x.code)
+    .map((x) => ({ deviceId: x.deviceId, code: x.code }));
+  const superKeys = new Set(alwaysOn.map((x) => `${x.deviceId}::${x.code}`));
+  return { set, enabled: cfg.autoRestoreProtected === true, alwaysOn, superKeys };
 }
 
 // Is this datapoint value "off"? Protected controls are Boolean switches; be
@@ -81,7 +83,7 @@ class ProtectedGuard {
     this.gateway = gateway;
     this.enabled = false;
     this.protectedSet = new Set();
-    this.superKey = null; // "deviceId::code" of the lifeline switch, or null
+    this.superKeys = new Set(); // "deviceId::code" of the lifeline switch and the mains plug
     this.cooldown = new Map(); // key -> last attempt ms
     this.attempts = new Map(); // key -> { count, windowStart }
   }
@@ -98,19 +100,19 @@ class ProtectedGuard {
   }
 
   reload() {
-    const { set, enabled, superProtected, superKey } = loadConfig();
+    const { set, enabled, alwaysOn, superKeys } = loadConfig();
     this.protectedSet = set;
     this.enabled = enabled;
-    this.superKey = superKey;
-    // Hand the lifeline switch to the gateway so it refuses any off command.
-    this.gateway.superProtected = superProtected;
+    this.superKeys = superKeys;
+    // Hand the always-on switches to the gateway so it refuses any off command.
+    this.gateway.alwaysOn = alwaysOn;
   }
 
   onChange(e) {
     if (!e) return;
     const key = `${e.deviceId}::${e.code}`;
-    const isSuper = this.superKey !== null && key === this.superKey;
-    // The lifeline switch is ALWAYS restored if it goes off, even when the
+    const isSuper = this.superKeys.has(key);
+    // The lifeline switch and the mains plug are ALWAYS restored if it goes off, even when the
     // global auto-restore toggle is off. Other controls only when enabled.
     if (!isSuper && (!this.enabled || !this.protectedSet.has(key))) return;
     if (!isOff(e.value)) {

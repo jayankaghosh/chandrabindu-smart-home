@@ -8,8 +8,8 @@ import type { DeviceStatusState } from "../useHomeData";
 import { favKey } from "../favKey";
 import { isChildLock } from "@/lib/panelLock";
 import { CONTROLLABLE } from "./labels";
-import { READING_TYPE } from "@/lib/powerReadings";
-import SleekReadingsTile from "./SleekReadingsTile";
+import { ReadingsChip, ReadingsPopup } from "./SleekReadings";
+import SleekPlugCard from "./SleekPlugCard";
 import { gridContainer, gridItem } from "./motion";
 import SleekControlTile from "./SleekControlTile";
 import PanelLockToggle from "../PanelLockToggle";
@@ -40,6 +40,7 @@ export default function SleekRoomDetail({
   onChanged?: () => void;
 }) {
   const [editing, setEditing] = useState<UiDevice | null>(null);
+  const [readingsFor, setReadingsFor] = useState<UiDevice | null>(null);
   const [lockOpen, setLockOpen] = useState(false);
   const canEdit = isAdmin && editMode;
   const refresh = onChanged ?? (() => {});
@@ -85,8 +86,6 @@ export default function SleekRoomDetail({
       {devices.map((device) => {
         const controls = device.functions.filter((f) => CONTROLLABLE.includes(f.type) && !isChildLock(f.code));
         const lockFn = device.functions.find((f) => isChildLock(f.code));
-        // Energy is a per-report increment, not a running total, so it isn't shown yet.
-        const readings = device.functions.filter((f) => f.type === READING_TYPE && f.code !== "add_ele");
         const values = statusByDevice[device.id]?.values ?? {};
         const reachable = statusByDevice[device.id]?.reachable ?? null;
         if (device.bluetooth) {
@@ -105,6 +104,24 @@ export default function SleekRoomDetail({
             </div>
           );
         }
+        if (device.plug) {
+          const sw = controls.find((f) => f.type === "Boolean");
+          return (
+            <SleekPlugCard
+              key={device.id}
+              device={device}
+              values={values}
+              reachable={reachable}
+              isAdmin={isAdmin}
+              canEdit={canEdit}
+              isFavourite={!!sw && favourites.has(favKey(device.id, sw.code))}
+              onCommand={(code, v) => onCommand(device.id, code, v)}
+              onToggleFavourite={(code) => onToggleFavourite(device.id, code)}
+              onEdit={() => setEditing(device)}
+              onOpenReadings={() => setReadingsFor(device)}
+            />
+          );
+        }
         return (
           <div key={device.id}>
             <div className="flex items-center justify-between gap-3">
@@ -114,16 +131,19 @@ export default function SleekRoomDetail({
                 onEdit={() => setEditing(device)}
                 offline={reachable === false}
               />
-              {lockFn && (
-                <div className="mb-2.5 shrink-0 px-1">
-                  <PanelLockToggle
-                    locked={values[lockFn.code] === true}
-                    isAdmin={isAdmin}
-                    disabled={reachable === false}
-                    onToggle={(v) => onCommand(device.id, lockFn.code, v)}
-                  />
-                </div>
-              )}
+              <div className="mb-2.5 flex shrink-0 items-center gap-2 px-1">
+                <ReadingsChip device={device} values={values} offline={reachable === false} onOpen={() => setReadingsFor(device)} />
+                {lockFn && (
+                  <div className="shrink-0">
+                    <PanelLockToggle
+                      locked={values[lockFn.code] === true}
+                      isAdmin={isAdmin}
+                      disabled={reachable === false}
+                      onToggle={(v) => onCommand(device.id, lockFn.code, v)}
+                    />
+                  </div>
+                )}
+              </div>
             </div>
             <motion.div
               variants={gridContainer}
@@ -146,16 +166,19 @@ export default function SleekRoomDetail({
                   />
                 </motion.div>
               ))}
-              {readings.length > 0 && (
-                <motion.div variants={gridItem} className="col-span-2">
-                  <SleekReadingsTile readings={readings} values={values} offline={reachable === false} />
-                </motion.div>
-              )}
             </motion.div>
           </div>
         );
       })}
 
+      {readingsFor && (
+        <ReadingsPopup
+          device={readingsFor}
+          values={statusByDevice[readingsFor.id]?.values ?? {}}
+          reachable={statusByDevice[readingsFor.id]?.reachable ?? null}
+          onClose={() => setReadingsFor(null)}
+        />
+      )}
       {editing && (
         <SleekDeviceEditSheet
           device={editing}

@@ -31,6 +31,7 @@ import RoomFocus from "./RoomFocus";
 import NebulaPanel, { ManageTabs } from "./NebulaPanel";
 import CommandBar, { type CommandAction } from "./CommandBar";
 import NebulaMasterControl from "./NebulaMasterControl";
+import { MainsBanner, useMains } from "../sleek/SleekReadings";
 import RoutinesPanel from "./panels/RoutinesPanel";
 import { AutomationsPanel, ShortcutsPanel } from "./panels/RulesPanels";
 import { FavouritesPanel, GroupsPanel } from "./panels/ControlPanels";
@@ -67,6 +68,7 @@ export default function NebulaApp({ role }: { role: "admin" | "user"; username: 
   const router = useRouter();
   const data = useHomeData();
   const { rooms, statusByDevice, favourites } = data;
+  const mainsInfo = useMains(rooms, data.mains, statusByDevice);
 
   const [view, setView] = useState<View>(loadView);
   const [origin, setOrigin] = useState<Anchor>({ x: 0, y: 0 });
@@ -267,6 +269,7 @@ export default function NebulaApp({ role }: { role: "admin" | "user"; username: 
           onSound={toggleSound}
           onCommand={() => setCommandOpen(true)}
           onLogout={logout}
+          mains={mainsInfo}
         />
 
         {!rooms && !data.error ? (
@@ -344,6 +347,11 @@ export default function NebulaApp({ role }: { role: "admin" | "user"; username: 
 
         <Dock active={view.panel} onPick={openPanel} />
         <NebulaMasterControl onDone={data.reload} />
+        {mainsInfo && (
+          <div className="fixed inset-x-0 top-[76px] z-30 flex justify-center px-4">
+            <MainsBanner info={mainsInfo} className="w-auto rounded-full shadow-lg" />
+          </div>
+        )}
         <Assistant available={data.aiAvailable} big />
 
         <AnimatePresence>

@@ -10,9 +10,11 @@
 // instructions below are only the soft first layer.
 
 import { getModel, getCatalogDevice, listRoutinesEnriched } from "./store";
-import { listProtectedControls, getOpenaiRealtime, getHouseName } from "./config";
+import { listProtectedControls, getOpenaiRealtime, getHouseName, getMains } from "./config";
 import { getMemoryForPrompt } from "./chatMemory";
 import { getStatusLocal } from "./local";
+import { mainsReport } from "./mains";
+import { describeMains } from "./powerReadings";
 
 const OPENAI_BASE = "https://api.openai.com/v1";
 const CONTROLLABLE = ["Boolean", "Enum", "Integer"];
@@ -67,6 +69,11 @@ async function buildInstructions(username: string, isAdmin: boolean): Promise<st
   const deviceCount = rooms.reduce((n, r) => n + r.devices.length, 0);
   const [catalog, routines] = await Promise.all([buildCatalogText(), buildRoutineText()]);
   const memory = buildMemoryText(username);
+  const mains = getMains();
+  const mainsNow = await mainsReport();
+  const mainsRule = mains && mainsNow
+    ? `\nMAINS POWER: device ${mains.deviceId} is the mains power plug, on a grid-only socket. When asked whether the house has power, or is on battery / inverter, call get_status for it and read its "mains" line: reachable = on grid power, unreachable = the grid is out and the house runs on the inverter battery. At session start: ${mainsNow}\n`
+    : "";
 
   const memoryRule = isAdmin
     ? `MEMORY: call remember to save durable facts/preferences the user asks you to keep (a nickname for a room, a habit, their name). By default it's PRIVATE to this user. This user is the house ADMIN: only if they explicitly ask to remember something "for everyone", in "core"/"house" memory, or so all users know it, call remember with scope:"core" (shared with every user). Otherwise omit scope.`
@@ -88,7 +95,7 @@ When the user says goodbye or clearly wants to stop ("stop", "end", "that's all"
 HARD RULE — PROTECTED CONTROLS: never call set_controls for any control marked [P]. Do not turn them on or off under any circumstance. If the user asks, tell them it's a protected control you can't change. (You may still report its state via get_status.)
 
 ${memoryRule}
-
+${mainsRule}
 Only act on controls that exist in the catalog. Never invent device ids or codes.
 
 WHAT YOU REMEMBER:
@@ -255,8 +262,9 @@ export async function createRealtimeSecret(username: string, isAdmin: boolean): 
 /** Live status for the get_status tool: values per requested device. */
 export async function readVoiceStatus(
   deviceIds: string[],
-): Promise<{ deviceId: string; reachable: boolean; values: Record<string, unknown> }[]> {
+): Promise<{ deviceId: string; reachable: boolean; values: Record<string, unknown>; mains?: string }[]> {
   const out = [];
+  const mainsId = getMains()?.deviceId;
   for (const id of deviceIds.slice(0, 30)) {
     const meta = await getCatalogDevice(id);
     if (!meta) {
@@ -267,9 +275,11 @@ export async function readVoiceStatus(
       const status = await getStatusLocal(meta);
       const values: Record<string, unknown> = {};
       for (const s of status) values[s.code] = s.value;
-      out.push({ deviceId: id, reachable: true, values });
+      const mains = id === mainsId ? describeMains(meta.cloudName, meta.functions, values) : undefined;
+      out.push({ deviceId: id, reachable: true, values, ...(mains ? { mains } : {}) });
     } catch {
-      out.push({ deviceId: id, reachable: false, values: {} });
+      const mains = id === mainsId ? describeMains(meta.cloudName, meta.functions, null) : undefined;
+      out.push({ deviceId: id, reachable: false, values: {}, ...(mains ? { mains } : {}) });
     }
   }
   return out;

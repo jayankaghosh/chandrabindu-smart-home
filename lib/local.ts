@@ -16,7 +16,7 @@ import type {
   DeviceStatus,
 } from "./types";
 import { readCatalog, writeCatalog } from "./store";
-import { getSuperProtected, isAppLocked } from "./config";
+import { isAppLocked, isSuperProtectedControl } from "./config";
 import { isReadOnly } from "./powerReadings";
 import {
   gatewayConfigured,
@@ -576,13 +576,10 @@ export async function setCommandLocal(
   // actuation (manual, routines, voice, AI, scheduler) until an admin unlocks.
   if (isAppLocked()) throw new AppLockedError();
   if (commands.some((c) => isReadOnly(c.code))) throw new Error("That reading can't be changed.");
-  // The super-protected lifeline switch can never be turned off, from any path
-  // (manual, routine, automation, master-off, voice, AI, scheduler).
-  const sp = getSuperProtected();
-  if (sp && "deviceId" in sp && meta.id === sp.deviceId) {
-    if (commands.some((c) => c.code === sp.code && isOffValue(c.value))) {
-      throw new SuperProtectedError();
-    }
+  // The lifeline switch and the mains plug can never be turned off, from any
+  // path (manual, routine, automation, master-off, voice, AI, scheduler).
+  if (commands.some((c) => isSuperProtectedControl(meta.id, c.code) && isOffValue(c.value))) {
+    throw new SuperProtectedError();
   }
   // Prefer the gateway (sends over its already-open connection). Fall back to a
   // direct command only if the gateway itself is unreachable.

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { Search, Settings as SettingsIcon, LogOut, Volume2, VolumeX, CloudDownload, Loader2, Pencil, Play } from "lucide-react";
+import { MainsButton, type MainsInfo } from "../sleek/SleekReadings";
 import ScrambleText from "./ScrambleText";
 import { sfx } from "./fx";
 
@@ -33,6 +34,7 @@ export default function Hud({
   onSound,
   onCommand,
   onLogout,
+  mains,
 }: {
   houseName: string;
   greet: string;
@@ -47,6 +49,7 @@ export default function Hud({
   onSound: () => void;
   onCommand: () => void;
   onLogout: () => void;
+  mains?: MainsInfo | null;
 }) {
   const now = useClock();
   const time = now ? now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }) : "--:--:--";
@@ -77,6 +80,7 @@ export default function Hud({
         </div>
       </div>
       <div className="flex shrink-0 items-center gap-1.5">
+        {mains && <MainsButton info={mains} className={btn} />}
         <button onClick={onCommand} className={`${btn} sm:w-auto sm:gap-2 sm:px-3.5`} aria-label="Open command bar">
           <Search size={16} />
           <kbd className="nb-mono hidden text-[10px] text-slate-500 sm:inline">⌘K</kbd>

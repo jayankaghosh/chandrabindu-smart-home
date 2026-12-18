@@ -78,6 +78,10 @@ export interface UiDevice {
   roomId: string;
   /** True for Bluetooth-only devices, which can't be controlled over the LAN. */
   bluetooth?: boolean;
+  /** A one-outlet smart plug: shown as one plug card, not a panel of switches. */
+  plug?: boolean;
+  /** The chosen mains power plug. */
+  mains?: boolean;
   functions: DeviceFunction[];
 }
 

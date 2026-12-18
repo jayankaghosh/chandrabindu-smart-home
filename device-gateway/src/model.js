@@ -32,9 +32,12 @@ function readConfig() {
 function controlFlags(config, deviceId, code) {
   const protectedCodes = (config.protectedControls && config.protectedControls[deviceId]) || [];
   const sp = config.superProtected;
+  const mains = config.mains;
   return {
     protected: protectedCodes.includes(code),
-    superProtected: Boolean(sp && sp.deviceId === deviceId && sp.code === code),
+    superProtected:
+      Boolean(sp && sp.deviceId === deviceId && sp.code === code) ||
+      Boolean(mains && mains.deviceId === deviceId && mains.code === code),
   };
 }
 

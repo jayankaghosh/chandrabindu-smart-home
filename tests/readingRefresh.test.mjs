@@ -11,7 +11,9 @@ const panel = { id: "s", key: "k".repeat(16), functions: [fn("switch_1", 1, "Boo
 
 function connected(meta, refresh) {
   const c = new DeviceConnection(meta);
-  c.readingRefreshMs = 20;
+  c.readingTickMs = 10; // stands in for 1 s
+  c.readingSlowMs = 40; // stands in for 5 s
+  c.readingWatchMs = 50; // how long one "watch" keeps the fast pace
   c.dev = { refresh };
   c.connected = true;
   return c;
@@ -46,4 +48,19 @@ test("a slow reply doesn't pile up refresh requests", async () => {
   await wait(90);
   stop();
   assert.equal(calls, 1);
+});
+
+test("while a popup watches, readings refresh every tick, then drop back to the slow pace", async () => {
+  let calls = 0;
+  const c = connected(plug, async () => { calls++; return {}; });
+  const stop = c.startReadingRefresh();
+  c.watchReadings();
+  await wait(45);
+  const fast = calls;
+  assert.ok(fast >= 3, `expected the fast pace while watched, got ${fast}`);
+  await wait(60); // the watch has lapsed
+  const before = calls;
+  await wait(45);
+  stop();
+  assert.ok(calls - before <= 2, `expected the slow pace after the watch lapsed, got ${calls - before}`);
 });

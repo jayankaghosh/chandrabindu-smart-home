@@ -121,6 +121,12 @@ export async function gatewayReinit(): Promise<{ total: number; connected: numbe
   return { total: d.total ?? 0, connected: d.connected ?? 0 };
 }
 
+/** A readings popup is open: ask the gateway to refresh this device's readings every second for a while. */
+export async function gatewayWatchReadings(id: string): Promise<void> {
+  if (!gatewayConfigured() || breakerOpen()) return;
+  await gwFetch(`/readings/${encodeURIComponent(id)}/watch`, { method: "POST" });
+}
+
 /** Send commands via the gateway. Same fallback semantics as gatewayGetStatus. */
 export async function gatewayCommand(id: string, commands: CommandRequest[]): Promise<void> {
   if (!gatewayConfigured() || breakerOpen()) throw new GatewayUnavailable();
