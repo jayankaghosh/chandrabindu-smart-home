@@ -103,3 +103,25 @@ test("an ordinary plug isn't dropped for being quiet", async () => {
   stop();
   assert.deepEqual(states, []);
 });
+
+test("one missed answer from the mains plug is asked again, not taken as a power cut", async () => {
+  const states = [];
+  let calls = 0;
+  const c = connected(plug, () => {
+    calls++;
+    if (calls === 1) return new Promise(() => {}); // the plug ignores this one request
+    c.lastSeenAt = Date.now();
+    return Promise.resolve({});
+  });
+  c.dev.disconnect = () => {};
+  c.keepWatching = () => true;
+  c.silentMs = 65; // stands in for 6.5 s
+  c.mainsAskMs = 20; // stands in for 2 s: how long to wait for one answer
+  c.lastSeenAt = Date.now();
+  c.on("state", (s) => states.push(s.connected));
+  const stop = c.startReadingRefresh();
+  await wait(150);
+  stop();
+  assert.ok(calls >= 3, `expected the plug to be asked again, got ${calls} requests`);
+  assert.deepEqual(states, [], "still connected: the power never went");
+});

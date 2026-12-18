@@ -127,12 +127,12 @@ export function ReadingsPopup({
   );
 }
 
-// The gateway already waits 5 s of silence from the mains plug; this only rides out a flicker on the live stream.
+// The gateway already waits 6.5 s of silence from the mains plug; this only rides out a flicker on the live stream.
 const OUT_AFTER_MS = 500;
 
 type MainsState = "grid" | "off" | "out" | "checking";
 
-// The mains plug's state ("out" about 5 s after the power goes), and when it went down.
+// The mains plug's state ("out" about 6.5 s after the power goes), and when it went down.
 function useMainsState(reachable: boolean | null | undefined): { state: MainsState; since: number | null } {
   const [downSince, setDownSince] = useState<number | null>(null);
   const [, tick] = useState(0);
