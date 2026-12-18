@@ -30,7 +30,10 @@ struct EnergyReport: Decodable, Hashable {
     var cuts: [Cut]
     var range: Range?
 }
-struct EnergyResponse: Decodable { var report: EnergyReport? }
+/// The hub computer itself being off: last sign of life, when it booted, when its services were back.
+struct HubOutage: Decodable, Hashable { var down: Double; var up: Double; var back: Double; var minutes: Int }
+/// `hubDown` (newest first) is missing from older hubs.
+struct EnergyResponse: Decodable { var report: EnergyReport?; var hubDown: [HubOutage]? }
 
 /// The electricity tariff behind the cost in Usage. A slab applies to units up to `upTo`
 /// (cumulative); the last slab has no limit.
