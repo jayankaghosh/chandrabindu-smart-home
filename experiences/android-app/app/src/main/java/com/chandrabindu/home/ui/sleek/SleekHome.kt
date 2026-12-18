@@ -38,10 +38,10 @@ enum class Section(val title: String, val subtitle: String, val from: Color, val
     AUTOMATIONS("Automations", "If this, then that", Tw.emerald400, Tw.teal500),
     SHORTCUTS("Shortcuts", "Run on demand or by URL", Tw.sky500, Tw.indigo500),
     SWITCH_GROUPS("Switch Groups", "Keep switches in sync", Tw.indigo500, Tw.blue500),
-    USAGE("Usage", "On/off time per switch", Tw.rose400, Tw.red500),
+    USAGE("Usage", "Power, cost and switch time", Tw.rose400, Tw.red500),
     SCREENSAVER("Screensaver", "Clock & photos when idle", Tw.slate500, Tw.slate400),
     INSIGHTS("Insights", "Your home at a glance", Tw.sky400, Tw.cyan500),
-    VOICE("Voice", "Talk to your home", Tw.violet500, Tw.purple600),
+    ASSISTANT("Assistant", "Type or talk to your home", Tw.violet500, Tw.purple600),
     ;
 
     val icon: ImageVector
@@ -56,7 +56,7 @@ enum class Section(val title: String, val subtitle: String, val from: Color, val
             INSIGHTS -> Lucide.Sparkles
             GOODNIGHT -> Lucide.Moon
             SCREENSAVER -> Lucide.Monitor
-            VOICE -> Lucide.Mic
+            ASSISTANT -> Lucide.Mic
         }
 }
 
@@ -121,7 +121,8 @@ fun <T> TwoColumnGrid(items: List<T>, gap: Int, cell: @Composable (T, Modifier) 
 @Composable
 fun SleekHomeScreen(s: HomeState, extra: @Composable () -> Unit = {}, open: (Section) -> Unit) {
     val sk = LocalSleek.current
-    val offline = s.offline.size
+    // Over the rooms only (nav.ts houseStats): the mains plug's outage is the top bar's job.
+    val offline = s.rooms.flatMap { it.devices }.map { it.id }.distinct().count { it in s.offline }
     Column {
         Row(Modifier.padding(bottom = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Pill(sk.chipBg) {

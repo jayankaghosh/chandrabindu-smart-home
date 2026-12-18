@@ -15,6 +15,7 @@ import com.chandrabindu.home.tiles.Favourite2TileService
 import com.chandrabindu.home.tiles.Favourite3TileService
 import com.chandrabindu.home.widget.HomeWidget
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
@@ -51,7 +52,15 @@ class App : Application() {
         val notifier = AlertNotifier(this)
         val decider = AlertDecider()
         repo.scope.launch { repo.state.collect { notifier.handle(decider.update(it)) } }
+        // "Watch for power cuts" runs while it's on and someone is signed in; sign-out stops it.
+        repo.scope.launch {
+            combine(repo.powerWatch, repo.state.map { it.session != null }) { on, signedIn -> on && signedIn }
+                .distinctUntilChanged().collect { PowerWatchService.sync(this@App, it) }
+        }
     }
+
+    /** From the activity: a start refused while the app was in the background goes through now. */
+    fun syncPowerWatch() = PowerWatchService.sync(this, repo.powerWatch.value && repo.current.session != null)
 
     /** Push state changes to the widget and the Quick Settings tiles while we're running. */
     @OptIn(FlowPreview::class)

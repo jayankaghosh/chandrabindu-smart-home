@@ -12,6 +12,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -75,6 +77,71 @@ class HomeRepository(context: Context) {
         if (current.session != null) restoreCache()
     }
 
+    // region Mains
+
+    private val mainsWatch = MainsWatch()
+    private var mainsTimer: Job? = null
+
+    /** Re-reads the mains state after any change to its plug, and once more when the grace runs out. */
+    private fun updateMains() {
+        mainsTimer?.cancel()
+        mainsTimer = null
+        val s = current
+        val m = s.mains
+        val now = System.currentTimeMillis()
+        val reach = m?.let { s.reachable(it.deviceId) }
+        mainsWatch.observe(reach, now)
+        val st = if (m == null) MainsState.CHECKING else mainsWatch.state(reach, s.value(m.deviceId, m.code)?.bool, now)
+        val since = if (st == MainsState.OUT) mainsWatch.downSince else null
+        if (st != s.mainsState || since != s.mainsDownSince) _state.update { it.copy(mainsState = st, mainsDownSince = since) }
+        val at = mainsWatch.outAt
+        if (st == MainsState.CHECKING && at != null) {
+            mainsTimer = scope.launch {
+                delay(maxOf(at - now, 0) + 50)
+                updateMains()
+            }
+        }
+    }
+
+    /** Turns the mains plug on, or off for the superadmin (the hub refuses anyone else). */
+    fun setMains(on: Boolean) {
+        val m = current.mains ?: return
+        if (!on && !current.canSwitchMains) return
+        scope.launch {
+            try {
+                val cmd = JSONObject().put("code", m.code).put("value", on)
+                client.send("/api/devices/${m.deviceId}/commands", body = JSONObject().put("commands", JSONArray().put(cmd)))
+                _state.update { it.copy(values = it.values.with(m.deviceId, m.code, JsonValue.Bool(on))) }
+                if (!current.live) refreshStatuses(listOf(m.deviceId))
+            } catch (e: Exception) {
+                handle(e)
+            }
+        }
+    }
+
+    /** While a readings sheet is open: the hub re-measures that plug every second for the next 6 s. */
+    suspend fun watchReadings(deviceId: String) {
+        main { runCatching { client.send("/api/devices/$deviceId/readings", timeoutSec = 10) } }
+    }
+
+    /** "Watch for power cuts": a foreground service holds the live stream so alerts arrive with the app closed. */
+    val powerWatch = MutableStateFlow(prefs.get(POWER_WATCH) == "1")
+
+    fun setPowerWatch(on: Boolean) {
+        prefs.put(POWER_WATCH, if (on) "1" else null)
+        powerWatch.value = on
+    }
+
+    init {
+        // The mains state follows its plug's reachability and switch (declared above, as this runs at once).
+        scope.launch {
+            state.map { s -> s.mains?.let { m -> Triple(m, s.reachable(m.deviceId), s.value(m.deviceId, m.code)?.bool) } }
+                .distinctUntilChanged().collect { updateMains() }
+        }
+    }
+
+    // endregion
+
     /** Names and layout from the last successful load (values stay unknown until read). */
     private fun restoreCache() {
         try {
@@ -82,7 +149,7 @@ class HomeRepository(context: Context) {
             val favs = prefs.cachedFavourites?.let { Parse.favourites(JSONObject(it)) } ?: emptyList()
             _state.update {
                 it.copy(
-                    rooms = rooms.rooms, houseName = rooms.houseName?.takeIf { n -> n.isNotBlank() } ?: it.houseName,
+                    rooms = Power.withoutMains(rooms.rooms, rooms.mains?.deviceId), allRooms = rooms.rooms, mains = rooms.mains, houseName = rooms.houseName?.takeIf { n -> n.isNotBlank() } ?: it.houseName,
                     favourites = favs, setupIncomplete = !rooms.setupConfigured,
                 )
             }
@@ -280,7 +347,9 @@ class HomeRepository(context: Context) {
         val a = autos.await()
         _state.update { s ->
             s.copy(
-                rooms = rooms.rooms,
+                rooms = Power.withoutMains(rooms.rooms, rooms.mains?.deviceId),
+                allRooms = rooms.rooms,
+                mains = rooms.mains,
                 houseName = rooms.houseName?.takeIf { it.isNotBlank() } ?: s.houseName,
                 appLocked = rooms.locked,
                 lockReason = rooms.lockReason,
@@ -304,7 +373,7 @@ class HomeRepository(context: Context) {
 
     /** Direct status reads (used when the hub has no live event stream). */
     suspend fun refreshStatuses(only: List<String>? = null) = main {
-        val targets = only ?: current.rooms.flatMap { it.devices }.filter { !it.bluetooth && !roomBlocked(it.id) }.map { it.id }
+        val targets = only ?: current.allRooms.flatMap { it.devices }.filter { !it.bluetooth && !roomBlocked(it.id) }.map { it.id }
         // A few at a time: without the gateway each read is a LAN round trip on the hub.
         for (chunk in targets.chunked(4)) {
             val results = chunk.map { id ->
@@ -560,7 +629,7 @@ class HomeRepository(context: Context) {
         prefs.clearCache()
         _state.update {
             it.copy(
-                rooms = emptyList(), values = emptyMap(), offline = emptySet(),
+                rooms = emptyList(), allRooms = emptyList(), mains = null, values = emptyMap(), offline = emptySet(),
                 favourites = emptyList(), routines = emptyList(), automations = emptyList(),
                 statusLoadedAt = null, live = false, pending = emptySet(), houseName = "Home",
             )
@@ -966,6 +1035,7 @@ class HomeRepository(context: Context) {
 
     private companion object {
         const val EDIT_MODE = "sleek-edit-mode"
+        const val POWER_WATCH = "power_watch"
     }
 }
 

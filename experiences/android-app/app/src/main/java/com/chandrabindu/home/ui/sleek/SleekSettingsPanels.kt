@@ -48,6 +48,9 @@ import com.chandrabindu.home.data.HomeState
 import com.chandrabindu.home.data.HubException
 import com.chandrabindu.home.data.HubUser
 import com.chandrabindu.home.data.SettingsLogic
+import com.chandrabindu.home.data.Power
+import com.chandrabindu.home.data.Tariff
+import androidx.compose.runtime.key
 import com.chandrabindu.home.data.TwoFactorStep
 import kotlinx.coroutines.launch
 import org.json.JSONObject
@@ -130,7 +133,9 @@ val housePanels = listOf(
     SettingsPanel("house", "Home name", Lucide.House),
     SettingsPanel("location", "Location", Lucide.Globe),
     SettingsPanel("goodnight", "Goodnight round", Lucide.Moon),
-    SettingsPanel("lifeline", "Main power switch", Lucide.PlugZap),
+    SettingsPanel("lifeline", "Main network switch", Lucide.ShieldCheck),
+    SettingsPanel("mains", "Main power (mains)", Lucide.Zap),
+    SettingsPanel("tariff", "Electricity tariff", Lucide.Coins),
     SettingsPanel("homekit", "Apple Home", Lucide.HousePlug),
     SettingsPanel("shortcutToken", "Shortcut API", Lucide.Command),
     SettingsPanel("loop", "Loop protection", Lucide.RefreshCw),
@@ -157,7 +162,9 @@ fun PanelContent(key: String, repo: HomeRepository, s: HomeState) {
         "house" -> HomeNamePanel(repo, s)
         "location" -> LocationPanel(repo)
         "goodnight" -> GoodnightOrderPanel(repo, s)
-        "lifeline" -> MainPowerPanel(repo, s)
+        "lifeline" -> NetworkSwitchPanel(repo, s)
+        "mains" -> MainsPanel(repo, s)
+        "tariff" -> TariffPanel(repo)
         "homekit" -> AppleHomePanel(repo)
         "shortcutToken" -> ShortcutTokenPanel(repo)
         "loop" -> LoopProtectionPanel(repo)
@@ -645,9 +652,9 @@ fun GoodnightOrderPanel(repo: HomeRepository, s: HomeState) {
     OutcomeNote(result)
 }
 
-/** SuperProtectedSettings.tsx: the lifeline switch that can never be turned off. */
+/** SuperProtectedSettings.tsx: the main network switch (the lifeline) that can never be turned off. */
 @Composable
-fun MainPowerPanel(repo: HomeRepository, s: HomeState) {
+fun NetworkSwitchPanel(repo: HomeRepository, s: HomeState) {
     val scope = rememberCoroutineScope()
     var status by remember { mutableStateOf<JSONObject?>(null) }
     var choice by remember { mutableStateOf<String?>(null) }
@@ -675,9 +682,10 @@ fun MainPowerPanel(repo: HomeRepository, s: HomeState) {
     }
     Card {
         InfoRow("Current", status?.let { SettingsLogic.lifelineLabel(it, options.toMap()) } ?: "…")
-        Note("The switch that powers the internet, router and this hub. It's locked so it can never be turned off. If your main switch isn't smart, say so and the app runs without one.")
+        Note("The switch that powers your internet, router and this hub. It is locked so it can never be turned off. If that switch is a plain (non-smart) one, mark it as such so the app can run.")
     }
     Card {
+        FieldLabel("Change network switch")
         Picker(if (options.isEmpty()) "No on/off switches found" else "Select a switch…", options, choice) { choice = it }
         ActionButton("Save", busy, enabled = choice != null) { save(choice) }
         BtnGhost(enabled = !busy, onClick = { confirmNone = true }) { BtnText("Not a smart switch") }
@@ -686,6 +694,111 @@ fun MainPowerPanel(repo: HomeRepository, s: HomeState) {
     if (confirmNone) {
         PanelConfirm("Not a smart switch?", "The app then protects no switch from being turned off.", "Not a smart switch", onCancel = { confirmNone = false }) { save(null) }
     }
+}
+
+/**
+ * MainsSettings.tsx: the mains power plug, a power-monitoring plug on a grid-only socket. It
+ * leaves its room for the top bar; unreachable means the grid is out.
+ */
+@Composable
+fun MainsPanel(repo: HomeRepository, s: HomeState) {
+    val scope = rememberCoroutineScope()
+    var choice by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var result by remember { mutableStateOf<Outcome?>(null) }
+    val options = s.allRooms.flatMap { room -> room.devices.filter(Power::hasReadings).map { it.id to "${room.name} · ${it.name}" } }
+    fun save(deviceId: String?) {
+        busy = true
+        scope.launch {
+            val err = repo.write("/api/mains", "PUT", JSONObject().put("deviceId", deviceId ?: JSONObject.NULL))
+            result = outcome(err, "Saved.")
+            if (err == null) choice = null
+            busy = false
+        }
+    }
+    Card {
+        Note("A power-monitoring plug on a socket fed only by the grid. It leaves its room and lives in the top bar of every screen, with its voltage and power. When it stops answering for about 5 seconds, the grid is out and the house is on the inverter. It stays on: only the superadmin can switch it off, from the top bar, and nothing else (routines, automations, the assistant) ever can.")
+        InfoRow("Current", s.mains?.let { m -> options.firstOrNull { it.first == m.deviceId }?.second ?: "A device that is no longer in the catalog" } ?: "None")
+    }
+    Card {
+        FieldLabel("Mains power plug")
+        Picker(if (options.isEmpty()) "No power-monitoring plugs found" else "Select a plug…", options, choice) { choice = it }
+        ActionButton("Save", busy, enabled = choice != null) { save(choice) }
+        if (s.mains != null) BtnGhost(enabled = !busy, onClick = { save(null) }) { BtnText("No mains plug") }
+    }
+    OutcomeNote(result)
+}
+
+/** TariffSettings.tsx: the electricity tariff behind the cost shown in Usage. */
+@Composable
+fun TariffPanel(repo: HomeRepository) {
+    val sk = LocalSleek.current
+    val scope = rememberCoroutineScope()
+    var t by remember { mutableStateOf<Tariff?>(null) }
+    var loadError by remember { mutableStateOf<String?>(null) }
+    // Bumped when the slabs are rebuilt (add, remove, saved), so the number fields re-read them.
+    var version by remember { mutableIntStateOf(0) }
+    var busy by remember { mutableStateOf(false) }
+    var result by remember { mutableStateOf<Outcome?>(null) }
+    LaunchedEffect(Unit) {
+        repo.call("/api/energy/tariff", "GET").fold({ t = Tariff.parse(it) }, { loadError = "Couldn't load the tariff." })
+    }
+    val tariff = t ?: return if (loadError != null) ErrorNote(loadError) else Loading()
+    Card {
+        Note("Used for the cost shown in Usage. Rates start as Bescom's standard domestic tariff for 2026-27 (₹5.80 a unit plus 35 paise pension surcharge, ₹150 per kW, 9% tax). Set your sanctioned load, meter reading day and any Gruha Jyothi free units from your bill.")
+    }
+    Card {
+        FieldLabel("Energy charge per unit (kWh)")
+        tariff.slabs.forEachIndexed { i, slab ->
+            key(version, i) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(tariff.slabLabel(i), fontSize = 14.sp, color = sk.title)
+                    if (i < tariff.slabs.lastIndex) {
+                        NumField(slab.upTo, Modifier.weight(1f)) { v -> t = t?.let { it.setSlab(i, it.slabs[i].copy(upTo = v)) } }
+                    }
+                    Text(tariff.rateLabel(i), fontSize = 14.sp, color = sk.title)
+                    NumField(slab.rate, Modifier.weight(1f)) { v -> t = t?.let { it.setSlab(i, it.slabs[i].copy(rate = v ?: Double.NaN)) } }
+                    if (tariff.slabs.size > 1) IconBtn(Lucide.Trash2, "Remove slab") { t = tariff.removeSlab(i); version++ }
+                }
+            }
+        }
+        BtnGhost(onClick = { t = tariff.addSlab(); version++ }) { BtnIcon(Lucide.Plus); BtnText("Add a slab") }
+    }
+    Card {
+        for ((label, get, set) in listOf<Triple<String, (Tariff) -> Double, (Tariff, Double) -> Tariff>>(
+            Triple("Fixed charge, ₹ per kW", { it.fixedPerKw }, { x, v -> x.copy(fixedPerKw = v) }),
+            Triple("Sanctioned load, kW", { it.sanctionedKw }, { x, v -> x.copy(sanctionedKw = v) }),
+            Triple("Electricity tax, %", { it.taxPct }, { x, v -> x.copy(taxPct = v) }),
+            Triple("Meter reading day", { it.cycleDay }, { x, v -> x.copy(cycleDay = v) }),
+            Triple("Free units (Gruha Jyothi), 0 = none", { it.freeUnits }, { x, v -> x.copy(freeUnits = v) }),
+        )) {
+            FieldLabel(label)
+            key(version) { NumField(get(tariff), Modifier.fillMaxWidth()) { v -> t = t?.let { set(it, v ?: Double.NaN) } } }
+        }
+        ActionButton("Save", busy) {
+            val problem = tariff.problem
+            if (problem != null) {
+                result = problem to false
+                return@ActionButton
+            }
+            busy = true
+            scope.launch {
+                repo.call("/api/energy/tariff", "PUT", tariff.toJson()).fold(
+                    { r -> Tariff.parse(r)?.let { t = it; version++ }; result = "Saved." to true },
+                    { e -> result = (e.message ?: "Couldn't save") to false },
+                )
+                busy = false
+            }
+        }
+    }
+    OutcomeNote(result)
+}
+
+/** A number field; null while it doesn't read as a number. */
+@Composable
+private fun NumField(initial: Double?, modifier: Modifier, onChange: (Double?) -> Unit) {
+    var text by remember { mutableStateOf(initial?.let { if (it == Math.rint(it)) it.toLong().toString() else it.toString() } ?: "") }
+    GlassField(text, { text = it; onChange(it.trim().toDoubleOrNull()) }, "0", modifier, keyboardType = KeyboardType.Decimal)
 }
 
 /** HomeKitSettings.tsx: publish the house to the Home app (the bridge runs in the gateway). */

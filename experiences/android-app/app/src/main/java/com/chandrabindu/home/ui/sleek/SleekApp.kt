@@ -73,12 +73,11 @@ sealed class Screen(val key: String) {
     data object Insights : Screen("insights")
     data object Settings : Screen("settings")
     data object Screensaver : Screen("screensaver")
-    data object Voice : Screen("voice")
 
     companion object {
         fun of(key: String): Screen? = when {
             key.startsWith("room:") -> Room(key.removePrefix("room:"))
-            else -> listOf(Home, Favourites, Rooms, Routines, Automations, Shortcuts, SwitchGroups, Usage, Insights, Settings, Screensaver, Voice)
+            else -> listOf(Home, Favourites, Rooms, Routines, Automations, Shortcuts, SwitchGroups, Usage, Insights, Settings, Screensaver)
                 .firstOrNull { it.key == key }
         }
 
@@ -92,8 +91,8 @@ sealed class Screen(val key: String) {
             Section.USAGE -> Usage
             Section.INSIGHTS -> Insights
             Section.SCREENSAVER -> Screensaver
-            Section.VOICE -> Voice
-            Section.GOODNIGHT -> Home // an overlay, opened by SleekApp
+            // Overlays, opened by SleekApp.
+            Section.ASSISTANT, Section.GOODNIGHT -> Home
         }
     }
 }
@@ -137,6 +136,7 @@ fun SleekApp(repo: HomeRepository, api: SleekApi, s: HomeState, theme: ThemeStor
     var pendingProtected by remember { mutableStateOf<PendingProtected?>(null) }
     var protDismissed by remember { mutableStateOf(LaunchFlags.protectedDismissed) }
     var goodnight by remember { mutableStateOf(false) }
+    var assistant by remember { mutableStateOf(false) }
 
     val launch by repo.launch.collectAsState()
     // A launcher shortcut's routine runs once the house is up (All off opens its confirm below).
@@ -197,7 +197,6 @@ fun SleekApp(repo: HomeRepository, api: SleekApi, s: HomeState, theme: ThemeStor
         Screen.Insights -> "Insights"
         Screen.Settings -> "Settings"
         Screen.Screensaver -> "Screensaver"
-        Screen.Voice -> "Voice"
     }
 
     val off = s.protectedOff
@@ -211,7 +210,9 @@ fun SleekApp(repo: HomeRepository, api: SleekApi, s: HomeState, theme: ThemeStor
                 dark = LocalSleek.current.dark, toggleTheme = toggleTheme,
                 back = ::back, home = ::home,
                 settings = { go(Screen.Settings) }, logout = { repo.signOut() },
+                mains = { MainsButton(repo, s, big = screen != Screen.Home) },
             )
+            MainsBanner(repo, s)
             if (screen is Screen.Room) SleekRoomSwitcher(s, screen.roomId, ::switchRoom)
 
             AnimatedContent(
@@ -234,7 +235,13 @@ fun SleekApp(repo: HomeRepository, api: SleekApi, s: HomeState, theme: ThemeStor
                 ) {
                     val request = { p: PendingProtected -> pendingProtected = p }
                     when (sc) {
-                        Screen.Home -> SleekHomeScreen(s, extra = { if (s.editing) CloudSyncButton(repo) }) { if (it == Section.GOODNIGHT) goodnight = true else go(Screen.of(it)) }
+                        Screen.Home -> SleekHomeScreen(s, extra = { if (s.editing) CloudSyncButton(repo) }) {
+                            when (it) {
+                                Section.GOODNIGHT -> goodnight = true
+                                Section.ASSISTANT -> assistant = true
+                                else -> go(Screen.of(it))
+                            }
+                        }
                         Screen.Favourites -> SleekFavourites(repo, s, groupedKeys, request)
                         Screen.Rooms -> {
                             if (s.editing) Row(Modifier.fillMaxWidth().padding(bottom = 16.dp), horizontalArrangement = Arrangement.End) { AddRoomButton(repo) }
@@ -251,7 +258,6 @@ fun SleekApp(repo: HomeRepository, api: SleekApi, s: HomeState, theme: ThemeStor
                         Screen.Insights -> SleekInsights(api, s) { go(Screen.Settings) }
                         Screen.Settings -> SleekSettings(repo, s, theme) { home() }
                         Screen.Screensaver -> SleekScreensaverScreen(repo, s)
-                        Screen.Voice -> SleekVoice(repo, s)
                     }
                 }
             }
@@ -259,7 +265,7 @@ fun SleekApp(repo: HomeRepository, api: SleekApi, s: HomeState, theme: ThemeStor
 
         MasterControl(repo, s, raised = s.isAdmin, requestOff = launch == LaunchAction.AllOff) { repo.launch.value = null }
         if (s.isAdmin) ModeFab(repo, s)
-        if (s.aiAvailable) SleekAssistant(api)
+        SleekAssistant(api, repo, assistant, showButton = s.aiAvailable) { assistant = it }
         SleekToast(s) { repo.dismissToast() }
 
         if (showProtected) {
@@ -287,6 +293,7 @@ private fun Header(
     home: () -> Unit,
     settings: () -> Unit,
     logout: () -> Unit,
+    mains: @Composable () -> Unit,
 ) {
     val sk = LocalSleek.current
     Column(Modifier.fillMaxWidth().background(sk.headerBg)) {
@@ -315,6 +322,7 @@ private fun Header(
             Spacer(Modifier.width(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 val themeIcon = if (dark) Lucide.Sun else Lucide.Moon
+                mains()
                 if (atHome) {
                     IconBtn(themeIcon, "Toggle theme", onClick = toggleTheme)
                     IconBtn(Lucide.Settings, "Settings", onClick = settings)

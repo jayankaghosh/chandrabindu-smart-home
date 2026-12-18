@@ -106,6 +106,7 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         repo.acquire(TAG)
+        (application as com.chandrabindu.home.App).syncPowerWatch()
     }
 
     override fun onStop() {

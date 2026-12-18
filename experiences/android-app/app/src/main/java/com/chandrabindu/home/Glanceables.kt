@@ -18,6 +18,8 @@ import com.chandrabindu.home.data.Alert
 import com.chandrabindu.home.data.AppShortcuts
 import com.chandrabindu.home.data.LaunchAction
 import com.chandrabindu.home.ui.MainActivity
+import java.text.DateFormat
+import java.util.Date
 
 /** Launcher long-press shortcuts (pinnable). */
 object ShortcutPublisher {
@@ -52,6 +54,9 @@ class AlertNotifier(private val context: Context) {
             m.createNotificationChannel(NotificationChannel(CH_LOCK, "App lock", NotificationManager.IMPORTANCE_HIGH).apply {
                 description = "Loop protection locked the app"
             })
+            m.createNotificationChannel(NotificationChannel(CH_POWER, "Power cuts", NotificationManager.IMPORTANCE_HIGH).apply {
+                description = "The mains went out, or came back"
+            })
         }
     }
 
@@ -68,6 +73,12 @@ class AlertNotifier(private val context: Context) {
                 "A switch kept flipping, so loop protection stopped all control. An admin can unlock it in the app.",
             )
             Alert.LockedClear -> nm.cancel(ID_LOCK)
+            // One slot: "Power is back" replaces the cut it ends.
+            is Alert.PowerCut -> post(
+                ID_POWER, CH_POWER, R.drawable.ic_power, "Power cut",
+                "The mains is out at ${a.house}${a.since?.let { " since " + DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(it)) } ?: ""}. The house is running on the inverter.",
+            )
+            is Alert.PowerBack -> post(ID_POWER, CH_POWER, R.drawable.ic_power, "Power is back", "The grid supply is back at ${a.house}. The house is off the inverter.")
         }
     }
 
@@ -97,5 +108,7 @@ class AlertNotifier(private val context: Context) {
         const val CH_LOCK = "lock"
         const val ID_PROTECTED = 1
         const val ID_LOCK = 2
+        const val CH_POWER = "power"
+        const val ID_POWER = 3
     }
 }

@@ -764,4 +764,28 @@ object Lucide {
             "M5 12h14",
         )
     }
+
+    val BatteryCharging: ImageVector by lazy {
+        icon(
+            "battery-charging",
+            "M15 7h1a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-2",
+            "M6 7H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h1",
+            "m11 7-3 5h4l-3 5",
+            "M22 11L22 13",
+        )
+    }
+
+    val Coins: ImageVector by lazy {
+        icon(
+            "coins",
+            "M2 8a6 6 0 1 0 12 0a6 6 0 1 0 -12 0",
+            "M18.09 10.37A6 6 0 1 1 10.34 18",
+            "M7 6h1v4",
+            "m16.71 13.88.7.71-2.82 2.82",
+        )
+    }
+
+    val Square: ImageVector by lazy {
+        icon("square", "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2Z")
+    }
 }

@@ -53,6 +53,9 @@ sealed class Alert {
     data object ProtectedClear : Alert()
     data object Locked : Alert()
     data object LockedClear : Alert()
+    /** The mains went out [since] (ms) at [house]. */
+    data class PowerCut(val house: String, val since: Long?) : Alert()
+    data class PowerBack(val house: String) : Alert()
 }
 
 /**
@@ -63,6 +66,7 @@ class AlertDecider {
     private var owner: String? = null
     private var off: Set<String>? = null
     private var locked: Boolean? = null
+    private var power = PowerAlerts()
 
     fun update(s: HomeState): List<Alert> {
         val out = mutableListOf<Alert>()
@@ -72,6 +76,7 @@ class AlertDecider {
             owner = who
             off = null
             locked = null
+            power = PowerAlerts()
         }
         if (who == null || !s.live || s.phase != Phase.READY) return out
 
@@ -88,6 +93,14 @@ class AlertDecider {
             else if (!s.appLocked && prev) out += Alert.LockedClear
         }
         locked = s.appLocked
+
+        // Power cut / back, after the same short grace as the top bar (MainsState).
+        if (s.mains == null) power = PowerAlerts()
+        else when (power.next(s.mainsState)) {
+            PowerAlerts.Kind.CUT -> out += Alert.PowerCut(s.houseName, s.mainsDownSince)
+            PowerAlerts.Kind.RESTORED -> out += Alert.PowerBack(s.houseName)
+            null -> Unit
+        }
         return out
     }
 }

@@ -30,7 +30,15 @@ data class HomeState(
     val editMode: Boolean = false,
     val hubId: String? = null,
     val session: StoredSession? = null,
+    /** Every room without the mains plug, which lives in the top bar only (so no surface lists it). */
     val rooms: List<Room> = emptyList(),
+    /** Every room as the hub sends it. */
+    val allRooms: List<Room> = emptyList(),
+    /** The mains power plug's switch, null when none is chosen. */
+    val mains: Favourite? = null,
+    val mainsState: MainsState = MainsState.CHECKING,
+    /** When the mains plug went down, while [mainsState] is OUT. */
+    val mainsDownSince: Long? = null,
     val houseName: String = "Home",
     val values: Map<String, Map<String, JsonValue>> = emptyMap(),
     val offline: Set<String> = emptySet(),
@@ -65,6 +73,14 @@ data class HomeState(
     val needsApp: Boolean get() = phase == Phase.NEEDS_LOGIN || phase == Phase.SERVER || phase == Phase.ONBOARDING
 
     fun value(deviceId: String, code: String): JsonValue? = values[deviceId]?.get(code)
+
+    /** true answering, false not answering, null not heard from yet. */
+    fun reachable(deviceId: String): Boolean? = if (deviceId in offline) false else if (values.containsKey(deviceId)) true else null
+
+    val mainsDevice: UiDevice? get() = mains?.let { m -> allRooms.firstNotNullOfOrNull { r -> r.devices.firstOrNull { it.id == m.deviceId } } }
+
+    /** Only the superadmin may switch the mains plug off (anyone may turn it on). */
+    val canSwitchMains: Boolean get() = Power.canSwitchMains(session?.username)
 
     fun onCount(room: Room): Int = room.devices.sumOf { d ->
         d.functions.count { Controls.countsAsOn(it, value(d.id, it.code)) }

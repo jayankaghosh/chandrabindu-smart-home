@@ -8,6 +8,9 @@
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <!-- Alerts while the app is live: a protected switch went off, the app got locked -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- "Watch for power cuts": a foreground service holds the live stream with the app closed -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
 
     <application
         android:name=".App"
@@ -95,6 +98,16 @@
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
             </intent-filter>
+        </service>
+
+        <!-- "Watch for power cuts" (Settings, off by default) -->
+        <service
+            android:name=".PowerWatchService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Keeps a local connection to the home hub open to notify about mains power cuts" />
         </service>
 
         <!-- Home-screen widget (Jetpack Glance) -->

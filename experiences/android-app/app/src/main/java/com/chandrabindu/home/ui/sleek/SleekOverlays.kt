@@ -337,7 +337,7 @@ fun LockedOverlay(repo: HomeRepository, s: HomeState) {
     }
 }
 
-/** Setup gate until the lifeline switch is named (SuperProtectedGate.tsx). */
+/** Setup gate until the main network switch (the lifeline) is named (SuperProtectedGate.tsx). */
 @Composable
 fun SuperProtectedGate(api: SleekApi, s: HomeState) {
     val sk = LocalSleek.current
@@ -376,7 +376,7 @@ fun SuperProtectedGate(api: SleekApi, s: HomeState) {
                 )
                 return@Column
             }
-            Text("Choose the main power switch", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = sk.title, textAlign = TextAlign.Center, lineHeight = 30.sp)
+            Text("Choose the main network switch", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = sk.title, textAlign = TextAlign.Center, lineHeight = 30.sp)
             Text(
                 "Select the switch that powers your internet, router and this hub. It will be locked so it can never be turned off by accident. The app can't run until this is set.",
                 fontSize = 14.sp, color = if (sk.dark) Tw.slate300 else Tw.slate600, textAlign = TextAlign.Center, lineHeight = 20.sp,
@@ -402,7 +402,7 @@ fun SuperProtectedGate(api: SleekApi, s: HomeState) {
                 onClick = { choice?.let(::save) },
             ) {
                 if (busy) Spinner(18.dp, LocalContentColor.current) else BtnIcon(Lucide.ShieldCheck, 18.dp)
-                BtnText("Set as main switch", 16)
+                BtnText("Set as network switch", 16)
             }
             Row(Modifier.fillMaxWidth().padding(vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f).height(1.dp).background(if (sk.dark) Color.White.copy(alpha = 0.1f) else Tw.slate200))
@@ -411,7 +411,7 @@ fun SuperProtectedGate(api: SleekApi, s: HomeState) {
             }
             BtnGhost(Modifier.fillMaxWidth(), enabled = !busy, onClick = { save(null) }) {
                 BtnIcon(Lucide.Ban)
-                BtnText("My main switch isn't a smart switch")
+                BtnText("My network switch isn't a smart switch")
             }
             Text("You can change this later in Settings.", fontSize = 12.sp, color = sk.faint, modifier = Modifier.padding(top = 16.dp))
             error?.let { Text(it, fontSize = 14.sp, color = Tw.red500, modifier = Modifier.padding(top = 8.dp)) }

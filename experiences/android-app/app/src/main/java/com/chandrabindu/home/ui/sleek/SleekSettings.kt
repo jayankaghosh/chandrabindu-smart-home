@@ -59,6 +59,13 @@ import com.chandrabindu.home.data.RoutineTile
 import com.chandrabindu.home.data.HubClient
 import com.chandrabindu.home.data.Phase
 import kotlinx.coroutines.launch
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.collectAsState
+import androidx.core.content.ContextCompat
 
 fun hostOf(address: String) = address.removePrefix("http://").removePrefix("https://")
 
@@ -139,6 +146,8 @@ fun SleekSettings(repo: HomeRepository, s: HomeState, theme: ThemeStore, onSaved
                 key(tileVersion) { RoutineTilePicker(repo, s) { tileVersion++ } }
             }
 
+            if (s.mains != null) SettingsSection("Power cuts") { PowerWatchToggle(repo) }
+
             SettingsSection("Account") {
                 Text(
                     "Signed in as ${s.session.username}${if (s.isAdmin) " (admin)" else ""}", fontSize = 15.sp,
@@ -170,6 +179,35 @@ fun SleekSettings(repo: HomeRepository, s: HomeState, theme: ThemeStore, onSaved
             modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),
         )
     }
+}
+
+/**
+ * Android only: a foreground service keeps the live stream open so "Power cut" and "Power is back"
+ * arrive with the app closed. Needs the notification permission (Android 13+) to be any use.
+ */
+@Composable
+private fun PowerWatchToggle(repo: HomeRepository) {
+    val context = LocalContext.current
+    val on by repo.powerWatch.collectAsState()
+    var denied by remember { mutableStateOf(false) }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        denied = !granted
+        if (granted) repo.setPowerWatch(true)
+    }
+    ToggleRow(
+        "Watch for power cuts", on,
+        sub = "Keeps a quiet \"Watching mains power\" notification and a connection to the hub open, so a power cut and the power coming back are announced even with the app closed. Uses a little more battery, and needs the home Wi-Fi and the device gateway.",
+    ) { want ->
+        denied = false
+        when {
+            !want -> repo.setPowerWatch(false)
+            Build.VERSION.SDK_INT >= 33 &&
+                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED ->
+                ask.launch(Manifest.permission.POST_NOTIFICATIONS)
+            else -> repo.setPowerWatch(true)
+        }
+    }
+    if (denied) ErrorNote("Allow notifications for Chandrabindu in Android settings first, or the alerts can't show.")
 }
 
 @Composable
