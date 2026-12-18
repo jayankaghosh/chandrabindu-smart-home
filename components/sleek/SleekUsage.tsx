@@ -84,6 +84,7 @@ export default function SleekUsage() {
   const [error, setError] = useState<string | null>(null);
   const [allSwitches, setAllSwitches] = useState(false);
   const [allCuts, setAllCuts] = useState(false);
+  const [hubDown, setHubDown] = useState<{ down: number; up: number; back: number; minutes: number }[] | null>(null);
 
   // The span asked for, in ms. Custom dates run from the start of the first day to the end of the last (or now).
   function span(): [number, number] {
@@ -109,6 +110,7 @@ export default function SleekUsage() {
         ]);
         if (gone) return;
         setEnergy(e.report ?? null);
+        setHubDown(e.hubDown ?? null);
         setRooms(u.rooms ?? []);
         setError(null);
       } catch {
@@ -253,6 +255,37 @@ export default function SleekUsage() {
                 {energy.recordingSince && energy.recordingSince > from && ` Recording started ${when(energy.recordingSince)}, so earlier time shows nothing.`}
               </p>
             </>
+          )}
+
+          {hubDown && (
+            <div className={card}>
+              <p className={`${heading} mb-1`}>Hub downtime</p>
+              <p className="mb-2 text-xs text-slate-500 dark:text-slate-400">
+                When the hub computer itself was off (its power went or it shut down). Nothing was switched or recorded meanwhile.
+              </p>
+              {hubDown.length === 0 ? (
+                <p className="text-sm text-slate-500 dark:text-slate-400">The hub stayed on through this range.</p>
+              ) : (
+                <table className="w-full text-sm tabular-nums">
+                  <thead>
+                    <tr className="text-left text-xs text-slate-400">
+                      <th className="pb-1 font-medium">Went down</th>
+                      <th className="pb-1 font-medium">Back on</th>
+                      <th className="pb-1 text-right font-medium">Off for</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {hubDown.map((o) => (
+                      <tr key={o.down} className="border-t border-slate-400/15 dark:border-white/10">
+                        <td className="py-1.5">{when(o.down)}</td>
+                        <td className="py-1.5">{when(o.up)}</td>
+                        <td className="py-1.5 text-right">{minutes(o.minutes)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
           )}
 
           {energy && (

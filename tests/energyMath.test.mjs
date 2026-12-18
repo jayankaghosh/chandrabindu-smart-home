@@ -1,7 +1,7 @@
 // Run: node --test tests/
 import test from "node:test";
 import assert from "node:assert/strict";
-import { billFor, summarize, rangeReport, DEFAULT_TARIFF } from "../lib/energyMath.ts";
+import { billFor, summarize, rangeReport, hubDowntimeIn, DEFAULT_TARIFF } from "../lib/energyMath.ts";
 
 const tariff = { slabs: [{ upTo: 100, rate: 4 }, { upTo: null, rate: 6 }], fixedPerKw: 150, sanctionedKw: 2, taxPct: 10, cycleDay: 1, freeUnits: 0 };
 
@@ -121,4 +121,15 @@ test("power cuts come from the exact drop and return times, with time on grid an
   assert.equal(r.power.longestMin, 30);
   assert.equal(r.power.batterySec, 30 * 60);
   assert.equal(r.power.gridSec, 24 * 3600 - 30 * 60);
+});
+
+test("hub outages in a range, newest first, with how long the machine was off", () => {
+  const list = [
+    { down: at(2, 10), up: at(2, 10, 30), back: at(2, 10, 31) },
+    { down: at(5, 23, 50), up: at(6, 0, 20), back: at(6, 0, 21) }, // crosses into the range's start
+    { down: at(9, 8), up: at(9, 9), back: at(9, 9, 1) }, // after the range
+  ];
+  assert.deepEqual(hubDowntimeIn(list, at(6, 0), at(8, 0)), [{ down: at(5, 23, 50), up: at(6, 0, 20), back: at(6, 0, 21), minutes: 30 }]);
+  assert.equal(hubDowntimeIn(list, at(1, 0), at(10, 0)).length, 3);
+  assert.equal(hubDowntimeIn(list, at(1, 0), at(10, 0))[0].down, at(9, 8));
 });

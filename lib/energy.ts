@@ -2,7 +2,7 @@ import fs from "fs";
 import path from "path";
 import { getMains, getSavedTariff } from "./config";
 import { readCatalog } from "./store";
-import { DEFAULT_TARIFF, rangeReport, summarize, type EnergyWindow, type PowerEvent, type Tariff } from "./energyMath";
+import { DEFAULT_TARIFF, hubDowntimeIn, rangeReport, summarize, type EnergyWindow, type HubOutage, type PowerEvent, type Tariff } from "./energyMath";
 
 export function getTariff(): Tariff {
   return { ...DEFAULT_TARIFF, ...(getSavedTariff() ?? {}) };
@@ -37,6 +37,24 @@ function readLines<T extends { at: number }>(prefix: string, from: number): T[] 
 // 10-minute energy windows, and the power plugs' drop/return events.
 const readWindows = (from: number) => readLines<EnergyWindow>("", from);
 const readEvents = (from: number) => readLines<PowerEvent>("power-", from);
+
+/** When the hub machine itself was down in a range (the gateway's data/hub/downtime.jsonl), newest first. */
+export function hubDowntime(from: number, to: number) {
+  const list: HubOutage[] = [];
+  try {
+    for (const line of fs.readFileSync(path.join(process.cwd(), "data", "hub", "downtime.jsonl"), "utf8").split("\n")) {
+      if (!line) continue;
+      try {
+        list.push(JSON.parse(line) as HubOutage);
+      } catch {
+        /* skip a torn line */
+      }
+    }
+  } catch {
+    /* nothing recorded yet */
+  }
+  return hubDowntimeIn(list, from, to);
+}
 
 /** Energy report for the mains plug (else the first power-monitoring plug), or null. */
 /** `range` (ms) adds the units and cost between two times. */
