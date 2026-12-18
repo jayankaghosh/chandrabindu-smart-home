@@ -24,7 +24,7 @@ export interface ProtectedControl {
 }
 
 export function useHomeData() {
-  const [rooms, setRooms] = useState<Room[] | null>(null);
+  const [allRooms, setRooms] = useState<Room[] | null>(null);
   const [houseName, setHouseName] = useState("Home");
   const [aiAvailable, setAiAvailable] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -38,6 +38,7 @@ export function useHomeData() {
   const [superProtectedConfigured, setSuperProtectedConfigured] = useState<boolean | undefined>(undefined);
   // The mains power plug's switch, or null when none is chosen.
   const [mains, setMains] = useState<{ deviceId: string; code: string } | null>(null);
+  const [me, setMe] = useState<{ username: string; role: string } | null>(null);
   const liveRef = useRef(live);
   liveRef.current = live;
 
@@ -58,6 +59,7 @@ export function useHomeData() {
       setLockInfo(data.lockInfo ?? null);
       setSuperProtectedConfigured(Boolean(data.superProtected?.configured));
       setMains(data.mains ?? null);
+      setMe(data.me ?? null);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -159,8 +161,8 @@ export function useHomeData() {
   // Polling fallback: when the live SSE stream isn't connected (no gateway),
   // poll every device's status so the UI still reflects real state.
   useEffect(() => {
-    if (!rooms || live) return;
-    const ids = rooms.flatMap((r) => r.devices.map((d) => d.id));
+    if (!allRooms || live) return;
+    const ids = allRooms.flatMap((r) => r.devices.map((d) => d.id));
     if (ids.length === 0) return;
     const tick = () => {
       if (document.visibilityState === "visible") ids.forEach((id) => fetchDeviceStatus(id));
@@ -172,7 +174,22 @@ export function useHomeData() {
       clearInterval(t);
       document.removeEventListener("visibilitychange", tick);
     };
-  }, [rooms, live, fetchDeviceStatus]);
+  }, [allRooms, live, fetchDeviceStatus]);
+
+  // The mains plug lives in the top bar only, so the rooms leave it out.
+  const mainsDevice = useMemo(
+    () => (mains && allRooms?.flatMap((r) => r.devices).find((d) => d.id === mains.deviceId)) || null,
+    [allRooms, mains],
+  );
+  const rooms = useMemo(
+    () =>
+      allRooms && mainsDevice
+        ? allRooms
+            .map((r) => ({ ...r, devices: r.devices.filter((d) => d.id !== mainsDevice.id) }))
+            .filter((r, i) => r.devices.length > 0 || allRooms[i].devices.length === 0)
+        : allRooms,
+    [allRooms, mainsDevice],
+  );
 
   // Protected controls (admin only — non-admins get 403 → empty). Used to warn
   // when a control that should stay on is off.
@@ -186,12 +203,13 @@ export function useHomeData() {
   const protectedOff = useMemo(
     () =>
       protectedControls.filter((c) => {
-        if (c.state === "na") return false;
+        // The mains plug shows its own state in the top bar; only the superadmin can switch it off.
+        if (c.state === "na" || c.deviceId === mains?.deviceId) return false;
         const live = statusByDevice[c.deviceId]?.values;
         if (live && c.code in live) return live[c.code] !== true;
         return c.state === "off";
       }),
-    [protectedControls, statusByDevice],
+    [protectedControls, statusByDevice, mains],
   );
 
   // Favourites
@@ -282,6 +300,8 @@ export function useHomeData() {
     lockInfo,
     superProtectedConfigured,
     mains,
+    mainsDevice,
+    me,
     reload: load,
   };
 }

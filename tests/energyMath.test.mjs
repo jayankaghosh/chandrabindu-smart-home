@@ -1,0 +1,67 @@
+// Run: node --test tests/
+import test from "node:test";
+import assert from "node:assert/strict";
+import { billFor, summarize, DEFAULT_TARIFF } from "../lib/energyMath.ts";
+
+const tariff = { slabs: [{ upTo: 100, rate: 4 }, { upTo: null, rate: 6 }], fixedPerKw: 150, sanctionedKw: 2, taxPct: 10, cycleDay: 1, freeUnits: 0 };
+
+test("the bill applies the slabs, the fixed charge and the tax on energy", () => {
+  const b = billFor(150, tariff);
+  assert.equal(b.energy, 100 * 4 + 50 * 6); // 700
+  assert.equal(b.fixed, 300);
+  assert.equal(b.tax, 70);
+  assert.equal(b.total, 1070);
+});
+
+test("within the free units the bill is zero", () => {
+  assert.equal(billFor(150, { ...tariff, freeUnits: 200 }).total, 0);
+  assert.equal(billFor(250, { ...tariff, freeUnits: 200 }).total, billFor(250, tariff).total);
+});
+
+test("the default tariff is a complete Bescom domestic tariff", () => {
+  assert.ok(DEFAULT_TARIFF.slabs.length >= 1 && DEFAULT_TARIFF.slabs.at(-1).upTo === null);
+  assert.ok(billFor(120, DEFAULT_TARIFF).total > 0);
+});
+
+const H = 3_600_000;
+// Local times, as the hub sees them.
+const at = (d, h, m = 0) => new Date(2026, 11, d, h, m).getTime();
+const win = (t, wh, upSec = 600, seenSec = 600) => ({ at: t, id: "plug", wh, avgW: 0, upSec, seenSec });
+
+test("summarize totals days, the billing cycle so far and its projection", () => {
+  const windows = [];
+  for (let d = 1; d <= 10; d++) for (let h = 0; h < 24; h++) for (let m = 0; m < 60; m += 10) windows.push(win(at(d, h, m), 100)); // 600 W all day = 14.4 kWh/day
+  const s = summarize(windows, "plug", at(10, 23, 59), tariff);
+  assert.equal(s.days.length, 30);
+  assert.equal(s.days.at(-1).kwh, 14.4);
+  assert.equal(s.today, 14.4);
+  assert.equal(s.last7, 100.8);
+  assert.equal(s.cycle.start, "2026-12-01");
+  assert.equal(s.cycle.units, 144);
+  assert.equal(s.cycle.projectedUnits, 446.4); // 14.4 a day over 31 days
+  assert.equal(s.cycle.bill.total, billFor(144, tariff).total);
+});
+
+test("power cuts are consecutive down windows merged, ignoring blips under a minute", () => {
+  const windows = [
+    win(at(5, 10, 0), 50, 600),
+    win(at(5, 10, 10), 20, 240), // down 6 min
+    win(at(5, 10, 20), 0, 0), // down 10 min
+    win(at(5, 10, 30), 40, 420), // down 3 min
+    win(at(5, 10, 40), 50, 600),
+    win(at(5, 10, 50), 50, 570), // a 30 s blip on its own is ignored
+    win(at(6, 9, 0), 50, 300, 300), // gateway started mid-window: not a cut
+  ];
+  const s = summarize(windows, "plug", at(6, 12), tariff);
+  assert.equal(s.cuts.length, 1);
+  assert.equal(s.cuts[0].minutes, 19);
+  assert.equal(s.cuts[0].start, at(5, 10, 10));
+});
+
+test("the projection counts from when recording started, if that was mid-cycle", () => {
+  const windows = [];
+  for (let d = 11; d <= 20; d++) for (let h = 0; h < 24; h++) for (let m = 0; m < 60; m += 10) windows.push(win(at(d, h, m), 100));
+  const s = summarize(windows, "plug", at(21, 0), tariff);
+  assert.equal(s.cycle.units, 144);
+  assert.equal(s.cycle.projectedUnits, 446.4); // still 14.4 a day over 31 days
+});

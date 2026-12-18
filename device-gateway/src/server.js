@@ -122,12 +122,17 @@ function createServer(gateway, { secret, onReinit, homekit } = {}) {
       req.on("data", (c) => (body += c));
       req.on("end", async () => {
         let commands = [];
-        try { commands = JSON.parse(body).commands || []; } catch {}
+        let allowMainsOff = false;
+        try {
+          const parsed = JSON.parse(body);
+          commands = parsed.commands || [];
+          allowMainsOff = parsed.allowMainsOff === true;
+        } catch {}
         if (!Array.isArray(commands) || commands.length === 0) {
           return json(res, 400, { error: "commands[] required" });
         }
         try {
-          await gateway.command(parts[1], commands);
+          await gateway.command(parts[1], commands, { allowMainsOff });
           return json(res, 200, { ok: true });
         } catch (e) {
           return json(res, e.message === "unknown device" ? 404 : 503, { error: e.message });

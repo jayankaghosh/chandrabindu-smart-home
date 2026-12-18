@@ -21,6 +21,7 @@ import Favourites from "./Favourites";
 import { favKey } from "./favKey";
 import Assistant from "./Assistant";
 import ThemeToggle from "./ThemeToggle";
+import { MainsBanner, MainsButton, useMains } from "./sleek/SleekReadings";
 import ProtectedAlert from "./ProtectedAlert";
 import LockedOverlay from "./LockedOverlay";
 import SuperProtectedGate from "./SuperProtectedGate";
@@ -61,7 +62,8 @@ export default function Dashboard({
 }) {
   const router = useRouter();
   const isAdmin = role === "admin";
-  const [rooms, setRooms] = useState<Room[] | null>(null);
+  const [allRooms, setRooms] = useState<Room[] | null>(null);
+  const [mains, setMains] = useState<{ deviceId: string; code: string } | null>(null);
   // Lifeline-switch setup state. undefined = not loaded yet (don't gate).
   const [superProtectedConfigured, setSuperProtectedConfigured] = useState<boolean | undefined>(undefined);
   const [syncedAt, setSyncedAt] = useState<number | null>(null);
@@ -149,7 +151,7 @@ export default function Dashboard({
   >({});
 
   const roomsRef = useRef<Room[] | null>(null);
-  roomsRef.current = rooms;
+  roomsRef.current = allRooms;
 
   const fetchDeviceStatus = useCallback(async (id: string) => {
     try {
@@ -190,6 +192,7 @@ export default function Dashboard({
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to load");
       setRooms(data.rooms);
+      setMains(data.mains ?? null);
       setSyncedAt(data.syncedAt);
       setAiAvailable(Boolean(data.aiAvailable));
       setSuperProtectedConfigured(Boolean(data.superProtected?.configured));
@@ -436,6 +439,22 @@ export default function Dashboard({
     router.refresh();
   }
 
+  // The mains plug lives in the top bar only, so the rooms leave it out.
+  const mainsDevice = useMemo(
+    () => (mains && allRooms?.flatMap((r) => r.devices).find((d) => d.id === mains.deviceId)) || null,
+    [allRooms, mains],
+  );
+  const rooms = useMemo(
+    () =>
+      allRooms && mainsDevice
+        ? allRooms
+            .map((r) => ({ ...r, devices: r.devices.filter((d) => d.id !== mainsDevice.id) }))
+            .filter((r, i) => r.devices.length > 0 || allRooms[i].devices.length === 0)
+        : allRooms,
+    [allRooms, mainsDevice],
+  );
+  const mainsInfo = useMains(mainsDevice, statusByDevice, { canSwitch: username === "admin", sendCommand });
+
   const deviceCount = rooms?.reduce((n, r) => n + r.devices.length, 0) ?? 0;
   const roomOptions = (rooms ?? []).map((r) => ({ id: r.id, name: r.name }));
 
@@ -482,6 +501,7 @@ export default function Dashboard({
             <button onClick={refresh} title="Refresh" className="icon-btn">
               <RefreshCw size={16} className={loading ? "animate-spin" : ""} />
             </button>
+            {mainsInfo && <MainsButton info={mainsInfo} className="icon-btn" />}
             <ThemeToggle />
             <Link href="/settings" title="Settings" className="icon-btn">
               <SettingsIcon size={16} />
@@ -492,6 +512,7 @@ export default function Dashboard({
           </div>
         </div>
       </header>
+      {mainsInfo && <MainsBanner info={mainsInfo} className="mx-auto max-w-6xl px-4 sm:px-6" />}
 
       <main className="mx-auto w-full max-w-[1700px] px-4 pb-16 pt-6 sm:px-6 lg:px-8">
         {isAdmin && protectedOff.length > 0 && (

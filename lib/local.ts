@@ -16,7 +16,7 @@ import type {
   DeviceStatus,
 } from "./types";
 import { readCatalog, writeCatalog } from "./store";
-import { isAppLocked, isSuperProtectedControl } from "./config";
+import { isAppLocked, isMainsControl, isSuperProtectedControl } from "./config";
 import { isReadOnly } from "./powerReadings";
 import {
   gatewayConfigured,
@@ -571,21 +571,25 @@ export async function discoverFunctions(
 export async function setCommandLocal(
   meta: CatalogDevice,
   commands: CommandRequest[],
+  // Only the superadmin's own tap in the app may switch the mains plug off.
+  { allowMainsOff = false }: { allowMainsOff?: boolean } = {},
 ): Promise<boolean> {
   // Safety lock: when the loop-protection kill switch has tripped, refuse ALL
   // actuation (manual, routines, voice, AI, scheduler) until an admin unlocks.
   if (isAppLocked()) throw new AppLockedError();
   if (commands.some((c) => isReadOnly(c.code))) throw new Error("That reading can't be changed.");
-  // The lifeline switch and the mains plug can never be turned off, from any
-  // path (manual, routine, automation, master-off, voice, AI, scheduler).
-  if (commands.some((c) => isSuperProtectedControl(meta.id, c.code) && isOffValue(c.value))) {
+  // The lifeline switch and the mains plug can't be turned off from any path
+  // (manual, routine, automation, master-off, voice, AI, scheduler), except the
+  // superadmin switching the mains off from the app.
+  const exempt = (code: string) => allowMainsOff && isMainsControl(meta.id, code);
+  if (commands.some((c) => isSuperProtectedControl(meta.id, c.code) && isOffValue(c.value) && !exempt(c.code))) {
     throw new SuperProtectedError();
   }
   // Prefer the gateway (sends over its already-open connection). Fall back to a
   // direct command only if the gateway itself is unreachable.
   if (gatewayConfigured()) {
     try {
-      await gatewayCommand(meta.id, commands);
+      await gatewayCommand(meta.id, commands, { allowMainsOff });
       return true;
     } catch (e) {
       if (!(e instanceof GatewayUnavailable)) throw e;

@@ -16,11 +16,12 @@ export type Screen =
   | { k: "shortcuts" }
   | { k: "switchGroups" }
   | { k: "usage" }
+  | { k: "energy" }
   | { k: "screensaver" }
   | { k: "insights" }
   | { k: "voice" };
 
-const SCREEN_KINDS = ["home", "favourites", "rooms", "room", "routines", "automations", "shortcuts", "switchGroups", "usage", "screensaver", "insights", "voice"];
+const SCREEN_KINDS = ["home", "favourites", "rooms", "room", "routines", "automations", "shortcuts", "switchGroups", "usage", "energy", "screensaver", "insights", "voice"];
 
 // Restore the last-viewed navigation stack (so a refresh lands where you were).
 export function loadNav(key: string): Screen[] {
@@ -59,6 +60,7 @@ const TITLES: Record<Exclude<Screen["k"], "home" | "room">, string> = {
   shortcuts: "Shortcuts",
   switchGroups: "Switch Groups",
   usage: "Usage",
+  energy: "Energy",
   screensaver: "Screensaver",
   insights: "Insights",
   voice: "Voice",

@@ -7,6 +7,7 @@ import crypto from "crypto";
 import fs from "fs";
 import path from "path";
 import type { SuperProtected, TuyaCreds } from "./types";
+import type { Tariff } from "./energyMath";
 
 const DATA_DIR = path.join(process.cwd(), "data");
 const CONFIG_PATH = path.join(DATA_DIR, "config.json");
@@ -75,9 +76,11 @@ interface AppConfig {
   /**
    * The mains power plug: an energy-monitoring plug on a grid-only socket. Its
    * readings are the house's mains supply; unreachable means the grid is out.
-   * Its switch can never be turned off, like the lifeline. null/unset = none.
+   * Its switch stays on like the lifeline, except the superadmin may switch it off. null/unset = none.
    */
   mains?: { deviceId: string; code: string } | null;
+  /** Electricity tariff for the bill estimate (Settings > Electricity tariff). */
+  tariff?: Tariff;
   /**
    * When true, the gateway turns a protected control back ON the moment it goes
    * off (physically, from SmartLife, anywhere). Superadmin toggle; default off.
@@ -181,6 +184,7 @@ export function setPassword(password: string): void {
     protectedControls: existing?.protectedControls,
     superProtected: existing?.superProtected,
     mains: existing?.mains,
+    tariff: existing?.tariff,
     autoRestoreProtected: existing?.autoRestoreProtected,
     tuya: existing?.tuya,
     openrouter: existing?.openrouter,
@@ -551,7 +555,7 @@ export function isSuperProtectedConfigured(): boolean {
   return getSuperProtected() !== null;
 }
 
-/** True if this control can never be turned off: the lifeline switch or the mains plug's switch. */
+/** True if this control stays on: the lifeline switch or the mains plug's switch (see isMainsControl). */
 export function isSuperProtectedControl(deviceId: string, code: string): boolean {
   const sp = getSuperProtected();
   const mains = getMains();
@@ -561,7 +565,26 @@ export function isSuperProtectedControl(deviceId: string, code: string): boolean
   );
 }
 
+// ── Electricity tariff ─────────────────────────────────────────────────────
+
+/** The saved tariff, if an admin has set one (lib/energy.ts fills in the defaults). */
+export function getSavedTariff(): Partial<Tariff> | undefined {
+  return read()?.tariff;
+}
+
+export function setTariff(t: Tariff): void {
+  const config = read();
+  if (!config) throw new Error("App is not onboarded yet");
+  write({ ...config, tariff: t });
+}
+
 // ── Mains power plug ───────────────────────────────────────────────────────
+
+/** True if this control is the mains plug's switch. */
+export function isMainsControl(deviceId: string, code: string): boolean {
+  const m = getMains();
+  return Boolean(m && m.deviceId === deviceId && m.code === code);
+}
 
 /** The chosen mains power plug's switch, or null when none is set. */
 export function getMains(): { deviceId: string; code: string } | null {

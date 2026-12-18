@@ -42,9 +42,12 @@ function loadConfig() {
   // The lifeline switch (powers internet / router). Only the {deviceId,code}
   // form is enforceable; {none:true} means the main switch isn't smart.
   // The mains power plug is held on the same way.
-  const alwaysOn = [cfg && cfg.superProtected, cfg && cfg.mains]
-    .filter((x) => x && x.deviceId && x.code)
-    .map((x) => ({ deviceId: x.deviceId, code: x.code }));
+  const alwaysOn = [
+    ["lifeline", cfg && cfg.superProtected],
+    ["mains", cfg && cfg.mains],
+  ]
+    .filter(([, x]) => x && x.deviceId && x.code)
+    .map(([kind, x]) => ({ deviceId: x.deviceId, code: x.code, kind }));
   const superKeys = new Set(alwaysOn.map((x) => `${x.deviceId}::${x.code}`));
   return { set, enabled: cfg.autoRestoreProtected === true, alwaysOn, superKeys };
 }
@@ -116,11 +119,13 @@ class ProtectedGuard {
     // global auto-restore toggle is off. Other controls only when enabled.
     if (!isSuper && (!this.enabled || !this.protectedSet.has(key))) return;
     if (!isOff(e.value)) {
+      this.gateway.deliberateOff.delete(key);
       // Back on (our restore worked, or someone turned it on) — reset the breaker.
       this.attempts.delete(key);
       this.cooldown.delete(key);
       return;
     }
+    if (this.gateway.deliberateOff.has(key)) return; // the superadmin switched the mains off
     this.restore(key, e);
   }
 

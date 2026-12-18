@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSession, guard, isRoomAccessible } from "@/lib/auth";
-import { isControlProtected, isSuperProtectedControl } from "@/lib/config";
+import { isControlProtected, isMainsControl, isSuperProtectedControl, SUPERADMIN_USERNAME } from "@/lib/config";
 import { isChildLock } from "@/lib/panelLock";
 import { getCatalogDevice, getDeviceRoomId, getDeviceRoomName } from "@/lib/store";
 import { setCommandLocal } from "@/lib/local";
@@ -42,6 +42,7 @@ export async function POST(
   if (denied) return denied;
   const session = getSession()!;
   const user = session.username;
+  const isSuperadmin = user === SUPERADMIN_USERNAME;
   const device = await getCatalogDevice(params.id);
   if (!device) {
     return NextResponse.json({ error: "Unknown device" }, { status: 404 });
@@ -75,9 +76,11 @@ export async function POST(
         { status: 400 },
       );
     }
-    // The super-protected lifeline switch can never be turned off, by anyone.
+    // The lifeline switch can never be turned off, by anyone; the mains plug
+    // only by the superadmin.
     if (
       isSuperProtectedControl(params.id, cmd.code) &&
+      !(isSuperadmin && isMainsControl(params.id, cmd.code)) &&
       cmd.value !== true &&
       cmd.value !== 1 &&
       cmd.value !== "on"
@@ -118,7 +121,7 @@ export async function POST(
   const fnByCode = new Map(device.functions.map((f) => [f.code, f.name]));
   const room = await getDeviceRoomName(params.id);
   try {
-    const ok = await setCommandLocal(device, commands);
+    const ok = await setCommandLocal(device, commands, { allowMainsOff: isSuperadmin });
     for (const c of commands) {
       logAction("COMMAND", {
         user,
