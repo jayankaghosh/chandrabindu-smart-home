@@ -581,13 +581,13 @@ export default function Settings({ isAdmin }: { isAdmin: boolean }) {
           <GoodnightSettings />
         </Section>
 
-        {/* Super-protected switch (the lifeline that powers internet / router) */}
-        <Section icon={<ShieldCheck size={16} />} title="Main power switch">
+        {/* Main network switch: the lifeline that powers internet / router / hub */}
+        <Section icon={<ShieldCheck size={16} />} title="Main network switch">
           <SuperProtectedSettings />
         </Section>
 
         {/* Mains power plug: grid status and readings on every screen */}
-        <Section icon={<Zap size={16} />} title="Mains power">
+        <Section icon={<Zap size={16} />} title="Main power (mains)">
           <MainsSettings />
         </Section>
 
