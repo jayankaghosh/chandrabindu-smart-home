@@ -2,13 +2,13 @@
 
 import { useRef } from "react";
 import { motion, useMotionValue, useSpring, useTransform, type MotionValue } from "framer-motion";
-import { Star, Play, Zap, Command, Link2, BarChart3, Sparkles, Mic, Moon, Monitor, Search, AlarmClock, type LucideIcon } from "lucide-react";
+import { Star, Play, Zap, Command, Link2, BarChart3, Sparkles, Mic, Moon, Monitor, Search, AlarmClock, GraduationCap, type LucideIcon } from "lucide-react";
 import { sfx } from "./fx";
 
-export type PanelKind = "favourites" | "routines" | "automations" | "shortcuts" | "switchGroups" | "schedules" | "usage" | "insights" | "voice" | "screensaver";
+export type PanelKind = "favourites" | "routines" | "automations" | "shortcuts" | "switchGroups" | "schedules" | "usage" | "insights" | "voice" | "screensaver" | "learn";
 export type DockKey = PanelKind | "goodnight" | "search";
 
-export const DOCK: { key: DockKey; label: string; icon: LucideIcon; hue: string }[] = [
+export const DOCK: { key: DockKey; label: string; icon: LucideIcon; hue: string; adminOnly?: boolean }[] = [
   { key: "favourites", label: "Favourites", icon: Star, hue: "250 191 36" },
   { key: "routines", label: "Routines", icon: Play, hue: "236 72 153" },
   { key: "automations", label: "Automations", icon: Zap, hue: "52 211 153" },
@@ -18,6 +18,7 @@ export const DOCK: { key: DockKey; label: string; icon: LucideIcon; hue: string 
   { key: "usage", label: "Usage", icon: BarChart3, hue: "251 113 133" },
   { key: "insights", label: "Insights", icon: Sparkles, hue: "34 211 238" },
   { key: "voice", label: "Voice", icon: Mic, hue: "192 132 252" },
+  { key: "learn", label: "Teach", icon: GraduationCap, hue: "251 191 36", adminOnly: true },
   { key: "goodnight", label: "Goodnight", icon: Moon, hue: "129 140 248" },
   { key: "screensaver", label: "Screensaver", icon: Monitor, hue: "148 163 184" },
   { key: "search", label: "Command", icon: Search, hue: "226 232 240" },
@@ -34,7 +35,9 @@ export default function Dock({
   active,
   onPick,
   counts = {},
+  isAdmin = false,
 }: {
+  isAdmin?: boolean;
   active: DockKey | null;
   onPick: (k: DockKey) => void;
   /** Small number shown on an icon (e.g. pending schedules). */
@@ -52,7 +55,7 @@ export default function Dock({
         onMouseLeave={() => mouseX.set(Infinity)}
         className="pointer-events-auto flex max-w-full items-end gap-1.5 overflow-x-auto rounded-[26px] border border-white/[0.08] bg-[rgba(6,8,22,0.6)] px-2.5 pb-2 pt-2 shadow-[0_20px_60px_-20px_rgba(0,0,0,0.9)] backdrop-blur-2xl [scrollbar-width:none] sm:overflow-visible [&::-webkit-scrollbar]:hidden"
       >
-        {DOCK.map((d, i) => (
+        {DOCK.filter((d) => isAdmin || !d.adminOnly).map((d, i) => (
           <DockIcon key={d.key} item={d} mouseX={mouseX} active={active === d.key} divider={d.key === "search"} index={i} count={counts[d.key] ?? 0} onPick={onPick} />
         ))}
       </motion.nav>

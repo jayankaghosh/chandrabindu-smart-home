@@ -26,6 +26,7 @@ import SchedulesList from "../SchedulesList";
 import SleekUsage from "./SleekUsage";
 import SleekScreensaverSettings from "./SleekScreensaverSettings";
 import SleekVoice from "./SleekVoice";
+import SleekLearn from "./SleekLearn";
 import ProtectedAlert from "../ProtectedAlert";
 import LockedOverlay from "../LockedOverlay";
 import PowerQualityBanner from "../PowerQualityBanner";
@@ -232,6 +233,7 @@ export default function SleekApp({ role, username }: { role: "admin" | "user"; u
             >
               {screen.k === "home" && (
                 <SleekHome
+                  isAdmin={isAdmin}
                   onCount={onCount}
                   offline={offline}
                   onOpen={(s: Section) => (s === "goodnight" ? setGoodnightOpen(true) : go({ k: s } as Screen))}
@@ -282,6 +284,7 @@ export default function SleekApp({ role, username }: { role: "admin" | "user"; u
               {screen.k === "usage" && <SleekUsage />}
               {screen.k === "screensaver" && <SleekScreensaverSettings isAdmin={isAdmin} />}
               {screen.k === "voice" && <SleekVoice />}
+              {screen.k === "learn" && isAdmin && <SleekLearn />}
               {screen.k === "insights" && <Insights isAdmin={isAdmin} />}
             </motion.div>
           </AnimatePresence>
