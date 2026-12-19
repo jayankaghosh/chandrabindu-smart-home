@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import { BatteryCharging, ChevronDown, Loader2, Power, Zap } from "lucide-react";
 import { DayBars, PowerStrip, TimeChart, TopBars } from "./UsageCharts";
 import SleekSwitchCost from "./SleekSwitchCost";
+import PowerQualityList from "./PowerQualityList";
+import type { QualityEvent } from "@/lib/energyMath";
 
 // One screen for usage over a range, as charts: power used and its cost,
 // power cuts (when the power went and came back, time on grid and on battery),
@@ -85,6 +87,7 @@ export default function SleekUsage() {
   const [error, setError] = useState<string | null>(null);
   const [allSwitches, setAllSwitches] = useState(false);
   const [allCuts, setAllCuts] = useState(false);
+  const [quality, setQuality] = useState<QualityEvent[] | null>(null);
   const [hubDown, setHubDown] = useState<{ down: number; up: number; back: number; minutes: number }[] | null>(null);
 
   // The span asked for, in ms. Custom dates run from the start of the first day to the end of the last (or now).
@@ -112,6 +115,7 @@ export default function SleekUsage() {
         if (gone) return;
         setEnergy(e.report ?? null);
         setHubDown(e.hubDown ?? null);
+        setQuality(e.quality ?? null);
         setRooms(u.rooms ?? []);
         setError(null);
       } catch {
@@ -239,8 +243,15 @@ export default function SleekUsage() {
 
               <div className={card}>
                 <p className={`${heading} mb-4`}>Voltage over time</p>
-                <TimeChart label="Average voltage over time, with its range" unit="V" points={r.series.map((p) => ({ at: p.at, value: p.v, low: p.minV, high: p.maxV }))} />
+                <TimeChart label="Average voltage over time, with its range" unit="V" points={r.series.map((p) => ({ at: p.at, value: p.v, low: p.minV, high: p.maxV }))} shade={quality ?? []} />
               </div>
+
+              {quality && (
+                <div className={card}>
+                  <p className={`${heading} mb-3`}>Power quality</p>
+                  <PowerQualityList events={quality} />
+                </div>
+              )}
 
               {spanDays >= 2 && (
                 <div className={card}>

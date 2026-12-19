@@ -26,6 +26,8 @@ function createServer(gateway, { secret, onReinit, homekit } = {}) {
   // browser instantly (the app's /api/events pipe relays these transparently).
   gateway.on("lock", (evt) => broadcast("lock", evt));
   gateway.on("unlock", (evt) => broadcast("unlock", evt));
+  // Mains voltage problem on / its live value / over ({active:false}).
+  gateway.on("quality", (evt) => broadcast("quality", evt));
 
   // Keepalive comment every 20s so idle SSE connections aren't dropped by a
   // reverse proxy's read timeout (nginx default 60s). Comments (":" lines) are
@@ -90,7 +92,7 @@ function createServer(gateway, { secret, onReinit, homekit } = {}) {
         connection: "keep-alive",
       });
       // Send full current state immediately, then stream live updates.
-      res.write(`event: snapshot\ndata: ${JSON.stringify({ devices: gateway.snapshot() })}\n\n`);
+      res.write(`event: snapshot\ndata: ${JSON.stringify({ devices: gateway.snapshot(), quality: gateway.quality || null })}\n\n`);
       sseClients.add(res);
       req.on("close", () => sseClients.delete(res));
       return;

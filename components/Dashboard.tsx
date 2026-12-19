@@ -26,6 +26,7 @@ import ThemeToggle from "./ThemeToggle";
 import { MainsBanner, MainsButton, useMains } from "./sleek/SleekReadings";
 import ProtectedAlert from "./ProtectedAlert";
 import LockedOverlay from "./LockedOverlay";
+import PowerQualityBanner, { type QualityState } from "./PowerQualityBanner";
 import SuperProtectedGate from "./SuperProtectedGate";
 import ClassicDeprecationNotice from "./ClassicDeprecationNotice";
 import { setUiTheme } from "./uiTheme";
@@ -98,6 +99,7 @@ export default function Dashboard({
   // True while the live SSE stream is connected (gateway present). When live,
   // device state is pushed in real time and interval polling is switched off.
   const [live, setLive] = useState(false);
+  const [quality, setQuality] = useState<QualityState>(null);
   const liveRef = useRef(live);
   liveRef.current = live;
   // The user's starred controls, keyed `${deviceId}::${code}`.
@@ -275,6 +277,11 @@ export default function Dashboard({
         setLive(true);
         const d = parse(e);
         if (d?.devices) applySnapshot(d.devices);
+        setQuality(d?.quality ?? null);
+      });
+      es.addEventListener("quality", (e) => {
+        const d = parse(e);
+        setQuality(d?.active ? d : null);
       });
       es.addEventListener("change", (e) => {
         const d = parse(e);
@@ -286,6 +293,7 @@ export default function Dashboard({
       });
       es.onerror = () => {
         setLive(false);
+        setQuality(null);
         es?.close();
         // Reconnect (covers a gateway restart). When there's no gateway the
         // endpoint returns 204 and this simply retries quietly in the background.
@@ -684,6 +692,7 @@ export default function Dashboard({
         <ClassicDeprecationNotice onSwitch={switchToSleek} onRemind={remindLater} />
       )}
 
+      <PowerQualityBanner quality={quality} />
       <LockedOverlay isAdmin={isAdmin} />
       <SuperProtectedGate
         isAdmin={isAdmin}

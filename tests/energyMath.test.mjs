@@ -145,3 +145,18 @@ test("hub outages in a range, newest first, with how long the machine was off", 
   assert.equal(hubDowntimeIn(list, at(1, 0), at(10, 0)).length, 3);
   assert.equal(hubDowntimeIn(list, at(1, 0), at(10, 0))[0].down, at(9, 8));
 });
+
+test("voltage events are clipped to the range, newest first", async () => {
+  const { qualityIn } = await import("../lib/energyMath.ts");
+  const list = [
+    { type: "low", start: 100, end: 300, extremeV: 190 },
+    { type: "sag", start: 500, end: 520, extremeV: 205 },
+    { type: "high", start: 900, end: 1200, extremeV: 260 },
+    { type: "low", start: 1300, end: 1400, extremeV: 195 },
+  ];
+  assert.deepEqual(qualityIn(list, 200, 1000), [
+    { type: "high", start: 900, end: 1000, extremeV: 260 },
+    { type: "sag", start: 500, end: 520, extremeV: 205 },
+    { type: "low", start: 200, end: 300, extremeV: 190 },
+  ]);
+});

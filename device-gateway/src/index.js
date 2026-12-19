@@ -15,6 +15,7 @@ const { LoopGuard } = require("./loopguard");
 const history = require("./history");
 const { EnergyRecorder } = require("./energy");
 const { WattageLearner } = require("./wattage");
+const { PowerQuality } = require("./powerQuality");
 const { HubUptime } = require("./hubUptime");
 const { READING_CODES } = require("./readings");
 const { HomeKitBridge } = require("./homekit");
@@ -50,6 +51,8 @@ homekit.start();
 
 // Energy use of every power-monitoring plug, in 10-minute windows (data/energy/).
 new EnergyRecorder(gateway).start();
+// Low / high voltage and sudden sags on the mains plug (data/energy/quality-*.jsonl).
+new PowerQuality(gateway).start();
 new HubUptime().start();
 // What each switch draws, learned from the mains plug around every change (data/wattage.json).
 new WattageLearner(gateway).start();

@@ -27,6 +27,7 @@ import SleekScreensaverSettings from "./SleekScreensaverSettings";
 import SleekVoice from "./SleekVoice";
 import ProtectedAlert from "../ProtectedAlert";
 import LockedOverlay from "../LockedOverlay";
+import PowerQualityBanner from "../PowerQualityBanner";
 import SuperProtectedGate from "../SuperProtectedGate";
 import SleekMasterControl from "./SleekMasterControl";
 import { MainsBanner, MainsButton, useMains } from "./SleekReadings";
@@ -310,6 +311,7 @@ export default function SleekApp({ role, username }: { role: "admin" | "user"; u
       <SleekScreensaver
         stats={{ rooms: roomCount, devices: deviceCount, on: onCount, offline, protectedCount }}
       />
+      <PowerQualityBanner quality={data.quality} />
       <LockedOverlay isAdmin={isAdmin} locked={data.locked} info={data.lockInfo} onUnlocked={data.reload} />
       <SuperProtectedGate
         isAdmin={isAdmin}

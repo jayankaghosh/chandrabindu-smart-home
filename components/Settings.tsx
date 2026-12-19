@@ -29,6 +29,7 @@ import {
   Moon,
   Coins,
   Zap,
+  Activity,
 } from "lucide-react";
 import { REGIONS } from "@/lib/regions";
 import ManualDeviceForm from "./ManualDeviceForm";
@@ -42,6 +43,7 @@ import ThemeSelect from "./ThemeSelect";
 import SuperProtectedSettings from "./SuperProtectedSettings";
 import MainsSettings from "./MainsSettings";
 import TariffSettings from "./TariffSettings";
+import PowerQualitySettings from "./PowerQualitySettings";
 import HomeKitSettings from "./HomeKitSettings";
 import ShortcutTokenSettings from "./ShortcutTokenSettings";
 import GoodnightSettings from "./GoodnightSettings";
@@ -595,6 +597,11 @@ export default function Settings({ isAdmin }: { isAdmin: boolean }) {
         {/* Electricity tariff for the cost shown in Usage */}
         <Section icon={<Coins size={16} />} title="Electricity tariff">
           <TariffSettings />
+        </Section>
+
+        {/* Mains voltage alerts: banner and the Usage list */}
+        <Section icon={<Activity size={16} />} title="Power quality">
+          <PowerQualitySettings />
         </Section>
 
         {/* Apple Home (HomeKit bridge in the device gateway) */}

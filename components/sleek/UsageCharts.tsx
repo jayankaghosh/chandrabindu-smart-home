@@ -67,8 +67,8 @@ function Frame({ min = 0, max, unit, children, foot }: { min?: number; max: numb
 
 export type Point = { at: number; value: number | null; low?: number | null; high?: number | null };
 
-/** A line over time with an optional low-high band (area under the line when `area`). */
-export function TimeChart({ points, unit, area, label }: { points: Point[]; unit: string; area?: boolean; label: string }) {
+/** A line over time with an optional low-high band (area under the line when `area`), and `shade`d spans of time. */
+export function TimeChart({ points, unit, area, label, shade = [] }: { points: Point[]; unit: string; area?: boolean; label: string; shade?: { start: number; end: number }[] }) {
   const { ref, i, handlers } = useHover(points.length);
   const vals = points.flatMap((p) => [p.value, p.high]).filter((v): v is number => v != null);
   if (points.length < 2 || !vals.length) return <p className="py-6 text-center text-sm text-slate-500 dark:text-slate-400">Not enough readings in this range yet.</p>;
@@ -95,6 +95,13 @@ export function TimeChart({ points, unit, area, label }: { points: Point[]; unit
   const line = path((p) => p.value);
   const span = points[points.length - 1].at - points[0].at;
   const h = i != null ? points[i] : null;
+  // Points are spaced by index, not time, so place a time between its neighbouring points.
+  const xAt = (t: number) => {
+    const k = points.findIndex((p) => p.at > t);
+    if (k <= 0) return k === 0 ? 0 : 100;
+    const a = points[k - 1].at;
+    return x(k - 1 + (t - a) / (points[k].at - a));
+  };
   return (
     <Frame
       min={floor}
@@ -108,6 +115,10 @@ export function TimeChart({ points, unit, area, label }: { points: Point[]; unit
       }
     >
       <div ref={ref} {...handlers} className="absolute inset-0 touch-none" role="img" aria-label={label}>
+        {shade.map((s) => {
+          const a = xAt(s.start);
+          return <div key={s.start} className="absolute inset-y-0 bg-amber-400/20 dark:bg-amber-300/15" style={{ left: `${a}%`, width: `max(${xAt(s.end) - a}%, 2px)` }} />;
+        })}
         <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="h-full w-full overflow-visible">
           {band && <path d={band} className={area ? "fill-amber-400/15 dark:fill-white/10" : "fill-sky-400/20 dark:fill-white/15"} />}
           {area && <path d={`${line} L100,100 L0,100 Z`} className="fill-amber-400/30 dark:fill-white/20" />}
