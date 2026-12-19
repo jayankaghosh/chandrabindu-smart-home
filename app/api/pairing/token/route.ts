@@ -9,10 +9,11 @@ export const dynamic = "force-dynamic";
 // Exchange a pairing code for a session token. Called by an external client (the
 // Telegram bot, a TV app, a POS terminal, …) that has no session yet, so this
 // route is NOT behind guard(). It is gated instead by:
-//   1. A shared secret header that only trusted clients know (PAIRING_SECRET).
-//   2. A single-use, short-lived pairing code the user minted in the web app.
-//   3. A small in-memory rate limit.
-// Fails closed: if the shared secret is not configured, the route is disabled.
+//   1. A single-use, short-lived pairing code a signed-in user minted.
+//   2. A small in-memory rate limit.
+//   3. Optionally, a shared secret header (PAIRING_SECRET): when it is set, only
+//      clients that send it can pair. Unset, any client with a valid code can,
+//      which is what the native TV app relies on.
 
 let recentFailures = 0;
 let windowStart = Date.now();
@@ -33,15 +34,11 @@ export async function POST(req: Request) {
   }
 
   const expectedSecret = process.env.PAIRING_SECRET;
-  if (!expectedSecret) {
-    return NextResponse.json(
-      { error: "Device pairing is not configured on the server." },
-      { status: 503 },
-    );
-  }
-  const presented = req.headers.get("x-pairing-secret") ?? "";
-  if (!constantTimeEqual(presented, expectedSecret)) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (expectedSecret) {
+    const presented = req.headers.get("x-pairing-secret") ?? "";
+    if (!constantTimeEqual(presented, expectedSecret)) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
   }
 
   if (Date.now() - windowStart > 60_000) {
