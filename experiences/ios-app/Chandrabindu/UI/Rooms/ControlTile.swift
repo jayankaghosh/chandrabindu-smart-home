@@ -14,6 +14,7 @@ struct ControlTile: View {
 
     @State private var confirmValue: JSONValue?
     @State private var sliderValue: Double?
+    @State private var scheduling = false
 
     private var value: JSONValue? { store.value(device.id, fn.code) }
     private var on: Bool { Controls.isOn(fn, value) }
@@ -26,6 +27,8 @@ struct ControlTile: View {
             || store.appLocked || store.setupGateOpen || room.isBlocked
     }
     private var favourite: Bool { store.isFavourite(device.id, fn.code) }
+    /// What "Schedule…" acts on (a dimmer's switch); nil hides it, as for a locked room.
+    private var scheduleTarget: DeviceFunction? { room.isBlocked ? nil : Schedules.target(device, fn) }
     private var lit: LinearGradient {
         LinearGradient(colors: s.dark ? [.white, .white] : kind.gradient, startPoint: .topLeading, endPoint: .bottomTrailing)
     }
@@ -40,7 +43,13 @@ struct ControlTile: View {
                 .overlay { overlays }
                 .overlay(alignment: .topLeading) { groupBadge }
                 .overlay(alignment: .topTrailing) { favouriteStar }
+                .overlay(alignment: .bottomTrailing) {
+                    if let t = scheduleTarget { ScheduleBadge(count: store.scheduleCount(device.id, t.code)).offset(x: 6, y: 6) }
+                }
                 .contextMenu { menu }
+        }
+        .sheet(isPresented: $scheduling) {
+            if let t = scheduleTarget { ScheduleSheet(store: store, device: device, target: t) }
         }
         .alert("Protected control", isPresented: Binding(get: { confirmValue != nil }, set: { if !$0 { confirmValue = nil } })) {
             Button("Cancel", role: .cancel) {}
@@ -210,6 +219,9 @@ struct ControlTile: View {
         }
         Button(favourite ? "Remove favourite" : "Add favourite", systemImage: favourite ? "star.slash" : "star") {
             Task { await store.toggleFavourite(device.id, fn.code) }
+        }
+        if scheduleTarget != nil {
+            Button("Schedule…", systemImage: "alarm") { scheduling = true }
         }
     }
 

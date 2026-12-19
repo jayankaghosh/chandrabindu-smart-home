@@ -47,6 +47,8 @@ struct TimeChart: View {
     let unit: String
     var area = false
     let label: String
+    /// Spans of time to tint amber (voltage problems).
+    var shade: [(start: Date, end: Date)] = []
     @Environment(\.sleek) private var s
     @State private var selected: Date?
     /// The readout stays a moment after the finger lifts, so it isn't hidden under it while dragging.
@@ -78,6 +80,14 @@ struct TimeChart: View {
             let domain = area ? nil : Energy.voltDomain(points.flatMap { [$0.value, $0.low, $0.high] })
             VStack(spacing: 6) {
                 Chart {
+                    let first = points[0].at, last = points[points.count - 1].at, sliver = span / 150
+                    ForEach(Array(shade.enumerated()), id: \.offset) { _, sp in
+                        // At least a sliver, so a few seconds' dip still shows on a week.
+                        let b = min(max(sp.end, sp.start.addingTimeInterval(sliver), first.addingTimeInterval(sliver)), last)
+                        let a = max(min(sp.start, b.addingTimeInterval(-sliver)), first)
+                        RectangleMark(xStart: .value("From", a), xEnd: .value("To", b))
+                            .foregroundStyle(s.dark ? Tw.amber300.opacity(0.15) : Tw.amber400.opacity(0.2))
+                    }
                     ForEach(runs, id: \.p.at) { item in
                         if let lo = item.p.low, let hi = item.p.high {
                             AreaMark(x: .value("Time", item.p.at), yStart: .value("Low", lo), yEnd: .value("High", hi), series: .value("Run", "band\(item.run)"))

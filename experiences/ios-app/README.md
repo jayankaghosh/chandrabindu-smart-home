@@ -44,10 +44,18 @@ needs you.
 ## What's in it
 
 Rooms, live updates, favourites, routines, the goodnight round, master on/off,
-automations, shortcuts, switch groups, usage, insights, the assistant, the
+automations, shortcuts, switch groups, one-time schedules, usage, insights, the assistant, the
 screensaver, Edit Mode authoring with export and import, and every Settings
 panel, with the same rules as the web app (app lock, setup gate, protected
 controls, the main network switch, panel locks, locked rooms).
+
+Schedules: press and hold a switch, fan or plug and choose "Schedule…" to turn
+it on or off later (in 15 or 30 minutes, 1, 2 or 4 hours, or your own hours and
+minutes). A dimmer schedules its on/off switch. A clock badge on the tile shows
+how many are waiting, and the home "Schedules" tile lists every one in the house,
+soonest first, with who set it and a Cancel button. Anyone signed in can add or
+cancel one; protected switches, the main network switch, panel locks and
+Bluetooth devices can't be scheduled, and a locked room must be unlocked first.
 
 Power:
 
@@ -69,8 +77,17 @@ Power:
   the range with each cut marked and a list of when the power went and came
   back; wattage and voltage over time (touch and drag for a readout); units per
   day for longer ranges; when the hub computer itself was off (Hub downtime);
-  the bill so far this billing cycle; and the most used
-  switches, with every switch's on and off time on request. Older hubs that
+  the bill so far this billing cycle; what each switch used and cost (By
+  switch, from the wattage the hub learns from the mains plug, plus "Other" for
+  everything no smart switch accounts for); and the most used switches, with
+  every switch's on and off time on request.
+- Power quality: low or high mains voltage, and sudden dips, are listed in Usage
+  and shaded on the voltage chart. While one is going on, an amber strip with the
+  live voltage shows under the header of every screen (close it and it stays
+  hidden until the next one). Admins set the limits in Settings, Power quality.
+- The mains readings show "Lights & fans ≈ X W · other ≈ Y W" while on grid. In
+  Edit Mode, an admin can type a switch's (or each fan speed's) wattage in the
+  device's edit sheet; blank uses the learned figure. Older hubs that
   don't send the chart data just leave those cards out. The rates come from
   Settings, Electricity tariff (slabs, fixed charge per kW, sanctioned load,
   tax, meter reading day and free units).

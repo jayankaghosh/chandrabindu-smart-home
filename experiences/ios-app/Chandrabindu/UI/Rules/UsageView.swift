@@ -39,6 +39,8 @@ struct UsageView: View {
     @State private var customTo = Date()
     @State private var energy: EnergyReport?
     @State private var hubDown: [HubOutage]?
+    @State private var quality: [QualityEvent]?
+    @State private var cost: SwitchCostReport?
     @State private var rooms: [Usage.RoomUsage]?
     @State private var loaded = false
     @State private var error: String?
@@ -74,6 +76,7 @@ struct UsageView: View {
                 if let energy, let r = energy.range { rangeCards(energy, r) }
                 if let hubDown { hubCard(hubDown) }
                 if let energy { cycle(energy) }
+                if let cost { costCard(cost) }
                 switches
             }
         }
@@ -109,9 +112,11 @@ struct UsageView: View {
             card {
                 heading("Voltage over time").padding(.bottom, 6)
                 TimeChart(points: series.map { .init(at: date($0.at), value: $0.v, low: $0.minV, high: $0.maxV) }, unit: "V",
-                          label: "Average voltage over time, with its range")
+                          label: "Average voltage over time, with its range",
+                          shade: (quality ?? []).map { (date($0.start), date($0.end)) })
             }
         }
+        if let quality { qualityCard(quality) }
         if spanDays >= 2, !r.days.isEmpty {
             card {
                 heading("Units per day").padding(.bottom, 6)
@@ -192,6 +197,98 @@ struct UsageView: View {
                 .padding(.top, 4)
             }
         }
+    }
+
+    /// Mains voltage problems in the range, newest first (PowerQualityList.tsx).
+    private func qualityCard(_ list: [QualityEvent]) -> some View {
+        card {
+            heading("Power quality").padding(.bottom, 4)
+            if list.isEmpty {
+                Label { Text("No voltage problems in this range.") } icon: { Image(systemName: "bolt.fill").foregroundStyle(Tw.emerald500) }
+                    .font(.subheadline).foregroundStyle(s.muted)
+            } else {
+                Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 6) {
+                    GridRow {
+                        Text("Problem"); Text("Started"); Text("Lasted")
+                        Text("Worst").gridColumnAlignment(.trailing)
+                    }
+                    .font(.caption.weight(.medium)).foregroundStyle(Tw.slate400)
+                    ForEach(list, id: \.self) { e in
+                        Divider().overlay(s.dark ? Color.white.opacity(0.1) : Tw.slate400.opacity(0.15))
+                        GridRow {
+                            Text(e.label); Text(Energy.stamp(e.start)); Text(e.lasted); Text("\(Int(e.extremeV.rounded())) V")
+                        }
+                        .font(.subheadline).monospacedDigit().foregroundStyle(s.text).lineLimit(1).minimumScaleFactor(0.7)
+                    }
+                }
+            }
+        }
+    }
+
+    /// "By switch": what each switch used and cost in the range, by room (SleekSwitchCost.tsx).
+    private func costCard(_ r: SwitchCostReport) -> some View {
+        let anyLearning = r.rooms.contains { $0.switches.contains(where: \.learning) }
+        let anyFan = r.rooms.contains { $0.switches.contains(where: \.averaged) }
+        let line = s.dark ? Color.white.opacity(0.1) : Tw.slate400.opacity(0.15)
+        return card {
+            Label { heading("By switch") } icon: { Image(systemName: "bolt").font(.system(size: 12)).foregroundStyle(Tw.slate400) }
+            if r.rooms.isEmpty {
+                Text("No switch was on in this range, or history isn't recorded yet.").font(.subheadline).foregroundStyle(s.muted)
+            } else {
+                Text("Smart switches \(Energy.kwh(r.switchesKwh)) · \(SwitchCost.rupees(r.switchesCost))").font(.subheadline).foregroundStyle(s.muted)
+                ForEach(r.rooms) { room in
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack(alignment: .firstTextBaseline) {
+                            Text(room.name).lineLimit(1)
+                            Spacer()
+                            Text("\(Energy.kwh(room.kwh)) · \(SwitchCost.rupees(room.cost))").monospacedDigit()
+                        }
+                        .font(.subheadline.weight(.semibold)).foregroundStyle(s.title)
+                        ForEach(room.switches, id: \.self) { sw in
+                            Divider().overlay(line)
+                            HStack(alignment: .top) {
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text("\(sw.deviceName) · \(sw.name)").font(.subheadline).foregroundStyle(s.text).lineLimit(1)
+                                    Text(costNote(sw)).font(.caption).foregroundStyle(s.muted)
+                                }
+                                Spacer(minLength: 8)
+                                if sw.watts == nil {
+                                    Text("–").font(.subheadline).foregroundStyle(Tw.slate400)
+                                } else {
+                                    VStack(alignment: .trailing, spacing: 1) {
+                                        Text(SwitchCost.rupees(sw.cost)).font(.subheadline).foregroundStyle(s.text)
+                                        Text(Energy.kwh(sw.kwh)).font(.caption).foregroundStyle(s.muted)
+                                    }
+                                    .monospacedDigit()
+                                }
+                            }
+                        }
+                    }
+                    .padding(.top, 6)
+                }
+            }
+            if let other = r.other {
+                Divider().overlay(s.dark ? Color.white.opacity(0.15) : Tw.slate400.opacity(0.25)).padding(.top, 6)
+                HStack(alignment: .firstTextBaseline) {
+                    Text("Other (not a smart switch)")
+                    Spacer()
+                    Text("\(Energy.kwh(other.kwh)) · \(SwitchCost.rupees(other.cost))").monospacedDigit()
+                }
+                .font(.subheadline.weight(.semibold)).foregroundStyle(s.title)
+            }
+            Text("Wattage is learned from the mains plug each time a switch changes, at \(SwitchCost.rupees(r.rate)) a unit (energy and tax)."
+                 + (anyLearning ? " Learning means fewer than 5 clean readings so far, so the figure may still move." : "")
+                 + (anyFan ? " A fan speed with no reading yet uses the fan's average wattage." : "")
+                 + " Fan time counts from when fan speeds started being recorded.")
+                .font(.caption).foregroundStyle(s.muted).padding(.top, 4)
+        }
+    }
+
+    private func costNote(_ sw: SwitchCostReport.Line) -> String {
+        var t = "\(SwitchCost.duration(sw.onMs)) on · " + (sw.watts.map { "≈ \(Int($0.rounded())) W" } ?? "wattage not known yet")
+        if sw.learning && sw.watts != nil { t += " · learning" }
+        if sw.averaged { t += " · fan average" }
+        return t
     }
 
     private func cycle(_ e: EnergyReport) -> some View {
@@ -306,9 +403,13 @@ struct UsageView: View {
         do {
             async let e: EnergyResponse = client.get("/api/energy?\(q)", timeout: 30)
             async let u: Usage.Response = client.get("/api/usage?\(q)", timeout: 30)
+            // Optional: an older hub without it, or a failure, just leaves the card out.
+            async let c: SwitchCostReport? = try? client.get("/api/switch-cost?\(q)", timeout: 30)
             let (er, ur) = try await (e, u)
             energy = er.report
             hubDown = er.hubDown
+            quality = er.quality
+            cost = await c
             rooms = ur.rooms
             error = nil
         } catch {

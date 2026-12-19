@@ -47,7 +47,7 @@ struct ScreenContainer<Content: View, Trailing: View>: View {
         .safeAreaInset(edge: .top, spacing: 0) {
             VStack(spacing: 0) {
                 SleekHeader(title: title, greeting: greeting, onBack: onBack, trailing: trailing)
-                if let store { MainsBanner(store: store) }
+                if let store { MainsBanner(store: store); PowerQualityBanner(store: store) }
                 accessory
             }
             // Frosted up to the screen edge so scrolled content never shows through.
@@ -123,6 +123,13 @@ struct SleekShell: View {
         .background { WindowTouchReporter { screensaver.touched() } }
         .onChange(of: scenePhase) { _, phase in screensaver.foreground = phase == .active }
         .task { HomeShortcuts.updateAppShortcutParameters() }
+        // Keeps the tile badges and the home "N pending" fresh, like the web's shared 15 s poll.
+        .task {
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(15))
+                if store.foreground { await store.refreshSchedules() }
+            }
+        }
         .overlay {
             // Same stacking as the web: setup gate over lock over the protected popup (all above the screensaver).
             if store.loaded && store.setupGateOpen {
@@ -198,6 +205,8 @@ struct ScreenHost: View {
             return { await rules.load() }
         case .usage, .insights:
             return { reloads += 1 }
+        case .schedules:
+            return { await store.refreshSchedules() }
         default:
             return { await store.refresh() }
         }
@@ -231,6 +240,8 @@ struct ScreenHost: View {
             ShortcutsView(rules: rules).task { await rules.load() }
         case .switchGroups:
             SwitchGroupsView(rules: rules).task { await rules.load() }
+        case .schedules:
+            SchedulesListView(store: store)
         case .usage:
             UsageView(store: store, reloads: reloads)
         case .screensaver:

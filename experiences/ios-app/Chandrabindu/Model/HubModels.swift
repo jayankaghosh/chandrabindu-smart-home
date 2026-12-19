@@ -124,6 +124,8 @@ struct Metadata: Decodable {
 struct SnapshotEvent: Decodable {
     struct Device: Decodable { let id: String; let connected: Bool; let status: [String: JSONValue]? }
     let devices: [Device]
+    /// A voltage problem going on as the stream opens (newer gateways).
+    var quality: QualityState?
 }
 struct ChangeEvent: Decodable { let deviceId: String; let code: String; let value: JSONValue }
 struct StateEvent: Decodable { let deviceId: String; let connected: Bool }

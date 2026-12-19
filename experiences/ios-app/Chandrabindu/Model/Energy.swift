@@ -32,8 +32,29 @@ struct EnergyReport: Decodable, Hashable {
 }
 /// The hub computer itself being off: last sign of life, when it booted, when its services were back.
 struct HubOutage: Decodable, Hashable { var down: Double; var up: Double; var back: Double; var minutes: Int }
-/// `hubDown` (newest first) is missing from older hubs.
-struct EnergyResponse: Decodable { var report: EnergyReport?; var hubDown: [HubOutage]? }
+/// A mains voltage problem in the range (lib/energyMath.ts QualityEvent): type low, high or sag.
+struct QualityEvent: Decodable, Hashable {
+    var type: String; var start: Double; var end: Double; var extremeV: Double
+
+    var label: String { type == "low" ? "Low voltage" : type == "high" ? "High voltage" : "Sudden dip" }
+
+    /// "12 s", "4 min", "1 h 5 m".
+    var lasted: String {
+        let s = max(1, Int(((end - start) / 1000).rounded()))
+        if s < 60 { return "\(s) s" }
+        return Energy.minutes(Int((Double(s) / 60).rounded()))
+    }
+}
+/// A voltage problem going on now (the `quality` live event): type low, high or sag. The
+/// event that ends one is just `{active: false}`, which doesn't decode, so it reads as none.
+struct QualityState: Decodable, Hashable {
+    var type: String; var voltage: Double; var start: Double
+    var label: String { type == "low" ? "Low voltage" : type == "high" ? "High voltage" : "Voltage dip" }
+}
+/// `hubDown` (newest first) and `quality` (newest first) are missing from older hubs.
+struct EnergyResponse: Decodable { var report: EnergyReport?; var hubDown: [HubOutage]?; var quality: [QualityEvent]? }
+/// Mains voltage alert limits (GET/PUT /api/power-quality, admin).
+struct PowerQualityLimits: Codable, Hashable { var lowV: Double; var highV: Double; var minSec: Double; var sagV: Double }
 
 /// The electricity tariff behind the cost in Usage. A slab applies to units up to `upTo`
 /// (cumulative); the last slab has no limit.

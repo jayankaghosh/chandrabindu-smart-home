@@ -3,7 +3,7 @@ import Observation
 
 /// The Sleek screens, as the web's nav stack names them (components/sleek/nav.ts).
 enum Screen: Codable, Hashable {
-    case favourites, rooms, routines, automations, shortcuts, switchGroups, usage, screensaver, insights, settings
+    case favourites, rooms, routines, automations, shortcuts, switchGroups, schedules, usage, screensaver, insights, settings
     case room(String)
 
     var title: String {
@@ -14,6 +14,7 @@ enum Screen: Codable, Hashable {
         case .automations: return "Automations"
         case .shortcuts: return "Shortcuts"
         case .switchGroups: return "Switch Groups"
+        case .schedules: return "Schedules"
         case .usage: return "Usage"
         case .screensaver: return "Screensaver"
         case .insights: return "Insights"

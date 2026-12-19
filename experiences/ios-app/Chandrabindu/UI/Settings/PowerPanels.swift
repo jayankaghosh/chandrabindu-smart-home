@@ -122,6 +122,61 @@ struct TariffSettingsView: View {
     }
 }
 
+/// PowerQualitySettings.tsx: when the mains voltage counts as a problem (the banner and Usage).
+struct PowerQualitySettingsView: View {
+    let store: HomeStore
+    @State private var limits: PowerQualityLimits?
+    @State private var busy = false
+    @State private var result: Outcome?
+
+    var body: some View {
+        Form {
+            if limits != nil {
+                Section {
+                    NumberField(title: "Low below (V)", value: bind(\.lowV))
+                    NumberField(title: "High above (V)", value: bind(\.highV))
+                    NumberField(title: "For at least (s)", value: bind(\.minSec))
+                    NumberField(title: "Sudden drop of (V)", value: bind(\.sagV))
+                } footer: {
+                    Text("The mains plug watches the supply voltage. Low or high voltage lasting this long, or a sudden drop, shows a banner on every screen and is listed in Usage. Nothing is switched off.")
+                }
+                Section {
+                    BusyButton(title: "Save", busy: busy, action: save)
+                    PanelMessage(text: result?.text, ok: result?.ok ?? true)
+                }
+            } else {
+                Section { if let result { PanelMessage(text: result.text, ok: false) } else { ProgressView() } }
+            }
+        }
+        .task {
+            guard limits == nil else { return }
+            if let l: PowerQualityLimits = await store.load("/api/power-quality") { limits = l } else { result = ("Couldn't load the voltage limits.", false) }
+        }
+    }
+
+    private func bind(_ key: WritableKeyPath<PowerQualityLimits, Double>) -> Binding<Double> {
+        Binding(get: { limits?[keyPath: key] ?? .nan }, set: { limits?[keyPath: key] = $0 })
+    }
+
+    private func save() {
+        guard let l = limits else { return }
+        guard [l.lowV, l.highV, l.minSec, l.sagV].allSatisfy(\.isFinite) else { result = ("Every limit must be a number.", false); return }
+        busy = true
+        Task {
+            do {
+                let r: PowerQualityLimits = try await store.client!.call("/api/power-quality", method: "PUT",
+                                                                         body: ["lowV": l.lowV, "highV": l.highV, "minSec": l.minSec, "sagV": l.sagV])
+                limits = r
+                result = ("Saved.", true)
+            } catch {
+                store.handleTransport(error)
+                result = (error.localizedDescription, false)
+            }
+            busy = false
+        }
+    }
+}
+
 /// A number typed as text, so a value half typed when Save is tapped still counts. Blank or
 /// unreadable is NaN, which the tariff check turns away.
 private struct NumberField: View {

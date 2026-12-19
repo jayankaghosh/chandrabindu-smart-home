@@ -60,6 +60,12 @@ final class HomeStore {
     private(set) var pending: Set<String> = []
     /// "deviceId::code" of every control that belongs to a switch group.
     private(set) var grouped: Set<String> = []
+    /// Pending one-time schedules, soonest first (HomeStore+Schedules.swift).
+    var schedules: [Schedule] = []
+    /// A mains voltage problem going on now, from the live stream; nil when none or not live.
+    private(set) var quality: QualityState?
+    /// The start of the problem whose banner was closed; it shows again for the next one.
+    var qualityDismissed: Double?
     var lastError: String?
     var editMode: Bool {
         didSet { UserDefaults.standard.set(editMode, forKey: "sleek-edit-mode") }
@@ -109,6 +115,7 @@ final class HomeStore {
         eventsTask?.cancel(); pollTask?.cancel()
         eventsTask = nil; pollTask = nil
         live = false
+        quality = nil
     }
 
     /// Is the same hub still answering at this address? A different box, or another hub,
@@ -138,7 +145,9 @@ final class HomeStore {
             async let favs: FavouritesResponse? = try? client.get("/api/favourites")
             async let prot: ProtectedResponse? = isAdmin ? try? client.get("/api/protected", timeout: 30) : nil
             async let groups: SwitchGroupsResponse? = try? client.get("/api/switch-groups")
-            let (f, p, g) = await (favs, prot, groups)
+            async let sched: SchedulesResponse? = try? client.get("/api/schedules")
+            let (f, p, g, sc) = await (favs, prot, groups, sched)
+            if let sc { schedules = sc.schedules }
             if let f { favourites = f.favourites }
             if let g { grouped = Set(g.groups.flatMap(\.members).map { $0.deviceId + "::" + $0.code }) }
             protectedControls = p?.controls ?? []
@@ -199,6 +208,7 @@ final class HomeStore {
                     // Dropped: the router's own checks decide whether the hub is gone.
                 }
                 self?.live = false
+                self?.quality = nil // unknown until the stream is back
                 self?.startPolling()
                 // Reconnect (with the token) only once our own hub answers again; until then
                 // report it lost and keep checking. The router pauses this loop if it agrees.
@@ -234,6 +244,7 @@ final class HomeStore {
                 if device.connected { offline.remove(device.id) } else { offline.insert(device.id) }
                 if let status = device.status { values[device.id] = status }
             }
+            quality = s.quality
             live = true
             pollTask?.cancel()
         case "change":
@@ -243,6 +254,8 @@ final class HomeStore {
         case "state":
             guard let s = try? d.decode(StateEvent.self, from: data) else { return }
             if s.connected { offline.remove(s.deviceId) } else { offline.insert(s.deviceId) }
+        case "quality":
+            quality = try? d.decode(QualityState.self, from: data)
         case "lock":
             appLocked = true
             lockReason = (try? d.decode(LockInfo.self, from: data))?.reason
