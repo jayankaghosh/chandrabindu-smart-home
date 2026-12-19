@@ -21,6 +21,8 @@ import SleekRoutines from "../sleek/SleekRoutines";
 import SleekAutomations from "../sleek/SleekAutomations";
 import SleekShortcuts from "../sleek/SleekShortcuts";
 import SleekSwitchGroups from "../sleek/SleekSwitchGroups";
+import SchedulesList from "../SchedulesList";
+import { useSchedules } from "../schedules";
 import NebulaBackground from "./NebulaBackground";
 import NebulaBoot from "./NebulaBoot";
 import CursorAura from "./CursorAura";
@@ -39,7 +41,7 @@ import { FavouritesPanel, GroupsPanel } from "./panels/ControlPanels";
 import { SOUND_EVENT, emitWarp, setSoundOn, sfx, soundOn } from "./fx";
 
 const VIEW_KEY = "nebula-view";
-const PANELS: PanelKind[] = ["favourites", "routines", "automations", "shortcuts", "switchGroups", "usage", "insights", "voice", "screensaver"];
+const PANELS: PanelKind[] = ["favourites", "routines", "automations", "shortcuts", "switchGroups", "schedules", "usage", "insights", "voice", "screensaver"];
 /** Panels whose authoring (admin, Edit Mode) reuses the shared editors. */
 const MANAGED: PanelKind[] = ["routines", "automations", "shortcuts", "switchGroups"];
 
@@ -190,6 +192,7 @@ export default function NebulaApp({ role }: { role: "admin" | "user"; username: 
   }, [commandOpen, goodnightOpen, view.panel, view.room, manage, closePanel, leaveRoom]);
 
   const stats = useMemo(() => houseStats(rooms, statusByDevice), [rooms, statusByDevice]);
+  const scheduleCount = useSchedules().length;
   const energy = stats.switchCount > 0 ? stats.onCount / stats.switchCount : 0;
   const currentRoom = view.room ? (rooms ?? []).find((r) => r.id === view.room) : undefined;
   const canManage = isAdmin && editMode && !!view.panel && MANAGED.includes(view.panel);
@@ -239,6 +242,8 @@ export default function NebulaApp({ role }: { role: "admin" | "user"; username: 
         return <ShortcutsPanel rooms={rooms ?? []} />;
       case "switchGroups":
         return <GroupsPanel {...controlProps} />;
+      case "schedules":
+        return <SchedulesList rooms={rooms ?? []} />;
       case "usage":
         return <SleekUsage />;
       case "insights":
@@ -348,7 +353,7 @@ export default function NebulaApp({ role }: { role: "admin" | "user"; username: 
           )}
         </AnimatePresence>
 
-        <Dock active={view.panel} onPick={openPanel} />
+        <Dock active={view.panel} onPick={openPanel} counts={{ schedules: scheduleCount }} />
         <NebulaMasterControl onDone={data.reload} />
         {mainsInfo && (
           <div className="fixed inset-x-0 top-[76px] z-30 flex justify-center px-4">

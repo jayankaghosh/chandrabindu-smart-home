@@ -3,8 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
-import { Star, ShieldAlert, ShieldCheck, Link2, Pencil, X, Check, Minus, Plus } from "lucide-react";
-import type { DeviceFunction } from "@/lib/types";
+import { Star, ShieldAlert, ShieldCheck, Link2, Pencil, X, Check, Minus, Plus, AlarmClock, Clock } from "lucide-react";
+import type { DeviceFunction, UiDevice } from "@/lib/types";
+import { scheduleTarget } from "@/lib/scheduleRules";
+import { favKey } from "../favKey";
+import { useScheduleCounts } from "../schedules";
+import ScheduleSheet from "../ScheduleSheet";
 import { controlKind, iconForControl } from "@/lib/icons";
 import { isFanLevel } from "@/lib/onCount";
 import { enumLabel, isOn, valueLabel } from "../sleek/labels";
@@ -25,6 +29,8 @@ export interface ControlOrbProps {
   onToggleFavourite?: () => void;
   /** Edit Mode: open the device editor. */
   onEdit?: () => void;
+  /** The control's device; adds "Schedule…" to the menu (omit for locked rooms). */
+  device?: UiDevice;
   size?: number;
 }
 
@@ -32,7 +38,7 @@ type Anchor = { x: number; y: number };
 
 // A control as a sphere. Switches toggle on tap; fan speeds and modes open a
 // radial dial of options around the orb; dimmers open a circular drag dial.
-// Long-press (touch) or right-click opens the favourite / edit menu. Same
+// Long-press (touch) or right-click opens the favourite / edit / schedule menu. Same
 // rules as every other tile: protected controls confirm (admins) or are
 // disabled (everyone else), the super-protected lifeline is locked on, and the
 // server enforces all of it again.
@@ -48,6 +54,7 @@ export default function ControlOrb({
   onCommand,
   onToggleFavourite,
   onEdit,
+  device,
   size = 72,
 }: ControlOrbProps) {
   const kind = controlKind(fn.name, fn.code);
@@ -113,7 +120,10 @@ export default function ControlOrb({
     }
   }
 
-  const hasMenu = !!onToggleFavourite || !!onEdit;
+  const target = device ? scheduleTarget(device, fn) : null;
+  const [scheduling, setScheduling] = useState(false);
+  const scheduled = useScheduleCounts().get(favKey(device?.id ?? "", target?.code ?? "")) ?? 0;
+  const hasMenu = !!onToggleFavourite || !!onEdit || !!target;
   function startPress(e: React.PointerEvent) {
     point.current = { x: e.clientX, y: e.clientY };
     longPressed.current = false;
@@ -230,6 +240,12 @@ export default function ControlOrb({
             <Link2 size={10} className="text-indigo-300" />
           </span>
         )}
+        {target && scheduled > 0 && (
+          <span title={`${scheduled} scheduled`} className="nb-mono pointer-events-none absolute -bottom-1 -right-2 flex h-5 items-center gap-0.5 rounded-full border border-sky-300/30 bg-[#0b0d24] px-1 text-[10px] text-sky-300">
+            <Clock size={10} />
+            {scheduled}
+          </span>
+        )}
         {isProtected && !superProtected && (
           <span title="Protected" className="pointer-events-none absolute -bottom-1 left-1/2 flex h-5 w-5 -translate-x-1/2 items-center justify-center rounded-full border border-amber-300/30 bg-[#0b0d24]">
             <ShieldAlert size={11} className="text-amber-300" />
@@ -252,6 +268,7 @@ export default function ControlOrb({
         <p className={`nb-mono text-[9px] uppercase ${superProtected ? "text-emerald-300" : on ? "text-[rgb(var(--nb-hue))]" : "text-slate-500"}`}>{stateText}</p>
       </div>
 
+      {scheduling && device && <ScheduleSheet device={device} fn={fn} onClose={() => setScheduling(false)} />}
       {typeof document !== "undefined" &&
         createPortal(
           // The portal leaves the orb's subtree, so it carries the hue itself.
@@ -270,6 +287,7 @@ export default function ControlOrb({
                   isFavourite={!!isFavourite}
                   onFavourite={onToggleFavourite ? () => { setMenu(null); sfx("tick"); onToggleFavourite(); } : undefined}
                   onEdit={onEdit ? () => { setMenu(null); onEdit(); } : undefined}
+                  onSchedule={target ? () => { setMenu(null); setScheduling(true); } : undefined}
                   onClose={() => setMenu(null)}
                 />
               )}
@@ -506,12 +524,14 @@ function OrbMenu({
   isFavourite,
   onFavourite,
   onEdit,
+  onSchedule,
   onClose,
 }: {
   anchor: Anchor;
   isFavourite: boolean;
   onFavourite?: () => void;
   onEdit?: () => void;
+  onSchedule?: () => void;
   onClose: () => void;
 }) {
   useEscape(onClose);
@@ -537,6 +557,12 @@ function OrbMenu({
           <button role="menuitem" onClick={onEdit} className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm text-slate-200 hover:bg-white/[0.06]">
             <Pencil size={15} className="text-slate-400" />
             Edit device
+          </button>
+        )}
+        {onSchedule && (
+          <button role="menuitem" onClick={onSchedule} className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm text-slate-200 hover:bg-white/[0.06]">
+            <AlarmClock size={15} className="text-sky-300" />
+            Schedule…
           </button>
         )}
       </motion.div>
