@@ -10,6 +10,7 @@ import Assistant from "../Assistant";
 import Insights from "../Insights";
 import ProtectedAlert from "../ProtectedAlert";
 import LockedOverlay from "../LockedOverlay";
+import PowerQualityBanner from "../PowerQualityBanner";
 import SuperProtectedGate from "../SuperProtectedGate";
 import { readEditMode, setEditMode as persistEditMode } from "../sleek/editMode";
 import { greeting, houseStats } from "../sleek/nav";
@@ -401,6 +402,7 @@ export default function NebulaApp({ role }: { role: "admin" | "user"; username: 
           stats={{ rooms: stats.roomCount, devices: stats.deviceCount, on: stats.onCount, offline: stats.offline, protectedCount: stats.protectedCount }}
         />
         <NebulaBoot houseName={data.houseName} deviceCount={stats.deviceCount} />
+        <PowerQualityBanner quality={data.quality} />
         <LockedOverlay isAdmin={isAdmin} locked={data.locked} info={data.lockInfo} onUnlocked={data.reload} />
         <SuperProtectedGate isAdmin={isAdmin} configured={data.superProtectedConfigured} rooms={rooms ?? []} onConfigured={data.reload} />
       </div>

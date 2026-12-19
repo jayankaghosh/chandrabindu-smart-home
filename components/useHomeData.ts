@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Room } from "@/lib/types";
 import { favKey } from "./favKey";
+import type { QualityState } from "./PowerQualityBanner";
 
 export interface DeviceStatusState {
   reachable: boolean | null;
@@ -33,6 +34,7 @@ export function useHomeData() {
   const [live, setLive] = useState(false);
   const [favourites, setFavourites] = useState<Set<string>>(new Set());
   const [locked, setLocked] = useState(false);
+  const [quality, setQuality] = useState<QualityState>(null);
   const [lockInfo, setLockInfo] = useState<{ at: number; reason?: string; deviceId?: string; code?: string } | null>(null);
   // Lifeline-switch setup state. undefined = not loaded yet (don't gate).
   const [superProtectedConfigured, setSuperProtectedConfigured] = useState<boolean | undefined>(undefined);
@@ -126,6 +128,11 @@ export function useHomeData() {
         setLive(true);
         const d = parse(e);
         if (d?.devices) applySnapshot(d.devices);
+        setQuality(d?.quality ?? null);
+      });
+      es.addEventListener("quality", (e) => {
+        const d = parse(e);
+        setQuality(d?.active ? d : null);
       });
       es.addEventListener("change", (e) => {
         const d = parse(e);
@@ -146,6 +153,7 @@ export function useHomeData() {
       });
       es.onerror = () => {
         setLive(false);
+        setQuality(null); // unknown until the stream is back
         es?.close();
         if (!closed) retry = setTimeout(connect, 8000);
       };
@@ -298,6 +306,7 @@ export function useHomeData() {
     protectedOff,
     locked,
     lockInfo,
+    quality,
     superProtectedConfigured,
     mains,
     mainsDevice,
