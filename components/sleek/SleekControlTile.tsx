@@ -3,7 +3,12 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
 import { Star, ShieldAlert, X, Check, Link2, ShieldCheck } from "lucide-react";
-import type { DeviceFunction } from "@/lib/types";
+import type { DeviceFunction, UiDevice } from "@/lib/types";
+import { scheduleTarget } from "@/lib/scheduleRules";
+import { favKey } from "../favKey";
+import { useLongPress } from "../useLongPress";
+import { useScheduleCounts } from "../schedules";
+import ScheduleSheet, { ScheduleBadge } from "../ScheduleSheet";
 import { controlKind, iconForControl, KIND_ON_GRADIENT, KIND_GLOW } from "@/lib/icons";
 import { enumLabel, isOn, valueLabel } from "./labels";
 
@@ -22,6 +27,7 @@ export default function SleekControlTile({
   onCommand,
   onToggleFavourite,
   caption,
+  device,
 }: {
   fn: DeviceFunction;
   value: unknown;
@@ -33,6 +39,8 @@ export default function SleekControlTile({
   onCommand: (value: unknown) => void;
   onToggleFavourite?: () => void;
   caption?: string;
+  /** The control's device; long-press / right-click then opens its schedules (omit for locked rooms). */
+  device?: UiDevice;
 }) {
   const [pending, setPending] = useState<unknown>(null); // protected confirm value
   const kind = controlKind(fn.name, fn.code);
@@ -42,6 +50,10 @@ export default function SleekControlTile({
   // The lifeline switch: locked for everyone, shown but never toggled.
   const superProtected = fn.superProtected === true;
   const locked = disabled || superProtected;
+  const target = device ? scheduleTarget(device, fn) : null;
+  const [scheduling, setScheduling] = useState(false);
+  const press = useLongPress(target ? () => setScheduling(true) : undefined);
+  const scheduled = useScheduleCounts().get(favKey(device?.id ?? "", target?.code ?? "")) ?? 0;
 
   // Route a command through a confirm step for protected controls (admin only).
   function request(v: unknown) {
@@ -62,7 +74,7 @@ export default function SleekControlTile({
       {caption && (
         <p className="mb-1.5 truncate px-1 text-xs font-medium text-slate-500 dark:text-slate-400">{caption}</p>
       )}
-      <div className="relative">
+      <div className="relative select-none" style={{ WebkitTouchCallout: "none" }} {...press}>
         {/* ── Boolean: whole tile toggles ─────────────────────────────── */}
         {fn.type === "Boolean" && (
           <motion.button
@@ -186,6 +198,8 @@ export default function SleekControlTile({
           </span>
         )}
 
+        <ScheduleBadge count={target ? scheduled : 0} className="-bottom-1.5 -right-1.5" />
+
         {/* Favourite star */}
         {onToggleFavourite && (
           <button
@@ -199,6 +213,8 @@ export default function SleekControlTile({
           </button>
         )}
       </div>
+
+      {scheduling && device && <ScheduleSheet device={device} fn={fn} onClose={() => setScheduling(false)} />}
 
       {/* Protected confirm */}
       {pending !== null && (

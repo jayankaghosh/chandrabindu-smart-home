@@ -1,11 +1,12 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { Star, LayoutGrid, Play, Zap, Sparkles, Lightbulb, WifiOff, Mic, Link2, BarChart3, Monitor, Command, Moon } from "lucide-react";
+import { Star, LayoutGrid, Play, Zap, Sparkles, Lightbulb, WifiOff, Mic, Link2, BarChart3, Monitor, Command, Moon, AlarmClock } from "lucide-react";
 import NavTile from "./NavTile";
 import { gridContainer } from "./motion";
+import { useSchedules } from "../schedules";
 
-export type Section = "favourites" | "rooms" | "goodnight" | "routines" | "automations" | "shortcuts" | "switchGroups" | "usage" | "screensaver" | "insights" | "voice";
+export type Section = "favourites" | "rooms" | "goodnight" | "routines" | "automations" | "shortcuts" | "switchGroups" | "schedules" | "usage" | "screensaver" | "insights" | "voice";
 
 const SECTIONS: { key: Section; title: string; subtitle: string; icon: any; accent: string }[] = [
   { key: "favourites", title: "Favourites", subtitle: "Your starred switches", icon: Star, accent: "from-amber-400 to-orange-500" },
@@ -15,6 +16,7 @@ const SECTIONS: { key: Section; title: string; subtitle: string; icon: any; acce
   { key: "automations", title: "Automations", subtitle: "If this, then that", icon: Zap, accent: "from-emerald-400 to-teal-500" },
   { key: "shortcuts", title: "Shortcuts", subtitle: "Run on demand or by URL", icon: Command, accent: "from-sky-500 to-indigo-500" },
   { key: "switchGroups", title: "Switch Groups", subtitle: "Keep switches in sync", icon: Link2, accent: "from-indigo-500 to-blue-500" },
+  { key: "schedules", title: "Schedules", subtitle: "Turn things on or off later", icon: AlarmClock, accent: "from-sky-400 to-blue-500" },
   { key: "usage", title: "Usage", subtitle: "Power, cost and switch time", icon: BarChart3, accent: "from-rose-400 to-red-500" },
   { key: "screensaver", title: "Screensaver", subtitle: "Clock & photos when idle", icon: Monitor, accent: "from-slate-500 to-slate-400" },
   { key: "insights", title: "Insights", subtitle: "Your home at a glance", icon: Sparkles, accent: "from-sky-400 to-cyan-500" },
@@ -30,6 +32,7 @@ export default function SleekHome({
   offline: number;
   onOpen: (s: Section) => void;
 }) {
+  const pending = useSchedules().length;
   return (
     <div>
       {/* Glanceable status strip */}
@@ -57,7 +60,7 @@ export default function SleekHome({
             key={s.key}
             icon={s.icon}
             title={s.title}
-            subtitle={s.subtitle}
+            subtitle={s.key === "schedules" && pending > 0 ? `${pending} pending` : s.subtitle}
             accent={s.accent}
             onClick={() => onOpen(s.key)}
           />

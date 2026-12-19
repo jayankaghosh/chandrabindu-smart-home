@@ -2,10 +2,10 @@
 
 import { useRef } from "react";
 import { motion, useMotionValue, useSpring, useTransform, type MotionValue } from "framer-motion";
-import { Star, Play, Zap, Command, Link2, BarChart3, Sparkles, Mic, Moon, Monitor, Search, type LucideIcon } from "lucide-react";
+import { Star, Play, Zap, Command, Link2, BarChart3, Sparkles, Mic, Moon, Monitor, Search, AlarmClock, type LucideIcon } from "lucide-react";
 import { sfx } from "./fx";
 
-export type PanelKind = "favourites" | "routines" | "automations" | "shortcuts" | "switchGroups" | "usage" | "insights" | "voice" | "screensaver";
+export type PanelKind = "favourites" | "routines" | "automations" | "shortcuts" | "switchGroups" | "schedules" | "usage" | "insights" | "voice" | "screensaver";
 export type DockKey = PanelKind | "goodnight" | "search";
 
 export const DOCK: { key: DockKey; label: string; icon: LucideIcon; hue: string }[] = [
@@ -14,6 +14,7 @@ export const DOCK: { key: DockKey; label: string; icon: LucideIcon; hue: string 
   { key: "automations", label: "Automations", icon: Zap, hue: "52 211 153" },
   { key: "shortcuts", label: "Shortcuts", icon: Command, hue: "96 165 250" },
   { key: "switchGroups", label: "Switch Groups", icon: Link2, hue: "167 139 250" },
+  { key: "schedules", label: "Schedules", icon: AlarmClock, hue: "56 189 248" },
   { key: "usage", label: "Usage", icon: BarChart3, hue: "251 113 133" },
   { key: "insights", label: "Insights", icon: Sparkles, hue: "34 211 238" },
   { key: "voice", label: "Voice", icon: Mic, hue: "192 132 252" },
@@ -29,7 +30,16 @@ export function dockItem(key: DockKey) {
 // The system dock: every non-room feature lives here and opens over the scene.
 // With a mouse, icons swell as the pointer passes (fisheye); on touch it is a
 // plain swipeable row. The open panel's icon carries a lit dot.
-export default function Dock({ active, onPick }: { active: DockKey | null; onPick: (k: DockKey) => void }) {
+export default function Dock({
+  active,
+  onPick,
+  counts = {},
+}: {
+  active: DockKey | null;
+  onPick: (k: DockKey) => void;
+  /** Small number shown on an icon (e.g. pending schedules). */
+  counts?: Partial<Record<DockKey, number>>;
+}) {
   const mouseX = useMotionValue(Infinity);
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-4 z-30 flex justify-center px-[96px] sm:px-4">
@@ -43,7 +53,7 @@ export default function Dock({ active, onPick }: { active: DockKey | null; onPic
         className="pointer-events-auto flex max-w-full items-end gap-1.5 overflow-x-auto rounded-[26px] border border-white/[0.08] bg-[rgba(6,8,22,0.6)] px-2.5 pb-2 pt-2 shadow-[0_20px_60px_-20px_rgba(0,0,0,0.9)] backdrop-blur-2xl [scrollbar-width:none] sm:overflow-visible [&::-webkit-scrollbar]:hidden"
       >
         {DOCK.map((d, i) => (
-          <DockIcon key={d.key} item={d} mouseX={mouseX} active={active === d.key} divider={d.key === "search"} index={i} onPick={onPick} />
+          <DockIcon key={d.key} item={d} mouseX={mouseX} active={active === d.key} divider={d.key === "search"} index={i} count={counts[d.key] ?? 0} onPick={onPick} />
         ))}
       </motion.nav>
     </div>
@@ -55,6 +65,7 @@ function DockIcon({
   mouseX,
   active,
   divider,
+  count,
   onPick,
 }: {
   item: (typeof DOCK)[number];
@@ -62,6 +73,7 @@ function DockIcon({
   active: boolean;
   divider: boolean;
   index: number;
+  count: number;
   onPick: (k: DockKey) => void;
 }) {
   const ref = useRef<HTMLButtonElement | null>(null);
@@ -92,6 +104,11 @@ function DockIcon({
         <span className="nb-mono pointer-events-none absolute -top-9 left-1/2 hidden -translate-x-1/2 whitespace-nowrap rounded-lg border border-white/10 bg-[rgba(4,5,16,0.92)] px-2 py-1 text-[10px] uppercase text-slate-200 opacity-0 transition-opacity group-hover:opacity-100 sm:block">
           {item.label}
         </span>
+        {count > 0 && (
+          <span className="nb-mono pointer-events-none absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[rgb(var(--nb-hue))] px-1 text-[9px] font-bold text-slate-950">
+            {count}
+          </span>
+        )}
         {active && <span className="absolute -bottom-1.5 h-1 w-1 rounded-full bg-[rgb(var(--nb-hue))] shadow-[0_0_8px_rgb(var(--nb-hue))]" />}
       </motion.button>
     </>

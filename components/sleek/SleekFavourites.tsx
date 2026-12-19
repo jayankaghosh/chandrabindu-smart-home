@@ -26,7 +26,7 @@ export default function SleekFavourites({
   onToggleFavourite: (deviceId: string, code: string) => void;
 }) {
   const entries = useMemo(() => {
-    const out: { key: string; deviceId: string; caption: string; accessible: boolean; fn: Room["devices"][number]["functions"][number] }[] = [];
+    const out: { key: string; deviceId: string; device: Room["devices"][number]; caption: string; accessible: boolean; fn: Room["devices"][number]["functions"][number] }[] = [];
     for (const room of rooms) {
       const accessible = !room.locked || room.unlocked === true;
       for (const device of room.devices) {
@@ -35,7 +35,7 @@ export default function SleekFavourites({
           if (!CONTROLLABLE.includes(fn.type)) continue;
           const key = favKey(device.id, fn.code);
           if (!favourites.has(key)) continue;
-          out.push({ key, deviceId: device.id, caption: `${device.name} · ${room.name}`, accessible, fn });
+          out.push({ key, deviceId: device.id, device, caption: `${device.name} · ${room.name}`, accessible, fn });
         }
       }
     }
@@ -70,6 +70,7 @@ export default function SleekFavourites({
           <motion.div key={e.key} variants={gridItem} className={e.fn.type === "Boolean" ? "" : "col-span-2"}>
             <SleekControlTile
               fn={e.fn}
+              device={e.accessible ? e.device : undefined}
               value={value}
               caption={e.accessible ? e.caption : `${e.caption} · 🔒`}
               disabled={reachable === false || !e.accessible || (!!e.fn.protected && !isAdmin)}

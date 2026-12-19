@@ -21,6 +21,7 @@ import SleekRoutines from "./SleekRoutines";
 import SleekAutomations from "./SleekAutomations";
 import SleekShortcuts from "./SleekShortcuts";
 import SleekSwitchGroups from "./SleekSwitchGroups";
+import SchedulesList from "../SchedulesList";
 import SleekUsage from "./SleekUsage";
 import SleekScreensaverSettings from "./SleekScreensaverSettings";
 import SleekVoice from "./SleekVoice";
@@ -272,6 +273,7 @@ export default function SleekApp({ role, username }: { role: "admin" | "user"; u
               {screen.k === "switchGroups" && (
                 <SleekSwitchGroups rooms={rooms ?? []} isAdmin={isAdmin} editMode={editMode} />
               )}
+              {screen.k === "schedules" && <SchedulesList rooms={rooms ?? []} />}
               {screen.k === "usage" && <SleekUsage />}
               {screen.k === "screensaver" && <SleekScreensaverSettings isAdmin={isAdmin} />}
               {screen.k === "voice" && <SleekVoice />}

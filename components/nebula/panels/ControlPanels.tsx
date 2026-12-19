@@ -17,6 +17,7 @@ type Entry = {
   deviceId: string;
   caption: string;
   accessible: boolean;
+  device: Room["devices"][number];
   fn: Room["devices"][number]["functions"][number];
 };
 
@@ -31,7 +32,7 @@ function useEntries(rooms: Room[]) {
         for (const fn of device.functions) {
           if (!CONTROLLABLE.includes(fn.type)) continue;
           const key = favKey(device.id, fn.code);
-          map.set(key, { key, deviceId: device.id, caption: `${device.name} · ${room.name}`, accessible, fn });
+          map.set(key, { key, deviceId: device.id, device, caption: `${device.name} · ${room.name}`, accessible, fn });
         }
       }
     }
@@ -54,6 +55,7 @@ function Orb({ e, p }: { e: Entry; p: CommonProps }) {
   return (
     <ControlOrb
       fn={e.fn}
+      device={e.accessible ? e.device : undefined}
       value={st?.values?.[e.fn.code]}
       caption={e.accessible ? e.caption : `${e.caption} · locked`}
       disabled={st?.reachable === false || !e.accessible || (!!e.fn.protected && !p.isAdmin)}

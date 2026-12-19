@@ -1,13 +1,18 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { Star, Power, X } from "lucide-react";
-import type { DeviceFunction } from "@/lib/types";
+import { useState } from "react";
+import { AlarmClock, Star, Power, X } from "lucide-react";
+import type { DeviceFunction, UiDevice } from "@/lib/types";
+import { scheduleTarget } from "@/lib/scheduleRules";
 import ControlTile from "./ControlTile";
+import ScheduleSheet, { ScheduleBadge } from "./ScheduleSheet";
+import { favKey } from "./favKey";
+import { useLongPress } from "./useLongPress";
+import { useScheduleCounts } from "./schedules";
 
 // Wraps a ControlTile. A normal tap controls the device as usual; a long-press
 // (or right-click) opens a small menu with "Change state" (quick on/off, or
-// off↔medium for a fan) and "Add/Remove favourite". There is no persistent star
+// off↔medium for a fan), "Add/Remove favourite" and "Schedule…". There is no persistent star
 // on the tile — favouriting lives in the long-press menu.
 export default function FavouritableControl({
   fn,
@@ -18,6 +23,7 @@ export default function FavouritableControl({
   onToggleFavourite,
   onChange,
   caption,
+  device,
 }: {
   fn: DeviceFunction;
   value: unknown;
@@ -29,51 +35,16 @@ export default function FavouritableControl({
   onChange: (value: unknown) => void;
   /** Optional small label above the tile (used on the Favourites screen). */
   caption?: string;
+  /** The control's device; enables "Schedule…" (omit for locked rooms). */
+  device?: UiDevice;
 }) {
   const wide = fn.type !== "Boolean";
   const [menuOpen, setMenuOpen] = useState(false);
 
-  // ── Long-press detection (pointer-based; works for touch and mouse) ─────────
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const longFired = useRef(false);
-  const startPt = useRef<{ x: number; y: number } | null>(null);
-
-  const clearTimer = () => {
-    if (timer.current) {
-      clearTimeout(timer.current);
-      timer.current = null;
-    }
-  };
-  const onPointerDown = (e: React.PointerEvent) => {
-    if (!onToggleFavourite) return;
-    longFired.current = false;
-    startPt.current = { x: e.clientX, y: e.clientY };
-    clearTimer();
-    timer.current = setTimeout(() => {
-      longFired.current = true;
-      setMenuOpen(true);
-    }, 500);
-  };
-  const onPointerMove = (e: React.PointerEvent) => {
-    // Cancel the long-press if the pointer drifts (a scroll/drag, not a hold).
-    if (!startPt.current) return;
-    const dx = Math.abs(e.clientX - startPt.current.x);
-    const dy = Math.abs(e.clientY - startPt.current.y);
-    if (dx > 10 || dy > 10) clearTimer();
-  };
-  // Swallow the click that follows a long-press so the tile doesn't also toggle.
-  const onClickCapture = (e: React.MouseEvent) => {
-    if (longFired.current) {
-      e.preventDefault();
-      e.stopPropagation();
-      longFired.current = false;
-    }
-  };
-  const onContextMenu = (e: React.MouseEvent) => {
-    if (!onToggleFavourite) return;
-    e.preventDefault();
-    setMenuOpen(true);
-  };
+  const press = useLongPress(onToggleFavourite ? () => setMenuOpen(true) : undefined);
+  const [scheduling, setScheduling] = useState(false);
+  const target = device ? scheduleTarget(device, fn) : null;
+  const scheduled = useScheduleCounts().get(favKey(device?.id ?? "", target?.code ?? "")) ?? 0;
 
   // ── "Change state" behaviour + label ────────────────────────────────────────
   const range = fn.range ?? [];
@@ -111,13 +82,7 @@ export default function FavouritableControl({
       <div
         className="relative select-none [&>:first-child]:w-full"
         style={{ WebkitTouchCallout: "none" }}
-        onPointerDown={onPointerDown}
-        onPointerUp={clearTimer}
-        onPointerLeave={clearTimer}
-        onPointerCancel={clearTimer}
-        onPointerMove={onPointerMove}
-        onClickCapture={onClickCapture}
-        onContextMenu={onContextMenu}
+        {...press}
       >
         <ControlTile
           fn={fn}
@@ -126,6 +91,7 @@ export default function FavouritableControl({
           protected={isProtected}
           onChange={onChange}
         />
+        <ScheduleBadge count={target ? scheduled : 0} className="-bottom-1.5 -right-1.5" />
       </div>
 
       {menuOpen && onToggleFavourite && (
@@ -142,9 +108,18 @@ export default function FavouritableControl({
             onToggleFavourite();
             setMenuOpen(false);
           }}
+          onSchedule={
+            target
+              ? () => {
+                  setMenuOpen(false);
+                  setScheduling(true);
+                }
+              : undefined
+          }
           onClose={() => setMenuOpen(false)}
         />
       )}
+      {scheduling && device && <ScheduleSheet device={device} fn={fn} onClose={() => setScheduling(false)} />}
     </div>
   );
 }
@@ -157,6 +132,7 @@ function ControlMenu({
   isFavourite,
   onChangeState,
   onToggleFavourite,
+  onSchedule,
   onClose,
 }: {
   title: string;
@@ -165,6 +141,7 @@ function ControlMenu({
   isFavourite: boolean;
   onChangeState: () => void;
   onToggleFavourite: () => void;
+  onSchedule?: () => void;
   onClose: () => void;
 }) {
   const item =
@@ -201,6 +178,12 @@ function ControlMenu({
           />
           {isFavourite ? "Remove from favourites" : "Add to favourites"}
         </button>
+        {onSchedule && (
+          <button className={item} onClick={onSchedule}>
+            <AlarmClock size={16} className="shrink-0 text-sky-500" />
+            Schedule…
+          </button>
+        )}
       </div>
     </div>
   );

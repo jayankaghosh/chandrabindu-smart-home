@@ -187,6 +187,7 @@ export default function RoomFocus({
                         <ControlOrb
                           key={fn.code}
                           fn={fn}
+                          device={device}
                           value={values[fn.code]}
                           disabled={offline || (!!fn.protected && !isAdmin)}
                           isProtected={!!fn.protected}
