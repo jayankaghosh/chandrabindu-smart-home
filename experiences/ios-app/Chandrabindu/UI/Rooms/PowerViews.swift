@@ -119,6 +119,7 @@ struct PlugCard: View {
     let onEdit: () -> Void
     let onReadings: () -> Void
     @State private var confirm: Bool?
+    @State private var scheduling = false
 
     var body: some View {
         if let sw = Power.switchFn(device) {
@@ -189,7 +190,16 @@ struct PlugCard: View {
             .background(background(lit))
             .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
             .shadow(color: lit && !s.dark ? Tw.emerald500.opacity(0.25) : .clear, radius: 14, y: 6)
+            .contextMenu {
+                if !room.isBlocked, Schedules.target(device, sw) != nil {
+                    Button("Schedule…", systemImage: "alarm") { scheduling = true }
+                }
+            }
+            .overlay(alignment: .topTrailing) {
+                if Schedules.target(device, sw) != nil { ScheduleBadge(count: store.scheduleCount(device.id, sw.code)).offset(x: 6, y: -6) }
+            }
             .frame(maxWidth: 460, alignment: .leading)
+            .sheet(isPresented: $scheduling) { ScheduleSheet(store: store, device: device, target: sw) }
             .alert("Protected plug", isPresented: Binding(get: { confirm != nil }, set: { if !$0 { confirm = nil } })) {
                 Button("Cancel", role: .cancel) {}
                 Button("Yes") { if let v = confirm { send(sw, v) } }
@@ -294,19 +304,71 @@ struct MainsBanner: View {
     }
 }
 
+/// A slim amber strip while the mains voltage is out of range, with the live reading
+/// (PowerQualityBanner.tsx). Closing it hides it until the next problem.
+struct PowerQualityBanner: View {
+    let store: HomeStore
+
+    var body: some View {
+        if let q = store.quality, q.start != store.qualityDismissed {
+            HStack(spacing: 8) {
+                Image(systemName: "waveform.path.ecg")
+                Text("\(q.label): \(Int(q.voltage.rounded())) V").monospacedDigit()
+                Spacer(minLength: 0)
+                Button { store.qualityDismissed = q.start } label: {
+                    Image(systemName: "xmark").font(.system(size: 12, weight: .bold)).frame(width: 28, height: 28).contentShape(Rectangle())
+                }
+                .accessibilityLabel("Hide until the next voltage problem")
+            }
+            .font(.subheadline.weight(.semibold)).foregroundStyle(.white)
+            .padding(.leading, 16).padding(.trailing, 8).padding(.vertical, 2)
+            .background(Tw.amber500.opacity(0.95))
+            .accessibilityElement(children: .contain)
+        }
+    }
+}
+
 /// The mains readings, with Turn off (asks first) / Turn on for the superadmin only.
 struct MainsSheet: View {
     @Environment(\.sleek) private var s
     let store: HomeStore
     let device: UiDevice
     @State private var confirm = false
+    @State private var estimates: [String: WattEstimate]?
 
     var body: some View {
         let st = store.mainsState
         let at = clock(store.mainsDownSince)
         ReadingsSheet(store: store, device: device, title: "Mains power", note: note(st, at)) {
+            if st == .grid, let estimates { usingNow(estimates) }
             if let code = store.mains?.code, st != .out {
                 switchRow(code: code, on: st != .off)
+            }
+        }
+        .task { estimates = await store.wattage() }
+    }
+
+    /// The lights and fans on now by their learned wattage, and the rest of the mains reading.
+    private func usingNow(_ est: [String: WattEstimate]) -> some View {
+        let power = device.functions.first { $0.code == "cur_power" }
+        let mainsW = power.flatMap { p in store.value(device.id, p.code)?.number.map { $0 / pow(10, p.scale ?? 0) } }
+        let u = SwitchCost.usingNow(store.values, est, mainsId: device.id, mainsW: mainsW)
+        return VStack(alignment: .leading, spacing: 2) {
+            Text("Using now").font(.subheadline).foregroundStyle(s.muted)
+            Text("Lights & fans ≈ \(u.watts) W" + (u.other.map { " · other ≈ \($0) W" } ?? ""))
+                .font(.body.weight(.semibold)).monospacedDigit().foregroundStyle(s.title)
+            if u.unknown > 0 {
+                Text("\(u.unknown) switch\(u.unknown == 1 ? " is" : "es are") on whose wattage is still being learned.")
+                    .font(.caption).foregroundStyle(s.muted)
+            }
+        }
+        .padding(16).frame(maxWidth: .infinity, alignment: .leading)
+        .background(s.dark ? Color.white.opacity(0.06) : Color.black.opacity(0.03), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .task {
+            // Learned figures move slowly; once a minute is plenty.
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(60))
+                if let e = await store.wattage() { estimates = e }
             }
         }
     }

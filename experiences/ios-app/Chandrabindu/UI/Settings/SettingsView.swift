@@ -32,6 +32,7 @@ struct SettingsView: View {
                     link("Main network switch", "bolt.shield") { MainNetworkSwitchView(store: store) }
                     link("Main power (mains)", "bolt") { MainsSettingsView(store: store) }
                     link("Electricity tariff", "indianrupeesign.circle") { TariffSettingsView(store: store) }
+                    link("Power quality", "waveform.path.ecg") { PowerQualitySettingsView(store: store) }
                     link("Apple Home", "homekit") { AppleHomeView(store: store) }
                     link("Shortcut API", "command") { ShortcutTokenView(store: store) }
                     link("Loop protection", "arrow.triangle.2.circlepath") { LoopProtectionView(store: store) }
@@ -48,6 +49,7 @@ struct SettingsView: View {
             }
             Section { LabeledContent("App version", value: AppInfo.version) }
         }
+        .safeAreaInset(edge: .top, spacing: 0) { PowerQualityBanner(store: store) }
         .navigationTitle(store.isAdmin ? "Advanced settings" : "Settings")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)

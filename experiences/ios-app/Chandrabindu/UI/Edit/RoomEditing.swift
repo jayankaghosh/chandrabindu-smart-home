@@ -108,6 +108,10 @@ struct DeviceEditSheet: View {
     @State private var error: String?
     @State private var newRoomOpen = false
     @State private var newRoomName = ""
+    /// Manual wattage per "code" or "code::speed", as typed; nil until the estimates load.
+    @State private var estimates: [String: WattEstimate]?
+    @State private var watts: [String: String] = [:]
+    @State private var initialWatts: [String: String] = [:]
 
     init(store: HomeStore, device: UiDevice, roomId: String) {
         self.store = store; self.device = device; self.roomId = roomId
@@ -130,7 +134,7 @@ struct DeviceEditSheet: View {
                     }
                     Button("Add a room…") { newRoomName = ""; newRoomOpen = true }
                 }
-                Section("Controls") {
+                Section {
                     ForEach(controls) { f in
                         VStack(alignment: .leading, spacing: 8) {
                             TextField(f.code, text: Binding(get: { labels[f.code] ?? "" }, set: { labels[f.code] = $0 }))
@@ -138,12 +142,20 @@ struct DeviceEditSheet: View {
                                 Label("Protected", systemImage: "exclamationmark.shield").font(.subheadline)
                             }
                             .tint(Tw.rose500)
+                            wattFields(f)
                         }
                         .padding(.vertical, 4)
+                    }
+                } header: {
+                    Text("Controls")
+                } footer: {
+                    if estimates != nil && !SwitchCost.editKeys(device).isEmpty {
+                        Text("Leave a wattage blank to use what the hub learns from the mains plug (shown faded).")
                     }
                 }
                 if let error { Section { Text(error).foregroundStyle(.red) } }
             }
+            .task { await loadWatts() }
             .navigationTitle("Edit device")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -162,10 +174,47 @@ struct DeviceEditSheet: View {
         }
     }
 
+    /// A switch gets one field, a fan one per speed; the learned figure is the placeholder.
+    @ViewBuilder private func wattFields(_ f: DeviceFunction) -> some View {
+        let keys = SwitchCost.editKeys(device).filter { $0 == f.code || $0.hasPrefix("\(f.code)::") }
+        if estimates != nil, !keys.isEmpty {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 8, alignment: .leading)], alignment: .leading, spacing: 8) {
+                Label("Wattage", systemImage: "bolt").font(.subheadline).foregroundStyle(.secondary)
+                ForEach(keys, id: \.self) { k in
+                    let level = k.components(separatedBy: "::").dropFirst().first
+                    let learned = estimates?["\(device.id)::\(k)"]
+                    HStack(spacing: 3) {
+                        if let level { Text(level).font(.caption).foregroundStyle(.secondary) }
+                        TextField(learned?.source != "manual" ? learned?.watts.map { "\(Int($0.rounded()))" } ?? "auto" : "auto",
+                                  text: Binding(get: { watts[k] ?? "" }, set: { watts[k] = $0 }))
+                            .keyboardType(.decimalPad).multilineTextAlignment(.trailing)
+                            .frame(width: 60).textFieldStyle(.roundedBorder)
+                            .accessibilityLabel("\(labels[f.code] ?? f.name)\(level.map { " speed \($0)" } ?? "") wattage")
+                        Text("W").font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+            }
+        }
+    }
+
+    private func loadWatts() async {
+        guard estimates == nil, let est = await store.wattage() else { return }
+        var seed: [String: String] = [:]
+        for k in SwitchCost.editKeys(device) {
+            let e = est["\(device.id)::\(k)"]
+            seed[k] = e?.source == "manual" ? e?.watts.map { $0 == $0.rounded() ? String(Int($0)) : String($0) } ?? "" : ""
+        }
+        initialWatts = seed
+        watts = seed
+        estimates = est
+    }
+
     private func save() {
         busy = true; error = nil
         Task {
+            let changed = watts.filter { $0.value.trimmingCharacters(in: .whitespaces) != (initialWatts[$0.key] ?? "") }
             error = await store.saveDevice(device, name: name, roomId: room, labels: labels, protected: protectedMap)
+            if error == nil, !changed.isEmpty { error = await store.saveWattages(device.id, changed) }
             busy = false
             if error == nil { dismiss() }
         }

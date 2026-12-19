@@ -17,6 +17,7 @@ struct HomeSection: Identifiable {
         HomeSection(id: "automations", title: "Automations", subtitle: "If this, then that", symbol: "bolt.fill", accent: [Tw.emerald400, Tw.teal500], screen: .automations),
         HomeSection(id: "shortcuts", title: "Shortcuts", subtitle: "Run on demand or by URL", symbol: "command", accent: [Tw.sky500, Tw.indigo500], screen: .shortcuts),
         HomeSection(id: "switchGroups", title: "Switch Groups", subtitle: "Keep switches in sync", symbol: "link", accent: [Tw.indigo500, Tw.blue500], screen: .switchGroups),
+        HomeSection(id: "schedules", title: "Schedules", subtitle: "Turn things on or off later", symbol: "alarm.fill", accent: [Tw.sky400, Tw.blue500], screen: .schedules),
         HomeSection(id: "usage", title: "Usage", subtitle: "Power, cost and switch time", symbol: "chart.bar.fill", accent: [Tw.rose400, Tw.red500], screen: .usage),
         HomeSection(id: "screensaver", title: "Screensaver", subtitle: "Clock & photos when idle", symbol: "display", accent: [Tw.slate500, Tw.slate400], screen: .screensaver),
         HomeSection(id: "insights", title: "Insights", subtitle: "Your home at a glance", symbol: "sparkles", accent: [Tw.sky400, Tw.cyan500], screen: .insights),
@@ -109,7 +110,9 @@ struct HomeView: View {
             StatusStrip(onCount: store.onCount(), offline: store.offlineCount)
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 160), spacing: 14)], spacing: 14) {
                 ForEach(HomeSection.all) { section in
-                    NavTile(symbol: section.symbol, title: section.title, subtitle: section.subtitle, accent: section.accent) {
+                    let pending = store.schedules.count
+                    NavTile(symbol: section.symbol, title: section.title,
+                            subtitle: section.id == "schedules" && pending > 0 ? "\(pending) pending" : section.subtitle, accent: section.accent) {
                         if let screen = section.screen { nav.push(screen) } else if section.id == "assistant" { openAssistant() } else { openGoodnight() }
                     }
                 }
