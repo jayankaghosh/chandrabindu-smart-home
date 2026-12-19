@@ -107,3 +107,11 @@ export function applyMemoryUpdate(
   }
   return applyToFile(toCore ? CORE_PATH : fileFor(username), add, remove);
 }
+
+/** Learning mode's delete button: drop one core item, matched exactly. */
+export function removeCoreItem(item: string): string[] {
+  const items = readList(CORE_PATH);
+  const next = items.filter((it) => it !== item);
+  if (next.length !== items.length) writeList(CORE_PATH, next);
+  return next;
+}

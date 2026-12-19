@@ -11,7 +11,8 @@
 
 import { getModel, getCatalogDevice, listRoutinesEnriched } from "./store";
 import { listProtectedControls, getOpenaiRealtime, getHouseName, getMains } from "./config";
-import { getMemoryForPrompt } from "./chatMemory";
+import { getMemoryForPrompt, readCoreMemory } from "./chatMemory";
+import { learnVoiceInstructions } from "./learnText";
 import { getStatusLocal } from "./local";
 import { describeMains } from "./powerReadings";
 
@@ -210,16 +211,19 @@ export interface RealtimeSecret {
  * server-side (instructions, tools, voice, VAD, transcription). Returns null-ish
  * by throwing when voice isn't configured or OpenAI rejects the request.
  */
-export async function createRealtimeSecret(username: string, isAdmin: boolean): Promise<RealtimeSecret> {
+export async function createRealtimeSecret(username: string, isAdmin: boolean, mode: "normal" | "learn" = "normal"): Promise<RealtimeSecret> {
   const cfg = getOpenaiRealtime();
   if (!cfg) throw new Error("Voice is not configured");
 
-  const instructions = await buildInstructions(username, isAdmin);
+  // Learning mode (admin only): core memory and the remember tool, no device catalog.
+  const learn = mode === "learn" && isAdmin;
+  const instructions = learn ? learnVoiceInstructions(getHouseName(), readCoreMemory()) : await buildInstructions(username, isAdmin);
+  const tools = learn ? realtimeTools().filter((t) => t.name === "remember" || t.name === "end_conversation") : realtimeTools();
   const session = {
     type: "realtime",
     model: cfg.model,
     instructions,
-    tools: realtimeTools(),
+    tools,
     tool_choice: "auto",
     // Cap spoken replies — the model is told to be terse; this stops it from
     // ever running long (long audio replies are the priciest tokens).
@@ -262,7 +266,8 @@ export async function createRealtimeSecret(username: string, isAdmin: boolean): 
     clientSecret,
     model: cfg.model,
     expiresAt: Number(data?.expires_at) || 0,
-    idleTimeoutSec: cfg.idleTimeoutSec,
+    // Teaching needs room to think between sentences: at least a minute of silence before ending.
+    idleTimeoutSec: learn ? Math.max(cfg.idleTimeoutSec, 60) : cfg.idleTimeoutSec,
   };
 }
 
