@@ -18,6 +18,7 @@ const FILES = [
   "automations.json",
   "switchGroups.json",
   "shortcuts.json",
+  "schedules.json",
 ];
 
 // Directories of per-user JSON files to include recursively.
