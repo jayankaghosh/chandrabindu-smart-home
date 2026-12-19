@@ -123,11 +123,11 @@ class ExtrasTest {
         val d = AlertDecider()
         d.update(state(modemOn = true))
         d.update(state(modemOn = false, locked = true))
-        assertEquals(listOf(Alert.ProtectedClear, Alert.LockedClear), d.update(state(modemOn = false, session = null)))
+        assertEquals(listOf(Alert.ProtectedClear, Alert.LockedClear, Alert.VoltageClear), d.update(state(modemOn = false, session = null)))
         assertTrue(d.update(state(modemOn = false, session = null)).isEmpty())
         d.update(state(modemOn = true))
         d.update(state(modemOn = false))
-        assertEquals(listOf(Alert.ProtectedClear, Alert.LockedClear), d.update(state(modemOn = false, hubId = "h2")))
+        assertEquals(listOf(Alert.ProtectedClear, Alert.LockedClear, Alert.VoltageClear), d.update(state(modemOn = false, hubId = "h2")))
     }
 
     @Test fun asksForNotificationsOnlyOnceTheHouseIsShown() {

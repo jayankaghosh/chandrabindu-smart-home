@@ -50,6 +50,10 @@ data class HomeState(
     val setupIncomplete: Boolean = false,
     val aiAvailable: Boolean = false,
     val live: Boolean = false,
+    /** A mains voltage problem in progress, from the live stream; null when fine or unknown. */
+    val quality: QualityNow? = null,
+    /** Pending one-time schedules, soonest first. */
+    val schedules: List<Schedule> = emptyList(),
     val statusLoadedAt: Long? = null,
     val pending: Set<String> = emptySet(),
     val routineResult: Map<String, String> = emptyMap(),

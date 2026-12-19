@@ -40,6 +40,10 @@ import androidx.compose.ui.unit.sp
 import com.chandrabindu.home.data.Energy
 import com.chandrabindu.home.data.EnergyReport
 import com.chandrabindu.home.data.EnergyResponse
+import com.chandrabindu.home.data.Quality
+import com.chandrabindu.home.data.QualityEvent
+import com.chandrabindu.home.data.SwitchCostReport
+import com.chandrabindu.home.data.Wattage
 import com.chandrabindu.home.data.HubOutage
 import com.chandrabindu.home.data.SleekApi
 import com.chandrabindu.home.data.UsageRoom
@@ -149,9 +153,13 @@ fun SleekUsage(api: SleekApi) {
                 }
                 UsageCard {
                     Heading("Voltage over time", Modifier.padding(bottom = 16.dp))
-                    TimeChart(series.map { ChartPoint(it.at, it.v, it.minV, it.maxV) }, "V", "Average voltage over time, with its range")
+                    TimeChart(
+                        series.map { ChartPoint(it.at, it.v, it.minV, it.maxV) }, "V", "Average voltage over time, with its range",
+                        shade = energy?.quality.orEmpty().map { it.start to it.end },
+                    )
                 }
             }
+            energy?.quality?.let { QualityCard(it) }
             if (spanDays >= 2) UsageCard {
                 Heading("Units per day", Modifier.padding(bottom = 16.dp))
                 DayBars(r.days, "Units used per day")
@@ -176,6 +184,7 @@ fun SleekUsage(api: SleekApi) {
                 Text("Rates from Settings › Electricity tariff.", fontSize = 12.sp, color = sk.muted, modifier = Modifier.padding(top = 8.dp))
             }
         }
+        if (from > 0) SwitchCostCard(api, from, to)
         UsageCard {
             Heading("Most used switches", Modifier.padding(bottom = 12.dp))
             val top = Energy.topSwitches(rooms.orEmpty())
@@ -226,7 +235,7 @@ private fun Tiles(r: EnergyReport.Range, spanDays: Double) {
     }
 }
 
-/** Three columns of rows: the web's tables for power cuts and hub downtime. */
+/** Columns of rows, the last one right-aligned: the web's tables for power cuts, hub downtime and voltage problems. */
 @Composable
 private fun TableRows(heads: List<String>, rows: List<List<Pair<String, Color?>>>) {
     val sk = LocalSleek.current
@@ -235,8 +244,8 @@ private fun TableRows(heads: List<String>, rows: List<List<Pair<String, Color?>>
     fun RowScope.cells(texts: List<Pair<String, Color?>>, size: Int, base: Color) {
         texts.forEachIndexed { i, (t, c) ->
             Text(
-                t, fontSize = size.sp, color = c ?: base, textAlign = if (i == 2) TextAlign.End else TextAlign.Start,
-                modifier = Modifier.weight(if (i == 2) 0.8f else 1f),
+                t, fontSize = size.sp, color = c ?: base, textAlign = if (i == texts.lastIndex) TextAlign.End else TextAlign.Start,
+                modifier = Modifier.weight(if (i == texts.lastIndex) 0.8f else 1f),
             )
         }
     }
@@ -281,6 +290,97 @@ private fun CutsCard(from: Long, to: Long, cuts: List<EnergyReport.RangeCut>) {
                 )
             }
         }
+    }
+}
+
+/** The range's mains voltage problems, newest first (the hub sorts them). */
+@Composable
+private fun QualityCard(events: List<QualityEvent>) {
+    val sk = LocalSleek.current
+    UsageCard {
+        Heading("Power quality", Modifier.padding(bottom = 12.dp))
+        if (events.isEmpty()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                SIcon(Lucide.Zap, 13.dp, Tw.emerald500)
+                Text(" No voltage problems in this range.", fontSize = 14.sp, color = sk.muted)
+            }
+        } else {
+            TableRows(
+                listOf("Problem", "Started", "Lasted", "Worst"),
+                events.map { e -> listOf(Quality.listLabel(e.type) to null, Energy.stamp(e.start) to null, Quality.lasted(e.end - e.start) to null, "${Math.round(e.extremeV)} V" to null) },
+            )
+        }
+    }
+}
+
+/**
+ * "By switch" (SleekSwitchCost.tsx): what each switch used and cost in the range, by room, and
+ * what no smart switch accounts for. Hidden when the hub can't say.
+ */
+@Composable
+private fun SwitchCostCard(api: SleekApi, from: Long, to: Long) {
+    val sk = LocalSleek.current
+    var report by remember { mutableStateOf<SwitchCostReport?>(null) }
+    // Refetch only when the range moves by a minute, like the web.
+    LaunchedEffect(from / 60_000, to / 60_000) {
+        report = try {
+            api.switchCost(from / 60_000 * 60_000, to / 60_000 * 60_000)
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            null
+        }
+    }
+    val r = report ?: return
+    val line = if (sk.dark) Color.White.copy(alpha = 0.1f) else Tw.slate400.copy(alpha = 0.15f)
+    val body = if (sk.dark) Tw.slate100 else Tw.slate800
+    UsageCard {
+        Row(Modifier.padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            SIcon(Lucide.Zap, 14.dp, Tw.slate400)
+            Heading("  By switch")
+        }
+        if (r.rooms.isEmpty()) {
+            Text("No switch was on in this range, or history isn't recorded yet.", fontSize = 14.sp, color = sk.muted)
+        } else {
+            Text("Smart switches ${Energy.kwh(r.switchesKwh)} · ${Wattage.rupees(r.switchesCost)}", fontSize = 14.sp, color = sk.muted, modifier = Modifier.padding(bottom = 12.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                for (room in r.rooms) {
+                    Column {
+                        Row(Modifier.padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(room.name, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = body, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                            Text("${Energy.kwh(room.kwh)} · ${Wattage.rupees(room.cost)}", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = body)
+                        }
+                        for (sw in room.switches) {
+                            Box(Modifier.fillMaxWidth().height(1.dp).background(line))
+                            Row(Modifier.padding(vertical = 6.dp), verticalAlignment = Alignment.Top) {
+                                Column(Modifier.weight(1f).padding(end = 8.dp)) {
+                                    Text("${sw.deviceName} · ${sw.name}", fontSize = 14.sp, color = body, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(Wattage.rowNote(sw), fontSize = 12.sp, color = sk.muted)
+                                }
+                                if (sw.watts == null) Text("–", fontSize = 14.sp, color = Tw.slate400)
+                                else Column(horizontalAlignment = Alignment.End) {
+                                    Text(Wattage.rupees(sw.cost), fontSize = 14.sp, color = body)
+                                    Text(Energy.kwh(sw.kwh), fontSize = 12.sp, color = sk.muted)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        r.other?.let { (kwh, cost) ->
+            Box(Modifier.padding(top = 16.dp).fillMaxWidth().height(1.dp).background(if (sk.dark) Color.White.copy(alpha = 0.15f) else Tw.slate400.copy(alpha = 0.25f)))
+            Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Other (not a smart switch)", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = body, modifier = Modifier.weight(1f))
+                Text("${Energy.kwh(kwh)} · ${Wattage.rupees(cost)}", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = body)
+            }
+        }
+        val note = buildString {
+            append("Wattage is learned from the mains plug each time a switch changes, at ${Wattage.rupees(r.rate)} a unit (energy and tax).")
+            if (r.anyLearning) append(" Learning means fewer than 5 clean readings so far, so the figure may still move.")
+            if (r.anyFan) append(" A fan speed with no reading yet uses the fan's average wattage.")
+            append(" Fan time counts from when fan speeds started being recorded.")
+        }
+        Text(note, fontSize = 12.sp, lineHeight = 16.sp, color = sk.muted, modifier = Modifier.padding(top = 12.dp))
     }
 }
 

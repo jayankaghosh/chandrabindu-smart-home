@@ -33,6 +33,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -44,6 +45,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.chandrabindu.home.data.HomeRepository
+import com.chandrabindu.home.data.Quality
 import com.chandrabindu.home.data.HomeState
 import com.chandrabindu.home.data.HubException
 import com.chandrabindu.home.data.HubUser
@@ -136,6 +138,7 @@ val housePanels = listOf(
     SettingsPanel("lifeline", "Main network switch", Lucide.ShieldCheck),
     SettingsPanel("mains", "Main power (mains)", Lucide.Zap),
     SettingsPanel("tariff", "Electricity tariff", Lucide.Coins),
+    SettingsPanel("quality", "Power quality", Lucide.Activity),
     SettingsPanel("homekit", "Apple Home", Lucide.HousePlug),
     SettingsPanel("shortcutToken", "Shortcut API", Lucide.Command),
     SettingsPanel("loop", "Loop protection", Lucide.RefreshCw),
@@ -165,6 +168,7 @@ fun PanelContent(key: String, repo: HomeRepository, s: HomeState) {
         "lifeline" -> NetworkSwitchPanel(repo, s)
         "mains" -> MainsPanel(repo, s)
         "tariff" -> TariffPanel(repo)
+        "quality" -> PowerQualityPanel(repo)
         "homekit" -> AppleHomePanel(repo)
         "shortcutToken" -> ShortcutTokenPanel(repo)
         "loop" -> LoopProtectionPanel(repo)
@@ -937,6 +941,49 @@ fun ShortcutTokenPanel(repo: HomeRepository) {
             }
         }
     }
+}
+
+/** PowerQualitySettings.tsx: when the mains voltage counts as a problem (banner, Usage, notification). */
+@Composable
+fun PowerQualityPanel(repo: HomeRepository) {
+    val scope = rememberCoroutineScope()
+    val fields = listOf("lowV" to "Low below (V)", "highV" to "High above (V)", "minSec" to "For at least (s)", "sagV" to "Sudden drop of (V)")
+    val values = remember { mutableStateMapOf<String, String>() }
+    var loaded by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    var result by remember { mutableStateOf<Outcome?>(null) }
+    fun fill(o: JSONObject) {
+        val l = Quality.parseLimits(o)
+        values.putAll(mapOf("lowV" to "${l.lowV}", "highV" to "${l.highV}", "minSec" to "${l.minSec}", "sagV" to "${l.sagV}"))
+        loaded = true
+    }
+    LaunchedEffect(Unit) {
+        repo.call("/api/power-quality", "GET").onSuccess(::fill).onFailure { result = "Couldn't load the voltage limits." to false }
+    }
+    Card {
+        Note("The mains plug watches the supply voltage. Low or high voltage lasting this long, or a sudden drop, shows a banner on every screen, is listed in Usage and notifies this phone while the app is connected. Nothing is switched off.")
+        if (!loaded) {
+            if (result == null) Spinner(16.dp, LocalSleek.current.faint)
+        } else {
+            for ((k, label) in fields) {
+                FieldLabel(label)
+                GlassField(values[k] ?: "", { values[k] = it.filter(Char::isDigit) }, "", Modifier.fillMaxWidth(), keyboardType = KeyboardType.Number, imeAction = if (k == "sagV") ImeAction.Done else ImeAction.Next)
+            }
+            ActionButton("Save", busy) {
+                Quality.problem(values)?.let { result = it to false; return@ActionButton }
+                busy = true
+                result = null
+                scope.launch {
+                    val body = JSONObject().apply { for ((k, _) in fields) put(k, values[k]!!.trim().toInt()) }
+                    repo.call("/api/power-quality", "PUT", body)
+                        .onSuccess { fill(it); result = "Saved." to true }
+                        .onFailure { result = (it.message ?: "Couldn't save") to false }
+                    busy = false
+                }
+            }
+        }
+    }
+    OutcomeNote(result)
 }
 
 /** Settings.tsx "Loop protection": lock the app if one switch flips too often. */

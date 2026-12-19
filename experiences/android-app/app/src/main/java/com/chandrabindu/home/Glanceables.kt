@@ -17,6 +17,7 @@ import androidx.core.graphics.drawable.IconCompat
 import com.chandrabindu.home.data.Alert
 import com.chandrabindu.home.data.AppShortcuts
 import com.chandrabindu.home.data.LaunchAction
+import com.chandrabindu.home.data.Quality
 import com.chandrabindu.home.ui.MainActivity
 import java.text.DateFormat
 import java.util.Date
@@ -57,6 +58,9 @@ class AlertNotifier(private val context: Context) {
             m.createNotificationChannel(NotificationChannel(CH_POWER, "Power cuts", NotificationManager.IMPORTANCE_HIGH).apply {
                 description = "The mains went out, or came back"
             })
+            m.createNotificationChannel(NotificationChannel(CH_VOLTAGE, "Voltage problems", NotificationManager.IMPORTANCE_HIGH).apply {
+                description = "The mains voltage went too low, too high, or dipped suddenly"
+            })
         }
     }
 
@@ -79,6 +83,11 @@ class AlertNotifier(private val context: Context) {
                 "The mains is out at ${a.house}${a.since?.let { " since " + DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(it)) } ?: ""}. The house is running on the inverter.",
             )
             is Alert.PowerBack -> post(ID_POWER, CH_POWER, R.drawable.ic_power, "Power is back", "The grid supply is back at ${a.house}. The house is off the inverter.")
+            is Alert.Voltage -> post(
+                ID_VOLTAGE, CH_VOLTAGE, R.drawable.ic_power, "${Quality.bannerLabel(a.problem.type)}: ${a.problem.voltage} V",
+                "The mains voltage at ${a.house} is out of range. Nothing was switched off.",
+            )
+            Alert.VoltageClear -> nm.cancel(ID_VOLTAGE)
         }
     }
 
@@ -110,5 +119,7 @@ class AlertNotifier(private val context: Context) {
         const val ID_LOCK = 2
         const val CH_POWER = "power"
         const val ID_POWER = 3
+        const val CH_VOLTAGE = "voltage"
+        const val ID_VOLTAGE = 4
     }
 }
