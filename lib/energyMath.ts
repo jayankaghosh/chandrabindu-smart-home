@@ -222,3 +222,14 @@ export function hubDowntimeIn(list: HubOutage[], from: number, to: number) {
     .sort((a, b) => b.down - a.down)
     .map((o) => ({ ...o, minutes: Math.round((o.up - o.down) / 60_000) }));
 }
+
+/** A voltage problem on the mains, from the gateway's data/energy/quality-*.jsonl. */
+export type QualityEvent = { type: "low" | "high" | "sag"; start: number; end: number; extremeV: number };
+
+/** Voltage problems overlapping a range, clipped to it, newest first. */
+export function qualityIn(list: QualityEvent[], from: number, to: number): QualityEvent[] {
+  return list
+    .filter((e) => e.end > from && e.start < to)
+    .map((e) => ({ ...e, start: Math.max(e.start, from), end: Math.min(e.end, to) }))
+    .sort((a, b) => b.start - a.start);
+}

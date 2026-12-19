@@ -2,7 +2,7 @@ import fs from "fs";
 import path from "path";
 import { getMains, getSavedTariff } from "./config";
 import { readCatalog } from "./store";
-import { DEFAULT_TARIFF, hubDowntimeIn, rangeReport, summarize, type EnergyWindow, type HubOutage, type PowerEvent, type Tariff } from "./energyMath";
+import { DEFAULT_TARIFF, hubDowntimeIn, qualityIn, type QualityEvent, rangeReport, summarize, type EnergyWindow, type HubOutage, type PowerEvent, type Tariff } from "./energyMath";
 
 export function getTariff(): Tariff {
   return { ...DEFAULT_TARIFF, ...(getSavedTariff() ?? {}) };
@@ -10,8 +10,8 @@ export function getTariff(): Tariff {
 
 const DIR = path.join(process.cwd(), "data", "energy");
 
-// Lines of the gateway's monthly files (`prefix`YYYY-MM.jsonl, per UTC month) at or after `from`.
-function readLines<T extends { at: number }>(prefix: string, from: number): T[] {
+// Lines of the gateway's monthly files (`prefix`YYYY-MM.jsonl, per UTC month) whose `key` time is at or after `from`.
+function readLines<T>(prefix: string, from: number, key = "at"): T[] {
   const out: T[] = [];
   let files: string[] = [];
   try {
@@ -25,8 +25,8 @@ function readLines<T extends { at: number }>(prefix: string, from: number): T[] 
     for (const line of fs.readFileSync(path.join(DIR, f), "utf8").split("\n")) {
       if (!line) continue;
       try {
-        const x = JSON.parse(line) as T;
-        if (x.at >= from) out.push(x);
+        const x = JSON.parse(line);
+        if (x[key] >= from) out.push(x as T);
       } catch {
         /* skip a torn line */
       }
@@ -37,6 +37,12 @@ function readLines<T extends { at: number }>(prefix: string, from: number): T[] 
 // 10-minute energy windows, and the power plugs' drop/return events.
 const readWindows = (from: number) => readLines<EnergyWindow>("", from);
 const readEvents = (from: number) => readLines<PowerEvent>("power-", from);
+
+/** Mains voltage problems in a range (the gateway's quality-*.jsonl), clipped to it, newest first. */
+export function voltageEvents(from: number, to: number) {
+  // Files are per month of an event's start; a day earlier catches one running across the boundary.
+  return qualityIn(readLines<QualityEvent>("quality-", from - 86_400_000, "end"), from, to);
+}
 
 /** When the hub machine itself was down in a range (the gateway's data/hub/downtime.jsonl), newest first. */
 export function hubDowntime(from: number, to: number) {
