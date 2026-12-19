@@ -134,6 +134,24 @@ test("a quiet mains plug that refuses the first reconnect but answers a later on
   assert.deepEqual(states, [true]);
 });
 
+test("the mains plug closing its own socket is checked the same way, not taken as a power cut", async () => {
+  const first = fakeDev(true);
+  first.refresh = () => { c.lastSeenAt = Date.now(); return Promise.resolve({}); };
+  const live = fakeDev(true);
+  live.refresh = first.refresh;
+  const { c, states } = mainsLoop([]);
+  const devs = [first, null, live]; // the plug refuses the first reconnect, then answers
+  c.connectOnce = async () => (devs.length ? devs.shift() : null);
+  c.recheckMs = 100;
+  c.recheckGapMs = 5;
+  c.start();
+  await wait(30);
+  first.disconnect(); // the plug drops the connection by itself
+  await wait(100);
+  c.stop();
+  assert.deepEqual(states, [true]);
+});
+
 test("a quiet mains plug that can't be reached again is a power cut", async () => {
   const { c, states } = mainsLoop([]); // every reconnect fails
   c.recheckMs = 50;
