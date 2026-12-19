@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -36,8 +36,11 @@ import {
   Search,
   ChevronRight,
   X,
+  Play,
+  Square,
 } from "lucide-react";
 import { REGIONS } from "@/lib/regions";
+import { REALTIME_MODELS, REALTIME_VOICES } from "@/lib/realtimeModels";
 import {
   SETTINGS_SECTIONS,
   groupFromHash,
@@ -62,13 +65,6 @@ import HomeKitSettings from "./HomeKitSettings";
 import ShortcutTokenSettings from "./ShortcutTokenSettings";
 import GoodnightSettings from "./GoodnightSettings";
 import AiProviderSettings, { type AiStatus } from "./AiProviderSettings";
-
-// Realtime voice options for the Settings dropdowns.
-const REALTIME_MODELS = [
-  { value: "gpt-realtime", label: "gpt-realtime — best quality" },
-  { value: "gpt-realtime-mini", label: "gpt-realtime-mini — faster & cheaper" },
-];
-const REALTIME_VOICES = ["marin", "cedar", "alloy", "ash", "ballad", "coral", "echo", "sage", "shimmer", "verse"];
 
 /** Merge a stored value into an option list so a custom/unlisted value still shows. */
 function withCurrent(options: string[], current: string): string[] {
@@ -900,13 +896,16 @@ export default function Settings({ isAdmin }: { isAdmin: boolean }) {
               </label>
               <label className="block">
                 <span className="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400">Voice</span>
-                <select value={voVoice} onChange={(e) => setVoVoice(e.target.value)} className="field">
-                  {withCurrent(REALTIME_VOICES, voVoice).map((v) => (
-                    <option key={v} value={v}>
-                      {v}
-                    </option>
-                  ))}
-                </select>
+                <div className="flex items-center gap-2">
+                  <select value={voVoice} onChange={(e) => setVoVoice(e.target.value)} className="field">
+                    {withCurrent(REALTIME_VOICES, voVoice).map((v) => (
+                      <option key={v} value={v}>
+                        {v}
+                      </option>
+                    ))}
+                  </select>
+                  <VoicePreview voice={voVoice} hasKey={Boolean(voice?.hasKey)} />
+                </div>
               </label>
             </div>
             <label className="block">
@@ -947,6 +946,72 @@ export default function Settings({ isAdmin }: { isAdmin: boolean }) {
           </>
         )}
     </SettingsShell>
+  );
+}
+
+/** Plays a short sample of a Realtime voice, made once by the hub and cached. */
+function VoicePreview({ voice, hasKey }: { voice: string; hasKey: boolean }) {
+  const [state, setState] = useState<"idle" | "loading" | "playing">("idle");
+  const [err, setErr] = useState<string | null>(null);
+  const audio = useRef<HTMLAudioElement | null>(null);
+
+  function stop() {
+    audio.current?.pause();
+    audio.current = null;
+    setState("idle");
+  }
+  useEffect(() => {
+    setErr(null);
+    return stop;
+  }, [voice]);
+
+  async function play() {
+    if (state !== "idle") return stop();
+    setErr(null);
+    setState("loading");
+    try {
+      const res = await fetch(`/api/voice/sample?voice=${encodeURIComponent(voice)}`);
+      if (!res.ok) throw new Error((await res.json().catch(() => null))?.error || "Couldn't load the sample");
+      const url = URL.createObjectURL(await res.blob());
+      const a = new Audio(url);
+      a.onended = () => {
+        URL.revokeObjectURL(url);
+        if (audio.current === a) stop();
+      };
+      audio.current = a;
+      await a.play();
+      setState("playing");
+    } catch (e) {
+      setErr((e as Error).message);
+      setState("idle");
+    }
+  }
+
+  const label = state === "playing" ? `Stop ${voice} sample` : `Hear ${voice}`;
+  return (
+    <span className="relative shrink-0">
+      <button
+        type="button"
+        onClick={play}
+        disabled={!hasKey || !voice}
+        title={hasKey ? label : "Save an OpenAI key first"}
+        aria-label={label}
+        className="icon-btn disabled:opacity-50"
+      >
+        {state === "loading" ? (
+          <Loader2 size={15} className="animate-spin" />
+        ) : state === "playing" ? (
+          <Square size={14} />
+        ) : (
+          <Play size={15} />
+        )}
+      </button>
+      {err && (
+        <span role="alert" className="absolute right-0 top-full z-10 mt-1 w-56 rounded-lg bg-rose-600 px-2 py-1 text-xs text-white shadow">
+          {err}
+        </span>
+      )}
+    </span>
   );
 }
 

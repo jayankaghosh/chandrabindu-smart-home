@@ -385,7 +385,7 @@ struct AiProviderView: View {
 struct VoiceConfigView: View {
     let store: HomeStore
     private struct Status: Decodable { var hasKey: Bool; var enabled: Bool; var available: Bool; var model: String; var voice: String; var idleTimeoutSec: Int? }
-    static let models = [("gpt-realtime", "gpt-realtime, best quality"), ("gpt-realtime-mini", "gpt-realtime-mini, faster and cheaper")]
+    static let models = [("gpt-realtime-2.1", "gpt-realtime-2.1, best quality"), ("gpt-realtime-2.1-mini", "gpt-realtime-2.1-mini, faster and cheaper")]
     static let voices = ["marin", "cedar", "alloy", "ash", "ballad", "coral", "echo", "sage", "shimmer", "verse"]
     @State private var status: Status?
     @State private var apiKey = ""
