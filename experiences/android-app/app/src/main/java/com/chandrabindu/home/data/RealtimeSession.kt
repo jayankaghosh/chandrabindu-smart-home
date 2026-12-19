@@ -261,6 +261,11 @@ class VoiceSession(
         val r = when (name) {
             "set_controls" -> hub("/api/voice/execute", "POST", JSONObject().put("actions", a.optJSONArray("actions") ?: JSONArray()), 60)
             "get_status" -> hub("/api/voice/status", "POST", JSONObject().put("deviceIds", a.optJSONArray("deviceIds") ?: JSONArray()), 60)
+            "get_power_data" -> {
+                val b = JSONObject().put("topic", a.optString("topic"))
+                if (a.has("hours")) b.put("hours", a.get("hours"))
+                hub("/api/voice/data", "POST", b, 60)
+            }
             // The id comes from the model: encode it so it can't reach another hub path.
             "run_routine" -> hub("/api/routines/${URLEncoder.encode(a.optString("routineId"), "UTF-8")}/run", "POST", null, 120)
             "remember" -> {

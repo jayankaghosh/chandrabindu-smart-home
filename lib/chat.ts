@@ -5,7 +5,8 @@
 import { getLlm, getHouseName } from "./config";
 import { getModel, listRoutinesEnriched, readCatalog } from "./store";
 import { getStatusLocal } from "./local";
-import { mainsReport } from "./mains";
+import { fetchHomeData } from "./homeData";
+import { parseFetch } from "./homeDataText";
 import { callLlm, extractJson, type ChatMessage } from "./ai";
 import { getMemoryForPrompt, applyMemoryUpdate } from "./chatMemory";
 import type { CatalogDevice, DeviceFunction } from "./types";
@@ -74,15 +75,8 @@ async function buildContext(includeLive: boolean): Promise<{
   }
 
   const deviceCount = rooms.reduce((n, r) => n + r.devices.length, 0);
-  const mains = await mainsReport();
   const lines: string[] = [
     `Home "${getHouseName()}": ${rooms.length} rooms, ${deviceCount} devices.`,
-    ...(mains
-      ? [
-          mains,
-          'Use this to answer "is there power?", "is the house on battery / inverter?" and similar. The mains plug is not a device to switch off.',
-        ]
-      : []),
     "",
     "Rooms and devices (use the exact deviceId and control code in actions):",
   ];
@@ -144,7 +138,8 @@ Respond with ONLY a JSON object (no markdown, no code fences) in this shape:
   "reply": "a short, friendly natural-language message to the user",
   "actions": [ { "deviceId": "<id from context>", "code": "<control code from context>", "value": <true|false | "enumValue" | number> } ],
   "routines": [ { "routineId": "<id from the Saved routines list>" } ],
-  "memory": { "add": ["a durable fact or preference worth remembering"], "remove": ["text of a remembered item that is no longer true"], "scope": "core" }
+  "memory": { "add": ["a durable fact or preference worth remembering"], "remove": ["text of a remembered item that is no longer true"], "scope": "core" },
+  "fetch": [ { "topic": "power_now" | "power_history" | "switch_usage", "hours": 24 } ]
 }
 
 Rules:
@@ -156,6 +151,7 @@ Rules:
 - Controls marked [PROTECTED] are critical (e.g. router, doorbell) and must stay powered. NEVER propose turning a [PROTECTED] control off, and exclude them from "turn everything off"-style commands. (You may turn one on.) If a request would turn one off, do everything else and note in "reply" that you skipped the protected control.
 - Never invent deviceIds, codes, or routineIds that are not in the context. If you cannot map a request, explain why in "reply" with empty arrays.
 - "memory": you are given "What you remember about this user" in the context. Use "memory.add" ONLY for durable, user-specific facts or preferences worth recalling later (e.g. a nickname for a room, a habit/schedule, a standing preference like "likes the bedroom dim at night", their name). Do NOT store one-off commands, current device states, or things already remembered. Use "memory.remove" when a remembered item is contradicted or no longer true. Leave both arrays empty when there is nothing to change.
+- "fetch": power data is NOT in the context. Only when a question needs it, reply with just {"fetch": [...]} (empty reply, no actions) and you will get the data and answer next. Topics: "power_now" = grid or battery right now with live volts/watts; "power_history" = power cuts, battery time, voltage, wattage, units and bill over the last "hours"; "switch_usage" = each switch's on-time, watts, units and cost over the last "hours". Default hours 24, max 1488. Never fetch for questions about device state or for commands.
 - Keep "reply" concise. Output JSON only.`;
 
 function coerce(value: unknown, fn: DeviceFunction): unknown | null {
@@ -279,13 +275,20 @@ export async function runAssistant(
   }
   messages.push(...history.slice(-8));
 
-  const out = await callLlm(cfg, messages, {
-    maxTokens: 900,
-    temperature: 0.2,
-    jsonObject: true,
-    feature: "chat",
-  });
-  const parsed = extractJson(out);
+  const ask = () => callLlm(cfg, messages, { maxTokens: 900, temperature: 0.2, jsonObject: true, feature: "chat" });
+  let out = await ask();
+  let parsed = extractJson(out);
+  // The model asked for power data: fetch it and ask once more (a second call only when needed).
+  const wanted = parseFetch(parsed?.fetch);
+  if (wanted.length) {
+    const data = await Promise.all(wanted.map((r) => fetchHomeData(r)));
+    messages.push(
+      { role: "assistant", content: out },
+      { role: "system", content: `=== Data you asked for ===\n${data.join("\n\n")}\nAnswer the user now; do not fetch again.` },
+    );
+    out = await ask();
+    parsed = extractJson(out);
+  }
   if (!parsed) {
     return {
       reply: out || "Sorry, I couldn't understand that.",

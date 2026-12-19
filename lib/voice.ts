@@ -13,7 +13,6 @@ import { getModel, getCatalogDevice, listRoutinesEnriched } from "./store";
 import { listProtectedControls, getOpenaiRealtime, getHouseName, getMains } from "./config";
 import { getMemoryForPrompt } from "./chatMemory";
 import { getStatusLocal } from "./local";
-import { mainsReport } from "./mains";
 import { describeMains } from "./powerReadings";
 
 const OPENAI_BASE = "https://api.openai.com/v1";
@@ -69,12 +68,6 @@ async function buildInstructions(username: string, isAdmin: boolean): Promise<st
   const deviceCount = rooms.reduce((n, r) => n + r.devices.length, 0);
   const [catalog, routines] = await Promise.all([buildCatalogText(), buildRoutineText()]);
   const memory = buildMemoryText(username);
-  const mains = getMains();
-  const mainsNow = await mainsReport();
-  const mainsRule = mains && mainsNow
-    ? `\nMAINS POWER: device ${mains.deviceId} is the mains power plug, on a grid-only socket. When asked whether the house has power, or is on battery / inverter, call get_status for it and read its "mains" line: reachable = on grid power, unreachable = the grid is out and the house runs on the inverter battery. At session start: ${mainsNow}\n`
-    : "";
-
   const memoryRule = isAdmin
     ? `MEMORY: call remember to save durable facts/preferences the user asks you to keep (a nickname for a room, a habit, their name). By default it's PRIVATE to this user. This user is the house ADMIN: only if they explicitly ask to remember something "for everyone", in "core"/"house" memory, or so all users know it, call remember with scope:"core" (shared with every user). Otherwise omit scope.`
     : `MEMORY: call remember to save durable facts/preferences the user asks you to keep (a nickname for a room, a habit, their name). It is private to this user. Do not save one-off commands or current device states.`;
@@ -86,6 +79,7 @@ You can control the house and answer questions about it by calling tools:
 - get_status: read the current state of one or more devices before answering "is X on?" or reporting state.
 - run_routine: run a saved scene by its id.
 - remember: save (or remove) a durable fact to memory when the user asks you to remember something.
+- get_power_data: only when asked about power: "power_now" (grid or battery right now, live volts/watts), "power_history" (cuts, battery time, voltage, wattage, units, bill over the last N hours), "switch_usage" (each switch's on-time, watts, units and cost over N hours).
 - end_conversation: end the voice session when the user is done.
 
 When the user gives an instruction (e.g. "turn off the bedroom lights", "set the fan to medium"), figure out which device(s) and control code(s) they mean from the catalog and call set_controls. Do it right away, then briefly say what you did. If a request is ambiguous, ask a short clarifying question instead of guessing.
@@ -95,7 +89,7 @@ When the user says goodbye or clearly wants to stop ("stop", "end", "that's all"
 HARD RULE — PROTECTED CONTROLS: never call set_controls for any control marked [P]. Do not turn them on or off under any circumstance. If the user asks, tell them it's a protected control you can't change. (You may still report its state via get_status.)
 
 ${memoryRule}
-${mainsRule}
+
 Only act on controls that exist in the catalog. Never invent device ids or codes.
 
 WHAT YOU REMEMBER:
@@ -159,6 +153,19 @@ function realtimeTools() {
         type: "object",
         properties: { routineId: { type: "string" } },
         required: ["routineId"],
+      },
+    },
+    {
+      type: "function",
+      name: "get_power_data",
+      description: "House power data, fetched on demand.",
+      parameters: {
+        type: "object",
+        properties: {
+          topic: { type: "string", enum: ["power_now", "power_history", "switch_usage"] },
+          hours: { type: "number", description: "Look-back for history/usage, default 24." },
+        },
+        required: ["topic"],
       },
     },
     {

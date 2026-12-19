@@ -220,6 +220,10 @@ final class VoiceSession {
             switch name {
             case "set_controls": data = try await client.send("/api/voice/execute", body: ["actions": a["actions"] ?? []], timeout: 60)
             case "get_status": data = try await client.send("/api/voice/status", body: ["deviceIds": a["deviceIds"] ?? []], timeout: 60)
+            case "get_power_data":
+                var b: [String: Any] = ["topic": a["topic"] as? String ?? ""]
+                if let h = a["hours"] { b["hours"] = h }
+                data = try await client.send("/api/voice/data", body: b, timeout: 60)
             case "run_routine": data = try await client.send("/api/routines/\(a["routineId"] as? String ?? "")/run", timeout: 120)
             case "remember":
                 var b: [String: Any] = [:]

@@ -319,6 +319,13 @@ export default function SleekVoice() {
           body: JSON.stringify({ deviceIds: args.deviceIds ?? [] }),
         });
         output = await res.json().catch(() => ({ devices: [] }));
+      } else if (name === "get_power_data") {
+        const res = await fetch("/api/voice/data", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ topic: args.topic, hours: args.hours }),
+        });
+        output = await res.json().catch(() => ({ error: "failed" }));
       } else if (name === "run_routine") {
         const res = await fetch(`/api/routines/${args.routineId}/run`, { method: "POST" });
         output = await res.json().catch(() => ({ ok: false }));
