@@ -53,8 +53,9 @@ npm start
 
 ### Main-app environment
 
-The main Next.js app must also have `PAIRING_SECRET` set (same value), or the
-`/api/pairing/token` endpoint stays disabled (fails closed). For example:
+`PAIRING_SECRET` is optional on the main app. Unset, any client with a valid
+pairing code can pair (the TV app relies on this). Set it on the app (same value
+as the bot's) to allow only clients that send it, for example:
 
 ```bash
 PAIRING_SECRET=the-same-long-random-string npm run start   # in the app root
