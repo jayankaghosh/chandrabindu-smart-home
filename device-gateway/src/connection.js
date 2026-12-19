@@ -123,7 +123,7 @@ class DeviceConnection extends EventEmitter {
     for (const [dp, v] of Object.entries(dps)) {
       const f = this.byDp.get(Number(dp));
       if (!f) continue;
-      if (this.status[f.code] !== v) changed.push({ code: f.code, name: f.name, value: v });
+      if (this.status[f.code] !== v) changed.push({ code: f.code, name: f.name, value: v, prev: this.status[f.code] });
       this.status[f.code] = v;
     }
     this.lastSeenAt = Date.now();
@@ -143,6 +143,7 @@ class DeviceConnection extends EventEmitter {
           code: c.code,
           name: c.name,
           value: c.value,
+          prev: c.prev, // what it was before, so a fan going back to "0" says which speed it left
           at: this.lastChangeAt,
           source, // "push" (proactive) | "poll" (our own get/set response)
         });
