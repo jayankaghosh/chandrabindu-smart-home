@@ -188,6 +188,14 @@ export function rangeReport(windows: EnergyWindow[], id: string, from: number, t
   if (down !== null) cuts.push({ start: down, end: null, minutes: Math.round((to - down) / 60_000) });
   cuts.reverse();
 
+  // Time on battery from the exact cut times when there are any: the windows only count a cut once the
+  // gateway has declared it, about a minute after the power went. Older months without events use the windows.
+  const seenSec = mine.reduce((s, w) => s + w.seenSec, 0);
+  const hasEvents = events.some((e) => e.id === id);
+  const batterySec = hasEvents
+    ? Math.round(cuts.reduce((s, c) => s + Math.max(0, Math.min(c.end ?? to, to) - Math.max(c.start, from)), 0) / 1000)
+    : mine.reduce((s, w) => s + Math.max(0, w.seenSec - w.upSec), 0);
+
   return {
     from,
     to,
@@ -196,8 +204,8 @@ export function rangeReport(windows: EnergyWindow[], id: string, from: number, t
     bill: billFor(units, t, (to - from) / (30 * DAY)),
     series,
     power: {
-      gridSec: mine.reduce((s, w) => s + w.upSec, 0),
-      batterySec: mine.reduce((s, w) => s + Math.max(0, w.seenSec - w.upSec), 0),
+      gridSec: hasEvents ? Math.max(0, seenSec - batterySec) : mine.reduce((s, w) => s + w.upSec, 0),
+      batterySec,
       cuts,
       longestMin: Math.max(0, ...cuts.map((c) => c.minutes)),
     },
