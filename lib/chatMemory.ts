@@ -108,6 +108,11 @@ export function applyMemoryUpdate(
   return applyToFile(toCore ? CORE_PATH : fileFor(username), add, remove);
 }
 
+/** Who the assistant is talking to, for the chat and voice prompts. */
+export function speakerLine(username: string, isAdmin: boolean): string {
+  return `You are talking to "${username}", ${isAdmin ? "the house admin" : "a member of this household"}.`;
+}
+
 /** Learning mode's delete button: drop one core item, matched exactly. */
 export function removeCoreItem(item: string): string[] {
   const items = readList(CORE_PATH);

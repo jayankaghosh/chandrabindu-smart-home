@@ -9,7 +9,7 @@ import path from "node:path";
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "learn-"));
 process.chdir(dir);
 const { applyMemoryUpdate, readCoreMemory, removeCoreItem } = await import(path.resolve(import.meta.dirname, "../lib/chatMemory.ts"));
-const { learnMessages, readLearnReply } = await import(path.resolve(import.meta.dirname, "../lib/learnText.ts"));
+const { learnMessages, readLearnReply, memoryChanges, learnVoiceInstructions } = await import(path.resolve(import.meta.dirname, "../lib/learnText.ts"));
 
 test("the learning prompt carries the whole core memory, numbered, and only the last turns", () => {
   const history = Array.from({ length: 20 }, (_, i) => ({ role: i % 2 ? "assistant" : "user", content: `m${i}` }));
@@ -42,4 +42,24 @@ test("deleting one core item removes exactly that item", () => {
   assert.equal(readCoreMemory().length, 2);
   assert.deepEqual(removeCoreItem("Hall AC is the big one"), ["Hall AC filter cleaned in May"]);
   assert.deepEqual(removeCoreItem("not there"), ["Hall AC filter cleaned in May"]);
+});
+
+test("names are welcome, including the assistant's own; only real secrets are refused", () => {
+  for (const text of [learnMessages("Home", [], [{ role: "user", content: "x" }])[0].content, learnVoiceInstructions("Home", [])]) {
+    assert.match(text, /The assistant's name is Luna/);
+    assert.match(text, /names .*are welcome/i);
+    assert.match(text, /passwords/i);
+    assert.doesNotMatch(text, /other secrets/i);
+  }
+});
+
+test("what changed is worked out from the list before and after, not from the model's words", () => {
+  assert.deepEqual(memoryChanges(["a", "b"], ["b", "c"]), { added: ["c"], removed: ["a"] });
+  assert.deepEqual(memoryChanges(["a"], ["a"]), { added: [], removed: [] });
+});
+
+test("chat and voice are told who they are talking to", async () => {
+  const { speakerLine } = await import(path.resolve(import.meta.dirname, "../lib/chatMemory.ts"));
+  assert.equal(speakerLine("riya", false), 'You are talking to "riya", a member of this household.');
+  assert.equal(speakerLine("admin", true), 'You are talking to "admin", the house admin.');
 });

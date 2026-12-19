@@ -11,7 +11,7 @@
 
 import { getModel, getCatalogDevice, listRoutinesEnriched } from "./store";
 import { listProtectedControls, getOpenaiRealtime, getHouseName, getMains } from "./config";
-import { getMemoryForPrompt, readCoreMemory } from "./chatMemory";
+import { getMemoryForPrompt, readCoreMemory, speakerLine } from "./chatMemory";
 import { learnVoiceInstructions } from "./learnText";
 import { getStatusLocal } from "./local";
 import { describeMains } from "./powerReadings";
@@ -58,7 +58,7 @@ async function buildRoutineText(): Promise<string> {
 function buildMemoryText(username: string): string {
   const { core, personal } = getMemoryForPrompt(username);
   const parts: string[] = [];
-  if (core.length) parts.push(`Shared house memory (known to everyone):\n${core.map((m) => `- ${m}`).join("\n")}`);
+  if (core.length) parts.push(`Shared house memory (known to everyone; facts about the assistant are about you):\n${core.map((m) => `- ${m}`).join("\n")}`);
   if (personal.length) parts.push(`What you remember about this user:\n${personal.map((m) => `- ${m}`).join("\n")}`);
   return parts.length ? parts.join("\n\n") : "(nothing remembered yet)";
 }
@@ -70,10 +70,11 @@ async function buildInstructions(username: string, isAdmin: boolean): Promise<st
   const [catalog, routines] = await Promise.all([buildCatalogText(), buildRoutineText()]);
   const memory = buildMemoryText(username);
   const memoryRule = isAdmin
-    ? `MEMORY: call remember to save durable facts/preferences the user asks you to keep (a nickname for a room, a habit, their name). By default it's PRIVATE to this user. This user is the house ADMIN: only if they explicitly ask to remember something "for everyone", in "core"/"house" memory, or so all users know it, call remember with scope:"core" (shared with every user). Otherwise omit scope.`
-    : `MEMORY: call remember to save durable facts/preferences the user asks you to keep (a nickname for a room, a habit, their name). It is private to this user. Do not save one-off commands or current device states.`;
+    ? `MEMORY: call remember to save durable facts/preferences the user asks you to keep (a nickname for a room, a habit, their name). By default it's PRIVATE to this user. When the user says "remember it", "remember this" or "remember that", always save it. This user is the house ADMIN: only if they explicitly ask to remember something "for everyone", in "core"/"house" memory, or so all users know it, call remember with scope:"core" (shared with every user). Otherwise omit scope.`
+    : `MEMORY: call remember to save durable facts/preferences the user asks you to keep (a nickname for a room, a habit, their name). It is private to this user. When the user says "remember it", "remember this" or "remember that", always save it. Do not save one-off commands or current device states.`;
 
   return `You are the voice assistant for a smart home called "${getHouseName()}" (${rooms.length} rooms, ${deviceCount} devices). Be very concise: reply in one short sentence, no filler, and don't restate the request or list devices back.
+${speakerLine(username, isAdmin)}
 
 You can control the house and answer questions about it by calling tools:
 - set_controls: turn devices on/off or set a value (fan speed, brightness). Boolean controls take true/false; Enum controls take one of their listed values; Integer controls take a number in range.

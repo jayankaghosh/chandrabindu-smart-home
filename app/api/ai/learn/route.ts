@@ -3,7 +3,7 @@ import { getSession, guard } from "@/lib/auth";
 import { callLlm, extractJson, type ChatMessage } from "@/lib/ai";
 import { getHouseName, getLlm } from "@/lib/config";
 import { applyMemoryUpdate, readCoreMemory, removeCoreItem } from "@/lib/chatMemory";
-import { learnMessages, readLearnReply } from "@/lib/learnText";
+import { learnMessages, memoryChanges, readLearnReply } from "@/lib/learnText";
 import { logAction } from "@/lib/logger";
 
 export const dynamic = "force-dynamic";
@@ -32,7 +32,8 @@ export async function POST(req: Request) {
   if (!history.length) return NextResponse.json({ error: "Say something to teach." }, { status: 400 });
   try {
     // Only the core memory list goes with the request: no device catalog, so a teaching turn stays cheap.
-    const out = await callLlm(llm, learnMessages(getHouseName(), readCoreMemory(), history), {
+    const before = readCoreMemory();
+    const out = await callLlm(llm, learnMessages(getHouseName(), before, history), {
       maxTokens: 500,
       temperature: 0.2,
       jsonObject: true,
@@ -41,9 +42,11 @@ export async function POST(req: Request) {
     const { reply, add, remove } = readLearnReply(extractJson(out));
     const items = add.length || remove.length
       ? applyMemoryUpdate(getSession()!.username, { add, remove, scope: "core" }, { isAdmin: true })
-      : readCoreMemory();
-    if (add.length || remove.length) logAction("CORE_MEMORY", { added: add.length, removed: remove.length, via: "learning chat" });
-    return NextResponse.json({ reply, items });
+      : before;
+    // Report what really changed, so the screen never trusts the model's "got it".
+    const { added, removed } = memoryChanges(before, items);
+    if (added.length || removed.length) logAction("CORE_MEMORY", { added: added.length, removed: removed.length, via: "learning chat" });
+    return NextResponse.json({ reply, items, added, removed });
   } catch (e) {
     return NextResponse.json({ error: (e as Error).message }, { status: 502 });
   }

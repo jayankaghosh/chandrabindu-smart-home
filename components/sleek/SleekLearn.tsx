@@ -8,7 +8,7 @@ import SleekVoice from "./SleekVoice";
 // learns goes into core memory, which every user's chat and voice assistant
 // knows in every session. The list shows it all, with a delete per item.
 
-type Msg = { role: "user" | "assistant"; content: string };
+type Msg = { role: "user" | "assistant"; content: string; added?: string[]; removed?: string[] };
 
 export default function SleekLearn() {
   const [items, setItems] = useState<string[] | null>(null);
@@ -35,6 +35,7 @@ export default function SleekLearn() {
     e.preventDefault();
     const content = text.trim();
     if (!content || busy) return;
+    // Only role and text go to the hub; the saved/forgotten notes are for the screen.
     const next: Msg[] = [...msgs, { role: "user", content }];
     setMsgs(next);
     setText("");
@@ -44,11 +45,11 @@ export default function SleekLearn() {
       const res = await fetch("/api/ai/learn", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messages: next }),
+        body: JSON.stringify({ messages: next.map(({ role, content }) => ({ role, content })) }),
       });
       const d = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(d.error || "Couldn't reach the assistant");
-      setMsgs([...next, { role: "assistant", content: d.reply }]);
+      setMsgs([...next, { role: "assistant", content: d.reply, added: d.added ?? [], removed: d.removed ?? [] }]);
       if (Array.isArray(d.items)) setItems(d.items);
     } catch (err) {
       setError((err as Error).message);
@@ -128,6 +129,17 @@ export default function SleekLearn() {
                     }`}
                   >
                     {m.content}
+                    {!!m.added?.length && (
+                      <span className="mt-1.5 block text-xs font-medium text-emerald-600 dark:text-emerald-400">
+                        Saved: {m.added.join(" · ")}
+                      </span>
+                    )}
+                    {!!m.removed?.length && (
+                      <span className="mt-1 block text-xs font-medium text-rose-500">Forgot: {m.removed.join(" · ")}</span>
+                    )}
+                    {m.role === "assistant" && m.added && !m.added.length && !m.removed?.length && (
+                      <span className="mt-1.5 block text-xs text-slate-400">Nothing saved</span>
+                    )}
                   </div>
                 </div>
               ))}
