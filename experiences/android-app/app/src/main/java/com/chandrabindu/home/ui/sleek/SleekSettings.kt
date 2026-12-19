@@ -136,8 +136,10 @@ fun SleekSettings(repo: HomeRepository, s: HomeState, theme: ThemeStore, onSaved
             }
         }
 
+        val tv = isTv()
+        if (tv && s.session != null) SettingsSection("Screensaver") { TvScreensaverToggle() }
         if (s.session != null) {
-            SettingsSection("Quick Settings tiles") {
+            if (!tv) SettingsSection("Quick Settings tiles") {
                 Text(
                     "Choose the controls for the three favourite tiles, and the routine the routine tile runs. Automatic uses your first three favourites and your first routine.",
                     fontSize = 13.sp, lineHeight = 18.sp, color = sk.muted, modifier = Modifier.padding(bottom = 6.dp),
@@ -146,7 +148,7 @@ fun SleekSettings(repo: HomeRepository, s: HomeState, theme: ThemeStore, onSaved
                 key(tileVersion) { RoutineTilePicker(repo, s) { tileVersion++ } }
             }
 
-            if (s.mains != null) SettingsSection("Power cuts") { PowerWatchToggle(repo) }
+            if (s.mains != null && !tv) SettingsSection("Power cuts") { PowerWatchToggle(repo) }
 
             SettingsSection("Account") {
                 Text(
@@ -168,7 +170,7 @@ fun SleekSettings(repo: HomeRepository, s: HomeState, theme: ThemeStore, onSaved
             if (hubPanels.isNotEmpty()) SettingsSection("Hub") { for (p in hubPanels) PanelRow(p.icon, p.title) { panel = p.key } }
         }
 
-        SettingsSection("Control without opening the app") {
+        if (!tv) SettingsSection("Control without opening the app") {
             Help("Device controls", "Android 11+: open Quick Settings (or hold power), tap Device controls, choose Chandrabindu and pick your switches. Turn on \"Control from locked device\" in Android settings to use them from the lock screen.")
             Help("Quick Settings tiles", "Pull down the shade twice, tap the pencil and drag in \"All off\", the three favourite tiles and the routine tile.")
             Help("App shortcuts", "Long-press the app icon for your first routines and All off; drag one out to pin it to the home screen.")

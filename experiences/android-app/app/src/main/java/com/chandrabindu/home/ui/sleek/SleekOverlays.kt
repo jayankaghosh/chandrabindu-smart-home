@@ -86,6 +86,13 @@ fun ModalCard(
         // The window's own dim would stack on the Sleek scrim.
         val window = (LocalView.current.parent as? DialogWindowProvider)?.window
         SideEffect { window?.setDimAmount(0f) }
+        if (isTv()) {
+            val focus = androidx.compose.ui.platform.LocalFocusManager.current
+            LaunchedEffect(Unit) {
+                androidx.compose.runtime.withFrameNanos { }
+                focus.moveFocus(androidx.compose.ui.focus.FocusDirection.Next)
+            }
+        }
         Box(
             Modifier.fillMaxSize().background(scrim)
                 .clickable(remember { MutableInteractionSource() }, indication = null) { onDismiss?.invoke() }
@@ -115,7 +122,7 @@ private fun RoundIcon(icon: ImageVector, fg: Color, bg: Color, size: Int = 56, i
 
 /** Floating All On / All Off (SleekMasterControl.tsx), bottom-left on every screen. */
 @Composable
-fun BoxScope.MasterControl(repo: HomeRepository, s: HomeState, raised: Boolean = false, requestOff: Boolean = false, onRequestTaken: () -> Unit = {}) {
+fun BoxScope.MasterControl(repo: HomeRepository, s: HomeState, raised: Boolean = false, requestOff: Boolean = false, fab: Boolean = true, onRequestTaken: () -> Unit = {}) {
     var open by remember { mutableStateOf(false) }
     var confirm by remember { mutableStateOf<Boolean?>(null) }
     // The launcher's "All off" shortcut opens the same confirm.
@@ -144,7 +151,7 @@ fun BoxScope.MasterControl(repo: HomeRepository, s: HomeState, raised: Boolean =
         }
     }
 
-    Column(
+    if (fab) Column(
         Modifier.align(Alignment.BottomStart).navigationBarsPadding().padding(start = 24.dp, bottom = if (raised) 76.dp else 24.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {

@@ -104,7 +104,7 @@ fun SleekServerScreen(repo: HomeRepository, s: HomeState) {
             )
             error?.let { Text(it, color = Tw.red500, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) }
             Spacer(Modifier.height(14.dp))
-            BtnPrimary(Modifier.fillMaxWidth(), enabled = address.isNotBlank() && busy == null, padding = PaddingValues(vertical = 14.dp), onClick = { connect(address) }) {
+            BtnPrimary(Modifier.fillMaxWidth().tvInitialFocus(), enabled = address.isNotBlank() && busy == null, padding = PaddingValues(vertical = 14.dp), onClick = { connect(address) }) {
                 if (busy == address) Spinner(18.dp, LocalContentColor.current)
                 BtnText("Connect", 16)
             }
@@ -121,7 +121,7 @@ fun SleekServerScreen(repo: HomeRepository, s: HomeState) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     for (a in s.history) key(a) { HistoryRow(a, busy == a, onTap = { address = a; connect(a) }, onForget = { repo.forgetServer(a) }) }
                 }
-                Text("Swipe an address away to forget it.", fontSize = 12.sp, color = sk.faint, modifier = Modifier.padding(top = 8.dp))
+                if (!isTv()) Text("Swipe an address away to forget it.", fontSize = 12.sp, color = sk.faint, modifier = Modifier.padding(top = 8.dp))
             }
         }
     }
