@@ -208,7 +208,8 @@ class DeviceConnection extends EventEmitter {
       this.dev = null;
       this.ready = false;
       if (this.stopped) return;
-      if (this.recheck) {
+      // The mains plug is checked before it counts as a cut, whether it went quiet or closed the socket itself.
+      if (this.recheck || this.keepWatching()) {
         this.recheck = false;
         const until = Date.now() + this.recheckMs;
         while (!next && !this.stopped && Date.now() < until) {
