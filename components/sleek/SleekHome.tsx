@@ -28,11 +28,13 @@ export default function SleekHome({
   offline,
   onOpen,
   onShowOn,
+  onShowOffline,
 }: {
   onCount: number;
   offline: number;
   onOpen: (s: Section) => void;
   onShowOn: () => void;
+  onShowOffline: () => void;
 }) {
   const pending = useSchedules().length;
   return (
@@ -48,10 +50,14 @@ export default function SleekHome({
           {onCount} on
         </button>
         {offline > 0 && (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/15 px-3.5 py-1.5 text-sm font-medium text-amber-700 dark:text-amber-300">
+          <button
+            onClick={onShowOffline}
+            aria-label={`${offline} offline, show which`}
+            className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/15 px-3.5 py-1.5 text-sm font-medium text-amber-700 transition hover:bg-amber-500/25 dark:text-amber-300"
+          >
             <WifiOff size={15} />
             {offline} offline
-          </span>
+          </button>
         )}
       </div>
 

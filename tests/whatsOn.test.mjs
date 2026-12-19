@@ -76,3 +76,15 @@ test("fans at 0 and switches off drop out; nothing on gives no groups", () => {
   assert.deepEqual(whatsOn(rooms, off), []);
   assert.deepEqual(whatsOn(null, allOn), []);
 });
+
+const { offlineDevices } = await import("../lib/onCount.ts");
+
+test("offline lists exactly the devices that don't answer, by room, with their controls", () => {
+  const status = { p1: { reachable: false, values: {} }, p2: { reachable: null, values: {} }, p3: { reachable: false, values: {} } };
+  assert.deepEqual(offlineDevices(rooms, status), [
+    { roomId: "hall", roomName: "Hall", devices: [{ id: "p1", name: "p1 panel", controls: ["Light", "Modem", "Router", "Fan"] }] },
+    { roomId: "bed", roomName: "Bed", devices: [{ id: "p3", name: "p3 panel", controls: ["Lamp"] }] },
+  ]);
+  assert.deepEqual(offlineDevices(rooms, allOn), []);
+  assert.deepEqual(offlineDevices(null, status), []);
+});

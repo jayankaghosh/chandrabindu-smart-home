@@ -51,3 +51,20 @@ export function whatsOn(rooms: Room[] | null, statusByDevice: Status): { roomId:
     })
     .filter((g) => g.rows.length > 0);
 }
+
+/** Devices behind the "N offline" badge, by room in house order, with their switch and fan names. */
+export function offlineDevices(rooms: Room[] | null, statusByDevice: Status): { roomId: string; roomName: string; devices: { id: string; name: string; controls: string[] }[] }[] {
+  return (rooms ?? [])
+    .map((room) => ({
+      roomId: room.id,
+      roomName: room.name,
+      devices: room.devices
+        .filter((d) => statusByDevice[d.id]?.reachable === false)
+        .map((d) => ({
+          id: d.id,
+          name: d.name,
+          controls: d.functions.filter((f) => f.code !== "child_lock" && (f.type === "Boolean" || isFanLevel(f))).map((f) => f.name || d.name),
+        })),
+    }))
+    .filter((g) => g.devices.length > 0);
+}

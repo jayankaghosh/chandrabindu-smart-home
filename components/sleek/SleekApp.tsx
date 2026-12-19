@@ -13,7 +13,7 @@ import { readEditMode, setEditMode as persistEditMode } from "./editMode";
 import Assistant from "../Assistant";
 import Insights from "../Insights";
 import SleekHome, { type Section } from "./SleekHome";
-import { WhatsOnSheet } from "./StatusSheets";
+import { OfflineSheet, WhatsOnSheet } from "./StatusSheets";
 import SleekRoomList from "./SleekRoomList";
 import SleekRoomDetail from "./SleekRoomDetail";
 import SleekRoomSwitcher from "./SleekRoomSwitcher";
@@ -236,6 +236,7 @@ export default function SleekApp({ role, username }: { role: "admin" | "user"; u
                   offline={offline}
                   onOpen={(s: Section) => (s === "goodnight" ? setGoodnightOpen(true) : go({ k: s } as Screen))}
                   onShowOn={() => setStatusSheet("on")}
+                  onShowOffline={() => setStatusSheet("offline")}
                 />
               )}
               {screen.k === "favourites" && (
@@ -310,6 +311,9 @@ export default function SleekApp({ role, username }: { role: "admin" | "user"; u
           fetchDeviceStatus={data.fetchDeviceStatus}
           onClose={() => setGoodnightOpen(false)}
         />
+      )}
+      {statusSheet === "offline" && (
+        <OfflineSheet rooms={rooms} statusByDevice={data.statusByDevice} fetchDeviceStatus={data.fetchDeviceStatus} onClose={() => setStatusSheet(null)} />
       )}
       {statusSheet === "on" && (
         <WhatsOnSheet

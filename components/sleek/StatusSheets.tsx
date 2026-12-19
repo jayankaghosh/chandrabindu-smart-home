@@ -2,10 +2,10 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Loader2, Lock, Power, PowerOff, X } from "lucide-react";
+import { Loader2, Lock, Power, PowerOff, RotateCw, X } from "lucide-react";
 import type { Room } from "@/lib/types";
 import type { DeviceStatusState } from "../useHomeData";
-import { whatsOn, type WhatsOnRow } from "@/lib/onCount";
+import { offlineDevices, whatsOn, type WhatsOnRow } from "@/lib/onCount";
 import { enumLabel } from "./labels";
 
 // Sheets behind the home status chips. Portalled to <body> so Nebula's
@@ -168,6 +168,70 @@ export function WhatsOnSheet({
                 </div>
               );
             })}
+          </div>
+        </div>
+      ))}
+    </Sheet>
+  );
+}
+
+export function OfflineSheet({
+  rooms,
+  statusByDevice,
+  fetchDeviceStatus,
+  onClose,
+}: {
+  rooms: Room[] | null;
+  statusByDevice: Record<string, DeviceStatusState>;
+  fetchDeviceStatus: (id: string, fresh?: boolean) => Promise<boolean>;
+  onClose: () => void;
+}) {
+  const groups = useMemo(() => offlineDevices(rooms, statusByDevice), [rooms, statusByDevice]);
+  const count = groups.reduce((n, g) => n + g.devices.length, 0);
+  const [checking, setChecking] = useState<Set<string>>(new Set());
+
+  const check = async (id: string) => {
+    setChecking((s) => new Set(s).add(id));
+    await fetchDeviceStatus(id, true);
+    setChecking((s) => {
+      const n = new Set(s);
+      n.delete(id);
+      return n;
+    });
+  };
+
+  return (
+    <Sheet
+      title={count ? `Offline · ${count}` : "Offline"}
+      onClose={onClose}
+      footer={
+        <p className="text-sm text-slate-500 dark:text-slate-400">
+          Offline usually means the panel lost power or Wi-Fi. They come back on their own once it&apos;s restored.
+        </p>
+      }
+    >
+      {count === 0 && <p className="py-8 text-center text-slate-500 dark:text-slate-400">Everything is online.</p>}
+      {groups.map((g) => (
+        <div key={g.roomId}>
+          <RoomHeading name={g.roomName} />
+          <div className="space-y-2">
+            {g.devices.map((d) => (
+              <div key={d.id} className={rowCls}>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-medium text-slate-800 dark:text-white">{d.name}</p>
+                  {d.controls.length > 0 && <p className="truncate text-sm text-slate-500 dark:text-slate-400">{d.controls.join(" · ")}</p>}
+                </div>
+                <button
+                  onClick={() => check(d.id)}
+                  disabled={checking.has(d.id)}
+                  aria-label={`Check ${d.name} again`}
+                  className="flex shrink-0 items-center gap-1.5 rounded-xl bg-black/[0.06] px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-black/[0.1] disabled:opacity-50 dark:bg-white/10 dark:text-slate-100"
+                >
+                  {checking.has(d.id) ? <Loader2 size={14} className="animate-spin" /> : <RotateCw size={14} />}
+                  Check again
+                </button>
+              </div>
+            ))}
           </div>
         </div>
       ))}
