@@ -119,8 +119,20 @@ test("power cuts come from the exact drop and return times, with time on grid an
     { start: at(5, 10, 0), end: at(5, 10, 30), minutes: 30 },
   ]);
   assert.equal(r.power.longestMin, 30);
-  assert.equal(r.power.batterySec, 30 * 60);
-  assert.equal(r.power.gridSec, 24 * 3600 - 30 * 60);
+  assert.equal(r.power.batterySec, 40 * 60, "both cuts, the last one up to the end of the range");
+  assert.equal(r.power.gridSec, 24 * 3600 - 40 * 60);
+});
+
+test("time on battery is the length of the cuts, not the gateway's late count in the 10-minute windows", () => {
+  // A 69 s cut: the gateway only declares it a minute in, so its window shows just 5 s down.
+  const windows = [win(at(5, 16, 20), 100, 595)];
+  const events = [
+    { at: at(5, 16, 25) + 54_000, id: "plug", up: false },
+    { at: at(5, 16, 27) + 3_000, id: "plug", up: true },
+  ];
+  const r = rangeReport(windows, "plug", at(5, 16, 20), at(5, 16, 30), tariff, events);
+  assert.equal(r.power.batterySec, 69);
+  assert.equal(r.power.gridSec, 600 - 69);
 });
 
 test("hub outages in a range, newest first, with how long the machine was off", () => {
