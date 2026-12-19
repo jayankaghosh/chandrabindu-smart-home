@@ -155,6 +155,7 @@ export default function SleekRoomDetail({
                 <motion.div key={fn.code} variants={gridItem} className={fn.type === "Boolean" ? "" : "col-span-2"}>
                   <SleekControlTile
                     fn={fn}
+                    device={device}
                     value={values[fn.code]}
                     disabled={reachable === false || (!!fn.protected && !isAdmin)}
                     isProtected={!!fn.protected}

@@ -7,6 +7,11 @@ import type { UiDevice } from "@/lib/types";
 import { isChildLock } from "@/lib/panelLock";
 import PanelLockToggle from "../PanelLockToggle";
 import { ReadingsChip } from "./SleekReadings";
+import { scheduleTarget } from "@/lib/scheduleRules";
+import { favKey } from "../favKey";
+import { useLongPress } from "../useLongPress";
+import { useScheduleCounts } from "../schedules";
+import ScheduleSheet, { ScheduleBadge } from "../ScheduleSheet";
 
 // A one-outlet smart plug as one card: its name, on/off, a small readings
 // chip (tap for the full popup) and its button lock. Not a panel of switches.
@@ -36,6 +41,10 @@ export default function SleekPlugCard({
   const [confirm, setConfirm] = useState<boolean | null>(null);
   const sw = device.functions.find((f) => f.type === "Boolean" && !isChildLock(f.code));
   const lockFn = device.functions.find((f) => isChildLock(f.code));
+  const target = sw ? scheduleTarget(device, sw) : null;
+  const [scheduling, setScheduling] = useState(false);
+  const press = useLongPress(target ? () => setScheduling(true) : undefined);
+  const scheduled = useScheduleCounts().get(favKey(device.id, sw?.code ?? "")) ?? 0;
   if (!sw) return null;
 
   const offline = reachable === false;
@@ -52,8 +61,11 @@ export default function SleekPlugCard({
   const status = offline ? "Not reachable" : alwaysOn ? (device.mains ? "On · mains, always on" : "On · always on") : on ? "On" : "Off";
 
   return (
-    <div>
+    <div className="relative sm:max-w-md">
+      {scheduling && <ScheduleSheet device={device} fn={sw} onClose={() => setScheduling(false)} />}
+      <ScheduleBadge count={target ? scheduled : 0} className="-right-1.5 -top-1.5" />
       <div
+        {...press}
         className={`relative overflow-hidden rounded-[26px] p-4 transition-colors sm:max-w-md ${
           on && !offline ? "bg-gradient-to-br from-emerald-500 to-teal-500 text-white shadow-lg shadow-emerald-500/20 dark:from-white dark:to-slate-200 dark:text-slate-900" : "tile-off"
         }`}
