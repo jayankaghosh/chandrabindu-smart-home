@@ -196,3 +196,22 @@ test("one missed answer from the mains plug is asked again, not taken as a power
   assert.ok(calls >= 3, `expected the plug to be asked again, got ${calls} requests`);
   assert.deepEqual(states, [], "still connected: the power never went");
 });
+
+test("a connect attempt that times out half-way closes its socket", async () => {
+  const TuyAPI = createRequire(import.meta.url)("../device-gateway/node_modules/tuyapi");
+  const real = TuyAPI.prototype.connect;
+  let socket;
+  TuyAPI.prototype.connect = function () {
+    socket = { destroyed: false, destroy() { this.destroyed = true; } };
+    this.client = socket; // the TCP socket is open but the handshake never finishes
+    return new Promise(() => {});
+  };
+  try {
+    const c = new DeviceConnection({ ...plug, ip: "192.0.2.1" });
+    const dev = await c.connectOnce("3.4", 20);
+    assert.equal(dev, null);
+    assert.ok(socket.destroyed, "the half-open socket would hold the plug's one connection slot");
+  } finally {
+    TuyAPI.prototype.connect = real;
+  }
+});
