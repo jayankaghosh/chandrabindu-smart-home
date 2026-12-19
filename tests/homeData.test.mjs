@@ -94,3 +94,35 @@ test("parseFetch keeps known topics only, at most 3, with clamped hours", () => 
   assert.deepEqual(parseFetch("nope"), []);
   assert.equal(parseFetch(Array(9).fill({ topic: "power_now" })).length, 3);
 });
+
+test("what's on lists exactly the controls that are on, by room, plus panels that aren't answering", async () => {
+  const { whatsOnText } = await import("../lib/homeDataText.ts");
+  const { whatsOn, offlineDevices } = await import("../lib/onCount.ts");
+  const rooms = [
+    { id: "mbr", name: "MBR", devices: [
+      { id: "d1", name: "Bedside", functions: [
+        { code: "switch_1", name: "Lamp", type: "Boolean" },
+        { code: "switch_2", name: "Striplight", type: "Boolean" },
+        { code: "child_lock", name: "Lock", type: "Boolean" },
+      ] },
+      { id: "d2", name: "Fan", functions: [{ code: "fan_speed", name: "Fan", type: "Enum", range: ["0", "25", "50", "100"] }] },
+    ] },
+    { id: "lr", name: "Living Room", devices: [
+      { id: "d3", name: "Main", functions: [{ code: "switch_1", name: "Internet", type: "Boolean", protected: true }] },
+      { id: "d4", name: "TV unit", functions: [{ code: "switch_1", name: "TV", type: "Boolean" }] },
+    ] },
+  ];
+  const status = {
+    d1: { reachable: true, values: { switch_1: true, switch_2: false, child_lock: true } },
+    d2: { reachable: true, values: { fan_speed: "50" } },
+    d3: { reachable: true, values: { switch_1: true } },
+    d4: { reachable: false, values: {} },
+  };
+  const text = whatsOnText(whatsOn(rooms, status), offlineDevices(rooms, status));
+  assert.match(text, /On right now \(2\)/);
+  assert.match(text, /MBR: Bedside · Lamp; Fan at 50%/);
+  assert.doesNotMatch(text, /Striplight|Internet|Lock/);
+  assert.match(text, /Everything else is off/);
+  assert.match(text, /Not answering.*Living Room: TV unit/);
+  assert.equal(whatsOnText([], []), "Nothing is on right now. (Protected always-on switches are not counted.)");
+});
