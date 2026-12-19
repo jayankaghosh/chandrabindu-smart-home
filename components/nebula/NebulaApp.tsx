@@ -14,6 +14,7 @@ import PowerQualityBanner from "../PowerQualityBanner";
 import SuperProtectedGate from "../SuperProtectedGate";
 import { readEditMode, setEditMode as persistEditMode } from "../sleek/editMode";
 import { greeting, houseStats } from "../sleek/nav";
+import { WhatsOnSheet } from "../sleek/StatusSheets";
 import SleekGoodnight from "../sleek/SleekGoodnight";
 import SleekScreensaver from "../sleek/SleekScreensaver";
 import SleekScreensaverSettings from "../sleek/SleekScreensaverSettings";
@@ -81,6 +82,7 @@ export default function NebulaApp({ role }: { role: "admin" | "user"; username: 
   const [commandOpen, setCommandOpen] = useState(false);
   const [manage, setManage] = useState(false);
   const [goodnightOpen, setGoodnightOpen] = useState(false);
+  const [statusSheet, setStatusSheet] = useState<"on" | "offline" | null>(null);
   const [protDismissed, setProtDismissed] = useState(false);
 
   useEffect(() => {
@@ -307,6 +309,7 @@ export default function NebulaApp({ role }: { role: "admin" | "user"; username: 
                   switchCount={stats.switchCount}
                   live={data.live}
                   onEnter={enterRoom}
+                  onShowOn={() => setStatusSheet("on")}
                 />
               </motion.div>
             ) : (
@@ -386,6 +389,15 @@ export default function NebulaApp({ role }: { role: "admin" | "user"; username: 
             items={data.protectedOff}
             onTurnOn={(deviceId, code) => data.sendCommand(deviceId, code, true)}
             onDismiss={() => setProtDismissed(true)}
+          />
+        )}
+        {statusSheet === "on" && (
+          <WhatsOnSheet
+            rooms={rooms}
+            statusByDevice={statusByDevice}
+            sendCommand={data.sendCommand}
+            appLocked={data.locked}
+            onClose={() => setStatusSheet(null)}
           />
         )}
         {goodnightOpen && rooms && (
