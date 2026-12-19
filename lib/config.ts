@@ -105,6 +105,8 @@ interface AppConfig {
   /** Loop-guard thresholds: trip the lock if one switch toggles more than
    *  `maxToggles` times within `windowSec` seconds. Defaults 20 / 20. */
   loopGuard?: { maxToggles: number; windowSec: number };
+  /** Mains voltage alerts, read live by the gateway. Defaults in DEFAULT_POWER_QUALITY. */
+  powerQuality?: PowerQuality;
   /** Idle screensaver: after `idleSec` of no input, show a clock + these images,
    *  advancing to the next image every `imageSec`. */
   screensaver?: { enabled: boolean; idleSec: number; imageSec?: number; images: string[] };
@@ -193,6 +195,7 @@ export function setPassword(password: string): void {
     locked: existing?.locked,
     lockInfo: existing?.lockInfo,
     loopGuard: existing?.loopGuard,
+    powerQuality: existing?.powerQuality,
     screensaver: existing?.screensaver,
     homekit: existing?.homekit,
     shortcutToken: existing?.shortcutToken,
@@ -688,6 +691,23 @@ export function setLoopGuard(maxToggles: number, windowSec: number): void {
     windowSec: Math.max(2, Math.min(3600, Math.round(windowSec))),
   };
   write({ ...config, loopGuard: clamped });
+}
+
+// ── Power quality ────────────────────────────────────────────────────────────
+
+/** Low below lowV or high above highV for minSec seconds; a sag is a sudden drop of sagV. */
+export type PowerQuality = { lowV: number; highV: number; minSec: number; sagV: number };
+export const DEFAULT_POWER_QUALITY: PowerQuality = { lowV: 200, highV: 250, minSec: 10, sagV: 20 };
+
+export function getPowerQuality(): PowerQuality {
+  return { ...DEFAULT_POWER_QUALITY, ...(read()?.powerQuality ?? {}) };
+}
+
+/** Save voltage thresholds (the API validates them first). */
+export function setPowerQuality(pq: PowerQuality): void {
+  const config = read();
+  if (!config) throw new Error("App is not onboarded yet");
+  write({ ...config, powerQuality: pq });
 }
 
 // ── Apple Home (HomeKit) bridge ──────────────────────────────────────────────
