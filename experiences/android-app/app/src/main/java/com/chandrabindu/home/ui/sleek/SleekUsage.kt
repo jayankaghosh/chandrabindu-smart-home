@@ -466,7 +466,7 @@ private fun UsageCard(modifier: Modifier = Modifier, content: @Composable Column
 
 @Composable
 private fun Heading(text: String, modifier: Modifier = Modifier) {
-    Text(text.uppercase(), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.4.sp, color = Tw.slate400, modifier = modifier)
+    Text(text.uppercase(), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.4.sp, color = Tw.slate400, modifier = modifier.tvStop())
 }
 
 @Composable

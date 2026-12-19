@@ -204,6 +204,54 @@ Then add the shortcuts you want (each one is a one-time setup):
 - **Widget.** Long-press the home screen, then Widgets, Chandrabindu.
 - **Launcher shortcuts.** Nothing to set up: long-press the app icon.
 
+## Fire TV / Android TV
+
+The same APK runs on a Fire TV Stick (Fire OS 7 and 8) and on Android TV. It switches
+to a TV layout when the device is a TV (TV UI mode, or the leanback or Fire TV
+feature) and stays the phone app everywhere else. It needs no touchscreen; the remote
+does everything.
+
+**Install.**
+
+- **Downloader (Fire TV).** Install the Downloader app from the Amazon store, allow
+  it under Settings, My Fire TV, Developer options, Install unknown apps, then enter
+  the address where the APK is shared and install it.
+- **adb.** Turn on ADB debugging (Fire TV: Settings, My Fire TV, Developer options),
+  then `adb connect <tv-ip>:5555` and `adb install -r build/Chandrabindu.apk`.
+
+The app appears in the TV's apps row with its banner.
+
+**Signing in.** Enter the hub address first. Then the TV asks for a 6-digit pairing
+code: on your phone or the web app open Settings, Link a device, Generate pairing
+code, and type the digits with the remote. A code works once, for 5 minutes, and no
+password is typed on the TV. "Use username and password" is there as a fallback.
+The hub only hands out sessions for pairing codes when its pairing secret allows
+it; if it refuses, the TV says so and the password route still works.
+
+**Using it.** A rail on the left (Home, the rooms, Routines, What's on, Offline,
+Schedules, Usage, Settings, All off) and the content on the right. Left from the
+content goes to the rail, Back goes from the content to the rail, then to Home, then
+exits. On a tile:
+
+- **Select** switches it, or for a fan or dimmer turns it on or off.
+- **Left / right** step a fan through its speeds or a dimmer in tenths.
+- **Hold Select** or press **Menu** for the tile menu: fan speeds, Schedule…, and
+  add or remove the favourite.
+
+Protected switches ask first (admins only), the mains switch shows "Always on",
+locked rooms ask for their password, and the app lock and setup gate cover the
+screen, as on the phone. The screensaver is on by default on a TV (Settings,
+Screensaver); any key wakes it without doing anything else.
+
+**Left out on TV.** Admin Edit Mode authoring (renaming, room locks, the routine,
+automation, shortcut and group builders, export and import) stays on the phone and
+the web app. So do Device controls, Quick Settings tiles, the widget, launcher
+shortcuts, alert notifications, Voice, the assistant chat, Goodnight, Automations,
+Shortcuts and Switch Groups.
+
+To try the TV layout on a phone emulator with a debug build:
+`adb shell settings put global chandrabindu_tv 1` (set it back to 0 to undo).
+
 ## Build
 
 Requirements: JDK 21 and the Android SDK (platform 36, build-tools). The script

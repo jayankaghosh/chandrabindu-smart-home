@@ -48,6 +48,10 @@ import com.chandrabindu.home.data.HomeRepository
 import com.chandrabindu.home.data.LaunchAction
 import com.chandrabindu.home.data.Phase
 import com.chandrabindu.home.data.SleekApi
+import com.chandrabindu.home.data.Tv
+import com.chandrabindu.home.ui.tv.TvApp
+import com.chandrabindu.home.ui.tv.TvSignIn
+import androidx.compose.runtime.remember
 import com.chandrabindu.home.ui.sleek.DarkSleek
 import com.chandrabindu.home.ui.sleek.IconBtn
 import com.chandrabindu.home.ui.sleek.LightSleek
@@ -71,6 +75,15 @@ class MainActivity : ComponentActivity() {
     override fun onUserInteraction() {
         super.onUserInteraction()
         com.chandrabindu.home.ui.sleek.Idle.touched()
+    }
+
+    // On a TV the key that wakes the screensaver stops there, so it doesn't also press a tile.
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+        if (com.chandrabindu.home.ui.sleek.Idle.showing) {
+            onUserInteraction()
+            return true
+        }
+        return super.dispatchKeyEvent(event)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -127,6 +140,7 @@ fun AppRoot(repo: HomeRepository, api: SleekApi, theme: ThemeStore) {
     val context = LocalContext.current
     val view = LocalView.current
     val toggleTheme = { theme.set(if (dark) "light" else "dark") }
+    val tv = remember { Tv.isTv(context) }
 
     // Status/navigation bar icons follow the app theme (which may differ from the system's).
     SideEffect {
@@ -152,7 +166,7 @@ fun AppRoot(repo: HomeRepository, api: SleekApi, theme: ThemeStore) {
                     houseBehind -> {
                         val covered = s.isAway || s.phase == Phase.SERVER
                         Box(if (covered) Modifier.fillMaxSize().blur(8.dp) else Modifier.fillMaxSize()) {
-                            SleekApp(repo, api, s, theme, toggleTheme)
+                            if (tv) TvApp(repo, api, s, theme) else SleekApp(repo, api, s, theme, toggleTheme)
                         }
                         if (covered) {
                             Box(Modifier.fillMaxSize().background(if (sk.dark) Color(0xFF0B0D12).copy(alpha = 0.9f) else Color(0xFFEEF1F6).copy(alpha = 0.9f)).pointerInput(Unit) { detectTapGestures { } }) {
@@ -163,6 +177,7 @@ fun AppRoot(repo: HomeRepository, api: SleekApi, theme: ThemeStore) {
                     s.phase == Phase.SERVER || s.isAway -> SleekServerScreen(repo, s)
                     s.phase == Phase.ONBOARDING -> SleekOnboarding(repo, s)
                     s.phase == Phase.NEEDS_LOGIN && s.twoFactor != null -> SleekTwoFactorScreen(repo, s, s.twoFactor!!)
+                    s.phase == Phase.NEEDS_LOGIN && tv -> TvSignIn(repo, s)
                     s.phase == Phase.NEEDS_LOGIN -> SleekLogin(repo, s) { repo.showServerScreen() }
                     else -> SleekChecking(s)
                 }

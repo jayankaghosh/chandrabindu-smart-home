@@ -8,6 +8,7 @@ import android.service.quicksettings.TileService
 import com.chandrabindu.home.data.AlertDecider
 import com.chandrabindu.home.data.AppShortcuts
 import com.chandrabindu.home.data.HomeRepository
+import com.chandrabindu.home.data.Tv
 import com.chandrabindu.home.tiles.RoutineTileService
 import com.chandrabindu.home.tiles.AllOffTileService
 import com.chandrabindu.home.tiles.Favourite1TileService
@@ -41,17 +42,20 @@ class App : Application() {
             }
         )
 
-        watchForGlanceableChanges()
+        // A TV has no widget, Quick Settings, launcher shortcuts or notification shade to feed.
+        if (!Tv.isTv(this)) {
+            watchForGlanceableChanges()
 
-        // Launcher shortcuts follow the routines; cleared on sign-out.
-        repo.scope.launch {
-            repo.state.map { AppShortcuts.pick(it) }.filterNotNull().distinctUntilChanged()
-                .collect { runCatching { ShortcutPublisher.publish(this@App, it) } }
+            // Launcher shortcuts follow the routines; cleared on sign-out.
+            repo.scope.launch {
+                repo.state.map { AppShortcuts.pick(it) }.filterNotNull().distinctUntilChanged()
+                    .collect { runCatching { ShortcutPublisher.publish(this@App, it) } }
+            }
+            // Alerts only while the live stream runs (no push service).
+            val notifier = AlertNotifier(this)
+            val decider = AlertDecider()
+            repo.scope.launch { repo.state.collect { notifier.handle(decider.update(it)) } }
         }
-        // Alerts only while the live stream runs (no push service).
-        val notifier = AlertNotifier(this)
-        val decider = AlertDecider()
-        repo.scope.launch { repo.state.collect { notifier.handle(decider.update(it)) } }
         // "Watch for power cuts" runs while it's on and someone is signed in; sign-out stops it.
         repo.scope.launch {
             combine(repo.powerWatch, repo.state.map { it.session != null }) { on, signedIn -> on && signedIn }

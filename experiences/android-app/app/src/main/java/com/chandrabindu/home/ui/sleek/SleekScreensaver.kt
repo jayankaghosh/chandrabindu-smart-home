@@ -37,6 +37,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -83,6 +84,8 @@ data class ScreensaverConfig(val idleSec: Int = 120, val imageSec: Int = 12, val
 /** Every touch in the activity lands here (MainActivity.onUserInteraction), like the web's idle listeners. */
 object Idle {
     val lastTouch = MutableStateFlow(System.currentTimeMillis())
+    /** The overlay is up: the key that wakes it must not also reach the screen behind. */
+    @Volatile var showing = false
     fun touched() { lastTouch.value = System.currentTimeMillis() }
 }
 
@@ -91,7 +94,7 @@ object ScreensaverPref {
     private const val KEY = "sleek-screensaver-on"
     val on = MutableStateFlow<Boolean?>(null)
     fun load(context: Context): Boolean =
-        on.value ?: context.getSharedPreferences("ui", Context.MODE_PRIVATE).getBoolean(KEY, false).also { on.value = it }
+        on.value ?: context.getSharedPreferences("ui", Context.MODE_PRIVATE).getBoolean(KEY, com.chandrabindu.home.data.Tv.isTv(context)).also { on.value = it }
     fun set(context: Context, v: Boolean) {
         context.getSharedPreferences("ui", Context.MODE_PRIVATE).edit().putBoolean(KEY, v).apply()
         on.value = v
@@ -133,6 +136,7 @@ fun ScreensaverHost(repo: HomeRepository, s: HomeState) {
             if (!active && System.currentTimeMillis() - Idle.lastTouch.value >= maxOf(10, config.idleSec) * 1_000L) active = true
         }
     }
+    SideEffect { Idle.showing = enabled && active }
     AnimatedVisibility(enabled && active, enter = fadeIn(tween(800)), exit = fadeOut(tween(500))) {
         ScreensaverOverlay(repo, s, config)
     }
@@ -302,5 +306,16 @@ fun SleekScreensaverScreen(repo: HomeRepository, s: HomeState) {
                 note = (err ?: "Deleted.") to (err != null)
             }
         }
+    }
+}
+
+/** The per-device switch, for the TV's settings (a TV has no Screensaver section). */
+@Composable
+fun TvScreensaverToggle() {
+    val context = LocalContext.current
+    remember { ScreensaverPref.load(context) }
+    val on by ScreensaverPref.on.collectAsState()
+    ToggleRow("Screensaver on this TV", on == true, sub = "A clock and the house photos after a while with no remote presses. Any button wakes it.", accent = Tw.emerald500) {
+        ScreensaverPref.set(context, it)
     }
 }

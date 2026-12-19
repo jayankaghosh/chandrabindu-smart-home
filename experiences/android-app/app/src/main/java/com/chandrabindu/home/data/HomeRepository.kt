@@ -531,6 +531,20 @@ class HomeRepository(context: Context) {
         }
     }
 
+    /** A pairing code from a signed-in phone or the web; no two-factor step, the minting session already passed it. */
+    suspend fun signInWithCode(code: String) = main {
+        _state.update { it.copy(signingIn = true, loginError = null) }
+        try {
+            adoptSession(client.send("/api/pairing/token", body = Pairing.body(code)), "")
+        } catch (e: HubException.Unauthorized) {
+            _state.update { it.copy(signingIn = false, loginError = Pairing.error(401, null)) }
+        } catch (e: HubException.Server) {
+            _state.update { it.copy(signingIn = false, loginError = Pairing.error(e.code, e.message)) }
+        } catch (e: Exception) {
+            _state.update { it.copy(signingIn = false, loginError = "Can't reach your home hub.") }
+        }
+    }
+
     /** The authenticator code (or a backup code). Returns an error to show, or null when signed in. */
     suspend fun verifyTwoFactor(code: String): String? = main {
         val step = current.twoFactor ?: return@main "Sign in again."

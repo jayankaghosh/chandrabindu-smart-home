@@ -54,6 +54,7 @@ fun WhatsOnSheet(repo: HomeRepository, s: HomeState, onClose: () -> Unit) {
         } else null,
     ) {
         if (groups.isEmpty()) Text("Everything is off.", fontSize = 14.sp, color = sk.muted)
+        val first = groups.firstOrNull()?.rows?.firstOrNull { it.actionable }?.ref?.id
         for (g in groups) {
             RoomHeading(g.room.name)
             for (row in g.rows) {
@@ -67,7 +68,7 @@ fun WhatsOnSheet(repo: HomeRepository, s: HomeState, onClose: () -> Unit) {
                         if (ref.id in failed) Text("Couldn't turn it off", fontSize = 13.sp, color = Tw.red500)
                     }
                     when {
-                        row.actionable -> BtnGhost(enabled = !s.isPending(ref.id), onClick = { turnOff(ref) }) {
+                        row.actionable -> BtnGhost(if (ref.id == first) Modifier.tvInitialFocus() else Modifier, enabled = !s.isPending(ref.id), onClick = { turnOff(ref) }) {
                             if (s.isPending(ref.id)) Spinner(15.dp, Tw.slate400)
                             BtnText("Turn off")
                         }
@@ -126,7 +127,7 @@ fun OfflineSheet(repo: HomeRepository, s: HomeState, onClose: () -> Unit) {
                         OfflineList.controls(d).takeIf { it.isNotEmpty() }?.let { Text(it, fontSize = 13.sp, color = sk.muted) }
                         if (d.id in stillDown) Text("Still not answering", fontSize = 13.sp, color = if (sk.dark) Tw.amber300 else Tw.amber700)
                     }
-                    BtnGhost(enabled = !busy, onClick = { check(d.id) }) {
+                    BtnGhost(if (d.id == groups.first().devices.first().id) Modifier.tvInitialFocus() else Modifier, enabled = !busy, onClick = { check(d.id) }) {
                         if (busy) Spinner(15.dp, Tw.slate400) else BtnIcon(Lucide.RefreshCw)
                         BtnText("Check again")
                     }

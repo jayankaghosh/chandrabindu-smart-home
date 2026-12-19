@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.width
 import com.chandrabindu.home.data.UiDevice
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -279,7 +280,11 @@ fun GlassField(
     val focus = androidx.compose.ui.platform.LocalFocusManager.current
     val fg = if (sk.dark) Tw.slate100 else Tw.slate900
     val align = if (big) TextAlign.Center else TextAlign.Start
+    val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val focused by source.collectIsFocusedAsState()
+    val ring = focused && isTv()
     BasicTextField(
+        interactionSource = source,
         value = value, onValueChange = onValueChange, singleLine = true, enabled = enabled,
         textStyle = TextStyle(fontSize = if (big) 18.sp else 14.sp, color = fg, textAlign = align),
         cursorBrush = SolidColor(Tw.brand500),
@@ -292,7 +297,7 @@ fun GlassField(
         modifier = modifier,
         decorationBox = { inner ->
             Box(
-                Modifier.fillMaxWidth().glass(sk, RoundedXl, if (sk.dark) sk.glassBg else Color.White.copy(alpha = 0.55f))
+                Modifier.fillMaxWidth().focusRing(ring).glass(sk, RoundedXl, if (sk.dark) sk.glassBg else Color.White.copy(alpha = 0.55f))
                     .padding(horizontal = 12.dp, vertical = if (big) 16.dp else 12.dp),
                 contentAlignment = if (big) Alignment.Center else Alignment.CenterStart,
             ) {
@@ -306,7 +311,7 @@ fun GlassField(
 }
 
 @Composable
-private fun LockedRoom(repo: HomeRepository, room: Room) {
+internal fun LockedRoom(repo: HomeRepository, room: Room) {
     val sk = LocalSleek.current
     var password by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }

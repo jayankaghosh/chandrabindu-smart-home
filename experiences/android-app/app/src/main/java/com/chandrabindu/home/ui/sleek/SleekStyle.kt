@@ -3,6 +3,18 @@ package com.chandrabindu.home.ui.sleek
 import android.content.Context
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -197,11 +209,54 @@ fun Modifier.pressable(
 ): Modifier {
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed && enabled) pressedScale else 1f, spring(stiffness = 900f), label = "press")
+    val focused by source.collectIsFocusedAsState()
+    val target = when {
+        pressed && enabled -> pressedScale
+        focused -> 1.04f
+        else -> 1f
+    }
+    val scale by animateFloatAsState(target, spring(stiffness = 900f), label = "press")
     return this
         .scale(scale)
+        .focusRing(focused)
         .clickable(interactionSource = source, indication = null, enabled = enabled, onClick = onClick)
 }
+
+/** The remote's focus: only ever shown without touch (a TV, or a keyboard), never on a tap. */
+fun Modifier.focusRing(focused: Boolean, radius: Dp = 14.dp): Modifier = if (!focused) this else drawWithContent {
+    drawContent()
+    val w = 3.dp.toPx()
+    drawRoundRect(
+        FocusRing, topLeft = Offset(-w, -w), size = Size(size.width + 2 * w, size.height + 2 * w),
+        cornerRadius = CornerRadius(radius.toPx() + w), style = Stroke(w),
+    )
+}
+
+val FocusRing = Color(0xFF38BDF8)
+
+/** A focus stop on a TV for read-only content (chart headings), so the remote can scroll to it. */
+@Composable
+fun Modifier.tvStop(): Modifier {
+    if (!isTv()) return this
+    val source = remember { MutableInteractionSource() }
+    val focused by source.collectIsFocusedAsState()
+    return focusRing(focused, 8.dp).focusable(interactionSource = source)
+}
+
+/** Focus lands here when it first shows on a TV (the first row of a list dialog, say). */
+@Composable
+fun Modifier.tvInitialFocus(): Modifier {
+    if (!isTv()) return this
+    val requester = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        withFrameNanos { }
+        runCatching { requester.requestFocus() }
+    }
+    return focusRequester(requester)
+}
+
+@Composable
+fun isTv(): Boolean = com.chandrabindu.home.data.Tv.isTv(LocalContext.current)
 
 // endregion
 
