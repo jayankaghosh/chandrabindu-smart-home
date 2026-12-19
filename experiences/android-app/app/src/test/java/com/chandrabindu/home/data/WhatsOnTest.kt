@@ -51,3 +51,26 @@ class WhatsOnTest {
         assertEquals(emptyList<WhatsOn.Group>(), WhatsOn.on(state.copy(values = emptyMap())))
     }
 }
+
+class OfflineListTest {
+    private fun dev(id: String, vararg fns: DeviceFunction) = UiDevice(id, "Panel $id", null, false, fns.toList())
+    private val p1 = dev("d1", fn("switch_1", name = "Elevation 1"), fn("switch_2", name = "Elevation 2"), fn("child_lock"))
+    private val p2 = dev("d2", fn("switch_1", name = "Lamp"))
+    private val p3 = dev("d3", fn("switch_1", name = "Fan"))
+    private val state = HomeState(
+        rooms = listOf(Room("hall", "Hall", listOf(p1, p2), false, false), Room("bed", "Bed", listOf(p3), false, false), Room("dup", "Dup", listOf(p1), false, false)),
+        offline = setOf("d1", "d3", "mains"),
+    )
+
+    @Test fun listsOfflinePanelsByRoomOnceEach() {
+        val groups = OfflineList.of(state)
+        assertEquals("the mains plug and repeats are left out", listOf("hall", "bed"), groups.map { it.room.id })
+        assertEquals(listOf("d1"), groups[0].devices.map { it.id })
+        assertEquals(2, groups.sumOf { it.devices.size })
+        assertEquals("Elevation 1 · Elevation 2", OfflineList.controls(p1))
+    }
+
+    @Test fun nothingOfflineGivesAnEmptyList() {
+        assertEquals(emptyList<OfflineList.Group>(), OfflineList.of(state.copy(offline = emptySet())))
+    }
+}

@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.sp
 import com.chandrabindu.home.data.Controls
 import com.chandrabindu.home.data.HomeRepository
 import com.chandrabindu.home.data.HomeState
+import com.chandrabindu.home.data.OfflineList
 import com.chandrabindu.home.data.Room
 
 enum class Section(val title: String, val subtitle: String, val from: Color, val to: Color) {
@@ -134,7 +135,8 @@ fun SleekHomeScreen(repo: HomeRepository, s: HomeState, extra: @Composable () ->
     val sk = LocalSleek.current
     var whatsOn by remember { mutableStateOf(false) }
     // Over the rooms only (nav.ts houseStats): the mains plug's outage is the top bar's job.
-    val offline = s.rooms.flatMap { it.devices }.map { it.id }.distinct().count { it in s.offline }
+    val offline = OfflineList.of(s).sumOf { it.devices.size }
+    var offlineOpen by remember { mutableStateOf(false) }
     Column {
         Row(Modifier.padding(bottom = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Pill(sk.chipBg, Modifier.chip("${s.onCount} on, show what's on") { whatsOn = true }) {
@@ -145,7 +147,7 @@ fun SleekHomeScreen(repo: HomeRepository, s: HomeState, extra: @Composable () ->
                 )
             }
             if (offline > 0) {
-                Pill(Tw.amber500.copy(alpha = 0.15f)) {
+                Pill(Tw.amber500.copy(alpha = 0.15f), Modifier.chip("$offline offline, show which") { offlineOpen = true }) {
                     SIcon(Lucide.WifiOff, 15.dp, if (sk.dark) Tw.amber300 else Tw.amber700)
                     Text("$offline offline", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = if (sk.dark) Tw.amber300 else Tw.amber700)
                 }
@@ -160,6 +162,7 @@ fun SleekHomeScreen(repo: HomeRepository, s: HomeState, extra: @Composable () ->
         }
     }
     if (whatsOn) WhatsOnSheet(repo, s) { whatsOn = false }
+    if (offlineOpen) OfflineSheet(repo, s) { offlineOpen = false }
 }
 
 /** A tappable status chip read out as one button. */

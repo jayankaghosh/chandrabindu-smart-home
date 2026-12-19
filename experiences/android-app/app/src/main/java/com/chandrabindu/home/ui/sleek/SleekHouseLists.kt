@@ -20,6 +20,7 @@ import com.chandrabindu.home.data.ControlRef
 import com.chandrabindu.home.data.Controls
 import com.chandrabindu.home.data.HomeRepository
 import com.chandrabindu.home.data.HomeState
+import com.chandrabindu.home.data.OfflineList
 import com.chandrabindu.home.data.WhatsOn
 import kotlinx.coroutines.launch
 
@@ -88,6 +89,49 @@ fun WhatsOnSheet(repo: HomeRepository, s: HomeState, onClose: () -> Unit) {
         ) {
             confirmAll = false
             targets.forEach(::turnOff)
+        }
+    }
+}
+
+/** Every panel behind the home "N offline" chip, with a fresh re-read per panel. */
+@Composable
+fun OfflineSheet(repo: HomeRepository, s: HomeState, onClose: () -> Unit) {
+    val sk = LocalSleek.current
+    val groups = OfflineList.of(s)
+    val checking = remember { mutableStateListOf<String>() }
+    val stillDown = remember { mutableStateListOf<String>() }
+
+    fun check(id: String) {
+        checking += id
+        stillDown -= id
+        repo.scope.launch {
+            if (!repo.fetchFresh(id)) stillDown += id
+            checking -= id
+        }
+    }
+
+    FormSheet(
+        title = "Offline · ${groups.sumOf { it.devices.size }}",
+        onDismiss = onClose,
+        footer = { Text("Offline usually means the panel lost power or Wi-Fi. They come back on their own once it's restored.", fontSize = 13.sp, lineHeight = 18.sp, color = sk.muted) },
+    ) {
+        if (groups.isEmpty()) Text("Everything is online.", fontSize = 14.sp, color = sk.muted)
+        for (g in groups) {
+            RoomHeading(g.room.name)
+            for (d in g.devices) {
+                val busy = d.id in checking
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f).padding(end = 8.dp)) {
+                        Text(d.name, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = sk.title)
+                        OfflineList.controls(d).takeIf { it.isNotEmpty() }?.let { Text(it, fontSize = 13.sp, color = sk.muted) }
+                        if (d.id in stillDown) Text("Still not answering", fontSize = 13.sp, color = if (sk.dark) Tw.amber300 else Tw.amber700)
+                    }
+                    BtnGhost(enabled = !busy, onClick = { check(d.id) }) {
+                        if (busy) Spinner(15.dp, Tw.slate400) else BtnIcon(Lucide.RefreshCw)
+                        BtnText("Check again")
+                    }
+                }
+            }
         }
     }
 }

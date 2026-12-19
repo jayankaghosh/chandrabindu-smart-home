@@ -76,6 +76,9 @@ everything the Sleek view has:
   off behind a confirm when two or more can go. Rows leave as things go off. Password-locked
   rooms show a lock instead of Turn off; protected, the main network switch, panel locks
   and Bluetooth panels are never listed. Open to everyone.
+- **Offline**: tap the "N offline" pill for every panel that isn't answering, by room,
+  with its switch names and a Check again that asks the panel itself. Rows leave as
+  panels come back.
 - **Schedules**: long-press a switch, fan or dimmer tile (or a plug card) to turn it on
   or off later: in 15 or 30 minutes, 1, 2 or 4 hours, or your own hours and minutes; a
   fan can come on at a chosen speed and a dimmer uses its on/off switch. The sheet lists

@@ -19,3 +19,18 @@ object WhatsOn {
     /** What the tile and Goodnight send to switch a control off. */
     fun offValue(fn: DeviceFunction): JsonValue = if (fn.type == "Boolean") JsonValue.Bool(false) else JsonValue.Str("0")
 }
+
+/** The "Offline" sheet behind the home "N offline" chip: each offline panel once, in its first room. */
+object OfflineList {
+    data class Group(val room: Room, val devices: List<UiDevice>)
+
+    fun of(s: HomeState): List<Group> {
+        val seen = mutableSetOf<String>()
+        return s.rooms.mapNotNull { room ->
+            val devices = room.devices.filter { it.id in s.offline && seen.add(it.id) }
+            if (devices.isEmpty()) null else Group(room, devices)
+        }
+    }
+
+    fun controls(d: UiDevice) = d.functions.filter(Controls::isListed).joinToString(" · ") { it.name }
+}
