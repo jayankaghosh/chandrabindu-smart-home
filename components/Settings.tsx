@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -30,8 +30,22 @@ import {
   Coins,
   Zap,
   Activity,
+  UserRound,
+  Plug,
+  HardDrive,
+  Search,
+  ChevronRight,
+  X,
 } from "lucide-react";
 import { REGIONS } from "@/lib/regions";
+import {
+  SETTINGS_SECTIONS,
+  groupFromHash,
+  sectionInfo,
+  sectionMatches,
+  visibleGroups,
+  type SettingsGroupId,
+} from "@/lib/settingsGroups";
 import ManualDeviceForm from "./ManualDeviceForm";
 import AiUsageSettings from "./AiUsageSettings";
 import UsersManager from "./UsersManager";
@@ -77,6 +91,8 @@ export default function Settings({ isAdmin }: { isAdmin: boolean }) {
   const [lng, setLng] = useState("");
   const [savingLoc, setSavingLoc] = useState(false);
   const [locMsg, setLocMsg] = useState<string | null>(null);
+  const [locMissing, setLocMissing] = useState(false);
+  const [gatewayDown, setGatewayDown] = useState(false);
 
   const [maxToggles, setMaxToggles] = useState("20");
   const [windowSec, setWindowSec] = useState("20");
@@ -250,6 +266,7 @@ export default function Settings({ isAdmin }: { isAdmin: boolean }) {
       const loc = (await res.json()).location;
       setLat(loc ? String(loc.lat) : "");
       setLng(loc ? String(loc.lng) : "");
+      setLocMissing(!loc);
     }
   }, []);
 
@@ -271,6 +288,10 @@ export default function Settings({ isAdmin }: { isAdmin: boolean }) {
     loadLoopGuard();
     loadAutoRestore();
     loadVoice();
+    fetch("/api/gateway")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((g) => setGatewayDown(Boolean(g?.configured && !g.reachable)))
+      .catch(() => {});
   }, [isAdmin, loadCreds, loadAi, loadHouse, loadLocation, loadLoopGuard, loadAutoRestore, loadVoice]);
 
   async function restoreBackupFile(file: File) {
@@ -328,6 +349,7 @@ export default function Settings({ isAdmin }: { isAdmin: boolean }) {
       const d = await res.json();
       if (!res.ok) throw new Error(d.error || "Failed");
       setLocMsg(d.location ? "Saved." : "Cleared.");
+      setLocMissing(!d.location);
     } catch (e2) {
       setLocMsg((e2 as Error).message);
     } finally {
@@ -435,20 +457,7 @@ export default function Settings({ isAdmin }: { isAdmin: boolean }) {
     "field";
 
   return (
-    <main className="mx-auto max-w-2xl px-4 py-6">
-      <header className="mb-6 flex items-center gap-3">
-        <Link
-          href="/"
-          className="icon-btn"
-        >
-          <ArrowLeft size={16} />
-        </Link>
-        <h1 className="text-xl font-semibold text-slate-900 dark:text-slate-100">
-          {isAdmin ? "Advanced settings" : "Settings"}
-        </h1>
-      </header>
-
-      <div className="space-y-4">
+    <SettingsShell isAdmin={isAdmin} attention={{ home: locMissing, connections: gatewayDown }}>
         {/* Change password — available to every signed-in user */}
         <Section icon={<Lock size={16} />} title="Change password">
           <ChangePassword minLength={isAdmin ? 4 : 6} />
@@ -937,9 +946,197 @@ export default function Settings({ isAdmin }: { isAdmin: boolean }) {
         </Section>
           </>
         )}
+    </SettingsShell>
+  );
+}
+
+const GROUP_ICONS: Record<SettingsGroupId, React.ReactNode> = {
+  account: <UserRound size={18} />,
+  home: <House size={18} />,
+  power: <Zap size={18} />,
+  safety: <ShieldAlert size={18} />,
+  assistant: <Sparkles size={18} />,
+  connections: <Plug size={18} />,
+  devices: <HardDrive size={18} />,
+};
+
+// What the shell is showing: one group, or search results across groups.
+const ViewContext = createContext<{ group: SettingsGroupId | null; query: string }>({ group: null, query: "" });
+
+function SettingsShell({
+  isAdmin,
+  attention,
+  children,
+}: {
+  isAdmin: boolean;
+  attention: Partial<Record<SettingsGroupId, boolean>>;
+  children: React.ReactNode;
+}) {
+  const groups = visibleGroups(isAdmin);
+  const single = groups.length === 1;
+  const [picked, setPicked] = useState<SettingsGroupId | null>(null);
+  const [query, setQuery] = useState("");
+  const [wide, setWide] = useState(false);
+
+  useEffect(() => {
+    const read = () => setPicked(groupFromHash(window.location.hash, isAdmin));
+    read();
+    window.addEventListener("popstate", read);
+    window.addEventListener("hashchange", read);
+    const mq = window.matchMedia("(min-width: 768px)");
+    const onMq = () => setWide(mq.matches);
+    onMq();
+    mq.addEventListener("change", onMq);
+    return () => {
+      window.removeEventListener("popstate", read);
+      window.removeEventListener("hashchange", read);
+      mq.removeEventListener("change", onMq);
+    };
+  }, [isAdmin]);
+
+  // Wide screens always show a group; phones show the list until one is picked.
+  const group = single ? groups[0].id : (picked ?? (wide ? groups[0].id : null));
+  const q = query.trim();
+  const searching = q !== "";
+  const showList = !single && !searching && group === null;
+  const current = groups.find((g) => g.id === group);
+  // On a phone inside a group, the header's back arrow returns to the group list.
+  const inGroupOnPhone = !single && !wide && !searching && group !== null;
+  const hits = searching
+    ? SETTINGS_SECTIONS.filter(
+        (s) => groups.some((g) => g.id === s.group) && sectionMatches(q, { ...s, group: groupLabel(s.group) }),
+      ).length
+    : 0;
+
+  function open(id: SettingsGroupId) {
+    setQuery("");
+    window.history.pushState({ settings: true }, "", `#${id}`);
+    setPicked(id);
+    window.scrollTo({ top: 0 });
+  }
+  function backToList() {
+    if (window.history.state?.settings) window.history.back();
+    else {
+      window.history.replaceState(null, "", window.location.pathname);
+      setPicked(null);
+    }
+  }
+
+  return (
+    <main className="mx-auto max-w-5xl px-4 py-6">
+      <header className="mb-5 flex flex-wrap items-center gap-3">
+        {inGroupOnPhone ? (
+          <button type="button" onClick={backToList} className="icon-btn" aria-label="All settings">
+            <ArrowLeft size={16} />
+          </button>
+        ) : (
+          <Link href="/" className="icon-btn" aria-label="Back to home">
+            <ArrowLeft size={16} />
+          </Link>
+        )}
+        <h1 className="text-xl font-semibold text-slate-900 dark:text-slate-100">Settings</h1>
+        {!single && (
+          <label className="relative order-last w-full sm:order-none sm:ml-auto sm:w-72">
+            <Search size={15} className="pointer-events-none absolute left-3 top-1/2 z-10 -translate-y-1/2 text-slate-400" />
+            <input
+              type="text"
+              enterKeyHint="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search settings"
+              aria-label="Search settings"
+              className="field !pl-9 !pr-9"
+            />
+            {searching && (
+              <button
+                type="button"
+                onClick={() => setQuery("")}
+                aria-label="Clear search"
+                className="absolute right-2 top-1/2 z-10 -translate-y-1/2 rounded-lg p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+              >
+                <X size={15} />
+              </button>
+            )}
+          </label>
+        )}
+      </header>
+
+      <div className={single ? "" : "md:grid md:grid-cols-[230px_minmax(0,1fr)] md:items-start md:gap-6"}>
+        {!single && (
+          <nav
+            aria-label="Settings groups"
+            className={`${showList ? "block" : "hidden"} card p-2 md:sticky md:top-4 md:block md:rounded-2xl`}
+          >
+            {groups.map((g) => {
+              const active = !searching && g.id === group;
+              return (
+                <button
+                  key={g.id}
+                  type="button"
+                  onClick={() => open(g.id)}
+                  aria-current={active ? "page" : undefined}
+                  className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left transition-colors md:py-2.5 ${
+                    active
+                      ? "bg-white/80 text-slate-900 shadow-sm dark:bg-white/[0.12] dark:text-white"
+                      : "text-slate-700 hover:bg-white/50 dark:text-slate-300 dark:hover:bg-white/[0.06]"
+                  }`}
+                >
+                  <span
+                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl md:h-8 md:w-8 ${
+                      active
+                        ? "bg-brand-500 text-white dark:bg-white dark:text-slate-900"
+                        : "bg-white/60 text-brand-600 dark:bg-white/[0.08] dark:text-slate-200"
+                    }`}
+                  >
+                    {GROUP_ICONS[g.id]}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center gap-2 text-sm font-medium">
+                      {g.label}
+                      {attention[g.id] && (
+                        <span className="h-2 w-2 rounded-full bg-amber-500" aria-label="Needs attention" />
+                      )}
+                    </span>
+                    <span className="block text-xs text-slate-500 dark:text-slate-400 md:hidden">
+                      {g.blurb}
+                    </span>
+                  </span>
+                  <ChevronRight size={16} className="shrink-0 text-slate-400 md:hidden" />
+                </button>
+              );
+            })}
+          </nav>
+        )}
+
+        <div className={showList ? "hidden md:block" : ""}>
+          {!single && (
+            <div className="mb-4 flex items-center gap-2">
+              <div className="min-w-0">
+                <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
+                  {searching ? `Results for “${q}”` : current?.label}
+                </h2>
+                {!searching && current && (
+                  <p className="text-xs text-slate-500 dark:text-slate-400">{current.blurb}</p>
+                )}
+              </div>
+            </div>
+          )}
+          {searching && hits === 0 && (
+            <p className="card p-5 text-sm text-slate-500 dark:text-slate-400">
+              Nothing matches “{q}”. Try another word, like “tariff” or “backup”.
+            </p>
+          )}
+          <ViewContext.Provider value={{ group, query: q }}>
+            <div className="flex flex-col gap-4">{children}</div>
+          </ViewContext.Provider>
+        </div>
       </div>
     </main>
   );
+}
+
+function groupLabel(id: SettingsGroupId): string {
+  return visibleGroups(true).find((g) => g.id === id)?.label ?? id;
 }
 
 function Section({
@@ -951,11 +1148,24 @@ function Section({
   title: string;
   children: React.ReactNode;
 }) {
+  const view = useContext(ViewContext);
+  const info = sectionInfo(title);
+  const shown = info
+    ? view.query
+      ? sectionMatches(view.query, { ...info, group: groupLabel(info.group) })
+      : info.group === view.group
+    : true;
+  // Hidden rather than unmounted, so half-typed forms survive switching groups.
   return (
-    <section className="card p-5">
+    <section hidden={!shown} style={info ? { order: info.order } : undefined} className="card p-5">
       <div className="mb-3 flex items-center gap-2 text-slate-800 dark:text-slate-200">
         <span className="text-brand-600 dark:text-slate-200">{icon}</span>
         <h2 className="font-medium">{title}</h2>
+        {view.query && info && (
+          <span className="ml-auto rounded-full bg-white/60 px-2 py-0.5 text-[11px] text-slate-500 dark:bg-white/[0.08] dark:text-slate-400">
+            {groupLabel(info.group)}
+          </span>
+        )}
       </div>
       {children}
     </section>
