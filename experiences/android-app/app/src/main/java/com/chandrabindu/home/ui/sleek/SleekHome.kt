@@ -16,6 +16,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -23,11 +27,17 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.chandrabindu.home.data.Controls
+import com.chandrabindu.home.data.HomeRepository
 import com.chandrabindu.home.data.HomeState
+import com.chandrabindu.home.data.OfflineList
 import com.chandrabindu.home.data.Room
 
 enum class Section(val title: String, val subtitle: String, val from: Color, val to: Color) {
@@ -121,13 +131,15 @@ fun <T> TwoColumnGrid(items: List<T>, gap: Int, cell: @Composable (T, Modifier) 
 }
 
 @Composable
-fun SleekHomeScreen(s: HomeState, extra: @Composable () -> Unit = {}, open: (Section) -> Unit) {
+fun SleekHomeScreen(repo: HomeRepository, s: HomeState, extra: @Composable () -> Unit = {}, open: (Section) -> Unit) {
     val sk = LocalSleek.current
+    var whatsOn by remember { mutableStateOf(false) }
     // Over the rooms only (nav.ts houseStats): the mains plug's outage is the top bar's job.
-    val offline = s.rooms.flatMap { it.devices }.map { it.id }.distinct().count { it in s.offline }
+    val offline = OfflineList.of(s).sumOf { it.devices.size }
+    var offlineOpen by remember { mutableStateOf(false) }
     Column {
         Row(Modifier.padding(bottom = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Pill(sk.chipBg) {
+            Pill(sk.chipBg, Modifier.chip("${s.onCount} on, show what's on") { whatsOn = true }) {
                 SIcon(Lucide.Lightbulb, 15.dp, if (s.onCount > 0) Tw.amber500 else Tw.slate400)
                 Text(
                     "${s.onCount} on", fontSize = 14.sp, fontWeight = FontWeight.Medium,
@@ -135,7 +147,7 @@ fun SleekHomeScreen(s: HomeState, extra: @Composable () -> Unit = {}, open: (Sec
                 )
             }
             if (offline > 0) {
-                Pill(Tw.amber500.copy(alpha = 0.15f)) {
+                Pill(Tw.amber500.copy(alpha = 0.15f), Modifier.chip("$offline offline, show which") { offlineOpen = true }) {
                     SIcon(Lucide.WifiOff, 15.dp, if (sk.dark) Tw.amber300 else Tw.amber700)
                     Text("$offline offline", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = if (sk.dark) Tw.amber300 else Tw.amber700)
                 }
@@ -149,7 +161,14 @@ fun SleekHomeScreen(s: HomeState, extra: @Composable () -> Unit = {}, open: (Sec
             NavTile(sec.icon, sec.title, sub, sec.from, sec.to, modifier = m) { open(sec) }
         }
     }
+    if (whatsOn) WhatsOnSheet(repo, s) { whatsOn = false }
+    if (offlineOpen) OfflineSheet(repo, s) { offlineOpen = false }
 }
+
+/** A tappable status chip read out as one button. */
+@Composable
+private fun Modifier.chip(description: String, onClick: () -> Unit) =
+    pressable(onClick = onClick).clearAndSetSemantics { contentDescription = description; role = Role.Button }
 
 private val bedRe = Regex("""bed|bedroom|\bbr\b|mbr|gbr|fbr""")
 private val livingRe = Regex("living|lounge|drawing|hall|sofa")
