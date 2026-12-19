@@ -23,13 +23,13 @@ const READING_SLOW_MS = 5000;
 const READING_WATCH_MS = 6000; // one "watch" from a popup keeps the fast pace this long
 // The mains plug answers about every 2 s but now and then ignores a request, so it is asked
 // again after MAINS_ASK_MS. After SILENT_MS with no answer the socket is dropped and opened again
-// at once: the plug sometimes goes quiet on a stuck socket while it still has power, so only a
-// plug that can't be reconnected within RECHECK_MS is a cut (it shows in about 17 s).
+// at once. Its Wi-Fi is weak and it can be out of reach for half a minute with the power on, so
+// only a plug that can't be reconnected for MIN_CUT_MS since its last answer is a cut; shorter
+// gaps are never recorded, and a cut shows about a minute after the power goes.
 const SILENT_MS = 6500;
 const MAINS_ASK_MS = 2000;
-// A quiet plug is reconnected at once, again every RECHECK_GAP_MS: it can take a few seconds to
-// let go of the stuck socket, so one that still has power answers well within RECHECK_MS.
-const RECHECK_MS = 10000;
+// A quiet plug is reconnected at once, then again every RECHECK_GAP_MS.
+const MIN_CUT_MS = 60000;
 const RECHECK_GAP_MS = 1000;
 const VERSIONS = ["3.4", "3.3", "3.5", "3.1"];
 
@@ -67,7 +67,7 @@ class DeviceConnection extends EventEmitter {
     this.readingWatchMs = READING_WATCH_MS;
     this.silentMs = SILENT_MS;
     this.mainsAskMs = MAINS_ASK_MS;
-    this.recheckMs = RECHECK_MS;
+    this.minCutMs = MIN_CUT_MS;
     this.recheckGapMs = RECHECK_GAP_MS;
     this.retryMs = RETRY_MS;
     // Set by the gateway: true for the mains plug (always fast, dropped when silent).
@@ -220,9 +220,9 @@ class DeviceConnection extends EventEmitter {
       // The mains plug is checked before it counts as a cut, whether it went quiet or closed the socket itself.
       if (this.recheck || this.keepWatching()) {
         this.recheck = false;
-        const until = Date.now() + this.recheckMs;
+        const until = this.lastSeenAt + this.minCutMs;
         while (!next && !this.stopped && Date.now() < until) {
-          next = await this.connectOnce(this.goodVersion, Math.max(1, until - Date.now()));
+          next = await this.connectOnce(this.goodVersion, Math.max(1, Math.min(CONNECT_TIMEOUT_MS, until - Date.now())));
           if (!next) await delay(this.recheckGapMs);
         }
         if (next) continue; // it answered: the power never went

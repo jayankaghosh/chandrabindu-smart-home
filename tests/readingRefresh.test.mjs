@@ -126,7 +126,7 @@ test("a quiet mains plug that refuses the first reconnect but answers a later on
   const live = fakeDev(true);
   live.refresh = () => { c.lastSeenAt = Date.now(); return Promise.resolve({}); };
   const { c, states } = mainsLoop([null, null, live]); // it hasn't let go of the stuck socket yet
-  c.recheckMs = 100;
+  c.minCutMs = 100;
   c.recheckGapMs = 5;
   c.start();
   await wait(200);
@@ -142,7 +142,7 @@ test("the mains plug closing its own socket is checked the same way, not taken a
   const { c, states } = mainsLoop([]);
   const devs = [first, null, live]; // the plug refuses the first reconnect, then answers
   c.connectOnce = async () => (devs.length ? devs.shift() : null);
-  c.recheckMs = 100;
+  c.minCutMs = 100;
   c.recheckGapMs = 5;
   c.start();
   await wait(30);
@@ -154,7 +154,7 @@ test("the mains plug closing its own socket is checked the same way, not taken a
 
 test("a quiet mains plug that can't be reached again is a power cut", async () => {
   const { c, states } = mainsLoop([]); // every reconnect fails
-  c.recheckMs = 50;
+  c.minCutMs = 60;
   c.recheckGapMs = 5;
   c.start();
   await wait(150);
