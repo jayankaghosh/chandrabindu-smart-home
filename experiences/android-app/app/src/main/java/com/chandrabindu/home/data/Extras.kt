@@ -56,6 +56,9 @@ sealed class Alert {
     /** The mains went out [since] (ms) at [house]. */
     data class PowerCut(val house: String, val since: Long?) : Alert()
     data class PowerBack(val house: String) : Alert()
+    /** A mains voltage problem started (low, high or a sudden dip). */
+    data class Voltage(val house: String, val problem: QualityNow) : Alert()
+    data object VoltageClear : Alert()
 }
 
 /**
@@ -67,15 +70,18 @@ class AlertDecider {
     private var off: Set<String>? = null
     private var locked: Boolean? = null
     private var power = PowerAlerts()
+    /** Start time of the voltage problem last seen; 0 = none, null = no baseline yet. */
+    private var voltageStart: Long? = null
 
     fun update(s: HomeState): List<Alert> {
         val out = mutableListOf<Alert>()
         val who = s.session?.let { "${s.hubId}|${it.username}" }
         if (who != owner) {
-            if (owner != null) out += listOf(Alert.ProtectedClear, Alert.LockedClear)
+            if (owner != null) out += listOf(Alert.ProtectedClear, Alert.LockedClear, Alert.VoltageClear)
             owner = who
             off = null
             locked = null
+            voltageStart = null
             power = PowerAlerts()
         }
         if (who == null || !s.live || s.phase != Phase.READY) return out
@@ -93,6 +99,13 @@ class AlertDecider {
             else if (!s.appLocked && prev) out += Alert.LockedClear
         }
         locked = s.appLocked
+
+        val q = s.quality
+        voltageStart?.let { prev ->
+            if (q != null && q.start != prev) out += Alert.Voltage(s.houseName, q)
+            else if (q == null && prev != 0L) out += Alert.VoltageClear
+        }
+        voltageStart = q?.start ?: 0L
 
         // Power cut / back, after the same short grace as the top bar (MainsState).
         if (s.mains == null) power = PowerAlerts()

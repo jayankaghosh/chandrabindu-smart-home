@@ -448,12 +448,13 @@ class HomeRepository(context: Context) {
     private fun stopEvents() {
         eventSource?.cancel()
         eventSource = null
-        _state.update { it.copy(live = false) }
+        _state.update { it.copy(live = false, quality = null) }
     }
 
     private suspend fun streamClosed(code: Int?) {
         eventSource = null
-        _state.update { it.copy(live = false) }
+        // A voltage problem is unknown until the stream is back.
+        _state.update { it.copy(live = false, quality = null) }
         when (code) {
             204 -> { // no device gateway: polling fallback
                 noLiveStream = true
@@ -489,7 +490,7 @@ class HomeRepository(context: Context) {
                         d.optJSONObject("status")?.let { values[id] = Parse.statusMap(it) }
                         if (d.optBoolean("connected", false)) offline -= id else offline += id
                     }
-                    s.copy(values = values, offline = offline, live = true, statusLoadedAt = System.currentTimeMillis())
+                    s.copy(values = values, offline = offline, live = true, statusLoadedAt = System.currentTimeMillis(), quality = Quality.parseNow(o.optJSONObject("quality")))
                 }
                 pollJob?.cancel()
             }
@@ -505,6 +506,7 @@ class HomeRepository(context: Context) {
                 val connected = o.optBoolean("connected", false)
                 _state.update { s -> s.copy(offline = if (connected) s.offline - deviceId else s.offline + deviceId) }
             }
+            "quality" -> _state.update { it.copy(quality = Quality.parseNow(o)) }
             "lock" -> _state.update { it.copy(appLocked = true, lockReason = o.optString("reason").ifEmpty { null }) }
             "unlock" -> _state.update { it.copy(appLocked = false, lockReason = null) }
         }
@@ -631,7 +633,7 @@ class HomeRepository(context: Context) {
             it.copy(
                 rooms = emptyList(), allRooms = emptyList(), mains = null, values = emptyMap(), offline = emptySet(),
                 favourites = emptyList(), routines = emptyList(), automations = emptyList(),
-                statusLoadedAt = null, live = false, pending = emptySet(), houseName = "Home",
+                statusLoadedAt = null, live = false, pending = emptySet(), houseName = "Home", quality = null, schedules = emptyList(),
             )
         }
     }
@@ -1007,6 +1009,42 @@ class HomeRepository(context: Context) {
             if (p != f.protected) write("/api/devices/${device.id}/protect", "PUT", JSONObject().put("code", f.code).put("protected", p))?.let { return it }
         }
         return null
+    }
+
+    // endregion
+
+    // region Schedules and wattage
+
+    /** Re-reads the pending schedules; a failure keeps the last list. */
+    suspend fun loadSchedules() = main {
+        runCatching { Schedules.parse(client.get("/api/schedules")) }.onSuccess { list -> _state.update { it.copy(schedules = list) } }
+            .onFailure { if (it is HubException.Unauthorized) expireSession() }
+        Unit
+    }
+
+    /** null on success, else the hub's message (423 when the room is locked). */
+    suspend fun createSchedule(deviceId: String, code: String, value: JsonValue, delayMin: Int): String? = scheduleWrite {
+        client.send("/api/schedules", body = Schedules.body(deviceId, code, value, delayMin))
+    }
+
+    suspend fun cancelSchedule(id: String): String? = scheduleWrite { client.send("/api/schedules/$id", "DELETE") }
+
+    private suspend fun scheduleWrite(work: suspend () -> Unit): String? = main {
+        val err = try {
+            work()
+            null
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            if (e is HubException.Unauthorized) expireSession()
+            e.message ?: "Something went wrong"
+        }
+        loadSchedules()
+        err
+    }
+
+    /** What each control draws; null when the hub can't say (older hubs). */
+    suspend fun wattage(): Map<String, WattEstimate>? = main {
+        runCatching { Wattage.parseEstimates(client.get("/api/wattage")) }.getOrNull()
     }
 
     // endregion

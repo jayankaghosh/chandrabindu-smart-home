@@ -90,8 +90,8 @@ data class EnergyReport(
 /** The hub computer itself being off: last sign of life, booted, services running again. */
 data class HubOutage(val down: Long, val up: Long, val back: Long, val minutes: Int)
 
-/** GET /api/energy: the report (null when no plug measures power) and the hub's own downtime (null on older hubs). */
-data class EnergyResponse(val report: EnergyReport?, val hubDown: List<HubOutage>?) {
+/** GET /api/energy: the report (null when no plug measures power), the hub's own downtime and voltage problems (null on older hubs). */
+data class EnergyResponse(val report: EnergyReport?, val hubDown: List<HubOutage>?, val quality: List<QualityEvent>? = null) {
     companion object {
         fun parse(o: JSONObject) = EnergyResponse(
             EnergyReport.parse(o),
@@ -99,6 +99,7 @@ data class EnergyResponse(val report: EnergyReport?, val hubDown: List<HubOutage
                 (0 until a.length()).mapNotNull { a.optJSONObject(it) }
                     .map { HubOutage(it.optLong("down"), it.optLong("up"), it.optLong("back"), it.optInt("minutes")) }
             },
+            Quality.parseEvents(o),
         )
     }
 }

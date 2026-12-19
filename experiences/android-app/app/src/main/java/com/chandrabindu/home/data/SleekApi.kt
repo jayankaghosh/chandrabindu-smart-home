@@ -138,6 +138,9 @@ class SleekApi(private val repo: HomeRepository) {
     /** Power through the mains plug, cost and cuts (null when no plug measures power). */
     suspend fun energy(from: Long, to: Long): EnergyResponse = call { EnergyResponse.parse(client.get("/api/energy?from=$from&to=$to")) }
 
+    /** What each switch used and cost in the range (on-time x learned wattage), by room. */
+    suspend fun switchCost(from: Long, to: Long): SwitchCostReport = call { Wattage.parseCost(client.get("/api/switch-cost?from=$from&to=$to")) }
+
     suspend fun usage(from: Long, to: Long): List<UsageRoom> = call {
         client.get("/api/usage?from=$from&to=$to").optJSONArray("rooms").objects { r ->
             UsageRoom(

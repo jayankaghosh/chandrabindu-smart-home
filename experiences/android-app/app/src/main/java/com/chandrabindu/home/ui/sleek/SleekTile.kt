@@ -82,6 +82,9 @@ fun SleekControlTile(
         block == Block.BLUETOOTH
     val locked = disabled || superProtected
     val view = LocalView.current
+    // Long-press opens the control's schedules (never for a room still locked).
+    val scheduleTarget = if (ref.room.isBlocked) null else com.chandrabindu.home.data.Schedules.target(ref.device, fn)
+    var scheduling by remember { mutableStateOf(false) }
 
     fun request(v: JsonValue) {
         if (locked || block == Block.APP_LOCKED || block == Block.SETUP) return
@@ -113,7 +116,7 @@ fun SleekControlTile(
                 overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 6.dp),
             )
         }
-        Box {
+        Box(Modifier.onLongPress(scheduleTarget != null) { view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS); scheduling = true }) {
             val surface = Modifier
                 .fillMaxWidth()
                 .then(
@@ -183,6 +186,9 @@ fun SleekControlTile(
                     contentAlignment = Alignment.Center,
                 ) { SIcon(Lucide.Link2, 12.dp, if (sk.dark) Tw.indigo400 else Tw.indigo500) }
             }
+            if (scheduleTarget != null) {
+                ScheduleBadge(s.schedules.count { it.deviceId == ref.device.id && it.code == scheduleTarget.code }, Modifier.align(Alignment.BottomEnd).offset(6.dp, 6.dp))
+            }
             val fav = s.isFavourite(ref)
             Box(
                 Modifier.align(Alignment.TopEnd).offset(6.dp, (-6).dp).size(32.dp)
@@ -196,6 +202,7 @@ fun SleekControlTile(
             }
         }
     }
+    if (scheduling) ScheduleSheet(repo, s, ref.device, fn) { scheduling = false }
 }
 
 /** Amber filled star (lucide Star with fill-amber-400). */

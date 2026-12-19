@@ -141,7 +141,7 @@ data class ChartPoint(val at: Long, val value: Double?, val low: Double?, val hi
  * otherwise the axis zooms to the data (volts). A point without a value breaks the line.
  */
 @Composable
-fun TimeChart(points: List<ChartPoint>, unit: String, label: String, area: Boolean = false) {
+fun TimeChart(points: List<ChartPoint>, unit: String, label: String, area: Boolean = false, shade: List<Pair<Long, Long>> = emptyList()) {
     val sk = LocalSleek.current
     val values = points.mapNotNull { it.value }
     if (points.size < 2 || values.isEmpty()) return NotEnough()
@@ -151,6 +151,7 @@ fun TimeChart(points: List<ChartPoint>, unit: String, label: String, area: Boole
     val bandC = if (sk.dark) Color.White.copy(alpha = if (area) 0.1f else 0.15f) else if (area) Tw.amber400.copy(alpha = 0.15f) else Tw.sky400.copy(alpha = 0.2f)
     val fillC = if (sk.dark) Color.White.copy(alpha = 0.2f) else Tw.amber400.copy(alpha = 0.3f)
     val gridC = if (sk.dark) Color.White.copy(alpha = 0.1f) else Tw.slate400.copy(alpha = 0.15f)
+    val shadeC = if (sk.dark) Tw.amber300.copy(alpha = 0.15f) else Tw.amber400.copy(alpha = 0.2f)
     val (sel, scrub) = rememberScrub(points.size)
     val span = points.last().at - points.first().at
 
@@ -161,6 +162,14 @@ fun TimeChart(points: List<ChartPoint>, unit: String, label: String, area: Boole
                 fun x(k: Int) = k.toFloat() / (n - 1) * size.width
                 fun y(v: Double) = ((1 - (v - lo) / (hi - lo)) * size.height).toFloat()
                 grid(lo, hi, unit, gridC, Tw.slate400, 10.sp.toPx())
+                // Spans of time to mark (voltage problems), placed by time, at least 2px wide.
+                val t0 = points.first().at
+                val tSpan = (points.last().at - t0).coerceAtLeast(1)
+                for ((a, b) in shade) {
+                    val xa = ((a - t0).toFloat() / tSpan).coerceIn(0f, 1f) * size.width
+                    val xb = ((b - t0).toFloat() / tSpan).coerceIn(0f, 1f) * size.width
+                    drawRect(shadeC, Offset(xa, 0f), androidx.compose.ui.geometry.Size(maxOf(xb - xa, 2.dp.toPx()), size.height))
+                }
                 // Unbroken runs of points with a value.
                 val runs = mutableListOf<List<Int>>()
                 var cur = mutableListOf<Int>()

@@ -41,6 +41,12 @@ import com.chandrabindu.home.data.HomeRepository
 import com.chandrabindu.home.data.HomeState
 import com.chandrabindu.home.data.Room
 import com.chandrabindu.home.data.UiDevice
+import com.chandrabindu.home.data.WattEstimate
+import com.chandrabindu.home.data.Wattage
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.text.input.KeyboardType
 import kotlinx.coroutines.launch
 
 /**
@@ -184,6 +190,28 @@ fun DeviceEditSheet(repo: HomeRepository, s: HomeState, device: UiDevice, roomId
     var error by remember { mutableStateOf<String?>(null) }
     var newRoom by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
+    // Manual wattage per "code" or "code::speed", as typed; seeded once the estimates load (null on older hubs).
+    val wattKeys = remember(device) { Wattage.fieldKeys(device) }
+    var est by remember { mutableStateOf<Map<String, WattEstimate>?>(null) }
+    val watts = remember { mutableStateMapOf<String, String>() }
+    var initialWatts by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    LaunchedEffect(device.id) {
+        if (wattKeys.isEmpty()) return@LaunchedEffect
+        val e = repo.wattage() ?: return@LaunchedEffect
+        initialWatts = wattKeys.associateWith { Wattage.seed(e, device.id, it) }
+        watts.putAll(initialWatts)
+        est = e
+    }
+
+    suspend fun saveWatts(): String? {
+        for (k in wattKeys) {
+            val text = watts[k] ?: continue
+            if (text.trim() == initialWatts[k]) continue
+            val body = Wattage.body(device.id, k, text) ?: return "Wattage must be a number"
+            repo.call("/api/wattage", "PUT", body).exceptionOrNull()?.let { return it.message ?: "Couldn't save the wattage" }
+        }
+        return null
+    }
 
     FormSheet(
         "Edit device", onClose,
@@ -192,7 +220,7 @@ fun DeviceEditSheet(repo: HomeRepository, s: HomeState, device: UiDevice, roomId
                 busy = true
                 error = null
                 scope.launch {
-                    error = repo.saveDevice(device, name, room, labels, protectedMap)
+                    error = repo.saveDevice(device, name, room, labels, protectedMap) ?: saveWatts()
                     busy = false
                     if (error == null) onClose()
                 }
@@ -224,6 +252,7 @@ fun DeviceEditSheet(repo: HomeRepository, s: HomeState, device: UiDevice, roomId
             }
         }
         FieldLabel("Controls")
+        if (est != null) Note("Leave a wattage blank to use what the hub learns from the mains plug (shown faded).")
         for (f in controls) {
             Column(
                 Modifier.fillMaxWidth().glass(LocalSleek.current, RoundedXl).padding(12.dp),
@@ -235,9 +264,37 @@ fun DeviceEditSheet(repo: HomeRepository, s: HomeState, device: UiDevice, roomId
                         protectedMap[f.code] = it
                     }
                 }
+                val keys = wattKeys.filter { it == f.code || it.startsWith("${f.code}::") }
+                est?.takeIf { keys.isNotEmpty() }?.let { e -> WattageFields(device.id, keys, e, watts) }
             }
         }
         ErrorNote(error)
+    }
+}
+
+/** A control's manual wattage, one small field per switch or fan speed; the learned figure is the placeholder. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun WattageFields(deviceId: String, keys: List<String>, est: Map<String, WattEstimate>, watts: MutableMap<String, String>) {
+    val sk = LocalSleek.current
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            SIcon(Lucide.Zap, 14.dp, sk.muted)
+            Text("Wattage", fontSize = 14.sp, color = sk.muted)
+        }
+        for (k in keys) {
+            val level = k.split("::").getOrNull(1)
+            val learned = est["$deviceId::$k"]
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                level?.let { Text(it, fontSize = 12.sp, color = sk.muted) }
+                GlassField(
+                    watts[k] ?: "", { v -> watts[k] = v.filter { it.isDigit() || it == '.' } },
+                    learned?.takeIf { it.source != "manual" }?.watts?.let { "${Math.round(it)}" } ?: "auto",
+                    Modifier.width(80.dp), keyboardType = KeyboardType.Decimal,
+                )
+                Text("W", fontSize = 12.sp, color = sk.muted)
+            }
+        }
     }
 }
 

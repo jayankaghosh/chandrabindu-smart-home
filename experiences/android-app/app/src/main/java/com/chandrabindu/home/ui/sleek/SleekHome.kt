@@ -38,6 +38,7 @@ enum class Section(val title: String, val subtitle: String, val from: Color, val
     AUTOMATIONS("Automations", "If this, then that", Tw.emerald400, Tw.teal500),
     SHORTCUTS("Shortcuts", "Run on demand or by URL", Tw.sky500, Tw.indigo500),
     SWITCH_GROUPS("Switch Groups", "Keep switches in sync", Tw.indigo500, Tw.blue500),
+    SCHEDULES("Schedules", "Turn things on or off later", Tw.sky400, Tw.blue500),
     USAGE("Usage", "Power, cost and switch time", Tw.rose400, Tw.red500),
     SCREENSAVER("Screensaver", "Clock & photos when idle", Tw.slate500, Tw.slate400),
     INSIGHTS("Insights", "Your home at a glance", Tw.sky400, Tw.cyan500),
@@ -52,6 +53,7 @@ enum class Section(val title: String, val subtitle: String, val from: Color, val
             AUTOMATIONS -> Lucide.Zap
             SHORTCUTS -> Lucide.Command
             SWITCH_GROUPS -> Lucide.Link2
+            SCHEDULES -> Lucide.AlarmClock
             USAGE -> Lucide.BarChart3
             INSIGHTS -> Lucide.Sparkles
             GOODNIGHT -> Lucide.Moon
@@ -142,7 +144,9 @@ fun SleekHomeScreen(s: HomeState, extra: @Composable () -> Unit = {}, open: (Sec
             extra()
         }
         TwoColumnGrid(Section.entries, 16) { sec, m ->
-            NavTile(sec.icon, sec.title, sec.subtitle, sec.from, sec.to, modifier = m) { open(sec) }
+            val pending = s.schedules.size
+            val sub = if (sec == Section.SCHEDULES && pending > 0) "$pending pending" else sec.subtitle
+            NavTile(sec.icon, sec.title, sub, sec.from, sec.to, modifier = m) { open(sec) }
         }
     }
 }

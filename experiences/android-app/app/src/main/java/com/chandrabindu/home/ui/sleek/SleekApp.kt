@@ -69,6 +69,7 @@ sealed class Screen(val key: String) {
     data object Automations : Screen("automations")
     data object Shortcuts : Screen("shortcuts")
     data object SwitchGroups : Screen("switchGroups")
+    data object Schedules : Screen("schedules")
     data object Usage : Screen("usage")
     data object Insights : Screen("insights")
     data object Settings : Screen("settings")
@@ -77,7 +78,7 @@ sealed class Screen(val key: String) {
     companion object {
         fun of(key: String): Screen? = when {
             key.startsWith("room:") -> Room(key.removePrefix("room:"))
-            else -> listOf(Home, Favourites, Rooms, Routines, Automations, Shortcuts, SwitchGroups, Usage, Insights, Settings, Screensaver)
+            else -> listOf(Home, Favourites, Rooms, Routines, Automations, Shortcuts, SwitchGroups, Schedules, Usage, Insights, Settings, Screensaver)
                 .firstOrNull { it.key == key }
         }
 
@@ -88,6 +89,7 @@ sealed class Screen(val key: String) {
             Section.AUTOMATIONS -> Automations
             Section.SHORTCUTS -> Shortcuts
             Section.SWITCH_GROUPS -> SwitchGroups
+            Section.SCHEDULES -> Schedules
             Section.USAGE -> Usage
             Section.INSIGHTS -> Insights
             Section.SCREENSAVER -> Screensaver
@@ -159,6 +161,8 @@ fun SleekApp(repo: HomeRepository, api: SleekApi, s: HomeState, theme: ThemeStor
     }
 
     val screen = Screen.of(stack.last()) ?: Screen.Home
+    // Tile badges and the home count need the list everywhere, not just on its screen.
+    PollSchedules(repo)
     LaunchedEffect(stack) { saveNav(context, stack) }
     // A restored room that no longer exists drops back gracefully.
     LaunchedEffect(screen, s.rooms) {
@@ -193,6 +197,7 @@ fun SleekApp(repo: HomeRepository, api: SleekApi, s: HomeState, theme: ThemeStor
         Screen.Automations -> "Automations"
         Screen.Shortcuts -> "Shortcuts"
         Screen.SwitchGroups -> "Switch Groups"
+        Screen.Schedules -> "Schedules"
         Screen.Usage -> "Usage"
         Screen.Insights -> "Insights"
         Screen.Settings -> "Settings"
@@ -254,6 +259,7 @@ fun SleekApp(repo: HomeRepository, api: SleekApi, s: HomeState, theme: ThemeStor
                         Screen.Automations -> SleekAutomationsScreen(s, rules)
                         Screen.Shortcuts -> SleekShortcutsScreen(api, s, rules)
                         Screen.SwitchGroups -> SleekSwitchGroupsScreen(repo, s, rules)
+                        Screen.Schedules -> SleekSchedulesScreen(repo, s)
                         Screen.Usage -> SleekUsage(api)
                         Screen.Insights -> SleekInsights(api, s) { go(Screen.Settings) }
                         Screen.Settings -> SleekSettings(repo, s, theme) { home() }
@@ -267,6 +273,7 @@ fun SleekApp(repo: HomeRepository, api: SleekApi, s: HomeState, theme: ThemeStor
         if (s.isAdmin) ModeFab(repo, s)
         SleekAssistant(api, repo, assistant, showButton = s.aiAvailable) { assistant = it }
         SleekToast(s) { repo.dismissToast() }
+        QualityBanner(s)
 
         if (showProtected) {
             ProtectedAlert(repo, off) {

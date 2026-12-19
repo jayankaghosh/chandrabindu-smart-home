@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -41,6 +42,15 @@ import com.chandrabindu.home.data.JsonValue
 import com.chandrabindu.home.data.MainsState
 import com.chandrabindu.home.data.Power
 import com.chandrabindu.home.data.UiDevice
+import com.chandrabindu.home.data.WattEstimate
+import com.chandrabindu.home.data.Quality
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import com.chandrabindu.home.data.Wattage
+import kotlin.math.pow
 import kotlinx.coroutines.delay
 import java.text.DateFormat
 import java.util.Date
@@ -168,6 +178,10 @@ fun PlugCard(
         Modifier.shadow(18.dp, TileShape, ambientColor = Tw.emerald500, spotColor = Tw.emerald500).clip(TileShape)
             .background(if (sk.dark) Brush.linearGradient(listOf(Color.White, Tw.slate200)) else Brush.linearGradient(listOf(Tw.emerald500, Tw.teal500)))
     } else Modifier.tileOff(sk)
+    val target = com.chandrabindu.home.data.Schedules.target(device, fn)
+    var scheduling by remember { mutableStateOf(false) }
+    if (scheduling) ScheduleSheet(repo, s, device, fn) { scheduling = false }
+    Box(Modifier.onLongPress(target != null) { scheduling = true }) {
     Column(Modifier.fillMaxWidth().then(surface)) {
         Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(
@@ -236,6 +250,10 @@ fun PlugCard(
                     .semantics { contentDescription = if (fav) "Remove from favourites" else "Add to favourites" }.padding(6.dp),
             ) { if (fav) FilledStar(16) else SIcon(Lucide.Star, 16.dp, if (sk.dark) Tw.slate300 else Tw.slate600) }
         }
+    }
+    if (target != null) {
+        ScheduleBadge(s.schedules.count { it.deviceId == device.id && it.code == target.code }, Modifier.align(Alignment.TopEnd).offset(6.dp, (-6).dp))
+    }
     }
 }
 
@@ -313,6 +331,7 @@ fun MainsSheet(repo: HomeRepository, s: HomeState, onClose: () -> Unit) {
         MainsState.CHECKING -> "Checking the mains plug…"
     }
     ReadingsSheet(repo, s, device, title = "Mains power", note = note, onClose = onClose) {
+        UsingNowCard(repo, s, device)
         if (s.mains == null || s.mainsState == MainsState.OUT) return@ReadingsSheet
         val on = s.mainsState != MainsState.OFF
         Column(
@@ -345,6 +364,64 @@ fun MainsSheet(repo: HomeRepository, s: HomeState, onClose: () -> Unit) {
                     BtnPrimary(onClick = { repo.setMains(false); confirm = false }) { BtnIcon(Lucide.Power); BtnText("Turn off") }
                 }
             }
+        }
+    }
+}
+
+/**
+ * A pill at the top of every screen while the mains voltage is out of range, with the live
+ * reading. Closing it hides it until the next problem.
+ */
+@Composable
+fun BoxScope.QualityBanner(s: HomeState) {
+    val q = s.quality ?: return
+    var closed by rememberSaveable { mutableStateOf<Long?>(null) }
+    if (closed == q.start) return
+    Row(
+        Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 8.dp, start = 12.dp, end = 12.dp)
+            .shadow(8.dp, CircleShape).clip(CircleShape).background(Tw.amber500.copy(alpha = 0.95f))
+            .semantics { liveRegion = LiveRegionMode.Polite }
+            .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        SIcon(Lucide.Activity, 14.dp, Color.White)
+        Text("${Quality.bannerLabel(q.type)}: ${q.voltage} V", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = Color.White)
+        Box(
+            Modifier.size(32.dp).clip(CircleShape).pressable(pressedScale = 0.9f) { closed = q.start }
+                .semantics { contentDescription = "Hide until the next voltage problem" },
+            contentAlignment = Alignment.Center,
+        ) { SIcon(Lucide.X, 14.dp, Color.White) }
+    }
+}
+
+/** The lights and fans on now, by their learned wattage, and the rest of the mains reading. */
+@Composable
+private fun UsingNowCard(repo: HomeRepository, s: HomeState, mains: UiDevice) {
+    val sk = LocalSleek.current
+    var est by remember { mutableStateOf<Map<String, WattEstimate>?>(null) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            repo.wattage()?.let { est = it }
+            delay(60_000)
+        }
+    }
+    val e = est ?: return
+    if (s.mainsState != MainsState.GRID) return
+    val power = mains.functions.firstOrNull { it.code == "cur_power" }
+    val mainsW = power?.let { p -> (s.value(mains.id, p.code) as? JsonValue.Num)?.value?.let { it / 10.0.pow(p.scale ?: 0.0) } }
+    val u = Wattage.usingNow(s.values, e, mains.id, mainsW)
+    Column(
+        Modifier.fillMaxWidth().padding(top = 12.dp).clip(Rounded2xl)
+            .background(if (sk.dark) Color.White.copy(alpha = 0.06f) else Color.Black.copy(alpha = 0.03f)).padding(16.dp),
+    ) {
+        Text("Using now", fontSize = 14.sp, color = sk.muted)
+        Text(
+            "Lights & fans ≈ ${u.watts} W" + (u.other?.let { " · other ≈ $it W" } ?: ""),
+            fontWeight = FontWeight.SemiBold, color = if (sk.dark) Color.White else Tw.slate800,
+        )
+        if (u.unknown > 0) {
+            Text("${u.unknown} switch${if (u.unknown == 1) " is" else "es are"} on whose wattage is still being learned.", fontSize = 12.sp, color = sk.muted)
         }
     }
 }
