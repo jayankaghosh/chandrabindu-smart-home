@@ -170,7 +170,7 @@ private struct CancelScheduleButton: View {
     }
 }
 
-private struct CloseButton: View {
+struct CloseButton: View {
     @Environment(\.sleek) private var s
     let action: () -> Void
     var body: some View {

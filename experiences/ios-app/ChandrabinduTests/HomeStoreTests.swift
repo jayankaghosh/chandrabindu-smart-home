@@ -55,6 +55,43 @@ final class HomeStoreTests: XCTestCase {
         XCTAssertEqual(store.lastError, "Protected control")
     }
 
+    func testWhatsOnRowGoesWhenTurnedOffAndComesBackWithTheError() async throws {
+        store.handleEvent("change", Data(#"{"deviceId":"d1","code":"switch_1","value":true}"#.utf8))
+        store.handleEvent("change", Data(#"{"deviceId":"d1","code":"switch_2","value":true}"#.utf8))
+        let row = try XCTUnwrap(WhatsOn.groups(rooms: store.rooms, values: store.values).first?.rows.first)
+        XCTAssertEqual(row.id, "d1:switch_1")   // the protected modem never shows
+
+        StubProtocol.replies["/api/devices/d1/commands"] = .init(status: 403, body: #"{"error":"Room is locked"}"#)
+        let error = await store.send(row.deviceId, row.fn.code, row.offValue)
+        XCTAssertEqual(error, "Room is locked")
+        XCTAssertEqual(WhatsOn.count(WhatsOn.groups(rooms: store.rooms, values: store.values)), 1)
+
+        StubProtocol.replies["/api/devices/d1/commands"] = .init(status: 200, body: #"{"ok":true}"#)
+        StubProtocol.replies["/api/devices/d1/status"] = .init(status: 200, body: #"{"status":[{"code":"switch_1","value":false}]}"#)
+        let ok = await store.send(row.deviceId, row.fn.code, row.offValue)
+        XCTAssertNil(ok)
+        XCTAssertTrue(WhatsOn.groups(rooms: store.rooms, values: store.values).isEmpty)
+        let sent = StubProtocol.lastBody("/api/devices/d1/commands")["commands"] as? [[String: Any]]
+        XCTAssertEqual(sent?.first?["value"] as? Bool, false)
+    }
+
+    func testOfflineRowGoesWhenACheckFindsThePanel() async {
+        store.handleEvent("state", Data(#"{"deviceId":"d1","connected":false}"#.utf8))
+        XCTAssertEqual(OfflineList.groups(rooms: store.rooms, offline: store.offline).first?.devices.map(\.id), ["d1"])
+        XCTAssertEqual(store.offlineCount, 1)
+
+        StubProtocol.replies["/api/devices/d1/status"] = .init(status: 500, body: #"{"error":"Timed out"}"#)
+        let first = await store.fetchFresh("d1")
+        XCTAssertFalse(first)
+        XCTAssertEqual(store.offlineCount, 1)
+
+        StubProtocol.replies["/api/devices/d1/status"] = .init(status: 200, body: #"{"status":[{"code":"switch_1","value":false}]}"#)
+        let second = await store.fetchFresh("d1")
+        XCTAssertTrue(second)
+        XCTAssertTrue(OfflineList.groups(rooms: store.rooms, offline: store.offline).isEmpty)
+        XCTAssertEqual(StubProtocol.seen.last { $0.url?.path == "/api/devices/d1/status" }?.url?.query, "fresh=1")
+    }
+
     func testSendSuccessKeepsNewValueAndPostsCommands() async throws {
         StubProtocol.replies["/api/devices/d1/commands"] = .init(status: 200, body: #"{"ok":true}"#)
         StubProtocol.replies["/api/devices/d1/status"] = .init(status: 200, body: #"{"status":[{"code":"switch_1","value":true}]}"#)

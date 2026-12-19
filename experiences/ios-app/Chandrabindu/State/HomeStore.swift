@@ -339,9 +339,7 @@ final class HomeStore {
     }
 
     /// Panels that aren't answering (ignoring Bluetooth and locked rooms).
-    var offlineCount: Int {
-        rooms.filter { !$0.isBlocked }.flatMap(\.devices).filter { $0.bluetooth != true && offline.contains($0.id) }.count
-    }
+    var offlineCount: Int { OfflineList.count(OfflineList.groups(rooms: rooms, offline: offline)) }
 
     func room(_ id: String) -> Room? { rooms.first { $0.id == id } }
 
@@ -364,9 +362,10 @@ final class HomeStore {
 
     // MARK: - Commands
 
-    /// Optimistic: the tile changes at once and goes back if the hub refuses.
-    func send(_ deviceId: String, _ code: String, _ newValue: JSONValue) async {
-        guard let client else { return }
+    /// Optimistic: the tile changes at once and goes back if the hub refuses. Returns the error, if any.
+    @discardableResult
+    func send(_ deviceId: String, _ code: String, _ newValue: JSONValue) async -> String? {
+        guard let client else { return nil }
         let key = deviceId + "::" + code
         let previous = value(deviceId, code)
         values[deviceId, default: [:]][code] = newValue
@@ -378,9 +377,11 @@ final class HomeStore {
                 try? await Task.sleep(nanoseconds: 700_000_000)
                 await refreshStatuses(only: [deviceId])
             }
+            return nil
         } catch {
             values[deviceId, default: [:]][code] = previous
             handle(error)
+            return error.localizedDescription
         }
     }
 
