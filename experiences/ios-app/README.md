@@ -49,6 +49,13 @@ screensaver, Edit Mode authoring with export and import, and every Settings
 panel, with the same rules as the web app (app lock, setup gate, protected
 controls, the main network switch, panel locks, locked rooms).
 
+What's on: tap the "N on" pill on the home screen for everything that is on,
+by room, with the fan speed for fans and a Turn off on each row (plus "Turn all
+off", which asks first, when two or more can be switched off). Rows go as
+things turn off, from anywhere. A locked room shows a lock until you unlock it;
+protected switches, the main network switch, panel locks and Bluetooth devices
+are never listed.
+
 Schedules: press and hold a switch, fan or plug and choose "Schedule…" to turn
 it on or off later (in 15 or 30 minutes, 1, 2 or 4 hours, or your own hours and
 minutes). A dimmer schedules its on/off switch. A clock badge on the tile shows
