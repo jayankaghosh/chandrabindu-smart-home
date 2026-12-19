@@ -257,6 +257,18 @@ export interface SwitchGroupMember {
   code: string;
 }
 
+/** A one-time "turn this on/off in N minutes" for one control (data/schedules.json). */
+export interface Schedule {
+  id: string;
+  deviceId: string;
+  code: string;
+  value: boolean | string;
+  /** Epoch ms when it should run. */
+  runAt: number;
+  createdAt: number;
+  createdBy: string;
+}
+
 export interface SwitchGroup {
   id: string;
   name: string;
