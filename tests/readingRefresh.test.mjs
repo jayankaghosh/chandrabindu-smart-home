@@ -2,6 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
+import EventEmitter from "node:events";
 
 const { DeviceConnection } = createRequire(import.meta.url)("../device-gateway/src/connection.js");
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -75,20 +76,58 @@ test("the mains plug is always on the fast pace", async () => {
   assert.ok(calls >= 4, `expected a refresh every tick, got ${calls}`);
 });
 
-test("the mains plug going silent is marked unreachable quickly", async () => {
-  const states = [];
+test("the mains plug going silent has its socket dropped quickly", async () => {
   let disconnected = 0;
-  const c = connected(plug, () => new Promise(() => {})); // never answers: power is gone
+  const c = connected(plug, () => new Promise(() => {})); // never answers
   c.dev.disconnect = () => { disconnected++; };
   c.keepWatching = () => true;
-  c.silentMs = 30; // stands in for 4 s
+  c.silentMs = 30; // stands in for 6.5 s
   c.lastSeenAt = Date.now();
-  c.on("state", (s) => states.push(s.connected));
   const stop = c.startReadingRefresh();
   await wait(70);
   stop();
-  assert.deepEqual(states, [false]);
-  assert.equal(disconnected, 1, "the dead socket is dropped so the reconnect loop takes over");
+  assert.equal(disconnected, 1, "the dead socket is dropped so the reconnect loop can check the plug");
+});
+
+// A socket that drops when disconnect() is called, answering refresh() as told.
+function fakeDev(answers) {
+  const d = new EventEmitter();
+  d.refresh = () => (answers ? Promise.resolve({}) : new Promise(() => {}));
+  d.disconnect = () => setImmediate(() => d.emit("disconnected"));
+  return d;
+}
+
+function mainsLoop(reconnects) {
+  const c = new DeviceConnection(plug);
+  c.readingTickMs = 5;
+  c.silentMs = 30; // stands in for 6.5 s
+  c.retryMs = 1000;
+  c.mainsAskMs = 10; // stands in for 2 s
+  c.keepWatching = () => true;
+  c.goodVersion = "3.4";
+  const devs = [fakeDev(false), ...reconnects];
+  c.connectOnce = async () => (devs.length ? devs.shift() : null);
+  const states = [];
+  c.on("state", (s) => states.push(s.connected));
+  return { c, states };
+}
+
+test("a quiet mains plug that answers a fresh connection is not a power cut", async () => {
+  const live = fakeDev(true);
+  live.refresh = () => { c.lastSeenAt = Date.now(); return Promise.resolve({}); };
+  const { c, states } = mainsLoop([live]);
+  c.start();
+  await wait(150);
+  c.stop();
+  assert.deepEqual(states, [true], "the plug still had power: no cut is recorded");
+});
+
+test("a quiet mains plug that can't be reached again is a power cut", async () => {
+  const { c, states } = mainsLoop([null]);
+  c.start();
+  await wait(150);
+  c.stop();
+  assert.deepEqual(states, [true, false]);
 });
 
 test("an ordinary plug isn't dropped for being quiet", async () => {

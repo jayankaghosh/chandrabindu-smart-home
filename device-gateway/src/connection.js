@@ -21,12 +21,14 @@ const RETRY_MS = 4000;
 const READING_TICK_MS = 1000;
 const READING_SLOW_MS = 5000;
 const READING_WATCH_MS = 6000; // one "watch" from a popup keeps the fast pace this long
-// The mains plug is asked every second and counts as gone after this long with
-// no answer, so a power cut shows in about 5 s instead of the socket's own ~15 s.
 // The mains plug answers about every 2 s but now and then ignores a request, so it is asked
-// again after MAINS_ASK_MS, and only SILENT_MS without any answer (three unanswered requests) is a cut.
+// again after MAINS_ASK_MS. After SILENT_MS with no answer the socket is dropped and opened again
+// at once: the plug sometimes goes quiet on a stuck socket while it still has power, so only a
+// reconnect that fails within RECHECK_MS is a cut (it shows in about 10 s).
 const SILENT_MS = 6500;
 const MAINS_ASK_MS = 2000;
+// A quiet plug is reconnected at once; one that still has power answers well within this.
+const RECHECK_MS = 3000;
 const VERSIONS = ["3.4", "3.3", "3.5", "3.1"];
 
 const delay = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -63,6 +65,8 @@ class DeviceConnection extends EventEmitter {
     this.readingWatchMs = READING_WATCH_MS;
     this.silentMs = SILENT_MS;
     this.mainsAskMs = MAINS_ASK_MS;
+    this.recheckMs = RECHECK_MS;
+    this.retryMs = RETRY_MS;
     // Set by the gateway: true for the mains plug (always fast, dropped when silent).
     this.keepWatching = () => false;
     this.watchedUntil = 0;
@@ -87,8 +91,10 @@ class DeviceConnection extends EventEmitter {
       if (!dev || !this.connected) return;
       const mains = this.keepWatching();
       if (mains && this.lastSeenAt && now - this.lastSeenAt > this.silentMs) {
-        // No answer for a while: the plug has lost power. Drop the socket; the run loop reconnects when it's back.
-        this.setConnected(false);
+        // No answer for a while. The socket may just be stuck, so drop it and let the run loop
+        // reconnect at once: only a plug that can't be reached again has lost power.
+        if (this.recheck) return;
+        this.recheck = true;
         try { dev.disconnect(); } catch {}
         return;
       }
@@ -152,14 +158,14 @@ class DeviceConnection extends EventEmitter {
   }
 
   // One connect attempt on a version; only accept it once get() returns data.
-  connectOnce(version) {
+  connectOnce(version, timeoutMs = CONNECT_TIMEOUT_MS) {
     return new Promise((resolve) => {
       const dev = new TuyAPI({ id: this.meta.id, key: this.meta.key, ip: this.meta.ip, version });
       this.attach(dev);
       let settled = false;
       const fail = () => { if (settled) return; settled = true; clearTimeout(t); try { dev.disconnect(); } catch {} resolve(null); };
       const ok = () => { if (settled) return; settled = true; clearTimeout(t); resolve(dev); };
-      const t = setTimeout(fail, CONNECT_TIMEOUT_MS);
+      const t = setTimeout(fail, timeoutMs);
       dev.once("connected", async () => {
         try {
           const st = await dev.get({ schema: true });
@@ -174,17 +180,19 @@ class DeviceConnection extends EventEmitter {
   }
 
   async run() {
+    let next = null; // a socket the quiet-plug recheck already opened
     while (!this.stopped) {
       const order = this.goodVersion ? [this.goodVersion] : this.versionOrder();
-      let dev = null;
-      for (const v of order) {
+      let dev = next;
+      next = null;
+      for (const v of dev ? [] : order) {
         if (this.stopped) return;
         dev = await this.connectOnce(v);
         if (dev) { this.goodVersion = v; break; }
       }
       if (!dev) {
         this.setConnected(false);
-        await delay(RETRY_MS);
+        await delay(this.retryMs);
         continue;
       }
       this.dev = dev;
@@ -196,9 +204,14 @@ class DeviceConnection extends EventEmitter {
       stopReadings();
       this.dev = null;
       this.ready = false;
-      this.setConnected(false);
       if (this.stopped) return;
-      await delay(RETRY_MS);
+      if (this.recheck) {
+        this.recheck = false;
+        next = await this.connectOnce(this.goodVersion, this.recheckMs);
+        if (next) continue; // it answered: the power never went
+      }
+      this.setConnected(false);
+      await delay(this.retryMs);
     }
   }
 
