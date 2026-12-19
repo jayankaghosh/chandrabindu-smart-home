@@ -8,7 +8,19 @@ const TICKS = 72;
 // The home "reactor": a breathing orb inside rotating rings. The tick ring and
 // arc fill with the share of switches on; the orb burns brighter as the house
 // wakes up. The centre counter rolls to the live on-count.
-export default function EnergyCore({ on, total, live, className = "w-[min(78vw,300px)]" }: { on: number; total: number; live?: boolean; className?: string }) {
+export default function EnergyCore({
+  on,
+  total,
+  live,
+  className = "w-[min(78vw,300px)]",
+  onOpen,
+}: {
+  on: number;
+  total: number;
+  live?: boolean;
+  className?: string;
+  onOpen?: () => void;
+}) {
   const frac = total > 0 ? Math.min(1, on / total) : 0;
   const count = useMotionValue(on);
   const shown = useTransform(count, (v) => Math.round(v).toString());
@@ -95,12 +107,18 @@ export default function EnergyCore({ on, total, live, className = "w-[min(78vw,3
         <div className="nb-sheen absolute inset-0 rounded-full" />
       </div>
       {/* Readout */}
-      <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+      <button
+        type="button"
+        onClick={onOpen}
+        disabled={!onOpen}
+        aria-label={`${on} on, show what's on`}
+        className="absolute inset-[29%] flex flex-col items-center justify-center rounded-full text-center"
+      >
         <motion.span className="text-5xl font-semibold tabular-nums tracking-tight text-white drop-shadow-[0_0_18px_rgba(34,211,238,0.8)]">
           {shown}
         </motion.span>
         <span className="nb-mono mt-0.5 text-[10px] uppercase text-cyan-100/80">of {total} active</span>
-      </div>
+      </button>
       {/* Link state (optional: the orbit leaves it to the HUD) */}
       {live !== undefined && (
       <div className="nb-mono absolute -bottom-1 left-1/2 flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full border border-white/10 bg-black/40 px-3 py-1 text-[10px] uppercase text-slate-300 backdrop-blur">

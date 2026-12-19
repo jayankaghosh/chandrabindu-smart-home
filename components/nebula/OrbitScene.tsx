@@ -39,6 +39,7 @@ export default function OrbitScene({
   switchCount,
   live,
   onEnter,
+  onShowOn,
 }: {
   rooms: Room[];
   statusByDevice: Record<string, DeviceStatusState>;
@@ -46,6 +47,7 @@ export default function OrbitScene({
   switchCount: number;
   live: boolean;
   onEnter: (roomId: string, at: Anchor) => void;
+  onShowOn: () => void;
 }) {
   const { w, h } = useViewport();
   const bodies = useMemo<Body[]>(() => {
@@ -68,7 +70,7 @@ export default function OrbitScene({
   }, [rooms, statusByDevice]);
 
   if (w === 0) return null;
-  if (w < 768) return <Carousel bodies={bodies} onCount={onCount} switchCount={switchCount} live={live} onEnter={onEnter} />;
+  if (w < 768) return <Carousel bodies={bodies} onCount={onCount} switchCount={switchCount} live={live} onEnter={onEnter} onShowOn={onShowOn} />;
 
   // Usable stage: between the HUD (top) and the dock (bottom).
   const stageTop = 84;
@@ -76,7 +78,7 @@ export default function OrbitScene({
   const outer = { rx: Math.min(w * 0.42, 600), ry: Math.min(stageH * 0.4, 290) };
   const inner = { rx: outer.rx * 0.6, ry: outer.ry * 0.62 };
   const core = Math.min(stageH * 0.48, 320);
-  return <Orbits bodies={bodies} outer={outer} inner={inner} core={core} stageTop={stageTop} stageH={stageH} onCount={onCount} switchCount={switchCount} onEnter={onEnter} />;
+  return <Orbits bodies={bodies} outer={outer} inner={inner} core={core} stageTop={stageTop} stageH={stageH} onCount={onCount} switchCount={switchCount} onEnter={onEnter} onShowOn={onShowOn} />;
 }
 
 function Orbits({
@@ -89,6 +91,7 @@ function Orbits({
   onCount,
   switchCount,
   onEnter,
+  onShowOn,
 }: {
   bodies: Body[];
   outer: { rx: number; ry: number };
@@ -99,6 +102,7 @@ function Orbits({
   onCount: number;
   switchCount: number;
   onEnter: (roomId: string, at: Anchor) => void;
+  onShowOn: () => void;
 }) {
   const rot = useMotionValue(0);
   const hold = useRef(false);
@@ -157,7 +161,7 @@ function Orbits({
         </svg>
         {/* The sun */}
         <div className="absolute" style={{ width: core, height: core, left: -core / 2, top: -core / 2, zIndex: 20 }}>
-          <EnergyCore on={onCount} total={switchCount} className="w-full" />
+          <EnergyCore on={onCount} total={switchCount} className="w-full" onOpen={() => !dragged.current && onShowOn()} />
         </div>
         {bodies.map((b) => (
           <Orbiter
@@ -250,16 +254,18 @@ function Carousel({
   switchCount,
   live,
   onEnter,
+  onShowOn,
 }: {
   bodies: Body[];
   onCount: number;
   switchCount: number;
   live: boolean;
   onEnter: (roomId: string, at: Anchor) => void;
+  onShowOn: () => void;
 }) {
   return (
     <div className="px-4 pb-40 pt-24">
-      <EnergyCore on={onCount} total={switchCount} live={live} className="w-[min(72vw,280px)]" />
+      <EnergyCore on={onCount} total={switchCount} live={live} className="w-[min(72vw,280px)]" onOpen={onShowOn} />
       <p className="nb-mono mb-3 mt-10 text-[10px] uppercase text-slate-500">Worlds · swipe</p>
       <div className="-mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {bodies.map((b, i) => (

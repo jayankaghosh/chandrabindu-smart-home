@@ -25,6 +25,7 @@ export default function Hud({
   greet,
   live,
   offline,
+  onShowOffline,
   isAdmin,
   editMode,
   onEditMode,
@@ -40,6 +41,7 @@ export default function Hud({
   greet: string;
   live: boolean;
   offline: number;
+  onShowOffline: () => void;
   isAdmin: boolean;
   editMode: boolean;
   onEditMode: (on: boolean) => void;
@@ -75,7 +77,11 @@ export default function Hud({
             <span>{time}</span>
             <span className={`h-1.5 w-1.5 rounded-full ${live ? "nb-blink bg-emerald-400 shadow-[0_0_8px_#34d399]" : "bg-amber-400"}`} />
             <span className="hidden sm:inline">{live ? "Live link" : "Polling"}</span>
-            {offline > 0 && <span className="text-amber-300">{offline} offline</span>}
+            {offline > 0 && (
+              <button onClick={onShowOffline} aria-label={`${offline} offline, show which`} className="uppercase text-amber-300 underline-offset-2 hover:underline">
+                {offline} offline
+              </button>
+            )}
           </p>
         </div>
       </div>

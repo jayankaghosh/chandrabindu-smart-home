@@ -27,25 +27,37 @@ export default function SleekHome({
   onCount,
   offline,
   onOpen,
+  onShowOn,
+  onShowOffline,
 }: {
   onCount: number;
   offline: number;
   onOpen: (s: Section) => void;
+  onShowOn: () => void;
+  onShowOffline: () => void;
 }) {
   const pending = useSchedules().length;
   return (
     <div>
       {/* Glanceable status strip */}
       <div className="mb-5 flex flex-wrap items-center gap-2">
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-white/50 px-3.5 py-1.5 text-sm font-medium text-slate-700 backdrop-blur-xl dark:bg-white/[0.06] dark:text-slate-200">
+        <button
+          onClick={onShowOn}
+          aria-label={`${onCount} on, show what's on`}
+          className="inline-flex items-center gap-1.5 rounded-full bg-white/50 px-3.5 py-1.5 text-sm font-medium text-slate-700 backdrop-blur-xl transition hover:bg-white/70 dark:bg-white/[0.06] dark:text-slate-200 dark:hover:bg-white/[0.1]"
+        >
           <Lightbulb size={15} className={onCount > 0 ? "text-amber-500" : "text-slate-400"} />
           {onCount} on
-        </span>
+        </button>
         {offline > 0 && (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/15 px-3.5 py-1.5 text-sm font-medium text-amber-700 dark:text-amber-300">
+          <button
+            onClick={onShowOffline}
+            aria-label={`${offline} offline, show which`}
+            className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/15 px-3.5 py-1.5 text-sm font-medium text-amber-700 transition hover:bg-amber-500/25 dark:text-amber-300"
+          >
             <WifiOff size={15} />
             {offline} offline
-          </span>
+          </button>
         )}
       </div>
 

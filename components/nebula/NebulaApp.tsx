@@ -14,6 +14,7 @@ import PowerQualityBanner from "../PowerQualityBanner";
 import SuperProtectedGate from "../SuperProtectedGate";
 import { readEditMode, setEditMode as persistEditMode } from "../sleek/editMode";
 import { greeting, houseStats } from "../sleek/nav";
+import { OfflineSheet, WhatsOnSheet } from "../sleek/StatusSheets";
 import SleekGoodnight from "../sleek/SleekGoodnight";
 import SleekScreensaver from "../sleek/SleekScreensaver";
 import SleekScreensaverSettings from "../sleek/SleekScreensaverSettings";
@@ -81,6 +82,7 @@ export default function NebulaApp({ role }: { role: "admin" | "user"; username: 
   const [commandOpen, setCommandOpen] = useState(false);
   const [manage, setManage] = useState(false);
   const [goodnightOpen, setGoodnightOpen] = useState(false);
+  const [statusSheet, setStatusSheet] = useState<"on" | "offline" | null>(null);
   const [protDismissed, setProtDismissed] = useState(false);
 
   useEffect(() => {
@@ -182,7 +184,7 @@ export default function NebulaApp({ role }: { role: "admin" | "user"; username: 
         sfx("nav");
         return;
       }
-      if (e.key !== "Escape" || commandOpen || goodnightOpen) return;
+      if (e.key !== "Escape" || commandOpen || goodnightOpen || statusSheet) return;
       if (view.panel) {
         // Manage hosts editors with their own dialogs; don't close under them.
         if (!manage) closePanel();
@@ -190,7 +192,7 @@ export default function NebulaApp({ role }: { role: "admin" | "user"; username: 
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [commandOpen, goodnightOpen, view.panel, view.room, manage, closePanel, leaveRoom]);
+  }, [commandOpen, goodnightOpen, statusSheet, view.panel, view.room, manage, closePanel, leaveRoom]);
 
   const stats = useMemo(() => houseStats(rooms, statusByDevice), [rooms, statusByDevice]);
   const scheduleCount = useSchedules().length;
@@ -269,6 +271,7 @@ export default function NebulaApp({ role }: { role: "admin" | "user"; username: 
           greet={greet}
           live={data.live}
           offline={stats.offline}
+          onShowOffline={() => setStatusSheet("offline")}
           isAdmin={isAdmin}
           editMode={editMode}
           onEditMode={toggleEditMode}
@@ -307,6 +310,7 @@ export default function NebulaApp({ role }: { role: "admin" | "user"; username: 
                   switchCount={stats.switchCount}
                   live={data.live}
                   onEnter={enterRoom}
+                  onShowOn={() => setStatusSheet("on")}
                 />
               </motion.div>
             ) : (
@@ -386,6 +390,18 @@ export default function NebulaApp({ role }: { role: "admin" | "user"; username: 
             items={data.protectedOff}
             onTurnOn={(deviceId, code) => data.sendCommand(deviceId, code, true)}
             onDismiss={() => setProtDismissed(true)}
+          />
+        )}
+        {statusSheet === "offline" && (
+          <OfflineSheet rooms={rooms} statusByDevice={statusByDevice} fetchDeviceStatus={data.fetchDeviceStatus} onClose={() => setStatusSheet(null)} />
+        )}
+        {statusSheet === "on" && (
+          <WhatsOnSheet
+            rooms={rooms}
+            statusByDevice={statusByDevice}
+            sendCommand={data.sendCommand}
+            appLocked={data.locked}
+            onClose={() => setStatusSheet(null)}
           />
         )}
         {goodnightOpen && rooms && (
