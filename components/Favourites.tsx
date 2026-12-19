@@ -38,6 +38,7 @@ export default function Favourites({
       accessible: boolean;
       deviceId: string;
       deviceName: string;
+      device: Room["devices"][number];
       fn: Room["devices"][number]["functions"][number];
     }[] = [];
     for (const room of rooms) {
@@ -54,6 +55,7 @@ export default function Favourites({
             accessible,
             deviceId: device.id,
             deviceName: device.name,
+            device,
             fn,
           });
         }
@@ -113,6 +115,7 @@ export default function Favourites({
             disabled={reachable === false || blockedProtected || !e.accessible}
             isProtected={!!e.fn.protected}
             isFavourite
+            device={e.accessible ? e.device : undefined}
             caption={
               e.accessible
                 ? `${e.deviceName} · ${e.roomName}`

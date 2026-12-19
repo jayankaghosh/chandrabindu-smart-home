@@ -18,6 +18,8 @@ import Routines from "./Routines";
 import Automations from "./Automations";
 import Insights from "./Insights";
 import Favourites from "./Favourites";
+import SchedulesList from "./SchedulesList";
+import { useSchedules } from "./schedules";
 import { favKey } from "./favKey";
 import Assistant from "./Assistant";
 import ThemeToggle from "./ThemeToggle";
@@ -43,9 +45,9 @@ function greeting(): string {
   return "Good evening";
 }
 
-type View = "favourites" | "rooms" | "routines" | "automations" | "insights";
+type View = "favourites" | "rooms" | "routines" | "automations" | "schedules" | "insights";
 const VIEW_KEY = "dashboard-view";
-const VIEWS: readonly View[] = ["favourites", "rooms", "routines", "automations", "insights"];
+const VIEWS: readonly View[] = ["favourites", "rooms", "routines", "automations", "schedules", "insights"];
 
 function tabCls(active: boolean): string {
   return active
@@ -92,6 +94,7 @@ export default function Dashboard({
     }
   }, []);
   const [aiAvailable, setAiAvailable] = useState(false);
+  const scheduleCount = useSchedules().length;
   // True while the live SSE stream is connected (gateway present). When live,
   // device state is pushed in real time and interval polling is switched off.
   const [live, setLive] = useState(false);
@@ -555,6 +558,12 @@ export default function Dashboard({
               Automations
             </button>
             <button
+              onClick={() => selectView("schedules")}
+              className={tabCls(view === "schedules")}
+            >
+              Schedules{scheduleCount > 0 ? ` (${scheduleCount})` : ""}
+            </button>
+            <button
               onClick={() => selectView("insights")}
               className={tabCls(view === "insights")}
             >
@@ -577,6 +586,7 @@ export default function Dashboard({
         )}
         {view === "routines" && <Routines rooms={rooms ?? []} isAdmin={isAdmin} />}
         {view === "automations" && <Automations rooms={rooms ?? []} isAdmin={isAdmin} />}
+        {view === "schedules" && <SchedulesList rooms={rooms ?? []} />}
         {view === "insights" && <Insights isAdmin={isAdmin} />}
 
         {view === "rooms" && rooms && rooms.length > 0 && (
