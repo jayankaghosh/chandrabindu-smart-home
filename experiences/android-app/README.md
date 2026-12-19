@@ -47,6 +47,10 @@ controlling the house **without opening the app at all**.
   is out and the house is on the inverter), and "Power is back" when it answers again.
   Opening the app during a cut doesn't announce it; only changes seen while the live
   connection runs do.
+- **Voltage notifications**. While the live connection runs, the phone also says when
+  the mains voltage goes wrong ("Low voltage: 190 V", high voltage or a sudden dip, by
+  the limits in Settings, Power quality), once per problem. It clears itself when the
+  voltage is back in range.
 - **Watch for power cuts** (Settings, Power cuts; off by default). Normally the alerts
   above only arrive while the app or a tile, widget or Device controls panel is in use.
   Turn this on and a small, silent "Watching mains power" notification keeps the live
@@ -66,13 +70,25 @@ everything the Sleek view has:
 - **Home**: greeting and house name, sun/moon theme toggle (defaults to the system,
   remembered), settings, log out, the "N on" pill, Cloud sync (admins in Edit Mode),
   and the section tiles: Favourites, Rooms, Goodnight, Routines, Automations,
-  Shortcuts, Switch Groups, Usage, Screensaver, Insights, Assistant.
+  Shortcuts, Switch Groups, Schedules ("N pending"), Usage, Screensaver, Insights, Assistant.
+- **Schedules**: long-press a switch, fan or dimmer tile (or a plug card) to turn it on
+  or off later: in 15 or 30 minutes, 1, 2 or 4 hours, or your own hours and minutes; a
+  fan can come on at a chosen speed and a dimmer uses its on/off switch. The sheet lists
+  that control's pending schedules with Cancel, and a clock badge on the tile shows how
+  many are waiting. The Schedules section lists every pending one in the house, soonest
+  first, with who set it. Anyone signed in can schedule or cancel; protected, the main
+  network switch, panel locks and Bluetooth panels can't be scheduled, and a locked room
+  must be unlocked first.
 - **Mains power** (when the hub has a mains plug): a lightning button in the top bar of
   every screen with a green, amber or grey dot. It opens the plug's live voltage,
-  current and power. Only the superadmin (the `admin` account) can turn the plug off
+  current and power, and "Using now": lights and fans by their learned wattage, and the
+  rest of the reading as "other". Only the superadmin (the `admin` account) can turn the plug off
   there, after a confirm, or back on. An amber bar under the top bar shows while the
   mains is out ("Mains out · on inverter since …", about 5 seconds after it stops answering) or the
   plug is switched off. The mains plug lives only there, not in its room.
+- **Voltage banner**: an amber pill at the top of every screen while the mains voltage is
+  too low, too high or has just dipped, with the live reading. Closing it hides it until
+  the next problem.
 - Inner screens have Back / title / theme / Home and slide like the web's nav stack
   (restored on relaunch). The system Back gesture steps back through screens,
   settings panels, sheets and dialogs, with Android 14's predictive back preview.
@@ -92,9 +108,12 @@ everything the Sleek view has:
   number of power cuts with the longest), a strip across the range in green with each
   cut in amber and a table of when the power went and came back ("still out" while it
   is), wattage over time (average with a lighter band up to the peak), voltage over time
-  (min to max band, axis zoomed to the readings, gaps where nothing was read), units per
-  day, the hub's own downtime (when the hub computer was off), the billing cycle so far
-  with a projection, and the most used switches as bars. "Every switch, in detail"
+  (min to max band, axis zoomed to the readings, gaps where nothing was read, voltage
+  problems shaded), power quality (each low, high or sudden-dip spell with when it started,
+  how long it lasted and the worst reading), units per day, the hub's own downtime (when the hub computer was off), the billing cycle so far
+  with a projection, "By switch" (what each switch used and cost, by room, from the
+  wattage the hub learns from the mains plug, plus what no smart switch accounts for), and
+  the most used switches as bars. "Every switch, in detail"
   opens each switch's on and off time and toggle count. Touch and drag across a chart
   to read a point. Costs come from Settings, Electricity tariff. Parts an older hub
   doesn't send are left out.
@@ -111,14 +130,16 @@ everything the Sleek view has:
   set the delay and add or remove photos (picked from the phone, downscaled to
   1920 px before upload).
 - **Edit Mode** (admins, the small pencil under the power button): rename rooms,
-  devices and controls, move devices, protect controls, lock rooms, and create, edit,
+  devices and controls, move devices, protect controls, set a control's wattage by hand
+  (per fan speed too; blank uses the learned figure), lock rooms, and create, edit,
   duplicate, export and import routines, automations, shortcuts and switch groups.
 - **Settings**: hub address (with a history of addresses used), appearance, Quick
   Settings tile choices, account (change password, sign-in security with the
   authenticator and backup codes, link a device, sign out) and, for admins, every hub
   panel: Users, Device gateway, Protected controls, Home name, Location, Goodnight
   round, Main network switch, Main power (mains), Electricity tariff (slabs, fixed
-  charge, sanctioned load, tax, meter reading day, free units), Apple Home, Shortcut
+  charge, sanctioned load, tax, meter reading day, free units), Power quality (the voltage
+  limits), Apple Home, Shortcut
   API, Loop protection, Backup &
   restore, Re-sync from cloud, Scan LAN for devices, Tuya credentials, AI features,
   Voice (Realtime) and Add a device manually.
@@ -210,6 +231,7 @@ controls and widget, and you sign in again.
 | `data/Rules.kt`, `data/RulesStore.kt` | Routines, automations, shortcuts and switch groups: parsing, builders' logic, export/import |
 | `data/Goodnight.kt`, `data/Settings.kt`, `data/TwoFactor.kt` | Goodnight round, the Settings panels' logic, authenticator sign-in |
 | `data/RealtimeSession.kt` | The assistant's voice: OpenAI Realtime over a WebSocket, mic capture and playback |
+| `data/Schedules.kt`, `data/Wattage.kt`, `data/Quality.kt` | One-time schedules (what can be scheduled, relative times), switch wattage and cost, mains voltage problems |
 | `data/Power.kt`, `data/Energy.kt` | Mains state (half-second grace on top of the gateway's 5 s), power cut alerts, plug readings, usage ranges, the tariff |
 | `PowerWatchService.kt` | The optional "Watch for power cuts" foreground service |
 | `data/Extras.kt`, `Glanceables.kt` | Launcher shortcuts and alert notifications (what to show, when) |
