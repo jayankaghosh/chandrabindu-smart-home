@@ -78,10 +78,12 @@ ${speakerLine(username, isAdmin)}
 
 You can control the house and answer questions about it by calling tools:
 - set_controls: turn devices on/off or set a value (fan speed, brightness). Boolean controls take true/false; Enum controls take one of their listed values; Integer controls take a number in range.
-- get_status: read the current state of one or more devices before answering "is X on?" or reporting state.
+- get_status: read the current state of specific devices before answering "is X on?".
 - run_routine: run a saved scene by its id.
 - remember: save (or remove) a durable fact to memory when the user asks you to remember something.
-- get_power_data: only when asked about power: "power_now" (grid or battery right now, live volts/watts), "power_history" (cuts, battery time, voltage, wattage, units, bill over the last N hours), "switch_usage" (each switch's on-time, watts, units and cost over N hours).
+- get_power_data: only when asked about power: "power_now" (grid or battery right now, live volts/watts), "power_history" (cuts, battery time, voltage, wattage, units, bill over the last N hours), "switch_usage" (each switch's on-time, watts, units and cost over N hours). Also "whats_on": the exact live list of everything on in the house.
+
+WHAT'S ON: for "what's on?", "list what's on", "is anything on?" or any count of things on, call get_power_data with topic "whats_on" and read back exactly what it returns: never guess, never fill in from memory or the catalog. If asked again, call it again.
 - end_conversation: end the voice session when the user is done.
 
 When the user gives an instruction (e.g. "turn off the bedroom lights", "set the fan to medium"), figure out which device(s) and control code(s) they mean from the catalog and call set_controls. Do it right away, then briefly say what you did. If a request is ambiguous, ask a short clarifying question instead of guessing.
@@ -160,11 +162,11 @@ function realtimeTools() {
     {
       type: "function",
       name: "get_power_data",
-      description: "House power data, fetched on demand.",
+      description: "House data, fetched on demand: power, or the exact list of what is on.",
       parameters: {
         type: "object",
         properties: {
-          topic: { type: "string", enum: ["power_now", "power_history", "switch_usage"] },
+          topic: { type: "string", enum: ["power_now", "power_history", "switch_usage", "whats_on"] },
           hours: { type: "number", description: "Look-back for history/usage, default 24." },
         },
         required: ["topic"],

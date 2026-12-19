@@ -1,7 +1,7 @@
 // Plain-text answers the assistants fetch on demand (power now, power history,
 // switch usage). No runtime imports, so node tests can load it.
 
-export const DATA_TOPICS = ["power_now", "power_history", "switch_usage"] as const;
+export const DATA_TOPICS = ["power_now", "power_history", "switch_usage", "whats_on"] as const;
 export type DataTopic = (typeof DATA_TOPICS)[number];
 export type DataRequest = { topic: DataTopic; hours: number };
 
@@ -115,5 +115,20 @@ export function switchesText(cost: CostReport, hours: number): string {
   if (rows.length > 25) lines.push(`- and ${rows.length - 25} more`);
   lines.push(`Switches in total: ${cost.switchesKwh} units (₹${cost.switchesCost}).`);
   if (cost.other) lines.push(`Everything else on the mains (not a smart switch): ${cost.other.kwh} units (₹${cost.other.cost}).`);
+  return lines.join("\n");
+}
+
+type OnGroup = { roomName: string; rows: { name: string; deviceName: string; speed?: string }[] };
+type OfflineGroup = { roomName: string; devices: { name: string }[] };
+
+/** The exact "what's on" answer: the same rows as the app's "N on" sheet, read live. */
+export function whatsOnText(on: OnGroup[], offline: OfflineGroup[]): string {
+  const count = on.reduce((n, g) => n + g.rows.length, 0);
+  const label = (r: OnGroup["rows"][number]) =>
+    `${r.name === r.deviceName ? r.name : `${r.deviceName} · ${r.name}`}${r.speed ? ` at ${r.speed}%` : ""}`;
+  const lines = count
+    ? [`On right now (${count}):`, ...on.map((g) => `- ${g.roomName}: ${g.rows.map(label).join("; ")}`), "Everything else is off. (Protected always-on switches are not counted.)"]
+    : ["Nothing is on right now. (Protected always-on switches are not counted.)"];
+  if (offline.length) lines.push(`Not answering, state unknown: ${offline.map((g) => `${g.roomName}: ${g.devices.map((d) => d.name).join(", ")}`).join("; ")}`);
   return lines.join("\n");
 }
