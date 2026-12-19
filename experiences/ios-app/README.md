@@ -56,6 +56,10 @@ things turn off, from anywhere. A locked room shows a lock until you unlock it;
 protected switches, the main network switch, panel locks and Bluetooth devices
 are never listed.
 
+Offline: the "N offline" pill opens the panels that aren't answering, by room,
+with their switch names and a "Check again" that asks the panel directly. Rows
+go as panels come back.
+
 Schedules: press and hold a switch, fan or plug and choose "Schedule…" to turn
 it on or off later (in 15 or 30 minutes, 1, 2 or 4 hours, or your own hours and
 minutes). A dimmer schedules its on/off switch. A clock badge on the tile shows

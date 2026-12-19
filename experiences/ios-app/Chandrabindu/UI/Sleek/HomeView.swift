@@ -74,6 +74,7 @@ struct StatusStrip: View {
     @Environment(\.sleek) private var s
     let store: HomeStore
     @State private var whatsOn = false
+    @State private var offlineOpen = false
 
     var body: some View {
         let onCount = store.onCount(), offline = store.offlineCount
@@ -87,13 +88,18 @@ struct StatusStrip: View {
             .buttonStyle(PressableStyle(scale: 0.95))
             .accessibilityLabel("\(onCount) on, show what's on")
             if offline > 0 {
-                Label("\(offline) offline", systemImage: "wifi.slash")
-                    .font(.subheadline.weight(.medium)).foregroundStyle(s.dark ? Tw.amber300 : Color(hex: 0xB45309))
-                    .padding(.horizontal, 14).padding(.vertical, 7).background(Tw.amber500.opacity(0.15), in: Capsule())
+                Button { offlineOpen = true } label: {
+                    Label("\(offline) offline", systemImage: "wifi.slash")
+                        .font(.subheadline.weight(.medium)).foregroundStyle(s.dark ? Tw.amber300 : Color(hex: 0xB45309))
+                        .padding(.horizontal, 14).padding(.vertical, 7).background(Tw.amber500.opacity(0.15), in: Capsule())
+                }
+                .buttonStyle(PressableStyle(scale: 0.95))
+                .accessibilityLabel("\(offline) offline, show which")
             }
             Spacer()
         }
         .sheet(isPresented: $whatsOn) { WhatsOnSheet(store: store) }
+        .sheet(isPresented: $offlineOpen) { OfflineSheet(store: store) }
     }
 }
 

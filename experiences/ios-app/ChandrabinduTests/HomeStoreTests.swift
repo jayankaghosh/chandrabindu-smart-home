@@ -75,6 +75,23 @@ final class HomeStoreTests: XCTestCase {
         XCTAssertEqual(sent?.first?["value"] as? Bool, false)
     }
 
+    func testOfflineRowGoesWhenACheckFindsThePanel() async {
+        store.handleEvent("state", Data(#"{"deviceId":"d1","connected":false}"#.utf8))
+        XCTAssertEqual(OfflineList.groups(rooms: store.rooms, offline: store.offline).first?.devices.map(\.id), ["d1"])
+        XCTAssertEqual(store.offlineCount, 1)
+
+        StubProtocol.replies["/api/devices/d1/status"] = .init(status: 500, body: #"{"error":"Timed out"}"#)
+        let first = await store.fetchFresh("d1")
+        XCTAssertFalse(first)
+        XCTAssertEqual(store.offlineCount, 1)
+
+        StubProtocol.replies["/api/devices/d1/status"] = .init(status: 200, body: #"{"status":[{"code":"switch_1","value":false}]}"#)
+        let second = await store.fetchFresh("d1")
+        XCTAssertTrue(second)
+        XCTAssertTrue(OfflineList.groups(rooms: store.rooms, offline: store.offline).isEmpty)
+        XCTAssertEqual(StubProtocol.seen.last { $0.url?.path == "/api/devices/d1/status" }?.url?.query, "fresh=1")
+    }
+
     func testSendSuccessKeepsNewValueAndPostsCommands() async throws {
         StubProtocol.replies["/api/devices/d1/commands"] = .init(status: 200, body: #"{"ok":true}"#)
         StubProtocol.replies["/api/devices/d1/status"] = .init(status: 200, body: #"{"status":[{"code":"switch_1","value":true}]}"#)

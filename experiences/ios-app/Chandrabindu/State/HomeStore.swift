@@ -339,9 +339,7 @@ final class HomeStore {
     }
 
     /// Panels that aren't answering (ignoring Bluetooth and locked rooms).
-    var offlineCount: Int {
-        rooms.filter { !$0.isBlocked }.flatMap(\.devices).filter { $0.bluetooth != true && offline.contains($0.id) }.count
-    }
+    var offlineCount: Int { OfflineList.count(OfflineList.groups(rooms: rooms, offline: offline)) }
 
     func room(_ id: String) -> Room? { rooms.first { $0.id == id } }
 
