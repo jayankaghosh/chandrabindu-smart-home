@@ -240,7 +240,7 @@ fun SleekApp(repo: HomeRepository, api: SleekApi, s: HomeState, theme: ThemeStor
                 ) {
                     val request = { p: PendingProtected -> pendingProtected = p }
                     when (sc) {
-                        Screen.Home -> SleekHomeScreen(s, extra = { if (s.editing) CloudSyncButton(repo) }) {
+                        Screen.Home -> SleekHomeScreen(repo, s, extra = { if (s.editing) CloudSyncButton(repo) }) {
                             when (it) {
                                 Section.GOODNIGHT -> goodnight = true
                                 Section.ASSISTANT -> assistant = true
