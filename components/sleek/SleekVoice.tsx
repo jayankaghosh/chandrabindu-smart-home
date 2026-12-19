@@ -18,7 +18,15 @@ interface Turn {
 
 const OPENAI_CALLS = "https://api.openai.com/v1/realtime/calls";
 
-export default function SleekVoice() {
+export default function SleekVoice({
+  mode = "normal",
+  onMemoryChange,
+}: {
+  /** "learn": the admin's learning mode; everything remembered goes to core memory. */
+  mode?: "normal" | "learn";
+  onMemoryChange?: () => void;
+} = {}) {
+  const learn = mode === "learn";
   const [available, setAvailable] = useState<boolean | null>(null);
   const [state, setState] = useState<State>("idle");
   const [speaking, setSpeaking] = useState(false);
@@ -124,7 +132,11 @@ export default function SleekVoice() {
       micRef.current = mic;
 
       // 2) Ephemeral session token (server-configured session)
-      const sres = await fetch("/api/voice/session", { method: "POST" });
+      const sres = await fetch("/api/voice/session", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mode }),
+      });
       const sdata = await sres.json().catch(() => ({}));
       if (!sres.ok || !sdata.clientSecret) {
         teardown();
@@ -333,9 +345,10 @@ export default function SleekVoice() {
         const res = await fetch("/api/voice/memory", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ add: args.add, remove: args.remove, scope: args.scope }),
+          body: JSON.stringify({ add: args.add, remove: args.remove, scope: learn ? "core" : args.scope }),
         });
         output = await res.json().catch(() => ({ ok: false }));
+        onMemoryChange?.();
       } else {
         output = { error: "unknown tool" };
       }
@@ -378,17 +391,21 @@ export default function SleekVoice() {
         : "Listening… just talk"
       : state === "error"
         ? error || "Something went wrong"
-        : "Tap connect and talk to your home";
+        : learn
+          ? "Tap connect and start teaching"
+          : "Tap connect and talk to your home";
 
   return (
-    <div className="flex min-h-[68vh] flex-col">
+    <div className={`flex flex-col ${learn ? "min-h-[48vh]" : "min-h-[68vh]"}`}>
       {/* Transcript */}
       <div ref={scrollRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto pb-6">
         {turns.length === 0 && (
           <div className="flex h-full min-h-[28vh] flex-col items-center justify-center gap-2 text-center text-slate-500 dark:text-slate-400">
             <Sparkles size={26} className="opacity-60" />
             <p className="max-w-xs text-base">
-              Hands-free voice — try “turn off the bedroom lights” or “is the kitchen light on?”
+              {learn
+                ? "Try “remember that the Lilac room is the guest room”, “what do you know?” or “forget the guest room”."
+                : "Hands-free voice — try “turn off the bedroom lights” or “is the kitchen light on?”"}
             </p>
           </div>
         )}

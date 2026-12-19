@@ -74,6 +74,7 @@ export default function CommandBar({
   const items = useMemo<Item[]>(() => {
     const out: Item[] = [];
     for (const d of DOCK) {
+      if (d.adminOnly && !isAdmin) continue;
       out.push({ id: `sys:${d.key}`, title: d.label, hint: "Open", icon: d.icon, group: "Systems", run: () => { onOpen(d.key); onClose(); } });
     }
     out.push({ id: "m:on", title: "All on", hint: "Master", icon: Power, group: "Systems", run: () => { onClose(); requestMaster(true); } });

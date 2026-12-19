@@ -1,14 +1,14 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { Star, LayoutGrid, Play, Zap, Sparkles, Lightbulb, WifiOff, Mic, Link2, BarChart3, Monitor, Command, Moon, AlarmClock } from "lucide-react";
+import { Star, LayoutGrid, Play, Zap, Sparkles, Lightbulb, WifiOff, Mic, Link2, BarChart3, Monitor, Command, Moon, AlarmClock, GraduationCap } from "lucide-react";
 import NavTile from "./NavTile";
 import { gridContainer } from "./motion";
 import { useSchedules } from "../schedules";
 
-export type Section = "favourites" | "rooms" | "goodnight" | "routines" | "automations" | "shortcuts" | "switchGroups" | "schedules" | "usage" | "screensaver" | "insights" | "voice";
+export type Section = "favourites" | "rooms" | "goodnight" | "routines" | "automations" | "shortcuts" | "switchGroups" | "schedules" | "usage" | "screensaver" | "insights" | "voice" | "learn";
 
-const SECTIONS: { key: Section; title: string; subtitle: string; icon: any; accent: string }[] = [
+const SECTIONS: { key: Section; title: string; subtitle: string; icon: any; accent: string; adminOnly?: boolean }[] = [
   { key: "favourites", title: "Favourites", subtitle: "Your starred switches", icon: Star, accent: "from-amber-400 to-orange-500" },
   { key: "rooms", title: "Rooms", subtitle: "Browse by room", icon: LayoutGrid, accent: "from-brand-500 to-brand-400" },
   { key: "goodnight", title: "Goodnight", subtitle: "A calm walk round the house", icon: Moon, accent: "from-indigo-600 to-slate-700" },
@@ -21,6 +21,7 @@ const SECTIONS: { key: Section; title: string; subtitle: string; icon: any; acce
   { key: "screensaver", title: "Screensaver", subtitle: "Clock & photos when idle", icon: Monitor, accent: "from-slate-500 to-slate-400" },
   { key: "insights", title: "Insights", subtitle: "Your home at a glance", icon: Sparkles, accent: "from-sky-400 to-cyan-500" },
   { key: "voice", title: "Voice", subtitle: "Talk to your home", icon: Mic, accent: "from-violet-500 to-purple-600" },
+  { key: "learn", title: "Teach", subtitle: "Teach the assistant", icon: GraduationCap, accent: "from-amber-400 to-orange-500", adminOnly: true },
 ];
 
 export default function SleekHome({
@@ -29,7 +30,9 @@ export default function SleekHome({
   onOpen,
   onShowOn,
   onShowOffline,
+  isAdmin = false,
 }: {
+  isAdmin?: boolean;
   onCount: number;
   offline: number;
   onOpen: (s: Section) => void;
@@ -67,7 +70,7 @@ export default function SleekHome({
         animate="show"
         className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5"
       >
-        {SECTIONS.map((s) => (
+        {SECTIONS.filter((s) => isAdmin || !s.adminOnly).map((s) => (
           <NavTile
             key={s.key}
             icon={s.icon}

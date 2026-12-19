@@ -19,6 +19,7 @@ import SleekGoodnight from "../sleek/SleekGoodnight";
 import SleekScreensaver from "../sleek/SleekScreensaver";
 import SleekScreensaverSettings from "../sleek/SleekScreensaverSettings";
 import SleekVoice from "../sleek/SleekVoice";
+import SleekLearn from "../sleek/SleekLearn";
 import SleekRoutines from "../sleek/SleekRoutines";
 import SleekAutomations from "../sleek/SleekAutomations";
 import SleekShortcuts from "../sleek/SleekShortcuts";
@@ -43,7 +44,7 @@ import { FavouritesPanel, GroupsPanel } from "./panels/ControlPanels";
 import { SOUND_EVENT, emitWarp, setSoundOn, sfx, soundOn } from "./fx";
 
 const VIEW_KEY = "nebula-view";
-const PANELS: PanelKind[] = ["favourites", "routines", "automations", "shortcuts", "switchGroups", "schedules", "usage", "insights", "voice", "screensaver"];
+const PANELS: PanelKind[] = ["favourites", "routines", "automations", "shortcuts", "switchGroups", "schedules", "usage", "insights", "voice", "screensaver", "learn"];
 /** Panels whose authoring (admin, Edit Mode) reuses the shared editors. */
 const MANAGED: PanelKind[] = ["routines", "automations", "shortcuts", "switchGroups"];
 
@@ -255,6 +256,8 @@ export default function NebulaApp({ role }: { role: "admin" | "user"; username: 
         return <SleekVoice />;
       case "screensaver":
         return <SleekScreensaverSettings isAdmin={isAdmin} />;
+      case "learn":
+        return isAdmin ? <SleekLearn /> : null;
     }
   }
 
@@ -358,7 +361,7 @@ export default function NebulaApp({ role }: { role: "admin" | "user"; username: 
           )}
         </AnimatePresence>
 
-        <Dock active={view.panel} onPick={openPanel} counts={{ schedules: scheduleCount }} />
+        <Dock active={view.panel} onPick={openPanel} counts={{ schedules: scheduleCount }} isAdmin={isAdmin} />
         <NebulaMasterControl onDone={data.reload} />
         {mainsInfo && (
           <div className="fixed inset-x-0 top-[76px] z-30 flex justify-center px-4">
