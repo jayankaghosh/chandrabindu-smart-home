@@ -23,6 +23,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -57,8 +58,10 @@ fun TvSignIn(repo: HomeRepository, s: HomeState) {
     val sk = LocalSleek.current
     val scope = rememberCoroutineScope()
     var code by rememberSaveable { mutableStateOf("") }
+    val keyboard = LocalSoftwareKeyboardController.current
     fun submit() {
         if (!Pairing.ready(code) || s.signingIn) return
+        keyboard?.hide()
         scope.launch { repo.signInWithCode(code) }
     }
 

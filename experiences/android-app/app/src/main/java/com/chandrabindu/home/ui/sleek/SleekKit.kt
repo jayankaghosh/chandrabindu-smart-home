@@ -190,7 +190,7 @@ fun ConfirmDialog(title: String, message: String, confirm: String, busy: Boolean
         Text(title, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = sk.title)
         Text(message, fontSize = 14.sp, lineHeight = 20.sp, color = sk.muted, modifier = Modifier.padding(top = 6.dp, bottom = 18.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
-            BtnGhost(enabled = !busy, onClick = onCancel) { BtnText("Cancel") }
+            BtnGhost(Modifier.tvInitialFocus(), enabled = !busy, onClick = onCancel) { BtnText("Cancel") }
             if (danger) {
                 Row(
                     Modifier.pressable(!busy, 0.95f, onConfirm).background(Tw.red500, RoundedXl).padding(horizontal = 16.dp, vertical = 10.dp),

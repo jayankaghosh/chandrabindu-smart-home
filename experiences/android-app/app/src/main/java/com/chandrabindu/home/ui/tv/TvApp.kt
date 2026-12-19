@@ -107,8 +107,10 @@ fun TvApp(repo: HomeRepository, api: SleekApi, s: HomeState, theme: ThemeStore) 
     var allOff by remember { mutableStateOf(false) }
     var pendingProtected by remember { mutableStateOf<PendingProtected?>(null) }
     var protDismissed by remember { mutableStateOf(TvLaunch.protectedDismissed) }
-    val rail = remember { FocusRequester() }
-    val homeItem = remember { FocusRequester() }
+    // One per rail entry, so coming back into the rail lands on the open view's entry.
+    val railItems = remember { mutableMapOf<String, FocusRequester>() }
+    fun railItem(key: String) = railItems.getOrPut(key) { FocusRequester() }
+    val homeItem = railItem(HOME)
     val content = remember { FocusRequester() }
     // Bumped to move focus into the content once the new view has composed.
     var enterContent by remember { mutableStateOf(1) }
@@ -126,7 +128,7 @@ fun TvApp(repo: HomeRepository, api: SleekApi, s: HomeState, theme: ThemeStore) 
     }
     BackHandler(enabled = !railFocused || view != HOME) {
         if (!railFocused) {
-            runCatching { rail.requestFocus() }
+            runCatching { railItem(view).requestFocus() }
         } else {
             view = HOME
             runCatching { homeItem.requestFocus() }
@@ -148,7 +150,7 @@ fun TvApp(repo: HomeRepository, api: SleekApi, s: HomeState, theme: ThemeStore) 
         Row(Modifier.fillMaxSize().then(if (modalOpen) Modifier.blur(10.dp) else Modifier).padding(horizontal = 48.dp, vertical = 27.dp)) {
             Column(
                 Modifier.width(232.dp).fillMaxHeight()
-                    .focusRequester(rail).onFocusChanged { railFocused = it.hasFocus }.focusRestorer().focusGroup()
+                    .onFocusChanged { railFocused = it.hasFocus }.focusRestorer(railItem(view)).focusGroup()
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
@@ -163,16 +165,16 @@ fun TvApp(repo: HomeRepository, api: SleekApi, s: HomeState, theme: ThemeStore) 
                     val n = roomOnCount(s, room)
                     RailItem(
                         if (room.isBlocked) Lucide.Lock else webRoomIcon(room.name), room.name, view == "room:${room.id}",
-                        badge = if (!room.isBlocked && n > 0) "$n" else null,
+                        Modifier.focusRequester(railItem("room:${room.id}")), badge = if (!room.isBlocked && n > 0) "$n" else null,
                     ) { open("room:${room.id}") }
                 }
                 RailLabel("House")
-                RailItem(Lucide.WandSparkles, "Routines", view == "routines") { open("routines") }
+                RailItem(Lucide.WandSparkles, "Routines", view == "routines", Modifier.focusRequester(railItem("routines"))) { open("routines") }
                 RailItem(Lucide.Lightbulb, "What's on", false, badge = "${s.onCount}") { whatsOn = true }
                 RailItem(Lucide.WifiOff, "Offline", false, badge = if (offlineCount > 0) "$offlineCount" else null) { offline = true }
-                RailItem(Lucide.AlarmClock, "Schedules", view == "schedules", badge = s.schedules.size.takeIf { it > 0 }?.toString()) { open("schedules") }
-                RailItem(Lucide.BarChart3, "Usage", view == "usage") { open("usage") }
-                RailItem(Lucide.Settings, "Settings", view == "settings") { open("settings") }
+                RailItem(Lucide.AlarmClock, "Schedules", view == "schedules", Modifier.focusRequester(railItem("schedules")), badge = s.schedules.size.takeIf { it > 0 }?.toString()) { open("schedules") }
+                RailItem(Lucide.BarChart3, "Usage", view == "usage", Modifier.focusRequester(railItem("usage"))) { open("usage") }
+                RailItem(Lucide.Settings, "Settings", view == "settings", Modifier.focusRequester(railItem("settings"))) { open("settings") }
                 Spacer(Modifier.height(8.dp))
                 RailItem(Lucide.PowerOff, "All off", false) { allOff = true }
             }

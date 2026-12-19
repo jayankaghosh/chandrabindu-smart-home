@@ -73,20 +73,26 @@ import com.chandrabindu.home.ui.sleek.WebLabels
 import com.chandrabindu.home.ui.sleek.focusRing
 import com.chandrabindu.home.ui.sleek.icon
 import com.chandrabindu.home.ui.sleek.tileOff
+import com.chandrabindu.home.ui.sleek.tvInitialFocus
 import com.chandrabindu.home.ui.sleek.webKind
 import kotlinx.coroutines.delay
 
 private val Gap = 16.dp
 
-/** Tiles in rows that fill the width; fans and dimmers take two columns. */
+/**
+ * Tiles in rows that fill the width. Fans and dimmers take a whole row: left / right change
+ * their level, so nothing may sit beside them that the remote would need to reach that way.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TvTileGrid(refs: List<ControlRef>, tile: @Composable (ControlRef, Dp) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val cols = TvKeys.columns(maxWidth.value, 190f, Gap.value)
-        val w = (maxWidth - Gap * (cols - 1)) / cols
+        val cols = TvKeys.columns(maxWidth.value, 170f, Gap.value)
+        // A hair under the exact share, so pixel rounding never wraps the last tile.
+        val w = (maxWidth - Gap * (cols - 1)) / cols - 1.dp
+        val full = maxWidth
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Gap), verticalArrangement = Arrangement.spacedBy(Gap)) {
-            for (ref in refs) tile(ref, if (ref.fn.type == "Boolean" || cols < 2) w else w * 2 + Gap)
+            for (ref in refs) tile(ref, if (ref.fn.type == "Boolean") w else full)
         }
     }
 }
@@ -258,7 +264,7 @@ private fun TileMenu(repo: HomeRepository, s: HomeState, ref: ControlRef, usable
                 val current = s.value(ref.device.id, fn.code)?.string
                 for (opt in fn.range) {
                     val label = WebLabels.enumLabel(opt, fn.unit)
-                    if (opt == current) BtnPrimary(onClick = { request(JsonValue.Str(opt)); onClose() }) { BtnText(label, 18) }
+                    if (opt == current) BtnPrimary(Modifier.tvInitialFocus(), onClick = { request(JsonValue.Str(opt)); onClose() }) { BtnText(label, 18) }
                     else BtnGhost(onClick = { request(JsonValue.Str(opt)); onClose() }) { BtnText(label, 18) }
                 }
             }

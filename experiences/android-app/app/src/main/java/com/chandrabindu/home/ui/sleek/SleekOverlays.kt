@@ -1,6 +1,7 @@
 package com.chandrabindu.home.ui.sleek
 
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.runtime.SideEffect
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -94,13 +95,16 @@ fun ModalCard(
             }
         }
         Box(
+            // The scrim and card take taps but must never take the remote's focus.
             Modifier.fillMaxSize().background(scrim)
+                .focusProperties { canFocus = false }
                 .clickable(remember { MutableInteractionSource() }, indication = null) { onDismiss?.invoke() }
                 .systemBarsPadding().imePadding().padding(24.dp),
             contentAlignment = Alignment.Center,
         ) {
             Column(
                 Modifier.widthIn(max = maxWidth.dp).fillMaxWidth()
+                    .focusProperties { canFocus = false }
                     .clickable(remember { MutableInteractionSource() }, indication = null) {}
                     // Near-opaque: stands in for the web's backdrop-blur behind dialogs.
                     .glass(sk, Rounded3xl, if (sk.dark) Color(0xFF1B1E26).copy(alpha = 0.96f) else Color(0xFFEEF1F6).copy(alpha = 0.95f))
@@ -193,7 +197,7 @@ fun BoxScope.MasterControl(repo: HomeRepository, s: HomeState, raised: Boolean =
                     fontSize = 14.sp, color = sk.muted, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp, bottom = 20.dp),
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    BtnGhost(enabled = !busy, onClick = { confirm = null }) { BtnText("Cancel") }
+                    BtnGhost(Modifier.tvInitialFocus(), enabled = !busy, onClick = { confirm = null }) { BtnText("Cancel") }
                     BtnPrimary(enabled = !busy && !s.appLocked, onClick = { run(on) }) {
                         if (busy) Spinner(15.dp, LocalContentColor.current) else BtnIcon(if (on) Lucide.Power else Lucide.PowerOff)
                         BtnText(if (on) "Turn all on" else "Turn all off")
@@ -297,7 +301,7 @@ fun ProtectedConfirm(repo: HomeRepository, pending: PendingProtected, onClose: (
             fontSize = 14.sp, color = if (sk.dark) Tw.slate300 else Tw.slate600, modifier = Modifier.padding(bottom = 20.dp),
         )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
-            BtnGhost(onClick = onClose) { BtnIcon(Lucide.X); BtnText("Cancel") }
+            BtnGhost(Modifier.tvInitialFocus(), onClick = onClose) { BtnIcon(Lucide.X); BtnText("Cancel") }
             BtnPrimary(onClick = { repo.setValue(pending.ref, pending.value); onClose() }) { BtnIcon(Lucide.Check); BtnText("Yes") }
         }
     }
