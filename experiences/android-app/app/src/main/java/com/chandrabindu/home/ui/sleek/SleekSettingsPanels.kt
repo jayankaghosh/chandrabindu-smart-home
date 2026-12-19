@@ -1279,7 +1279,7 @@ fun AiProviderPanel(repo: HomeRepository) {
     OutcomeNote(result)
 }
 
-private val voiceModels = listOf("gpt-realtime" to "gpt-realtime, best quality", "gpt-realtime-mini" to "gpt-realtime-mini, faster and cheaper")
+private val voiceModels = listOf("gpt-realtime-2.1" to "gpt-realtime-2.1, best quality", "gpt-realtime-2.1-mini" to "gpt-realtime-2.1-mini, faster and cheaper")
 private val voices = listOf("marin", "cedar", "alloy", "ash", "ballad", "coral", "echo", "sage", "shimmer", "verse")
 
 /** Settings.tsx "Voice (Realtime)": OpenAI's realtime model; the key never leaves the hub. */

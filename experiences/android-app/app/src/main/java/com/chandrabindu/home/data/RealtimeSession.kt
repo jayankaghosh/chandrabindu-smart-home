@@ -133,7 +133,7 @@ class VoiceSession(
             return
         }
         idleTimeout = s.optInt("idleTimeoutSec", 10)
-        val t = open(s.optString("model", "gpt-realtime"), secret)
+        val t = open(s.optString("model", "gpt-realtime-2.1"), secret)
         t.onEvent = { handle(it) }
         t.onClose = { reason ->
             if (state == VoiceState.LIVE) {

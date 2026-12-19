@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Mic, Loader2, PhoneOff, Volume2, MicOff, Sparkles } from "lucide-react";
 
-// Hands-free voice assistant powered by OpenAI's Realtime (gpt-realtime) over
+// Hands-free voice assistant powered by OpenAI's Realtime (gpt-realtime-2.1) over
 // WebRTC. Tap Connect → talk naturally (the model listens continuously, handles
 // turn-taking and interruptions) → tap End. The model calls tools to control the
 // house; every actuation is re-validated server-side and protected controls are

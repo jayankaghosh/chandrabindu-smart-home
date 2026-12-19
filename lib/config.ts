@@ -14,7 +14,7 @@ const CONFIG_PATH = path.join(DATA_DIR, "config.json");
 
 export const DEFAULT_INSIGHTS_MODEL = "qwen/qwen3-coder:free";
 export const DEFAULT_HOUSE_NAME = "Home";
-export const DEFAULT_REALTIME_MODEL = "gpt-realtime";
+export const DEFAULT_REALTIME_MODEL = "gpt-realtime-2.1";
 export const DEFAULT_REALTIME_VOICE = "marin";
 export const DEFAULT_REALTIME_IDLE_SEC = 10; // 0 = never auto-end on silence
 
@@ -960,6 +960,20 @@ export function setOpenRouter(opts: {
 // ── Realtime voice (OpenAI) ──────────────────────────────────────────────────
 
 /**
+ * OpenAI shuts down gpt-realtime and gpt-realtime-mini (and their dated
+ * snapshots) on 20 Jan 2027; a saved choice of either moves to its 2.1
+ * replacement, at the same price. Any other model name is kept as typed.
+ */
+export function upgradeRealtimeModel(model: string | undefined): string {
+  const m = (model ?? "").trim();
+  if (!m) return DEFAULT_REALTIME_MODEL;
+  if (m === "gpt-realtime-mini" || /^gpt-realtime-mini-\d{4}-\d{2}-\d{2}$/.test(m)) return "gpt-realtime-2.1-mini";
+  if (m === "gpt-realtime" || /^gpt-realtime-\d{4}-\d{2}-\d{2}$/.test(m)) return DEFAULT_REALTIME_MODEL;
+  return m;
+}
+
+
+/**
  * OpenAI key + model/voice for the Realtime voice mode. Returns null when there
  * is no key OR the admin disabled it — so the voice feature turns off cleanly.
  */
@@ -968,10 +982,15 @@ export function getOpenaiRealtime(): { apiKey: string; model: string; voice: str
   if (!o?.apiKey || o.enabled === false) return null;
   return {
     apiKey: o.apiKey,
-    model: o.model || DEFAULT_REALTIME_MODEL,
+    model: upgradeRealtimeModel(o.model),
     voice: o.voice || DEFAULT_REALTIME_VOICE,
     idleTimeoutSec: typeof o.idleTimeoutSec === "number" ? o.idleTimeoutSec : DEFAULT_REALTIME_IDLE_SEC,
   };
+}
+
+/** The saved OpenAI key, even while voice mode is switched off (for voice samples). */
+export function getRealtimeApiKey(): string | null {
+  return read()?.openaiRealtime?.apiKey || null;
 }
 
 /** True if Realtime voice is usable (key present AND enabled). */
@@ -996,7 +1015,7 @@ export function getRealtimeVoiceStatus(): {
     hasKey,
     enabled,
     available: hasKey && enabled,
-    model: o?.model || DEFAULT_REALTIME_MODEL,
+    model: upgradeRealtimeModel(o?.model),
     voice: o?.voice || DEFAULT_REALTIME_VOICE,
     idleTimeoutSec: typeof o?.idleTimeoutSec === "number" ? o.idleTimeoutSec : DEFAULT_REALTIME_IDLE_SEC,
   };
@@ -1022,7 +1041,7 @@ export function setOpenaiRealtime(opts: {
     openaiRealtime: {
       // empty/undefined apiKey keeps the existing one
       apiKey: opts.apiKey ? opts.apiKey.trim() : prev.apiKey,
-      model: (opts.model && opts.model.trim()) || prev.model || DEFAULT_REALTIME_MODEL,
+      model: upgradeRealtimeModel((opts.model && opts.model.trim()) || prev.model),
       voice: (opts.voice && opts.voice.trim()) || prev.voice || DEFAULT_REALTIME_VOICE,
       enabled: opts.enabled !== undefined ? opts.enabled : prev.enabled,
       idleTimeoutSec: idle,
