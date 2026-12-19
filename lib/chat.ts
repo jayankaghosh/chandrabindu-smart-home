@@ -8,7 +8,7 @@ import { getStatusLocal } from "./local";
 import { fetchHomeData } from "./homeData";
 import { parseFetch } from "./homeDataText";
 import { callLlm, extractJson, type ChatMessage } from "./ai";
-import { getMemoryForPrompt, applyMemoryUpdate } from "./chatMemory";
+import { getMemoryForPrompt, applyMemoryUpdate, speakerLine } from "./chatMemory";
 import type { CatalogDevice, DeviceFunction } from "./types";
 
 const CONTROLLABLE = ["Boolean", "Enum", "Integer"];
@@ -259,12 +259,12 @@ export async function runAssistant(
   const messages: ChatMessage[] = [
     { role: "system", content: SYSTEM_PROMPT },
     { role: "system", content: `=== CONTEXT ===\n${context}` },
-    { role: "system", content: memoryInstruction(isAdmin) },
+    { role: "system", content: `${speakerLine(username, isAdmin)}\n${memoryInstruction(isAdmin)}` },
   ];
   if (core.length) {
     messages.push({
       role: "system",
-      content: `=== Shared house memory (known to everyone) ===\n- ${core.join("\n- ")}`,
+      content: `=== Shared house memory (known to everyone; facts about the assistant are about you) ===\n- ${core.join("\n- ")}`,
     });
   }
   if (personal.length) {
@@ -317,7 +317,7 @@ export async function runAssistant(
 /** Role-aware guidance on memory scope, added to the system prompt each turn. */
 function memoryInstruction(isAdmin: boolean): string {
   const base =
-    'MEMORY: use the "memory" field to remember durable, user-specific facts or preferences (a nickname for a room, a habit, a standing preference, their name). Do NOT store one-off commands, current device states, or things already remembered. "memory.remove" drops a remembered item that is no longer true. By default everything you remember is PRIVATE to this user.';
+    'MEMORY: use the "memory" field to remember durable, user-specific facts or preferences (a nickname for a room, a habit, a standing preference, their name). Do NOT store one-off commands, current device states, or things already remembered. "memory.remove" drops a remembered item that is no longer true. By default everything you remember is PRIVATE to this user. When the user says "remember it", "remember this" or "remember that", always save it.';
   if (!isAdmin) return base;
   return `${base}\nThis user is the house ADMIN. Only if they explicitly ask to remember something "for everyone", in "core"/"house" memory, or so all users know it, set "memory.scope" to "core" (shared with every user). Otherwise omit scope — keep it private to the admin.`;
 }
