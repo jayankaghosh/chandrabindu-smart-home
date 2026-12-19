@@ -30,7 +30,7 @@ const MAINS_ASK_MS = 2000;
 // A quiet plug is reconnected at once, again every RECHECK_GAP_MS: it can take a few seconds to
 // let go of the stuck socket, so one that still has power answers well within RECHECK_MS.
 const RECHECK_MS = 10000;
-const RECHECK_GAP_MS = 500;
+const RECHECK_GAP_MS = 1000;
 const VERSIONS = ["3.4", "3.3", "3.5", "3.1"];
 
 const delay = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -166,7 +166,16 @@ class DeviceConnection extends EventEmitter {
       const dev = new TuyAPI({ id: this.meta.id, key: this.meta.key, ip: this.meta.ip, version });
       this.attach(dev);
       let settled = false;
-      const fail = () => { if (settled) return; settled = true; clearTimeout(t); try { dev.disconnect(); } catch {} resolve(null); };
+      const fail = () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(t);
+        try { dev.disconnect(); } catch {}
+        // disconnect() does nothing before the handshake finishes; a half-open socket left behind
+        // would take the device's one connection slot.
+        try { if (dev.client) dev.client.destroy(); } catch {}
+        resolve(null);
+      };
       const ok = () => { if (settled) return; settled = true; clearTimeout(t); resolve(dev); };
       const t = setTimeout(fail, timeoutMs);
       dev.once("connected", async () => {
