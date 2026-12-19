@@ -15,7 +15,10 @@ object Tv {
     fun isTv(context: Context): Boolean = cached ?: run {
         val ui = context.getSystemService(UiModeManager::class.java)?.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION
         val pm = context.packageManager
-        decide(ui, pm.hasSystemFeature("android.software.leanback"), pm.hasSystemFeature("amazon.hardware.fire_tv"))
+        // Debug builds only: `adb shell settings put global chandrabindu_tv 1` tries the TV layout on a phone emulator.
+        val forced = com.chandrabindu.home.BuildConfig.DEBUG &&
+            android.provider.Settings.Global.getInt(context.contentResolver, "chandrabindu_tv", 0) == 1
+        decide(ui || forced, pm.hasSystemFeature("android.software.leanback"), pm.hasSystemFeature("amazon.hardware.fire_tv"))
             .also { cached = it }
     }
 }
