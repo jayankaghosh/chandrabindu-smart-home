@@ -122,8 +122,22 @@ test("a quiet mains plug that answers a fresh connection is not a power cut", as
   assert.deepEqual(states, [true], "the plug still had power: no cut is recorded");
 });
 
+test("a quiet mains plug that refuses the first reconnect but answers a later one is not a power cut", async () => {
+  const live = fakeDev(true);
+  live.refresh = () => { c.lastSeenAt = Date.now(); return Promise.resolve({}); };
+  const { c, states } = mainsLoop([null, null, live]); // it hasn't let go of the stuck socket yet
+  c.recheckMs = 100;
+  c.recheckGapMs = 5;
+  c.start();
+  await wait(200);
+  c.stop();
+  assert.deepEqual(states, [true]);
+});
+
 test("a quiet mains plug that can't be reached again is a power cut", async () => {
-  const { c, states } = mainsLoop([null]);
+  const { c, states } = mainsLoop([]); // every reconnect fails
+  c.recheckMs = 50;
+  c.recheckGapMs = 5;
   c.start();
   await wait(150);
   c.stop();

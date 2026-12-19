@@ -24,11 +24,13 @@ const READING_WATCH_MS = 6000; // one "watch" from a popup keeps the fast pace t
 // The mains plug answers about every 2 s but now and then ignores a request, so it is asked
 // again after MAINS_ASK_MS. After SILENT_MS with no answer the socket is dropped and opened again
 // at once: the plug sometimes goes quiet on a stuck socket while it still has power, so only a
-// reconnect that fails within RECHECK_MS is a cut (it shows in about 10 s).
+// plug that can't be reconnected within RECHECK_MS is a cut (it shows in about 17 s).
 const SILENT_MS = 6500;
 const MAINS_ASK_MS = 2000;
-// A quiet plug is reconnected at once; one that still has power answers well within this.
-const RECHECK_MS = 3000;
+// A quiet plug is reconnected at once, again every RECHECK_GAP_MS: it can take a few seconds to
+// let go of the stuck socket, so one that still has power answers well within RECHECK_MS.
+const RECHECK_MS = 10000;
+const RECHECK_GAP_MS = 500;
 const VERSIONS = ["3.4", "3.3", "3.5", "3.1"];
 
 const delay = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -66,6 +68,7 @@ class DeviceConnection extends EventEmitter {
     this.silentMs = SILENT_MS;
     this.mainsAskMs = MAINS_ASK_MS;
     this.recheckMs = RECHECK_MS;
+    this.recheckGapMs = RECHECK_GAP_MS;
     this.retryMs = RETRY_MS;
     // Set by the gateway: true for the mains plug (always fast, dropped when silent).
     this.keepWatching = () => false;
@@ -207,7 +210,11 @@ class DeviceConnection extends EventEmitter {
       if (this.stopped) return;
       if (this.recheck) {
         this.recheck = false;
-        next = await this.connectOnce(this.goodVersion, this.recheckMs);
+        const until = Date.now() + this.recheckMs;
+        while (!next && !this.stopped && Date.now() < until) {
+          next = await this.connectOnce(this.goodVersion, Math.max(1, until - Date.now()));
+          if (!next) await delay(this.recheckGapMs);
+        }
         if (next) continue; // it answered: the power never went
       }
       this.setConnected(false);

@@ -132,7 +132,7 @@ const OUT_AFTER_MS = 500;
 
 type MainsState = "grid" | "off" | "out" | "checking";
 
-// The mains plug's state ("out" about 10 s after the power goes), and when it went down.
+// The mains plug's state ("out" about 17 s after the power goes), and when it went down.
 function useMainsState(reachable: boolean | null | undefined): { state: MainsState; since: number | null } {
   const [downSince, setDownSince] = useState<number | null>(null);
   const [, tick] = useState(0);
