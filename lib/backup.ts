@@ -19,6 +19,7 @@ const FILES = [
   "switchGroups.json",
   "shortcuts.json",
   "schedules.json",
+  "wattage.json", // learned switch wattages take weeks of switching to rebuild
 ];
 
 // Directories of per-user JSON files to include recursively.

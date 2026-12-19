@@ -111,6 +111,7 @@ export default function Favourites({
           <FavouritableControl
             key={e.key}
             fn={e.fn}
+            deviceId={e.deviceId}
             value={value}
             disabled={reachable === false || blockedProtected || !e.accessible}
             isProtected={!!e.fn.protected}

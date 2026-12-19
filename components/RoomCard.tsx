@@ -840,6 +840,7 @@ function DeviceGroup({
                     key={fn.code}
                     fn={fn}
                     device={device}
+                    deviceId={device.id}
                     value={values[fn.code]}
                     disabled={reachable === false || (!!fn.protected && !isAdmin)}
                     isProtected={!!fn.protected}

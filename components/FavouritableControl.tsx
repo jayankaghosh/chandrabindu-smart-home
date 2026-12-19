@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { AlarmClock, Star, Power, X } from "lucide-react";
+import { AlarmClock, Star, Power, X, Zap } from "lucide-react";
 import type { DeviceFunction, UiDevice } from "@/lib/types";
 import { scheduleTarget } from "@/lib/scheduleRules";
 import ControlTile from "./ControlTile";
@@ -9,6 +9,7 @@ import ScheduleSheet, { ScheduleBadge } from "./ScheduleSheet";
 import { favKey } from "./favKey";
 import { useLongPress } from "./useLongPress";
 import { useScheduleCounts } from "./schedules";
+import { useWattage, wattageLine } from "./useWattage";
 
 // Wraps a ControlTile. A normal tap controls the device as usual; a long-press
 // (or right-click) opens a small menu with "Change state" (quick on/off, or
@@ -24,6 +25,7 @@ export default function FavouritableControl({
   onChange,
   caption,
   device,
+  deviceId,
 }: {
   fn: DeviceFunction;
   value: unknown;
@@ -37,6 +39,8 @@ export default function FavouritableControl({
   caption?: string;
   /** The control's device; enables "Schedule…" (omit for locked rooms). */
   device?: UiDevice;
+  /** Shows the control's learned wattage in the menu. */
+  deviceId?: string;
 }) {
   const wide = fn.type !== "Boolean";
   const [menuOpen, setMenuOpen] = useState(false);
@@ -97,6 +101,7 @@ export default function FavouritableControl({
       {menuOpen && onToggleFavourite && (
         <ControlMenu
           title={fn.name}
+          wattage={deviceId && (fn.type === "Boolean" || numericEnum) ? { deviceId, code: fn.code, levels: numericEnum ? range : undefined } : undefined}
           changeLabel={changeLabel}
           canControl={!disabled}
           isFavourite={isFavourite}
@@ -127,6 +132,7 @@ export default function FavouritableControl({
 // Small action sheet shown on long-press / right-click of a control.
 function ControlMenu({
   title,
+  wattage,
   changeLabel,
   canControl,
   isFavourite,
@@ -136,6 +142,7 @@ function ControlMenu({
   onClose,
 }: {
   title: string;
+  wattage?: { deviceId: string; code: string; levels?: string[] };
   changeLabel: string;
   canControl: boolean;
   isFavourite: boolean;
@@ -144,6 +151,8 @@ function ControlMenu({
   onSchedule?: () => void;
   onClose: () => void;
 }) {
+  const est = useWattage();
+  const watts = wattage ? wattageLine(est, wattage.deviceId, wattage.code, wattage.levels) : null;
   const item =
     "flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-slate-700 transition-colors hover:bg-white/60 disabled:opacity-40 disabled:hover:bg-transparent dark:text-slate-200 dark:hover:bg-white/10";
   return (
@@ -163,6 +172,12 @@ function ControlMenu({
             <X size={14} />
           </button>
         </div>
+        {watts && (
+          <p className="flex items-center gap-1.5 px-3 pb-1.5 text-xs text-slate-500 dark:text-slate-400">
+            <Zap size={12} className="shrink-0 text-amber-500" />
+            {watts}
+          </p>
+        )}
         <button className={item} disabled={!canControl} onClick={onChangeState}>
           <Power size={16} className="shrink-0 text-brand-600 dark:text-slate-300" />
           {changeLabel}
