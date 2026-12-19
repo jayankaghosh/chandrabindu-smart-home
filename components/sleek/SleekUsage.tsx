@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { BatteryCharging, ChevronDown, Loader2, Power, Zap } from "lucide-react";
 import { DayBars, PowerStrip, TimeChart, TopBars } from "./UsageCharts";
+import SleekSwitchCost from "./SleekSwitchCost";
 
 // One screen for usage over a range, as charts: power used and its cost,
 // power cuts (when the power went and came back, time on grid and on battery),
@@ -308,6 +309,8 @@ export default function SleekUsage() {
               <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">Rates from Settings › Electricity tariff.</p>
             </div>
           )}
+
+          <SleekSwitchCost from={from} to={to} className={card} />
 
           <div className={card}>
             <p className={`${heading} mb-3`}>Most used switches</p>

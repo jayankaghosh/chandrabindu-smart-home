@@ -26,9 +26,27 @@ function dayStr(d: Date): string {
   return d.toISOString().slice(0, 10);
 }
 
+/** A fan speed change ("0" = off), recorded since per-switch cost was added. */
+export interface LevelEvent {
+  deviceId: string;
+  code: string;
+  value: string;
+  prev?: string;
+  at: number;
+}
+
 /** All Boolean transitions with `at` in [from, to]. */
 export function readHistory(from: number, to: number): HistEvent[] {
-  const out: HistEvent[] = [];
+  return readLines(from, to).filter((e): e is HistEvent => typeof e.value === "boolean");
+}
+
+/** All fan speed changes with `at` in [from, to]. */
+export function readLevelHistory(from: number, to: number): LevelEvent[] {
+  return readLines(from, to).filter((e): e is LevelEvent => typeof e.value === "string");
+}
+
+function readLines(from: number, to: number): (HistEvent | LevelEvent)[] {
+  const out: (HistEvent | LevelEvent)[] = [];
   const end = new Date(to);
   const d = new Date(Date.UTC(new Date(from).getUTCFullYear(), new Date(from).getUTCMonth(), new Date(from).getUTCDate()));
   for (; d <= end; d.setUTCDate(d.getUTCDate() + 1)) {
@@ -44,6 +62,8 @@ export function readHistory(from: number, to: number): HistEvent[] {
         const e = JSON.parse(line);
         if (typeof e.at === "number" && e.at >= from && e.at <= to && typeof e.value === "boolean") {
           out.push({ deviceId: String(e.deviceId), code: String(e.code), value: e.value, at: e.at });
+        } else if (typeof e.at === "number" && e.at >= from && e.at <= to && typeof e.value === "string") {
+          out.push({ deviceId: String(e.deviceId), code: String(e.code), value: e.value, prev: typeof e.prev === "string" ? e.prev : undefined, at: e.at });
         }
       } catch {
         /* skip a bad line */

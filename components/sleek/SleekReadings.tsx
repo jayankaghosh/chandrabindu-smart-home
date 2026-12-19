@@ -5,6 +5,8 @@ import { createPortal } from "react-dom";
 import { BatteryCharging, Maximize2, Power, ShieldCheck, X, Zap } from "lucide-react";
 import type { UiDevice } from "@/lib/types";
 import { formatReading, READING_TYPE } from "@/lib/powerReadings";
+import { usingNow } from "@/lib/switchCost";
+import { useWattage } from "../useWattage";
 
 // Energy is a per-report increment, not a running total, so it isn't shown yet.
 export const readingsOf = (device: UiDevice) =>
@@ -161,6 +163,8 @@ export type MainsInfo = {
   reachable: boolean | null;
   state: MainsState;
   since: number | null;
+  /** Every device's live values, for "Using now". */
+  statusByDevice: Record<string, { values?: Record<string, unknown> }>;
 };
 
 // The mains plug and its live state, or null when none is chosen.
@@ -185,7 +189,31 @@ export function useMains(
     reachable: st?.reachable ?? null,
     state,
     since: live.since,
+    statusByDevice,
   };
+}
+
+// The lights and fans on now, by their learned wattage, and the rest of the mains reading.
+function UsingNow({ info }: { info: MainsInfo }) {
+  const est = useWattage();
+  const power = info.device.functions.find((f) => f.code === "cur_power");
+  const raw = power ? info.values[power.code] : undefined;
+  if (!est || info.state !== "grid") return null;
+  const mainsW = typeof raw === "number" ? raw / 10 ** (power?.scale ?? 0) : null;
+  const u = usingNow(info.statusByDevice, est, info.device.id, mainsW);
+  return (
+    <div className="mt-3 rounded-2xl bg-black/[0.03] p-4 dark:bg-white/[0.06]">
+      <p className="text-sm text-slate-500 dark:text-slate-400">Using now</p>
+      <p className="font-semibold tabular-nums text-slate-800 dark:text-white">
+        Lights & fans ≈ {u.watts} W{u.other !== null && <> · other ≈ {u.other} W</>}
+      </p>
+      {u.unknown > 0 && (
+        <p className="text-xs text-slate-500 dark:text-slate-400">
+          {u.unknown} switch{u.unknown === 1 ? " is" : "es are"} on whose wattage is still being learned.
+        </p>
+      )}
+    </div>
+  );
 }
 
 function MainsPopup({ info, onClose }: { info: MainsInfo; onClose: () => void }) {
@@ -209,6 +237,7 @@ function MainsPopup({ info, onClose }: { info: MainsInfo; onClose: () => void })
       }
       onClose={onClose}
     >
+      <UsingNow info={info} />
       {info.code && info.state !== "out" && (
         <div className="mt-3 rounded-2xl bg-black/[0.03] p-4 dark:bg-white/[0.06]">
           {!confirm ? (

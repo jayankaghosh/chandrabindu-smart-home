@@ -1,13 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { Loader2, X, Check, ShieldAlert } from "lucide-react";
+import { Loader2, X, Check, ShieldAlert, Zap } from "lucide-react";
 import type { UiDevice } from "@/lib/types";
 import { CONTROLLABLE } from "./labels";
+import { isFanLevel } from "@/lib/onCount";
+import { reloadWattage, useWattage } from "../useWattage";
 
 // Edit-Mode sheet for one device: rename it, move it to another room, relabel
-// its controls, and mark controls protected. Saves via the existing admin APIs
+// its controls, mark controls protected, and set a control's wattage by hand
+// (blank = use the learned figure). Saves via the existing admin APIs
 // (PATCH /api/devices/[id] for name/room/labels; PUT …/protect per changed
 // control), then calls onSaved() so the caller can reload.
 export default function SleekDeviceEditSheet({
@@ -34,6 +37,25 @@ export default function SleekDeviceEditSheet({
   }
   const [labels, setLabels] = useState<Record<string, string>>(initialLabels);
   const [protectedMap, setProtectedMap] = useState<Record<string, boolean>>(initialProtected);
+  // Manual wattage per "code" or "code::speed", as typed; seeded once the estimates load.
+  const est = useWattage();
+  const wattKeys = controls.flatMap((f) =>
+    f.type === "Boolean" ? [f.code] : isFanLevel(f) ? (f.range ?? []).filter((l) => l !== "0").map((l) => `${f.code}::${l}`) : [],
+  );
+  const [initialWatts, setInitialWatts] = useState<Record<string, string> | null>(null);
+  const [watts, setWatts] = useState<Record<string, string>>({});
+  useEffect(() => {
+    if (!est || initialWatts) return;
+    const seed: Record<string, string> = {};
+    for (const k of wattKeys) {
+      const e = est[`${device.id}::${k}`];
+      seed[k] = e?.source === "manual" && e.watts !== null ? String(e.watts) : "";
+    }
+    setInitialWatts(seed);
+    setWatts(seed);
+    // wattKeys derives from the device, which doesn't change while the sheet is open
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [est, initialWatts]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -70,6 +92,21 @@ export default function SleekDeviceEditSheet({
           }
         }
       }
+      for (const k of wattKeys) {
+        if (!initialWatts || (watts[k] ?? "").trim() === (initialWatts[k] ?? "")) continue;
+        const [code, level] = k.split("::");
+        const v = (watts[k] ?? "").trim();
+        const wr = await fetch("/api/wattage", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ deviceId: device.id, code, level, watts: v === "" ? null : Number(v) }),
+        });
+        if (!wr.ok) {
+          const d = await wr.json().catch(() => ({}));
+          throw new Error(d.error || "Couldn't save the wattage");
+        }
+      }
+      if (wattKeys.length) reloadWattage();
       onSaved();
       onClose();
     } catch (e) {
@@ -110,6 +147,11 @@ export default function SleekDeviceEditSheet({
         </select>
 
         <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">Controls</p>
+        {wattKeys.length > 0 && (
+          <p className="mb-2 text-xs text-slate-500 dark:text-slate-400">
+            Leave a wattage blank to use what the hub learns from the mains plug (shown faded).
+          </p>
+        )}
         <ul className="space-y-2">
           {controls.map((f) => (
             <li
@@ -137,6 +179,35 @@ export default function SleekDeviceEditSheet({
                 </span>
                 {protectedMap[f.code] && <Check size={15} />}
               </button>
+              {wattKeys.some((k) => k === f.code || k.startsWith(`${f.code}::`)) && (
+                <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-slate-500 dark:text-slate-400">
+                  <span className="flex items-center gap-1.5">
+                    <Zap size={14} /> Wattage
+                  </span>
+                  {wattKeys
+                    .filter((k) => k === f.code || k.startsWith(`${f.code}::`))
+                    .map((k) => {
+                      const level = k.split("::")[1];
+                      const learned = est?.[`${device.id}::${k}`];
+                      return (
+                        <label key={k} className="flex items-center gap-1">
+                          {level && <span className="text-xs">{level}</span>}
+                          <input
+                            type="number"
+                            min={0}
+                            inputMode="decimal"
+                            value={watts[k] ?? ""}
+                            onChange={(e) => setWatts((m) => ({ ...m, [k]: e.target.value }))}
+                            placeholder={learned?.source !== "manual" && learned?.watts != null ? `${Math.round(learned.watts)}` : "auto"}
+                            aria-label={`${labels[f.code] || f.code}${level ? ` speed ${level}` : ""} wattage`}
+                            className="field !w-20 !py-1.5"
+                          />
+                          <span className="text-xs">W</span>
+                        </label>
+                      );
+                    })}
+                </div>
+              )}
             </li>
           ))}
         </ul>
