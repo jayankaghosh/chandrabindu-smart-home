@@ -87,6 +87,10 @@ export function canWrite(
   return s.role === "admin" || ownerOf(rel, users) === s.username;
 }
 
+/** May this person add things inside folder `rel`? Like canWrite, but admins may also add house folders at the root. */
+export const canAddTo = (rel: string, s: { username: string; role: "admin" | "user" }, users: string[]): boolean =>
+  rel === "" ? s.role === "admin" : canWrite(rel, s, users);
+
 /** `a.jpg` -> `a (2).jpg` -> `a (3).jpg` until the name is free in `dir`. */
 export function uniqueName(dir: string, name: string): string {
   const taken = (n: string) => { try { fs.lstatSync(path.join(dir, n)); return true; } catch { return false; } };

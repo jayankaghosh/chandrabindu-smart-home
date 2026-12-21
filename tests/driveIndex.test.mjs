@@ -71,3 +71,21 @@ test("singleton", () => {
   x.removePrefix("c");
   assert.deepEqual(x.getIndex(root, []).map((r) => r.path).sort(), ["a.txt", "b.txt"]);
 });
+
+test("upsertPath adds a new file and the folders made for it, without a re-walk", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "idx-"));
+  fs.writeFileSync(path.join(root, "a.txt"), "a");
+  x.invalidate();
+  assert.equal(x.getIndex(root, ["joy"]).length, 1);
+  fs.mkdirSync(path.join(root, "joy", "New"), { recursive: true });
+  fs.writeFileSync(path.join(root, "joy", "New", "b.jpg"), "bb");
+  fs.writeFileSync(path.join(root, "other.txt"), "not upserted");
+  x.upsertPath(root, "joy/New/b.jpg", ["joy"]);
+  const idx = x.getIndex(root, ["joy"]);
+  assert.deepEqual(idx.map((r) => r.path).sort(), ["a.txt", "joy", "joy/New", "joy/New/b.jpg"]);
+  const b = idx.find((r) => r.path === "joy/New/b.jpg");
+  assert.equal(b.size, 2); assert.equal(b.kind, "image"); assert.equal(b.parent, "joy/New"); assert.equal(b.owner, "joy");
+  assert.equal(idx.find((r) => r.path === "joy/New").kind, "folder");
+  x.upsertPath(root, "joy/New/b.jpg", ["joy"]);
+  assert.equal(x.getIndex(root, ["joy"]).length, 4); // no duplicates
+});

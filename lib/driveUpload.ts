@@ -109,8 +109,8 @@ async function append(
   }
   if (at < m.size) return { offset: at, done: false };
 
-  // Finalise: the folder may have vanished meanwhile. A hard link never overwrites, so a
-  // concurrent finish into the same folder just retries with the next free name.
+  // Finalise: the folder may have vanished meanwhile. A hard link (or the "wx" placeholder)
+  // never overwrites, so a concurrent finish into the same folder retries with the next free name.
   const dir = resolveInRoot(root, m.dir, false);
   fs.mkdirSync(dir, { recursive: true });
   for (let tries = 0; tries < 100; tries++) {
@@ -121,16 +121,23 @@ async function append(
         hooks.link(part, target);
       } catch (e) {
         if ((e as NodeJS.ErrnoException).code === "EEXIST") throw e;
-        // No hard links here (FAT/exFAT/SMB) or another mount: copy, still never overwriting.
+        // No hard links here (FAT/exFAT/SMB). Claim the name with an empty file ("wx" never
+        // overwrites), then rename the part over our own placeholder: instant, no copy.
+        fs.closeSync(fs.openSync(target, "wx"));
         try {
-          fs.copyFileSync(part, target, fs.constants.COPYFILE_EXCL);
-        } catch (c) {
-          // Drop a half-written copy (e.g. disk full), but never a file that was already there.
-          if ((c as NodeJS.ErrnoException).code !== "EEXIST") fs.rmSync(target, { force: true });
-          throw c;
+          fs.renameSync(part, target);
+        } catch (r) {
+          if ((r as NodeJS.ErrnoException).code !== "EXDEV") { fs.rmSync(target, { force: true }); throw r; }
+          // The folder is on another mount: copy off the event loop, over our placeholder.
+          try {
+            await fs.promises.copyFile(part, target);
+          } catch (c) {
+            fs.rmSync(target, { force: true });
+            throw c;
+          }
         }
       }
-      fs.unlinkSync(part);
+      fs.rmSync(part, { force: true }); // already gone after a rename
       fs.unlinkSync(metaPath(root, id));
       return { done: true, path: [m.dir, name].filter(Boolean).join("/"), size: m.size };
     } catch (e) {

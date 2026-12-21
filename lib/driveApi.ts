@@ -4,8 +4,7 @@ import { NextResponse } from "next/server";
 import { getSession, guard } from "./auth";
 import { listUsers, SUPERADMIN_USERNAME } from "./config";
 import { homeOnly } from "./lanGuard";
-import { DrivePathError, canWrite, cleanRel, kindOf, ownerOf, resolveInRoot } from "./drivePaths.ts";
-import type { DriveEntry } from "./driveIndex.ts";
+import { DrivePathError, canWrite, cleanRel, resolveInRoot } from "./drivePaths.ts";
 import { UploadError } from "./driveUpload.ts";
 import { driveRoot, driveStatus } from "./drive.ts";
 import type { Session } from "./auth";
@@ -59,11 +58,4 @@ export function entryAbs(root: string, rel: string): string {
   return abs;
 }
 
-export const toEntry = (root: string, rel: string, users: string[]): DriveEntry => {
-  const st = fs.statSync(path.join(root, rel));
-  const name = path.posix.basename(rel);
-  return {
-    path: rel, name, parent: path.posix.dirname(rel) === "." ? "" : path.posix.dirname(rel),
-    owner: ownerOf(rel, users), kind: kindOf(name, st.isDirectory()), size: st.isDirectory() ? 0 : st.size, mtime: st.mtimeMs,
-  };
-};
+export { toEntry } from "./driveIndex.ts";

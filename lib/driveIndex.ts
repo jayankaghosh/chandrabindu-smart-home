@@ -99,6 +99,23 @@ export function upsert(e: DriveEntry): void {
   else box.c.entries.push(e);
 }
 
+/** The index entry for `rel` as it is on disk now. */
+export const toEntry = (root: string, rel: string, users: string[]): DriveEntry => {
+  const st = fs.statSync(path.join(root, rel));
+  const name = path.posix.basename(rel);
+  return {
+    path: rel, name, parent: path.posix.dirname(rel) === "." ? "" : path.posix.dirname(rel),
+    owner: ownerOf(rel, users), kind: kindOf(name, st.isDirectory()), size: st.isDirectory() ? 0 : st.size, mtime: st.mtimeMs,
+  };
+};
+
+/** Upsert `rel` and every folder above it (they may have just been created), instead of a full re-walk. */
+export function upsertPath(root: string, rel: string, users: string[]): void {
+  if (!box.c) return;
+  const segs = rel.split("/");
+  for (let i = 1; i <= segs.length; i++) upsert(toEntry(root, segs.slice(0, i).join("/"), users));
+}
+
 export function removePrefix(p: string): void {
   if (!box.c) return;
   box.c.entries = box.c.entries.filter((x) => x.path !== p && !x.path.startsWith(p + "/"));

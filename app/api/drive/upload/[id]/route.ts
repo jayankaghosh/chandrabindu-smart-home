@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { fail, requireDrive } from "@/lib/driveApi";
-import { invalidate } from "@/lib/driveIndex";
+import { upsertPath } from "@/lib/driveIndex";
 import { appendChunk, CHUNK_SIZE, UploadError, uploadStatus } from "@/lib/driveUpload";
 import { logAction } from "@/lib/logger";
 
@@ -39,7 +39,7 @@ export async function PUT(req: Request, { params }: { params: { id: string } }) 
       throw e;
     }
     if (res.done) {
-      invalidate();
+      upsertPath(ctx.root, res.path, ctx.users);
       logAction("DRIVE_UPLOAD", { user: me, path: res.path, size: res.size });
     }
     return NextResponse.json(res);

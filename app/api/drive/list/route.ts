@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import { NextResponse } from "next/server";
 import { fail, requireDrive, toEntry } from "@/lib/driveApi";
-import { canWrite, cleanRel, DrivePathError, resolveInRoot } from "@/lib/drivePaths";
+import { canAddTo, cleanRel, DrivePathError, resolveInRoot } from "@/lib/drivePaths";
 import { getIndex, listEntries, scopeRoot, upsert } from "@/lib/driveIndex";
 import { parseKind } from "@/lib/driveQuery";
 
@@ -29,7 +29,7 @@ export async function GET(req: Request) {
     const entries = listEntries(getIndex(ctx.root, ctx.users), rel, {
       kind: parseKind(q.get("kind")), sort, order: q.get("order") === "desc" ? "desc" : "asc",
     });
-    return NextResponse.json({ entries, path: rel, canWrite: canWrite(rel, ctx.session, ctx.users) });
+    return NextResponse.json({ entries, path: rel, canWrite: canAddTo(rel, ctx.session, ctx.users) });
   } catch (e) {
     return fail(e);
   }

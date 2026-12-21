@@ -62,6 +62,11 @@ test("ownerOf and canWrite", () => {
   assert.equal(d.canWrite("Movies/a", admin, U), true);
   assert.equal(d.canWrite("", admin, U), false);
   assert.equal(d.canWrite("", joy, U), false);
+  // Listing: admins may add house folders at the root, nobody may change the root itself.
+  assert.equal(d.canAddTo("", admin, U), true);
+  assert.equal(d.canAddTo("", joy, U), false);
+  assert.equal(d.canAddTo("joy", joy, U), true);
+  assert.equal(d.canAddTo("Movies", joy, U), false);
 });
 
 test("uniqueName", () => {

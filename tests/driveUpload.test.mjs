@@ -127,3 +127,20 @@ test("status is only visible to the user who started the upload", () => {
   assert.deepEqual(uploadStatus(root, s.uploadId, "joy"), { offset: 0, size: 10 });
   assert.equal(uploadStatus(root, s.uploadId, "mia"), null);
 });
+
+test("without hard links the finish renames into a reserved name and never copies", async () => {
+  const root = mk();
+  fs.mkdirSync(path.join(root, "joy"));
+  fs.writeFileSync(path.join(root, "joy", "a.bin"), "theirs");
+  const orig = { link: hooks.link, copy: fs.copyFileSync };
+  hooks.link = () => { throw Object.assign(new Error("nope"), { code: "EPERM" }); };
+  fs.copyFileSync = () => { throw new Error("copied on the request thread"); };
+  try {
+    const s = startUpload(root, { dir: "joy", name: "a.bin", size: 3, user: "joy" });
+    const r = await appendChunk(root, s.uploadId, 0, body(bytes(3, 7)), "joy");
+    assert.equal(r.path, "joy/a (2).bin");
+  } finally { hooks.link = orig.link; fs.copyFileSync = orig.copy; }
+  assert.equal(fs.readFileSync(path.join(root, "joy", "a.bin"), "utf8"), "theirs");
+  assert.deepEqual(fs.readFileSync(path.join(root, "joy", "a (2).bin")), Buffer.from(bytes(3, 7)));
+  assert.deepEqual(fs.readdirSync(path.join(root, ".uploads")), []);
+});
