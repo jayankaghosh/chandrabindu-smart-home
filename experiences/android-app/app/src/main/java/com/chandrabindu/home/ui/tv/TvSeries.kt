@@ -77,9 +77,16 @@ internal fun seriesInfo(s: Series): String {
     return if (s.seasons.size > 1) "${s.seasons.size} seasons  ·  $eps" else eps
 }
 
-/** A series in a row: its folder's poster (else a frame of the first episode, else a coloured tile) and its title. */
+/**
+ * A series in a row: its folder's poster (else a frame of the first episode, else a coloured tile) and its title.
+ * With [progress], the badge names the episode Resume plays and a line shows how far in it is.
+ */
 @Composable
-internal fun SeriesCard(repo: HomeRepository, folders: TvFolders, s: Series, modifier: Modifier = Modifier, onFocus: () -> Unit, onClick: () -> Unit) {
+internal fun SeriesCard(
+    repo: HomeRepository, folders: TvFolders, s: Series, modifier: Modifier = Modifier, progress: SeriesProgress? = null,
+    onFocus: () -> Unit, onClick: () -> Unit,
+) {
+    val next = s.resume(progress)
     val first = s.episodes.first().entry
     val bmp by produceState<Bitmap?>(null, s.folder) {
         val token = repo.client.token
@@ -94,9 +101,12 @@ internal fun SeriesCard(repo: HomeRepository, folders: TvFolders, s: Series, mod
         ) {
             bmp?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) } ?: TitleTile(s.title, DriveKind.VIDEO, Modifier.fillMaxSize())
             Text(
-                seriesInfo(s), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium,
+                next?.let { (ep, _) -> if (progress?.finished == true) "Next: ${ep.code}" else ep.code } ?: seriesInfo(s), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium,
                 modifier = Modifier.align(Alignment.BottomStart).padding(8.dp).clip(RoundedXl).background(Color.Black.copy(alpha = 0.6f)).padding(horizontal = 8.dp, vertical = 3.dp),
             )
+            if (next != null && progress != null && !progress.finished && progress.dur > 0) {
+                ProgressLine(progress.pos.toFloat() / progress.dur, Modifier.align(Alignment.BottomCenter).padding(8.dp).padding(bottom = 28.dp), 4.dp)
+            }
         }
         Text(s.title, fontSize = 16.sp, fontWeight = FontWeight.Medium, color = LocalSleek.current.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
@@ -105,13 +115,13 @@ internal fun SeriesCard(repo: HomeRepository, folders: TvFolders, s: Series, mod
 /**
  * A series, full screen: title, Resume (or Play), a Season picker and that season's episodes.
  * Where it was left is kept on this TV per hub, user and series folder, saved as the player goes.
- * Focus starts on Resume / Play, and comes back there after the player. Back closes it.
+ * Focus starts on Resume / Play, and comes back to the episode just watched after the player. Back closes it.
  */
 @Composable
 internal fun TvSeriesScreen(repo: HomeRepository, folders: TvFolders, series: Series, onClose: () -> Unit) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences(SeriesProgress.PREFS, Context.MODE_PRIVATE) }
-    val key = remember { SeriesProgress.key(repo.current.hubId, repo.current.session?.username, series.folder) }
+    val key = remember { SeriesProgress.key(repo.current.hubId, repo.current.session?.username, series.id) }
     var progress by remember { mutableStateOf(SeriesProgress.parse(prefs.getString(key, null))) }
     val resume = series.resume(progress)
     var season by remember { mutableIntStateOf(resume?.first?.season ?: series.seasons.first()) }
@@ -119,6 +129,7 @@ internal fun TvSeriesScreen(repo: HomeRepository, folders: TvFolders, series: Se
     var returned by remember { mutableIntStateOf(0) }
     val top = remember { FocusRequester() }
     val seasonChip = remember { FocusRequester() }
+    val watchedRow = remember { FocusRequester() }
     val list = rememberLazyListState()
     val episodes = series.season(season)
 
@@ -136,8 +147,15 @@ internal fun TvSeriesScreen(repo: HomeRepository, folders: TvFolders, series: Se
 
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         // In the dialog's own composition, so the button is there to take focus.
+        // After the player, the episode just watched (once its season shows); at first, or if it can't, Resume / Play.
         LaunchedEffect(returned) {
             withFrameNanos { }
+            val i = episodes.indexOfFirst { it.entry.path == progress?.path }
+            if (returned > 0 && i >= 0) {
+                list.scrollToItem(i)
+                withFrameNanos { }
+                if (runCatching { watchedRow.requestFocus() }.isSuccess) return@LaunchedEffect
+            }
             runCatching { top.requestFocus() }
         }
         Box(Modifier.fillMaxSize().background(Tw.slate900).onPreviewKeyEvent { Idle.touched(); false }) {
@@ -149,7 +167,7 @@ internal fun TvSeriesScreen(repo: HomeRepository, folders: TvFolders, series: Se
                     playing = resume?.let { it.first to it.second } ?: (series.episodes.first() to 0L)
                 }) {
                     BtnIcon(Lucide.Play, 20.dp)
-                    BtnText(resume?.let { (ep, at) -> "Resume ${ep.code}, ${Resume.clock(at)}" } ?: "Play", 18)
+                    BtnText(series.playLabel(progress), 18)
                 }
                 LazyRow(
                     Modifier.padding(top = 12.dp).focusRestorer(seasonChip).focusGroup(),
@@ -165,7 +183,7 @@ internal fun TvSeriesScreen(repo: HomeRepository, folders: TvFolders, series: Se
                 ) {
                     items(episodes, key = { it.entry.path }) { ep ->
                         val p = progress?.takeIf { it.path == ep.entry.path }
-                        EpisodeRow(ep, p) { playing = ep to null }
+                        EpisodeRow(ep, p, if (p != null) Modifier.focusRequester(watchedRow) else Modifier) { playing = ep to null }
                     }
                 }
             }
@@ -173,7 +191,7 @@ internal fun TvSeriesScreen(repo: HomeRepository, folders: TvFolders, series: Se
         playing?.let { (ep, at) ->
             TvPlayer(repo, folders, ep.entry, series.entries, series, at, ::save) {
                 playing = null
-                // Open the season of the episode watched last, and focus Resume again.
+                // Open the season of the episode watched last, and focus it again.
                 series.episodes.firstOrNull { it.entry.path == progress?.path }?.let { season = it.season }
                 returned++
             }
@@ -210,10 +228,10 @@ private fun SeasonChip(n: Int, active: Boolean, modifier: Modifier, onSelect: ()
 
 /** An episode: its number and title. The last-watched one is marked, with how far in it got. */
 @Composable
-private fun EpisodeRow(ep: Episode, last: SeriesProgress?, onClick: () -> Unit) {
+private fun EpisodeRow(ep: Episode, last: SeriesProgress?, modifier: Modifier, onClick: () -> Unit) {
     val numberWidth: Dp = 44.dp
     Row(
-        Modifier.fillMaxWidth().pressable(pressedScale = 0.99f, onClick = onClick).clip(RoundedXl)
+        modifier.fillMaxWidth().pressable(pressedScale = 0.99f, onClick = onClick).clip(RoundedXl)
             .background(Color.White.copy(alpha = if (last != null) 0.12f else 0.05f)).padding(horizontal = 20.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {

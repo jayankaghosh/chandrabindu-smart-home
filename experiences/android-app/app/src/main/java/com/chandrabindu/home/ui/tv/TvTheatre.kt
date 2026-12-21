@@ -44,6 +44,7 @@ import com.chandrabindu.home.data.HomeRepository
 import com.chandrabindu.home.data.MediaTitles
 import com.chandrabindu.home.data.Resume
 import com.chandrabindu.home.data.Series
+import com.chandrabindu.home.data.SeriesProgress
 import com.chandrabindu.home.ui.sleek.BtnIcon
 import com.chandrabindu.home.ui.sleek.BtnPrimary
 import com.chandrabindu.home.ui.sleek.BtnText
@@ -59,11 +60,12 @@ private const val RECENT = 30
 /** What the hero shows: a video, or a [series] (with its first episode for a fallback picture). */
 private data class Pick(val e: DriveEntry, val series: Series?, val row: TvRowData)
 
-private fun firstPick(row: TvRowData) = row.series.firstOrNull()?.let { Pick(it.episodes.first().entry, it, row) } ?: Pick(row.entries.first(), null, row)
+// Files come before series in a row.
+private fun firstPick(row: TvRowData) = row.entries.firstOrNull()?.let { Pick(it, null, row) } ?: row.series.first().let { Pick(it.episodes.first().entry, it, row) }
 
 /**
  * Theatre: videos only. A backdrop of the focused video with its title and Play or Resume, then
- * rows: Continue watching, Recently added, Series, and one per top-level folder. [videos] leaves
+ * rows: Continue watching (films and series in progress), Recently added, Series, and one per top-level folder. [videos] leaves
  * out the episodes of [series]. [watched] changes when a player closes, so the resume places are read again.
  */
 @Composable
@@ -82,10 +84,15 @@ internal fun TvTheatre(
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences(Resume.PREFS, Context.MODE_PRIVATE) }
     val saved = remember(watched) { prefs.all }
+    val seriesPrefs = remember { context.getSharedPreferences(SeriesProgress.PREFS, Context.MODE_PRIVATE) }
+    val started = remember(watched, series) {
+        SeriesProgress.inProgress(seriesPrefs.all, repo.current.hubId, repo.current.session?.username, series).toMap()
+    }
     // Folder rows get their own keys: a folder called "Recently added" must not clash with that row.
-    val rows = remember(videos, series, saved) {
+    val rows = remember(videos, series, saved, started) {
         listOf(
-            TvRowData("Continue watching", MediaTitles.continueWatching(saved, videos), "continue"),
+            // Series being watched sit after the films there, and open the series screen.
+            TvRowData("Continue watching", MediaTitles.continueWatching(saved, videos), "continue", started.keys.toList()),
             TvRowData("Recently added", videos.take(RECENT), "recent"),
             TvRowData("Series", emptyList(), "series", series),
         ).filterNot { it.isEmpty } + MediaTitles.byTopFolder(videos).map { TvRowData(it.first, it.second, "folder/${it.first}") }
@@ -112,7 +119,7 @@ internal fun TvTheatre(
             items(rows, key = { it.key }) { row ->
                 TvRow(
                     repo, folders, row, if (row === rows.first()) firstCard else null, restore,
-                    progress = ::progress, onFocus = { focused = Pick(it, null, row) },
+                    progress = ::progress, seriesProgress = { started[it] }, onFocus = { focused = Pick(it, null, row) },
                     onFocusSeries = { focused = Pick(it.episodes.first().entry, it, row) }, onSeries = { onSeries(it, row) },
                 ) { onOpen(it, row) }
             }

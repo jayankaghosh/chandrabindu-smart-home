@@ -54,6 +54,7 @@ import com.chandrabindu.home.data.DriveMedia
 import com.chandrabindu.home.data.HomeRepository
 import com.chandrabindu.home.data.MediaTitles
 import com.chandrabindu.home.data.Series
+import com.chandrabindu.home.data.SeriesProgress
 import com.chandrabindu.home.ui.sleek.LocalSleek
 import com.chandrabindu.home.ui.sleek.Lucide
 import com.chandrabindu.home.ui.sleek.RoundedXl
@@ -66,8 +67,8 @@ import kotlinx.coroutines.async
 
 /** A row on the Library or Theatre: its label and the entries, newest first, or [series] cards instead. [key] is unique on the screen. */
 internal data class TvRowData(val label: String, val entries: List<DriveEntry>, val key: String = label, val series: List<Series> = emptyList()) {
-    /** What [TvRestore.path] matches: a file's path, or a series' folder. */
-    val paths: List<String> get() = if (series.isEmpty()) entries.map { it.path } else series.map { it.folder }
+    /** What [TvRestore.path] matches: a file's path, or a series' id. Files come first in the row. */
+    val paths: List<String> get() = entries.map { it.path } + series.map { it.id }
     val isEmpty: Boolean get() = entries.isEmpty() && series.isEmpty()
 }
 
@@ -192,6 +193,7 @@ internal fun TvRow(
     firstCard: FocusRequester?,
     restore: TvRestore?,
     progress: (DriveEntry) -> Float? = { null },
+    seriesProgress: (Series) -> SeriesProgress? = { null },
     onFocus: (DriveEntry) -> Unit = {},
     onFocusSeries: (Series) -> Unit = {},
     onSeries: (Series) -> Unit = {},
@@ -223,8 +225,8 @@ internal fun TvRow(
             itemsIndexed(row.entries, key = { _, e -> e.path }) { i, e ->
                 TvCard(repo, folders, e, cardWidth(e.kind), modifier = focus(i, e.path), progress = progress(e), onFocus = { onFocus(e) }) { onOpen(e) }
             }
-            itemsIndexed(row.series, key = { _, s -> "series/${s.folder}" }) { i, s ->
-                SeriesCard(repo, folders, s, focus(i, s.folder), onFocus = { onFocusSeries(s) }) { onSeries(s) }
+            itemsIndexed(row.series, key = { _, s -> "series/${s.id}" }) { i, s ->
+                SeriesCard(repo, folders, s, focus(row.entries.size + i, s.id), seriesProgress(s), onFocus = { onFocusSeries(s) }) { onSeries(s) }
             }
         }
     }

@@ -200,7 +200,7 @@ fun TvDrive(repo: HomeRepository, toHome: () -> Unit, onExit: () -> Unit) {
         TvSeriesScreen(repo, folders, s) {
             openSeries = null
             watched++
-            restore = TvRestore(row.key, s.folder, (restore?.n ?: 0) + 1)
+            restore = TvRestore(row.key, s.id, (restore?.n ?: 0) + 1)
         }
     }
     open?.let { (e, row) ->

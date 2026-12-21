@@ -78,7 +78,7 @@ class SeriesTest {
     }
 
     @Test fun folderNamesAreCleanedLikeTitles() {
-        val l = listOf(v("joy/The.Office.US.2005.720p/a.S01E01.mkv"), v("joy/The.Office.US.2005.720p/a.S01E02.mkv"))
+        val l = listOf(v("joy/The.Office.US.2005.720p/Season 1/a.S01E01.mkv"), v("joy/The.Office.US.2005.720p/Season 1/a.S01E02.mkv"))
         assertEquals("The Office US (2005)", SeriesFinder.detect(l, emptyList())[0].title)
     }
 
@@ -129,5 +129,56 @@ class SeriesTest {
         assertTrue(SeriesProgress("a", 95, 100, 0).finished)
         assertFalse(SeriesProgress("a", 94, 100, 0).finished)
         assertFalse(SeriesProgress("a", 5, 0, 0).finished)
+    }
+
+    @Test fun looseShowsInOneFolderAreSeparateSeriesWithTheirOwnProgress() {
+        val l = listOf(
+            "joy/Lost.S01E01.mkv", "joy/lost s01e02.mkv", "joy/Show - 1x01.mkv", "joy/Show - 1x02.mkv",
+            "joy/The.Office.US.2005.S01E01.mkv", "joy/The.Office.US.2005.S01E02.mkv",
+        ).map { v(it) }
+        val found = SeriesFinder.detect(l, emptyList())
+        assertEquals(listOf("Lost", "Show", "The Office US (2005)"), found.map { it.title })
+        assertEquals(listOf(2, 2, 2), found.map { it.episodes.size })
+        assertTrue(found.all { it.folder == "joy" })
+        assertEquals(3, found.map { SeriesProgress.key("h", "joy", it.id) }.toSet().size)
+        // Under a Season folder the show folder is the series, whatever the files are called.
+        assertEquals("joy/Shows/Lost", SeriesFinder.detect(lost, emptyList())[0].id)
+    }
+
+    @Test fun specialsComeAfterTheNumberedSeasons() {
+        val l = listOf("joy/Lost/Specials/Lost.S00E01.mkv", "joy/Lost/Season 1/Lost.S01E01.mkv", "joy/Lost/Season 1/Lost.S01E02.mkv").map { v(it) }
+        val s = SeriesFinder.detect(l, emptyList())[0]
+        assertEquals(listOf(1, 0), s.seasons)
+        assertEquals(1 to 1, s.episodes.first().let { it.season to it.number })
+    }
+
+    @Test fun nullTitlesAndAByteOrderMarkAreHandled() {
+        val json = "\uFEFF" + """{"title": null, "seasons":[{"season":1,"episodes":[{"episode":1,"file":"Season 1/Lost.S01E01.mkv","title":null}]}]}"""
+        val s = SeriesFinder.parse(json, "joy/Shows/Lost/series.json", byPath(lost))!!
+        assertEquals("Lost", s.title)
+        assertEquals("Episode 1", s.episodes[0].label)
+    }
+
+    @Test fun playLabelSaysPlayWhenThePlaceIsTheStart() {
+        val s = SeriesFinder.detect(lost, emptyList())[0]
+        val ep2 = s.episodes[1].entry.path
+        assertEquals("Play", s.playLabel(null))
+        assertEquals("Resume S1 E2, 12:31", s.playLabel(SeriesProgress(ep2, 751_000, 2_400_000, 5)))
+        assertEquals("Play S2 E1", s.playLabel(SeriesProgress(ep2, 2_400_000, 2_400_000, 5)))
+    }
+
+    @Test fun inProgressSeriesAreListedMostRecentFirst() {
+        val lostS = SeriesFinder.detect(lost, emptyList())[0]
+        val other = SeriesFinder.detect(listOf(v("joy/Show.S01E01.mkv"), v("joy/Show.S01E02.mkv")), emptyList())[0]
+        val done = SeriesFinder.detect(listOf(v("joy/Done/Season 1/D.S01E01.mkv"), v("joy/Done/Season 1/D.S01E02.mkv")), emptyList())[0]
+        val saved = mapOf(
+            SeriesProgress.key("h", "joy", lostS.id) to SeriesProgress(lostS.episodes[0].entry.path, 10, 100, 1).format(),
+            SeriesProgress.key("h", "joy", other.id) to SeriesProgress(other.episodes[0].entry.path, 100, 100, 2).format(),
+            SeriesProgress.key("h", "joy", done.id) to SeriesProgress(done.episodes[1].entry.path, 100, 100, 3).format(),
+            SeriesProgress.key("h", "ann", lostS.id) to SeriesProgress(lostS.episodes[1].entry.path, 10, 100, 9).format(),
+        )
+        val list = SeriesProgress.inProgress(saved, "h", "joy", listOf(lostS, other, done))
+        assertEquals(listOf(other.id, lostS.id), list.map { it.first.id })
+        assertEquals(10L, list[1].second.pos)
     }
 }

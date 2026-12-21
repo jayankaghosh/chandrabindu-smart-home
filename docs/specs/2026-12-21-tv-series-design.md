@@ -37,7 +37,9 @@ plain folders and files.
 2. **Automatic, from file names.** Videos in a folder and its subfolders whose names carry a
    season and episode (`S01E02`, `s1e2`, `1x02`, case-insensitive) form one series named
    after that folder (cleaned like other titles). Only a folder with at least two such videos
-   becomes a series.
+   becomes a series. Files loose in a folder (not under a "Season N" style subfolder) are
+   grouped per show name before the season/episode token, so two shows in one folder are two
+   series, each titled from its show name.
 
 Videos that belong to a series no longer appear one by one in Library or Theatre rows; the
 series card replaces them.
@@ -55,7 +57,7 @@ series card replaces them.
 
 ## Remembering progress
 
-- Per signed-in user and per series (keyed by hub id, username and the series folder path),
+- Per signed-in user and per series (keyed by hub id, username and the series folder path, plus the show name for loose shows),
   saved on the TV itself: the last episode's path and the playback position, updated every
   few seconds while playing and on stop.
 - An episode watched past 95% counts as finished: Resume then points at the next episode from

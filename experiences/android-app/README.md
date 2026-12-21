@@ -288,9 +288,13 @@ top (the TV remembers the last one):
     the folder name and an episode without a title shows as "Episode 2". Files that
     aren't on the drive (or that the person can't see) are left out; a series.json that
     can't be read (or is over 256 KB) is ignored.
-  - otherwise **from file names**: two or more videos in a folder and its subfolders
-    named with a season and episode (S01E02, s1e2 or 1x02) make one series named after
-    the folder. "Season 1" style subfolders count toward the folder above them.
+  - otherwise **from file names**: two or more videos named with a season and episode
+    (S01E02, s1e2 or 1x02) make a series. Under "Season 1" style subfolders the series is
+    the folder above them, named after it; loose in one folder, each show name before the
+    episode number is its own series (Lost.S01E01 and Office.S01E01 make two). Specials
+    (season 0) come after the numbered seasons.
+
+  A series being watched shows in Continue watching, with the episode Resume plays.
 
   The series folder's poster.png and fanart.png work as for films. series.json files
   don't show in Documents or search.
