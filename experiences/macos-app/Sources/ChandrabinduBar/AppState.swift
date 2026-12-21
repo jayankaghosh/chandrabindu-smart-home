@@ -2,6 +2,7 @@ import AppKit
 import Network
 import ServiceManagement
 import SwiftUI
+import WebKit
 
 extension Notification.Name {
     static let panelDidOpen = Notification.Name("ChandrabinduPanelDidOpen")
@@ -104,6 +105,7 @@ final class AppState: ObservableObject {
     @Published private(set) var driveLan: String?
     @Published private(set) var driveChecked = false
     private var driveCheck = 0
+    private var lanHost: String?
 
     let client: HubClient
     var openFullApp: () -> Void = {}
@@ -214,9 +216,13 @@ final class AppState: ObservableObject {
     private func watchNetwork() {
         let monitor = NWPathMonitor()
         monitor.pathUpdateHandler = { [weak self] path in
-            guard path.status == .satisfied else { return }
+            let satisfied = path.status == .satisfied
             Task { @MainActor in
                 guard let self else { return }
+                self.driveCheck += 1 // drops any probe still running for the old network
+                self.driveLan = nil
+                self.driveChecked = false
+                guard satisfied else { return }
                 try? await Task.sleep(nanoseconds: 1_500_000_000) // let DHCP settle
                 if self.phase != .ready || !self.live { await self.checkAndLoad() }
                 if self.phase == .ready { await self.refreshDrive() }
@@ -503,8 +509,10 @@ final class AppState: ObservableObject {
             if mine == driveCheck { driveEnabled = false; driveChecked = true }
             return
         }
+        guard mine == driveCheck else { return }
         driveEnabled = true
         let lan = HubClient.normalize(raw)
+        lanHost = URL(string: lan)?.host
         let ok = await HubClient.probeLan(lan, hubId: hubId)
         guard mine == driveCheck else { return }
         driveLan = ok ? lan : nil
@@ -545,6 +553,14 @@ final class AppState: ObservableObject {
         driveEnabled = false
         driveLan = nil
         driveChecked = false
+        let hosts = Set([client.host, lanHost].compactMap { $0 })
+        lanHost = nil
+        let store = WKWebsiteDataStore.default().httpCookieStore
+        store.getAllCookies { cookies in
+            for c in cookies where c.name == "shc_session" && hosts.contains(c.domain.trimmingCharacters(in: CharacterSet(charactersIn: "."))) {
+                store.delete(c)
+            }
+        }
         if let url = URL(string: client.base) {
             for cookie in HTTPCookieStorage.shared.cookies(for: url) ?? [] {
                 HTTPCookieStorage.shared.deleteCookie(cookie)

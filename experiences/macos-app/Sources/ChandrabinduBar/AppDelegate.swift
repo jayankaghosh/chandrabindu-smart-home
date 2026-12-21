@@ -149,9 +149,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, UNU
 
     func openFullApp(base: String? = nil, path: String = "/") {
         popover.performClose(nil)
+        let isDrive = base != nil
         let base = base ?? state.client.base
         if let fullApp {
-            fullApp.load(base: base, path: path, token: state.session?.token)
+            // A plain open keeps whatever page the window is on.
+            if isDrive { fullApp.load(base: base, path: path, token: state.session?.token) }
         } else {
             let controller = FullAppWindowController(base: base, path: path, token: state.session?.token,
                                                      title: state.houseName)
