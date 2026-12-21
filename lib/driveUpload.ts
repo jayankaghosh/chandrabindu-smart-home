@@ -21,7 +21,9 @@ type Meta = { user: string; dir: string; name: string; size: number; chunkSize: 
 export const hooks = { link: fs.linkSync as (a: string, b: string) => void };
 
 /** Uploads with an append in flight; a second overlapping append would corrupt the file. */
-const active = new Set<string>();
+// On globalThis so every route bundle in the server process shares it.
+const g = globalThis as unknown as { __shcDriveActive?: Set<string> };
+const active = (g.__shcDriveActive ??= new Set<string>());
 
 const ID = /^[0-9a-f-]{36}$/;
 const updir = (root: string) => path.join(root, ".uploads");

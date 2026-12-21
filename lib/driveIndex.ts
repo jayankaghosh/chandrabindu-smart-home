@@ -76,27 +76,30 @@ export function listEntries(
 }
 
 const MAX_AGE_MS = 10 * 60 * 1000;
-let cache: { root: string; at: number; entries: DriveEntry[] } | null = null;
+type Cache = { root: string; at: number; entries: DriveEntry[] } | null;
+// On globalThis so every route bundle in the server process shares one index.
+const g = globalThis as unknown as { __shcDriveIndex?: { c: Cache } };
+const box = (g.__shcDriveIndex ??= { c: null });
 
 export function getIndex(root: string, users: string[]): DriveEntry[] {
-  if (!cache || cache.root !== root || Date.now() - cache.at > MAX_AGE_MS) {
-    cache = { root, at: Date.now(), entries: walk(root, users) };
+  if (!box.c || box.c.root !== root || Date.now() - box.c.at > MAX_AGE_MS) {
+    box.c = { root, at: Date.now(), entries: walk(root, users) };
   }
-  return cache.entries;
+  return box.c.entries;
 }
 
 export function invalidate(): void {
-  cache = null;
+  box.c = null;
 }
 
 export function upsert(e: DriveEntry): void {
-  if (!cache) return;
-  const i = cache.entries.findIndex((x) => x.path === e.path);
-  if (i >= 0) cache.entries[i] = e;
-  else cache.entries.push(e);
+  if (!box.c) return;
+  const i = box.c.entries.findIndex((x) => x.path === e.path);
+  if (i >= 0) box.c.entries[i] = e;
+  else box.c.entries.push(e);
 }
 
 export function removePrefix(p: string): void {
-  if (!cache) return;
-  cache.entries = cache.entries.filter((x) => x.path !== p && !x.path.startsWith(p + "/"));
+  if (!box.c) return;
+  box.c.entries = box.c.entries.filter((x) => x.path !== p && !x.path.startsWith(p + "/"));
 }
