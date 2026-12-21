@@ -203,7 +203,7 @@ struct ScreenHost: View {
             return { await store.refreshStatuses(only: ids, fresh: true) }
         case .routines, .automations, .shortcuts, .switchGroups:
             return { await rules.load() }
-        case .usage, .insights, .drive:
+        case .usage, .insights, .drive, .driveAt:
             return { reloads += 1 }
         case .schedules:
             return { await store.refreshSchedules() }
@@ -247,7 +247,9 @@ struct ScreenHost: View {
         case .screensaver:
             ScreensaverSettingsView(controller: screensaver)
         case .drive:
-            DriveScreen(store: store, reloads: reloads)
+            DriveScreen(store: store, nav: nav, reloads: reloads)
+        case .driveAt(let scope, let path):
+            DriveScreen(store: store, nav: nav, reloads: reloads, scope: scope, path: path)
         case .insights:
             InsightsView(store: store, reloads: reloads) { nav.push(.settings) }
         default:

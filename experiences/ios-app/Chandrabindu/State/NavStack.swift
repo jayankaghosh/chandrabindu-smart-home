@@ -5,6 +5,8 @@ import Observation
 enum Screen: Codable, Hashable {
     case favourites, rooms, routines, automations, shortcuts, switchGroups, schedules, usage, screensaver, insights, settings, drive
     case room(String)
+    /// A Drive folder, pushed as its own level so back and the edge swipe go up one folder.
+    case driveAt(scope: String, path: String)
 
     var title: String {
         switch self {
@@ -19,7 +21,7 @@ enum Screen: Codable, Hashable {
         case .screensaver: return "Screensaver"
         case .insights: return "Insights"
         case .settings: return "Settings"
-        case .drive: return "Drive"
+        case .drive, .driveAt: return "Drive"
         case .room: return "Room"
         }
     }
@@ -39,7 +41,31 @@ final class NavStack {
     }
 
     func push(_ s: Screen) { path.append(s) }
-    func back() { if !path.isEmpty { path.removeLast() } }
+    /// A screen can claim the next Back (close search first); the edge swipe still pops a level.
+    @ObservationIgnored var interceptBack: (() -> Bool)?
+
+    func back() {
+        if interceptBack?() == true { return }
+        if !path.isEmpty { path.removeLast() }
+    }
+
+    /// Replace the whole Drive chain (scope switch). `.drive` is My Drive's root.
+    func driveRestart(scope: String) {
+        let start = path.firstIndex { $0.isDrive } ?? path.count
+        path = Array(path[..<start]) + [scope == "mine" ? .drive : .driveAt(scope: scope, path: "")]
+    }
+
+    /// Breadcrumb tap: go back to the open level for `target`, or start a chain there.
+    func driveJump(scope: String, to target: String) {
+        if let i = path.lastIndex(where: { $0.drivePath == target && $0.isDrive }) {
+            path = Array(path[...i])
+        } else if target.isEmpty {
+            driveRestart(scope: scope)
+        } else {
+            driveRestart(scope: scope)
+            path.append(.driveAt(scope: scope, path: target))
+        }
+    }
     func home() { path = [] }
 
     /// Swap the room on top (the room switcher) without growing the stack.
@@ -56,6 +82,12 @@ final class NavStack {
     private func save() {
         defaults.set(try? JSONEncoder().encode(path), forKey: "sleek-nav")
     }
+}
+
+extension Screen {
+    var isDrive: Bool { if case .drive = self { return true }; if case .driveAt = self { return true }; return false }
+    /// The folder a Drive level shows ("" for a root).
+    var drivePath: String { if case .driveAt(_, let p) = self { return p }; return "" }
 }
 
 enum Greeting {
