@@ -93,11 +93,18 @@ final class FullAppWindowController: NSWindowController, NSWindowDelegate, WKNav
         webView.loadHTMLString(html, baseURL: nil)
     }
 
+    // Links with the download attribute (the share page's blob links) save into Downloads.
+    func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
+                 preferences: WKWebpagePreferences,
+                 decisionHandler: @escaping @MainActor (WKNavigationActionPolicy, WKWebpagePreferences) -> Void) {
+        decisionHandler(DownloadPolicy.forAction(shouldPerformDownload: navigationAction.shouldPerformDownload) ? .download : .allow, preferences)
+    }
+
     // Attachments (e.g. the .cnbdu backup) become downloads instead of blank pages.
     func webView(_ webView: WKWebView, decidePolicyFor navigationResponse: WKNavigationResponse,
                  decisionHandler: @escaping @MainActor (WKNavigationResponsePolicy) -> Void) {
         let disposition = (navigationResponse.response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Content-Disposition") ?? ""
-        if disposition.lowercased().contains("attachment") || !navigationResponse.canShowMIMEType {
+        if DownloadPolicy.forResponse(disposition: disposition, canShowMIMEType: navigationResponse.canShowMIMEType) {
             decisionHandler(.download)
         } else {
             decisionHandler(.allow)

@@ -101,15 +101,16 @@ final class AppState: ObservableObject {
 
     /// Drive is on for this hub (from /api/drive/status).
     @Published private(set) var driveEnabled = false
-    /// The hub's LAN address, set only after it answered a token-free probe with this hub's id.
-    @Published private(set) var driveLan: String?
-    @Published private(set) var driveChecked = false
-    private var driveCheck = 0
+    /// The hub's LAN address (Drive and Nearby Share), set only after it answered a token-free probe with this hub's id.
+    @Published private(set) var lanBase: String?
+    @Published private(set) var lanChecked = false
+    private var lanCheck = 0
     private var lanHost: String?
 
     let client: HubClient
     var openFullApp: () -> Void = {}
     var openDrive: (String) -> Void = { _ in }
+    var openShare: (String) -> Void = { _ in }
 
     private var eventsTask: Task<Void, Never>?
     private var pollTask: Task<Void, Never>?
@@ -179,7 +180,7 @@ final class AppState: ObservableObject {
         do {
             try await loadAll()
             phase = .ready
-            Task { await refreshDrive() }
+            Task { await refreshLan(); await refreshDrive() }
             if !live { startEvents() }
             // No live stream after a moment (hub without the gateway)? Read states directly.
             try? await Task.sleep(nanoseconds: 1_500_000_000)
@@ -219,13 +220,13 @@ final class AppState: ObservableObject {
             let satisfied = path.status == .satisfied
             Task { @MainActor in
                 guard let self else { return }
-                self.driveCheck += 1 // drops any probe still running for the old network
-                self.driveLan = nil
-                self.driveChecked = false
+                self.lanCheck += 1 // drops any probe still running for the old network
+                self.lanBase = nil
+                self.lanChecked = false
                 guard satisfied else { return }
                 try? await Task.sleep(nanoseconds: 1_500_000_000) // let DHCP settle
                 if self.phase != .ready || !self.live { await self.checkAndLoad() }
-                if self.phase == .ready { await self.refreshDrive() }
+                if self.phase == .ready { await self.refreshLan(); await self.refreshDrive() }
             }
         }
         monitor.start(queue: .global(qos: .utility))
@@ -245,7 +246,7 @@ final class AppState: ObservableObject {
             if lastLoad.map({ Date().timeIntervalSince($0) > 20 }) ?? true {
                 Task { await reloadQuietly() }
             }
-            Task { await refreshDrive() }
+            Task { await refreshLan(); await refreshDrive() }
             startPolling()
         }
     }
@@ -495,32 +496,39 @@ final class AppState: ObservableObject {
         if let s = pendingSession { pendingSession = nil; await adopt(s) }
     }
 
-    /// Is Drive on, and can this Mac reach the hub's LAN address? Drive files only
-    /// travel over the LAN, so the probe carries no token or cookies and the LAN
-    /// base is cleared first: a token can never reach a previous hub's address.
-    func refreshDrive() async {
-        driveCheck += 1
-        let mine = driveCheck
-        driveLan = nil
-        driveChecked = false
-        guard let status: DriveStatus = try? await client.get("/api/drive/status"), status.enabled,
-              let meta: Metadata = try? await client.get("/api/metadata"),
+    /// Can this Mac reach the hub's LAN address? Drive and Nearby Share only travel
+    /// over the LAN, so the probe carries no token or cookies and the LAN base is
+    /// cleared first: a token can never reach a previous hub's address.
+    func refreshLan() async {
+        lanCheck += 1
+        let mine = lanCheck
+        lanBase = nil
+        lanChecked = false
+        guard let meta: Metadata = try? await client.get("/api/metadata"),
               let hubId = meta.hubId, let raw = meta.lanUrl, !raw.isEmpty else {
-            if mine == driveCheck { driveEnabled = false; driveChecked = true }
+            if mine == lanCheck { lanChecked = true }
             return
         }
-        guard mine == driveCheck else { return }
-        driveEnabled = true
         let lan = HubClient.normalize(raw)
         lanHost = URL(string: lan)?.host
         let ok = await HubClient.probeLan(lan, hubId: hubId)
-        guard mine == driveCheck else { return }
-        driveLan = ok ? lan : nil
-        driveChecked = true
+        guard mine == lanCheck else { return }
+        lanBase = ok ? lan : nil
+        lanChecked = true
+    }
+
+    /// Is Drive on for this hub?
+    func refreshDrive() async {
+        let on = (try? await client.get("/api/drive/status") as DriveStatus)?.enabled ?? false
+        driveEnabled = on
     }
 
     func driveTapped() {
-        if let lan = driveLan { openDrive(lan) }
+        if let lan = lanBase { openDrive(lan) }
+    }
+
+    func shareTapped() {
+        if let lan = lanBase { openShare(lan) }
     }
 
     /// Back to the password from the code step.
@@ -549,10 +557,10 @@ final class AppState: ObservableObject {
         if !ephemeral { SessionStore.clear() }
         session = nil
         client.token = nil
-        driveCheck += 1
+        lanCheck += 1
         driveEnabled = false
-        driveLan = nil
-        driveChecked = false
+        lanBase = nil
+        lanChecked = false
         let hosts = Set([client.host, lanHost].compactMap { $0 })
         lanHost = nil
         let store = WKWebsiteDataStore.default().httpCookieStore

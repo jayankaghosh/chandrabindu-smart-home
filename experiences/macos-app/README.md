@@ -41,6 +41,12 @@ little as possible.
   only travel over the home LAN: the app asks the hub for its LAN address, checks
   that it answers as the same hub (no token sent), and loads Drive from there. Away
   from home the row reads "Only available on the home Wi-Fi".
+- **Nearby Share**: opens the hub's `/share` page in the full app window, over the
+  same LAN address as Drive (away from home the row reads "Only available on the
+  home Wi-Fi"). It is the web page: files are held in memory until the transfer is
+  done, the 2 GB warning applies, and closing the window stops a transfer. Received
+  files save into Downloads (the window turns `download` links, including blob
+  links, into downloads).
 - **Automations**: enable or disable (admin).
 - **All off / All on**, with a confirm click.
 - **Open the full app** (window icon): the complete web app in a native window,
