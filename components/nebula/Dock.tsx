@@ -2,10 +2,10 @@
 
 import { useRef } from "react";
 import { motion, useMotionValue, useSpring, useTransform, type MotionValue } from "framer-motion";
-import { Star, Play, Zap, Command, Link2, BarChart3, Sparkles, Mic, Moon, Monitor, Search, AlarmClock, GraduationCap, HardDrive, type LucideIcon } from "lucide-react";
+import { Star, Play, Zap, Command, Link2, BarChart3, Sparkles, Mic, Moon, Monitor, Search, AlarmClock, GraduationCap, HardDrive, Share2, type LucideIcon } from "lucide-react";
 import { sfx } from "./fx";
 
-export type PanelKind = "favourites" | "routines" | "automations" | "shortcuts" | "switchGroups" | "schedules" | "usage" | "insights" | "voice" | "screensaver" | "learn" | "drive";
+export type PanelKind = "favourites" | "routines" | "automations" | "shortcuts" | "switchGroups" | "schedules" | "usage" | "insights" | "voice" | "screensaver" | "learn" | "drive" | "share";
 export type DockKey = PanelKind | "goodnight" | "search";
 
 export const DOCK: { key: DockKey; label: string; icon: LucideIcon; hue: string; adminOnly?: boolean; driveOnly?: boolean }[] = [
@@ -20,6 +20,7 @@ export const DOCK: { key: DockKey; label: string; icon: LucideIcon; hue: string;
   { key: "voice", label: "Voice", icon: Mic, hue: "192 132 252" },
   { key: "learn", label: "Teach", icon: GraduationCap, hue: "251 191 36", adminOnly: true },
   { key: "drive", label: "Drive", icon: HardDrive, hue: "34 211 238", driveOnly: true },
+  { key: "share", label: "Nearby Share", icon: Share2, hue: "45 212 191" },
   { key: "goodnight", label: "Goodnight", icon: Moon, hue: "129 140 248" },
   { key: "screensaver", label: "Screensaver", icon: Monitor, hue: "148 163 184" },
   { key: "search", label: "Command", icon: Search, hue: "226 232 240" },

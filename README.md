@@ -154,6 +154,10 @@ It works on the home Wi-Fi only. Guests without an account can open
 `http://<hub>/share` in a browser and type a name; they show up as `<name> (guest)`
 and can't take the name of anyone in the house.
 
+On the web: signed-in users open **Nearby Share** from the Sleek home tile or the
+Nebula dock; everyone else opens `/share`. Pick Send or Receive. A browser receiver
+keeps each file in memory and saves it when it finishes (a file over 2 GB asks first).
+
 nginx: in the location that proxies `/api/share/`, turn buffering off so relay pieces
 are never written to disk:
 

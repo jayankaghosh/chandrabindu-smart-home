@@ -538,8 +538,18 @@ real time when the gateway is up.
     `.`, `'`, `-`, a trailing "(guest)" dropped) shown as `<name> (guest)`;
     `foldName` (look-alike Cyrillic/Greek letters, accents, case and punctuation
     ignored) makes a name matching any account 409 `nameTaken`.
-  - **Web:** `components/share/`, a Sleek home tile, a Nebula dock panel and the
-    `/share` guest page.
+  - **Web:** `components/share/`: `shareProtocol.ts` (pure framing, file names, speed;
+    unit tested), `shareClient.ts` (a no-React `ShareClient`: hub calls, SSE, one
+    `RTCPeerConnection`, `ctl` + `f:<id>` channels with `bufferedAmount` back-pressure,
+    10 s switch to the relay), `useNearbyShare.ts` (creates the client inside the
+    effect so the dev double mount is safe; `leave()` on unmount, a `pagehide`
+    beacon to `/api/share/bye`) and `NearbyShare.tsx`, used by a Sleek home tile
+    (`share` screen), a Nebula dock panel and the guest page `app/share/page.tsx`
+    (no sign-in redirect; a session, if present, is the account). Guests type a name
+    (`GuestName.tsx`, `localStorage["share-guest-name"]`); `nameTaken`/`badName`
+    from hello send them back to it. Off the home Wi-Fi it renders `LanOnly` with
+    its optional `href` (`<lanUrl>/share`). Browser receivers keep each file in
+    memory and save with an `<a download>`; over 2 GiB they ask first.
   - **Android app:** phone only, `stream-webrtc-android`, a foreground service keeps
     transfers alive, saves to Downloads.
   - **iOS app:** `stasel/WebRTC` (the app's first third-party package), a background
