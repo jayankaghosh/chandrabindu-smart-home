@@ -79,12 +79,19 @@ object DriveMedia {
             withContext(Dispatchers.Default) {
                 val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                 BitmapFactory.decodeByteArray(bytes, 0, bytes.size, o)
+                val longest = maxOf(o.outWidth, o.outHeight)
                 var sample = 1
-                while (maxOf(o.outWidth, o.outHeight) / (sample * 2) >= maxSide) sample *= 2
-                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
+                while (longest / (sample * 2) >= maxSide) sample *= 2
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply {
+                    inSampleSize = sample
+                    // Sampling halves only, so scale the rest of the way while decoding: never more than maxSide.
+                    if (longest / sample > maxSide) { inScaled = true; inDensity = longest / sample; inTargetDensity = maxSide }
+                })
             }?.also { if (cache) this.cache.put(key, it) }
         } catch (e: IOException) {
             null
+        } catch (e: OutOfMemoryError) {
+            null // a huge photo on a small TV heap: no picture beats a crash
         }
     }
 

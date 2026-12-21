@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -32,6 +33,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -59,47 +61,63 @@ private const val RECENT = 30
  * a player closes, so the resume places are read again.
  */
 @Composable
-internal fun TvTheatre(repo: HomeRepository, videos: List<DriveEntry>, watched: Int, firstCard: FocusRequester, onOpen: (DriveEntry, List<DriveEntry>) -> Unit) {
+internal fun TvTheatre(
+    repo: HomeRepository,
+    folders: TvFolders,
+    videos: List<DriveEntry>,
+    watched: Int,
+    firstCard: FocusRequester,
+    restore: TvRestore?,
+    onOpen: (DriveEntry, TvRowData) -> Unit,
+) {
     if (videos.isEmpty()) return CenterNote(Lucide.Film, "No videos yet", "Videos added to the drive show here.")
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences(Resume.PREFS, Context.MODE_PRIVATE) }
     val saved = remember(watched) { prefs.all }
+    // Folder rows get their own keys: a folder called "Recently added" must not clash with that row.
     val rows = remember(videos, saved) {
         listOf(
-            TvRowData("Continue watching", MediaTitles.continueWatching(saved, videos)),
-            TvRowData("Recently added", videos.take(RECENT)),
-        ).filter { it.entries.isNotEmpty() } + MediaTitles.byTopFolder(videos).map { TvRowData(it.first, it.second) }
+            TvRowData("Continue watching", MediaTitles.continueWatching(saved, videos), "continue"),
+            TvRowData("Recently added", videos.take(RECENT), "recent"),
+        ).filter { it.entries.isNotEmpty() } + MediaTitles.byTopFolder(videos).map { TvRowData(it.first, it.second, "folder/${it.first}") }
     }
     fun progress(e: DriveEntry): Float? = Resume.parse(saved[e.path] as? String)?.let { (p, d) -> if (Resume.shouldOffer(p, d)) p.toFloat() / d else null }
 
-    var focused by remember { mutableStateOf(rows.first().entries.first() to rows.first().entries) }
+    // Keyed to the rows, so Play on the hero always starts from the rows as they are now.
+    var focused by remember(rows) { mutableStateOf(rows.first().entries.first() to rows.first()) }
     // The backdrop follows focus only once it settles, so scrolling along a row fetches nothing.
-    var hero by remember { mutableStateOf(focused) }
+    var hero by remember(rows) { mutableStateOf(focused) }
     LaunchedEffect(focused) {
         delay(300)
         hero = focused
     }
+    val column = rememberLazyListState()
+    RestoreFocus(restore, rows, column, firstCard)
 
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Hero(repo, hero.first, progress(hero.first)?.let { Resume.parse(saved[hero.first.path] as? String)?.first }) { onOpen(hero.first, hero.second) }
-        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(16.dp), contentPadding = PaddingValues(bottom = 48.dp)) {
-            items(rows, key = { it.label }) { row ->
+        Hero(repo, folders, hero.first, progress(hero.first)?.let { Resume.parse(saved[hero.first.path] as? String)?.first }) { onOpen(hero.first, hero.second) }
+        LazyColumn(Modifier.weight(1f), state = column, verticalArrangement = Arrangement.spacedBy(16.dp), contentPadding = PaddingValues(bottom = 48.dp)) {
+            items(rows, key = { it.key }) { row ->
                 TvRow(
-                    repo, row, if (row === rows.first()) firstCard else null,
-                    progress = ::progress, onFocus = { focused = it to row.entries },
-                ) { onOpen(it, row.entries) }
+                    repo, folders, row, if (row === rows.first()) firstCard else null, restore,
+                    progress = ::progress, onFocus = { focused = it to row },
+                ) { onOpen(it, row) }
             }
         }
     }
 }
 
 @Composable
-private fun Hero(repo: HomeRepository, e: DriveEntry, resumeAt: Long?, onPlay: () -> Unit) {
+private fun Hero(repo: HomeRepository, folders: TvFolders, e: DriveEntry, resumeAt: Long?, onPlay: () -> Unit) {
     val title = MediaTitles.cleanTitle(e.name)
-    // One backdrop at a time: the old one is let go before the next is fetched.
+    val screen = LocalWindowInfo.current.containerSize.width.coerceIn(640, 1920)
+    // One backdrop at a time: the old one is let go before the next is fetched. The folder's
+    // fanart (or poster) first, then a frame from the film, else the coloured tile.
     val bmp by produceState<Bitmap?>(null, e.path) {
         value = null
-        value = DriveMedia.bitmap(repo.drive.thumbUrl(e.path, backdrop = true), repo.client.token, 1280, cache = false)
+        val token = repo.client.token
+        value = folders.art(e)?.backdrop?.let { DriveMedia.bitmap(repo.drive.fileUrl(it.path), token, screen, cache = false) }
+            ?: DriveMedia.bitmap(repo.drive.thumbUrl(e.path, backdrop = true), token, 1280, cache = false)
     }
     Box(Modifier.fillMaxWidth().height(230.dp).clip(Rounded2xl).background(tileColor(title))) {
         bmp?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }

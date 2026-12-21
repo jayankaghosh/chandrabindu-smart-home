@@ -4,16 +4,20 @@ import android.graphics.Bitmap
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -54,11 +58,13 @@ import com.chandrabindu.home.ui.sleek.Spinner
 import com.chandrabindu.home.ui.sleek.Tw
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
-private const val TEXT_LIMIT = 256 * 1024
+// Enough to read on a TV; a bigger file shows its start.
+private const val TEXT_LIMIT = 64 * 1024
 
 /** A PDF page by page, or a text file scrolling. Up and down move, Back closes. */
 @Composable
@@ -67,7 +73,7 @@ internal fun TvDocument(repo: HomeRepository, entry: DriveEntry) {
 }
 
 /** Up and down scroll by most of a screen; past either end goes to [edge] (another page), if any. */
-private fun KeyEvent.scrollOrTurn(scroll: ScrollState, scope: CoroutineScope, viewport: Int, edge: (Int) -> Boolean): Boolean {
+private fun KeyEvent.scrollOrTurn(scroll: ScrollableState, scope: CoroutineScope, viewport: Int, edge: (Int) -> Boolean): Boolean {
     if (type != KeyEventType.KeyDown) return false
     val dir = when (key) {
         Key.DirectionDown, Key.PageDown, Key.MediaFastForward -> 1
@@ -76,7 +82,7 @@ private fun KeyEvent.scrollOrTurn(scroll: ScrollState, scope: CoroutineScope, vi
         Key.DirectionLeft, Key.MediaPrevious -> return edge(-1)
         else -> return false
     }
-    val atEnd = if (dir > 0) scroll.value >= scroll.maxValue else scroll.value <= 0
+    val atEnd = if (dir > 0) !scroll.canScrollForward else !scroll.canScrollBackward
     if (atEnd && edge(dir)) return true
     scope.launch { scroll.animateScrollBy(dir * viewport * 0.7f) }
     return true
@@ -145,10 +151,12 @@ private fun TvPdf(repo: HomeRepository, entry: DriveEntry) {
     val pdf = remember { Pdf() }
     var pages by remember { mutableIntStateOf(-1) }
     var page by remember { mutableIntStateOf(0) }
-    DisposableEffect(Unit) { onDispose { pdf.close() } }
+    // Off the main thread: close waits for a page still being drawn.
+    DisposableEffect(Unit) { onDispose { CoroutineScope(Dispatchers.IO).launch { pdf.close() } } }
     LaunchedEffect(Unit) {
         val f = DriveMedia.toCache(context, repo.drive.fileUrl(entry.path), repo.client.token, entry.name)
-        pages = f?.let { withContext(Dispatchers.IO) { pdf.open(it) } } ?: 0
+        // Not cancellable: if the screen already closed, open() deletes the copy instead of leaving it behind.
+        pages = f?.let { withContext(NonCancellable + Dispatchers.IO) { pdf.open(it) } } ?: 0
     }
     val scroll = rememberScrollState()
     val scope = rememberCoroutineScope()
@@ -187,19 +195,22 @@ private fun TvPdf(repo: HomeRepository, entry: DriveEntry) {
 @Composable
 private fun TvText(repo: HomeRepository, entry: DriveEntry) {
     var failed by remember { mutableStateOf(false) }
-    val text by produceState<String?>(null, entry.path) {
-        value = DriveMedia.text(repo.drive.fileUrl(entry.path), repo.client.token, TEXT_LIMIT)
+    val lines by produceState<List<String>?>(null, entry.path) {
+        value = DriveMedia.text(repo.drive.fileUrl(entry.path), repo.client.token, TEXT_LIMIT)?.lines()
         failed = value == null
     }
-    val scroll = rememberScrollState()
+    val scroll = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val fr = rememberKeyFocus()
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val viewport = constraints.maxHeight
         Box(Modifier.fillMaxSize().focusRequester(fr).focusable().onKeyEvent { it.scrollOrTurn(scroll, scope, viewport) { false } }, contentAlignment = Alignment.Center) {
-            when (val t = text) {
+            when (val t = lines) {
                 null -> if (failed) Note("Couldn't open this file") else Spinner(32.dp, Tw.slate400)
-                else -> Text(t, color = Tw.slate200, fontSize = 20.sp, lineHeight = 30.sp, modifier = Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 64.dp, vertical = 40.dp))
+                // Line by line, so only what's on screen is laid out.
+                else -> LazyColumn(Modifier.fillMaxSize(), state = scroll, contentPadding = PaddingValues(horizontal = 64.dp, vertical = 40.dp)) {
+                    items(t) { Text(it, color = Tw.slate200, fontSize = 20.sp, lineHeight = 30.sp) }
+                }
             }
             Caption(entry.name, Modifier.align(Alignment.BottomCenter))
         }

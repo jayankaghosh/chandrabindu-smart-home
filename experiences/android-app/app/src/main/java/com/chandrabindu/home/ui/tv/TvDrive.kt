@@ -2,11 +2,13 @@ package com.chandrabindu.home.ui.tv
 
 import android.content.Context
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -16,6 +18,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -23,6 +26,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
@@ -34,6 +39,7 @@ import com.chandrabindu.home.data.DriveEntry
 import com.chandrabindu.home.data.DriveException
 import com.chandrabindu.home.data.DriveKind
 import com.chandrabindu.home.data.HomeRepository
+import com.chandrabindu.home.data.MediaTitles
 import com.chandrabindu.home.data.Subtitles
 import com.chandrabindu.home.ui.sleek.BtnGhost
 import com.chandrabindu.home.ui.sleek.BtnIcon
@@ -57,14 +63,15 @@ private const val SEARCH_LIMIT = 200
 private fun libraryRows(by: (DriveKind) -> List<DriveEntry>) = listOf(
     TvRowData("Videos", by(DriveKind.VIDEO)),
     TvRowData("Music", by(DriveKind.AUDIO)),
-    TvRowData("Photos", by(DriveKind.IMAGE)),
+    TvRowData("Photos", by(DriveKind.IMAGE).filterNot { MediaTitles.isArtwork(it.name) }),
     TvRowData("Documents", (by(DriveKind.PDF) + by(DriveKind.TEXT)).sortedByDescending { it.mtime }),
     TvRowData("Other", by(DriveKind.OTHER).filterNot { Subtitles.isSubtitle(it.name) }),
 )
 
 /**
  * Home Drive on the TV, for watching only: Library (rows by type) or Theatre (videos, streaming
- * style), across the whole house drive. Back closes the search, then falls through to the rail.
+ * style), across the whole house drive. Back closes the search, then goes up to the mode switch,
+ * then falls through to the rail.
  */
 @Composable
 fun TvDrive(repo: HomeRepository, contentFocused: Boolean) {
@@ -77,15 +84,22 @@ fun TvDrive(repo: HomeRepository, contentFocused: Boolean) {
     var mode by rememberSaveable { mutableStateOf(prefs.getString("mode", null) ?: "theatre") }
     var lists by remember { mutableStateOf<Map<DriveKind, List<DriveEntry>>?>(null) }
     var error by remember { mutableStateOf<DriveException?>(null) }
+    var attempt by remember { mutableIntStateOf(0) }
     var waitedForLan by remember { mutableStateOf(false) }
     var q by rememberSaveable { mutableStateOf("") }
     var dq by rememberSaveable { mutableStateOf("") }
     var searching by remember { mutableStateOf(false) }
     var results by remember { mutableStateOf<List<DriveEntry>?>(null) }
-    var open by remember { mutableStateOf<Pair<DriveEntry, List<DriveEntry>>?>(null) }
+    var searchError by remember { mutableStateOf<DriveException?>(null) }
+    var open by remember { mutableStateOf<Pair<DriveEntry, TvRowData>?>(null) }
     var watched by remember { mutableIntStateOf(0) }
+    var restore by remember { mutableStateOf<TvRestore?>(null) }
+    var modeFocused by remember { mutableStateOf(false) }
     val firstCard = remember { FocusRequester() }
     val searchField = remember { FocusRequester() }
+    val modeSwitch = remember { FocusRequester() }
+    val scope = rememberCoroutineScope()
+    val folders = remember { TvFolders(repo, scope) }
 
     LaunchedEffect(Unit) {
         repo.refreshLan()
@@ -93,8 +107,9 @@ fun TvDrive(repo: HomeRepository, contentFocused: Boolean) {
         waitedForLan = true
     }
     // Loaded once: a Wi-Fi re-check that blanks the address for a moment doesn't reload the rows.
-    LaunchedEffect(lan) {
+    LaunchedEffect(lan, attempt) {
         if (lan == null || lists != null) return@LaunchedEffect
+        error = null
         try {
             lists = coroutineScope {
                 KINDS.map { k -> async { DriveKind.valueOf(k.uppercase()) to repo.drive.search("", "shared", k, if (k == "video") 1000 else 300) } }.awaitAll().toMap()
@@ -104,14 +119,20 @@ fun TvDrive(repo: HomeRepository, contentFocused: Boolean) {
             error = e
         }
     }
+    // Coming back to Drive after a failed first load tries again.
+    LaunchedEffect(contentFocused) {
+        if (contentFocused && lists == null && error != null) attempt++
+    }
     LaunchedEffect(dq, lan) {
-        if (dq.isEmpty()) { results = null; return@LaunchedEffect }
-        if (lan == null) return@LaunchedEffect
+        // A new query never shows the last one's results or error.
+        results = null
+        searchError = null
+        if (dq.isEmpty() || lan == null) return@LaunchedEffect
         try {
-            results = repo.drive.search(dq, "shared", null, SEARCH_LIMIT).filter { it.kind != DriveKind.FOLDER && !Subtitles.isSubtitle(it.name) }
-            error = null
+            results = repo.drive.search(dq, "shared", null, SEARCH_LIMIT)
+                .filter { it.kind != DriveKind.FOLDER && !Subtitles.isSubtitle(it.name) && !MediaTitles.isArtwork(it.name) }
         } catch (e: DriveException) {
-            error = e
+            searchError = e
         }
     }
     // Land on the first card once the rows (or a search) have loaded, whichever way Drive was opened.
@@ -126,22 +147,42 @@ fun TvDrive(repo: HomeRepository, contentFocused: Boolean) {
         runCatching { searchField.requestFocus() }
         keyboard?.show()
     }
-    BackHandler(enabled = contentFocused && open == null && (searching || dq.isNotEmpty())) {
-        if (searching) searching = false else { q = ""; dq = "" }
+    // Used once, just after the player closes: a row scrolled into view later must not grab focus.
+    LaunchedEffect(restore) {
+        if (restore == null) return@LaunchedEffect
+        delay(1_000)
+        restore = null
     }
-    fun openEntry(e: DriveEntry, row: List<DriveEntry>) {
+    BackHandler(enabled = contentFocused && open == null && (searching || dq.isNotEmpty() || !modeFocused)) {
+        when {
+            searching -> searching = false
+            dq.isNotEmpty() -> { q = ""; dq = "" }
+            else -> runCatching { modeSwitch.requestFocus() }
+        }
+    }
+    fun openEntry(e: DriveEntry, row: TvRowData) {
         if (e.kind == DriveKind.OTHER || e.kind == DriveKind.FOLDER) repo.show("Open this file on your phone or the web app") else open = e to row
     }
 
     // Drawn ahead of the checks below, so a brief Wi-Fi re-check never closes a film mid-play.
-    open?.let { (e, row) -> TvPlayer(repo, e, row) { open = null; watched++ } }
+    open?.let { (e, row) ->
+        TvPlayer(repo, folders, e, row.entries) { last ->
+            open = null
+            watched++
+            restore = TvRestore(row.key, last.path, (restore?.n ?: 0) + 1)
+        }
+    }
 
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         // Always composed, so focus has somewhere to land while the rows load.
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Drive", fontSize = 32.sp, fontWeight = FontWeight.SemiBold, color = sk.title)
-            Segments(listOf("library" to "Library", "theatre" to "Theatre"), mode, Modifier.width(300.dp)) {
+            Segments(
+                listOf("library" to "Library", "theatre" to "Theatre"), mode,
+                Modifier.width(300.dp).onFocusChanged { modeFocused = it.hasFocus }.focusRequester(modeSwitch).focusRestorer().focusGroup(),
+            ) {
                 mode = it
+                restore = null
                 prefs.edit { putString("mode", it) }
                 q = ""; dq = ""
             }
@@ -164,17 +205,25 @@ fun TvDrive(repo: HomeRepository, contentFocused: Boolean) {
 
         val all = lists
         Box(Modifier.weight(1f)) {
+            val retry: @Composable () -> Unit = { BtnGhost(onClick = { attempt++ }) { BtnIcon(Lucide.RefreshCw, 18.dp); BtnText("Retry", 18) } }
             when {
                 lan == null && all == null -> if (!waitedForLan) Loading() else CenterNote(Lucide.WifiOff, "Only available on the home Wi-Fi")
-                error?.lanOnly == true -> CenterNote(Lucide.WifiOff, "Only available on the home Wi-Fi")
-                error?.notConnected == true -> CenterNote(Lucide.HardDrive, "The drive isn't connected")
-                all == null -> if (error != null) ErrorNote(error?.message) else Loading()
+                all == null && error != null -> Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    val e = error
+                    when {
+                        e?.lanOnly == true -> CenterNote(Lucide.WifiOff, "Only available on the home Wi-Fi")
+                        e?.notConnected == true -> CenterNote(Lucide.HardDrive, "The drive isn't connected")
+                        else -> Box(Modifier.padding(vertical = 40.dp)) { ErrorNote(e?.message) }
+                    }
+                    retry()
+                }
+                all == null -> Loading()
                 dq.isNotEmpty() -> results?.let { r ->
                     if (r.isEmpty()) Text("Nothing found", fontSize = 18.sp, color = sk.muted)
-                    else TvLibrary(repo, libraryRows { k -> r.filter { it.kind == k } }, firstCard, ::openEntry)
-                } ?: Loading()
-                mode == "library" -> TvLibrary(repo, libraryRows { all[it].orEmpty() }, firstCard, ::openEntry)
-                else -> TvTheatre(repo, all[DriveKind.VIDEO].orEmpty(), watched, firstCard, ::openEntry)
+                    else TvLibrary(repo, folders, libraryRows { k -> r.filter { it.kind == k } }, firstCard, restore, ::openEntry)
+                } ?: searchError?.let { ErrorNote(if (it.lanOnly) "Only available on the home Wi-Fi" else it.message) } ?: Loading()
+                mode == "library" -> TvLibrary(repo, folders, libraryRows { all[it].orEmpty() }, firstCard, restore, ::openEntry)
+                else -> TvTheatre(repo, folders, all[DriveKind.VIDEO].orEmpty(), watched, firstCard, restore, ::openEntry)
             }
         }
     }

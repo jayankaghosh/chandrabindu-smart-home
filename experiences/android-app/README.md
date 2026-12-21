@@ -262,9 +262,17 @@ top (the TV remembers the last one):
 - **Library** has a row per type: Videos, Music, Photos, Documents and Other.
 
 Pictures are frames from the videos and cover art from the songs, made by the hub
-(they need ffmpeg there; without it a card is a coloured tile with the title). Search
-opens the TV keyboard and looks through every type; Back closes it, then goes to the
-rail. On the TV the drive is for watching: uploads, new folders, renaming, moving and
+(they need ffmpeg there; without it a card is a coloured tile with the title).
+
+- **Posters.** Put a picture called poster.png (or folder or cover; .png, .jpg, .jpeg or
+  .webp) in a film's folder and the film's card shows it. A fanart.png (or backdrop or
+  background) is the large picture behind the title; without one the poster is used,
+  then a frame from the film. When a folder holds several films, poster.png serves them
+  all, and "Movie-poster.jpg" or "Movie-fanart.jpg" (named after the film's file) gives
+  one film its own. These pictures don't show in the Photos row or search.
+
+Search opens the TV keyboard and looks through every type. Back closes the search,
+then goes up to the Library | Theatre switch, then to the rail. On the TV the drive is for watching: uploads, new folders, renaming, moving and
 deleting stay on the phone and the web.
 
 - **Films** play full screen. **Select** (or Play/Pause) plays and pauses, **left /
@@ -276,10 +284,14 @@ deleting stay on the phone and the web.
 - **Up next.** At the end of a film the next one in the same row starts after 10
   seconds; Select starts it now, Back stays put.
 - **Subtitles.** **Up** opens the subtitle picker: Off, the tracks inside the file, and
-  subtitle files beside it. To add one, put a .srt, .vtt, .ass or .ssa file in the same
-  folder with the same name, optionally with a language tag ("Movie.mkv" with
-  "Movie.srt" or "Movie.en.srt"); UTF-8 is best. The choice carries over to the next
-  film that has that language. Subtitle files don't show in the rows or search.
+  subtitle files in its folder. To add one, put a .srt, .vtt, .ass or .ssa file in the
+  film's folder; UTF-8 is best. If the film is the only video in that folder, any name
+  works. With several films in one folder, name it after the film ("Movie.srt",
+  "Movie.en.srt") or give it the same title and year ("Mulholland.Drive.2001...srt").
+  The language comes from the name ("en", "eng", "English", "EngHi" for English for
+  the hard of hearing) and shows in the picker as "English (SDH)" and the like. The
+  choice carries over to the next film that has that language. Subtitle files don't
+  show in the rows or search.
 - **Resume.** The TV remembers where each film was left. Open it again and it asks
   "Resume from 41:20" or "Start over" (only past the first 30 seconds and before the
   last 5 %). Pressing Home pauses it and keeps the place.
@@ -289,7 +301,8 @@ deleting stay on the phone and the web.
   Leaving the screen stops it.
 - **Photos** open full screen; **left / right** go to the previous or next photo in
   the row.
-- **Documents**: a PDF shows page by page and a text file as one scrolling page.
+- **Documents**: a PDF shows page by page and a text file as one scrolling page (the
+  first 64 KB of a long one).
   **Up / down** scroll, moving on to the next or previous page at either end, and
   **left / right** turn pages. Other files open on the phone or the web app.
 

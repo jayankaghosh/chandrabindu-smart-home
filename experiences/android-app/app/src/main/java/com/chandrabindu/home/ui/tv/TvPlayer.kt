@@ -75,7 +75,6 @@ import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.PlayerView
 import androidx.media3.ui.SubtitleView
 import com.chandrabindu.home.data.DriveEntry
-import com.chandrabindu.home.data.DriveException
 import com.chandrabindu.home.data.DriveKind
 import com.chandrabindu.home.data.DriveMedia
 import com.chandrabindu.home.data.DriveNav
@@ -96,6 +95,7 @@ import com.chandrabindu.home.ui.sleek.Tw
 import com.chandrabindu.home.ui.sleek.pressable
 import com.chandrabindu.home.ui.sleek.tvInitialFocus
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Locale
 
 private const val SUBS_PREFS = "drive-subs"
@@ -103,17 +103,18 @@ private const val UP_NEXT_SECONDS = 10
 
 /**
  * Full screen on the TV for anything opened from Drive: a film (with up next from its [row]), a
- * photo (left and right through the row's photos), music, or a document. Back closes it.
+ * photo (left and right through the row's photos), music, or a document. Back closes it, and
+ * [onClose] gets the last entry shown (after up next, the last film played).
  */
 @Composable
-fun TvPlayer(repo: HomeRepository, start: DriveEntry, row: List<DriveEntry>, onClose: () -> Unit) {
+internal fun TvPlayer(repo: HomeRepository, folders: TvFolders, start: DriveEntry, row: List<DriveEntry>, onClose: (DriveEntry) -> Unit) {
     var entry by remember { mutableStateOf(start) }
-    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+    Dialog(onDismissRequest = { onClose(entry) }, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         // The remote's keys land in this window, not the activity: count them as use, so the screensaver keeps away.
         Box(Modifier.fillMaxSize().background(Color.Black).onPreviewKeyEvent { Idle.touched(); false }) {
             when (entry.kind) {
                 DriveKind.IMAGE -> TvImage(repo, entry, row) { dir -> DriveNav.neighbour(row, entry.path, dir)?.let { entry = it } }
-                DriveKind.VIDEO -> key(entry.path) { TvVideo(repo, entry, MediaTitles.nextInRow(row, entry.path)) { entry = it } }
+                DriveKind.VIDEO -> key(entry.path) { TvVideo(repo, folders, entry, MediaTitles.nextInRow(row, entry.path)) { entry = it } }
                 DriveKind.AUDIO -> TvAudio(repo, entry, row)
                 else -> TvDocument(repo, entry)
             }
@@ -221,7 +222,7 @@ private fun textTracks(t: Tracks): List<TextTrack> = t.groups.filter { it.type =
 /** A film: Select plays and pauses, left and right seek, Up chooses subtitles, Back closes. */
 @OptIn(UnstableApi::class)
 @Composable
-private fun TvVideo(repo: HomeRepository, entry: DriveEntry, next: DriveEntry?, onNext: (DriveEntry) -> Unit) {
+private fun TvVideo(repo: HomeRepository, folders: TvFolders, entry: DriveEntry, next: DriveEntry?, onNext: (DriveEntry) -> Unit) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences(Resume.PREFS, Context.MODE_PRIVATE) }
     val subPrefs = remember { context.getSharedPreferences(SUBS_PREFS, Context.MODE_PRIVATE) }
@@ -232,9 +233,10 @@ private fun TvVideo(repo: HomeRepository, entry: DriveEntry, next: DriveEntry?, 
     val player = rememberDrivePlayer(repo)
     var asking by remember { mutableStateOf(saved != null) }
     var failed by remember { mutableStateOf(url == null) }
+    // The resume question waits for the film to be set up, so its answer can't be lost.
+    var ready by remember { mutableStateOf(false) }
     var playing by remember { mutableStateOf(false) }
     var buffering by remember { mutableStateOf(true) }
-    var ended by remember { mutableStateOf(false) }
     var pos by remember { mutableLongStateOf(0L) }
     var dur by remember { mutableLongStateOf(0L) }
     var poke by remember { mutableIntStateOf(0) }
@@ -261,8 +263,7 @@ private fun TvVideo(repo: HomeRepository, entry: DriveEntry, next: DriveEntry?, 
             }
             override fun onPlaybackStateChanged(state: Int) {
                 buffering = state == Player.STATE_BUFFERING
-                ended = state == Player.STATE_ENDED
-                if (ended) {
+                if (state == Player.STATE_ENDED) {
                     save()
                     upNext = next
                 }
@@ -277,12 +278,10 @@ private fun TvVideo(repo: HomeRepository, entry: DriveEntry, next: DriveEntry?, 
     }
     LaunchedEffect(Unit) {
         if (url == null) return@LaunchedEffect
-        // Subtitle files beside the film ("Movie.srt", "Movie.en.srt"), fetched with the same token.
-        val sidecars = try {
-            Subtitles.sidecars(entry.name, repo.drive.list("shared", entry.path.substringBeforeLast('/', "")).entries)
-        } catch (_: DriveException) {
-            emptyList()
-        }
+        // Subtitle files in the film's folder, fetched with the same token. A slow or failed
+        // listing costs at most 2 s and never stops the film.
+        val folder = withTimeoutOrNull(2_000) { folders.get(entry.path.substringBeforeLast('/', "")) }
+        val sidecars = Subtitles.sidecars(entry.name, folder.orEmpty())
         val item = MediaItem.Builder().setUri(url).setSubtitleConfigurations(
             sidecars.mapNotNull { s ->
                 repo.drive.fileUrl(s.path)?.let { u -> MediaItem.SubtitleConfiguration.Builder(u.toUri()).setMimeType(s.mime).setLanguage(s.lang).setLabel(s.label).build() }
@@ -297,9 +296,11 @@ private fun TvVideo(repo: HomeRepository, entry: DriveEntry, next: DriveEntry?, 
                 else -> setPreferredTextLanguage(choice)
             }
         }.build()
-        player.setMediaItem(item)
+        // Starts buffering at the saved place, the likely answer; Start over seeks back.
+        player.setMediaItem(item, saved?.first ?: 0L)
         player.prepare()
         player.playWhenReady = !asking
+        ready = true
     }
     // Home on the remote leaves the app running: stop the sound and remember the place.
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
@@ -408,7 +409,7 @@ private fun TvVideo(repo: HomeRepository, entry: DriveEntry, next: DriveEntry?, 
         )
         when {
             failed -> Note("Couldn't play this file")
-            buffering && !asking -> Spinner(40.dp, Tw.slate300)
+            buffering && (!asking || !ready) -> Spinner(40.dp, Tw.slate300)
         }
 
         if (!failed && !asking && (showBar || !playing) && upNext == null) {
@@ -446,7 +447,7 @@ private fun TvVideo(repo: HomeRepository, entry: DriveEntry, next: DriveEntry?, 
             }
         }
 
-        if (asking && saved != null) {
+        if (asking && saved != null && ready) {
             Column(
                 Modifier.clip(RoundedCornerShape(20.dp)).background(Color.Black.copy(alpha = 0.8f)).padding(32.dp),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(20.dp),
@@ -454,11 +455,11 @@ private fun TvVideo(repo: HomeRepository, entry: DriveEntry, next: DriveEntry?, 
                 Text(title, color = Color.White, fontSize = 22.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     BtnPrimary(Modifier.tvInitialFocus(), onClick = {
-                        player.seekTo(saved.first)
                         asking = false
                         player.play()
                     }) { BtnIcon(Lucide.Play, 20.dp); BtnText("Resume from ${Resume.clock(saved.first)}", 18) }
                     BtnGhost(onClick = {
+                        player.seekTo(0)
                         asking = false
                         player.play()
                     }) { BtnText("Start over", 18) }
@@ -481,7 +482,7 @@ private fun SubtitlePicker(tracks: List<TextTrack>, modifier: Modifier, onChoose
         tracks.forEachIndexed { i, t ->
             PickerRow(t.label, t.selected, if (i == current) Modifier.tvInitialFocus() else Modifier) { onChoose(t) }
         }
-        if (tracks.isEmpty()) Text("This film has no subtitles. Put a .srt file with the same name beside it.", color = Tw.slate400, fontSize = 15.sp, modifier = Modifier.padding(8.dp))
+        if (tracks.isEmpty()) Text("This film has no subtitles. Put a .srt file in its folder.", color = Tw.slate400, fontSize = 15.sp, modifier = Modifier.padding(8.dp))
     }
 }
 

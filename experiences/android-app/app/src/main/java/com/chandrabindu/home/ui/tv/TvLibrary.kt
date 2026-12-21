@@ -13,20 +13,27 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -41,6 +48,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.chandrabindu.home.data.DriveEntry
+import com.chandrabindu.home.data.DriveException
 import com.chandrabindu.home.data.DriveKind
 import com.chandrabindu.home.data.DriveMedia
 import com.chandrabindu.home.data.HomeRepository
@@ -51,9 +59,30 @@ import com.chandrabindu.home.ui.sleek.RoundedXl
 import com.chandrabindu.home.ui.sleek.SIcon
 import com.chandrabindu.home.ui.sleek.Tw
 import com.chandrabindu.home.ui.sleek.pressable
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
 
-/** A row on the Library or Theatre: its label and the entries, newest first. */
-internal data class TvRowData(val label: String, val entries: List<DriveEntry>)
+/** A row on the Library or Theatre: its label and the entries, newest first. [key] is unique on the screen. */
+internal data class TvRowData(val label: String, val entries: List<DriveEntry>, val key: String = label)
+
+/** The card to focus again once the player closes: the last film played, in the row it was opened from. [n] makes each close new. */
+internal data class TvRestore(val row: String, val path: String, val n: Int)
+
+/**
+ * Folder listings for posters and subtitle files, each folder listed at most once while Drive
+ * is open and only when something from it is on screen. Used from the main thread only.
+ */
+internal class TvFolders(private val repo: HomeRepository, private val scope: CoroutineScope) {
+    private val lists = HashMap<String, Deferred<List<DriveEntry>?>>()
+
+    suspend fun get(folder: String): List<DriveEntry>? {
+        val d = lists.getOrPut(folder) { scope.async { try { repo.drive.list("shared", folder).entries } catch (_: DriveException) { null } } }
+        return d.await().also { if (it == null) lists.remove(folder) } // a failed listing is tried again next time
+    }
+
+    suspend fun art(e: DriveEntry): MediaTitles.Artwork? = get(e.path.substringBeforeLast('/', ""))?.let { MediaTitles.artwork(e.name, it) }
+}
 
 private val Palette = listOf(Tw.brand600, Tw.sky700, Tw.emerald600, Tw.rose600, Tw.amber700, Tw.violet600, Tw.teal500, Tw.fuchsia600)
 
@@ -90,13 +119,20 @@ internal fun ProgressLine(fraction: Float, modifier: Modifier = Modifier, height
 }
 
 /**
- * The 320 px thumbnail while the card is on screen, kept out of the shared cache so a long row
- * holds only what's visible. Null while loading, and for files with none (the hub has no ffmpeg).
+ * A video's poster from its folder (poster.png, "Movie-poster.jpg"), else the 320 px thumbnail,
+ * while the card is on screen. Thumbnails stay out of the shared cache so a long row holds only
+ * what's visible; posters go in it, as one poster.png often serves a whole folder. Null while
+ * loading, and for files with none (the hub has no ffmpeg).
  */
 @Composable
-internal fun rememberThumb(repo: HomeRepository, e: DriveEntry): Bitmap? {
+internal fun rememberThumb(repo: HomeRepository, folders: TvFolders, e: DriveEntry): Bitmap? {
     if (e.kind != DriveKind.VIDEO && e.kind != DriveKind.IMAGE && e.kind != DriveKind.AUDIO) return null
-    val bmp by produceState<Bitmap?>(null, e.path) { value = DriveMedia.bitmap(repo.drive.thumbUrl(e.path), repo.client.token, 320, cache = false) }
+    val bmp by produceState<Bitmap?>(null, e.path) {
+        val token = repo.client.token
+        val poster = if (e.kind == DriveKind.VIDEO) folders.art(e)?.poster else null
+        value = poster?.let { DriveMedia.bitmap(repo.drive.fileUrl(it.path), token, 480, cache = true) }
+            ?: DriveMedia.bitmap(repo.drive.thumbUrl(e.path), token, 320, cache = false)
+    }
     return bmp
 }
 
@@ -104,6 +140,7 @@ internal fun rememberThumb(repo: HomeRepository, e: DriveEntry): Bitmap? {
 @Composable
 internal fun TvCard(
     repo: HomeRepository,
+    folders: TvFolders,
     e: DriveEntry,
     width: Dp,
     modifier: Modifier = Modifier,
@@ -113,7 +150,7 @@ internal fun TvCard(
 ) {
     val sk = LocalSleek.current
     val title = MediaTitles.cleanTitle(e.name)
-    val bmp = rememberThumb(repo, e)
+    val bmp = rememberThumb(repo, folders, e)
     Column(modifier.width(width), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Box(
             Modifier.fillMaxWidth().aspectRatio(if (e.kind == DriveKind.AUDIO) 1f else 16f / 9f)
@@ -130,42 +167,82 @@ internal fun TvCard(
 
 internal fun cardWidth(kind: DriveKind): Dp = if (kind == DriveKind.AUDIO) 150.dp else 220.dp
 
-/** A labelled row of cards scrolling sideways; only the cards on screen are composed. */
+/**
+ * A labelled row of cards scrolling sideways; only the cards on screen are composed. Up and down
+ * come back to the card last focused here; [restore] focuses a card again after the player.
+ */
 @Composable
 internal fun TvRow(
     repo: HomeRepository,
+    folders: TvFolders,
     row: TvRowData,
     firstCard: FocusRequester?,
+    restore: TvRestore?,
     progress: (DriveEntry) -> Float? = { null },
     onFocus: (DriveEntry) -> Unit = {},
     onOpen: (DriveEntry) -> Unit,
 ) {
+    val state = rememberLazyListState()
+    val again = remember { FocusRequester() }
+    val mine = restore?.takeIf { it.row == row.key }
+    LaunchedEffect(mine) {
+        val i = mine?.let { r -> row.entries.indexOfFirst { it.path == r.path } } ?: return@LaunchedEffect
+        if (i < 0) return@LaunchedEffect
+        if (state.layoutInfo.visibleItemsInfo.none { it.index == i }) state.scrollToItem(i)
+        withFrameNanos { }
+        runCatching { again.requestFocus() }
+    }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(row.label, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = LocalSleek.current.title)
         // Room either side for the focus growth and ring.
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(18.dp), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)) {
+        LazyRow(
+            Modifier.focusRestorer().focusGroup(), state = state,
+            horizontalArrangement = Arrangement.spacedBy(18.dp), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+        ) {
             itemsIndexed(row.entries, key = { _, e -> e.path }) { i, e ->
-                TvCard(
-                    repo, e, cardWidth(e.kind),
-                    modifier = if (i == 0 && firstCard != null) Modifier.focusRequester(firstCard) else Modifier,
-                    progress = progress(e), onFocus = { onFocus(e) },
-                ) { onOpen(e) }
+                var m: Modifier = Modifier
+                if (i == 0 && firstCard != null) m = m.focusRequester(firstCard)
+                if (e.path == mine?.path) m = m.focusRequester(again)
+                TvCard(repo, folders, e, cardWidth(e.kind), modifier = m, progress = progress(e), onFocus = { onFocus(e) }) { onOpen(e) }
             }
         }
     }
 }
 
+/** After the player closes: bring the row holding the card into view (its row focuses it), or the first card if it has gone. */
+@Composable
+internal fun RestoreFocus(restore: TvRestore?, rows: List<TvRowData>, column: LazyListState, firstCard: FocusRequester) {
+    LaunchedEffect(restore) {
+        val r = restore ?: return@LaunchedEffect
+        val at = rows.indexOfFirst { row -> row.key == r.row && row.entries.any { it.path == r.path } }
+        val target = if (at < 0) 0 else at
+        if (column.layoutInfo.visibleItemsInfo.none { it.index == target }) column.scrollToItem(target)
+        if (at >= 0) return@LaunchedEffect
+        withFrameNanos { }
+        runCatching { firstCard.requestFocus() }
+    }
+}
+
 /** Library: one row per type across the whole house drive. Empty rows are left out. */
 @Composable
-internal fun TvLibrary(repo: HomeRepository, rows: List<TvRowData>, firstCard: FocusRequester, onOpen: (DriveEntry, List<DriveEntry>) -> Unit) {
+internal fun TvLibrary(
+    repo: HomeRepository,
+    folders: TvFolders,
+    rows: List<TvRowData>,
+    firstCard: FocusRequester,
+    restore: TvRestore?,
+    onOpen: (DriveEntry, TvRowData) -> Unit,
+) {
     val shown = rows.filter { it.entries.isNotEmpty() }
     if (shown.isEmpty()) {
         Text("Nothing here yet", fontSize = 18.sp, color = LocalSleek.current.muted, modifier = Modifier.padding(vertical = 40.dp))
         return
     }
-    LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(20.dp), contentPadding = PaddingValues(bottom = 48.dp)) {
-        items(shown, key = { it.label }) { row ->
-            TvRow(repo, row, if (row === shown.first()) firstCard else null) { onOpen(it, row.entries) }
+    val column = rememberLazyListState()
+    RestoreFocus(restore, shown, column, firstCard)
+    LazyColumn(Modifier.fillMaxSize(), state = column, verticalArrangement = Arrangement.spacedBy(20.dp), contentPadding = PaddingValues(bottom = 48.dp)) {
+        items(shown, key = { it.key }) { row ->
+            TvRow(repo, folders, row, if (row === shown.first()) firstCard else null, restore) { onOpen(it, row) }
         }
     }
 }
