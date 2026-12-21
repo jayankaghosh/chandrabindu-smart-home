@@ -34,7 +34,7 @@ class ShareApi(private val http: OkHttpClient, private val base: suspend () -> S
 
     private val stream = http.newBuilder().readTimeout(90, TimeUnit.SECONDS).callTimeout(0, TimeUnit.SECONDS).build()
     // The hub holds a relay GET (or a full queue's PUT) for up to 25 s.
-    private val relayHttp = http.newBuilder().readTimeout(40, TimeUnit.SECONDS).build()
+    private val relayHttp = http.newBuilder().readTimeout(40, TimeUnit.SECONDS).writeTimeout(40, TimeUnit.SECONDS).build()
 
     private suspend fun url(path: String, vararg q: Pair<String, String>): HttpUrl {
         val b = base()?.toHttpUrlOrNull() ?: throw ShareException(403, "lanOnly")
