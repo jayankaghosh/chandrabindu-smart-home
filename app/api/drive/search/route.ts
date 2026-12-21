@@ -11,6 +11,7 @@ export async function GET(req: Request) {
   const q = new URL(req.url).searchParams;
   const entries = searchEntries(getIndex(ctx.root, ctx.users), q.get("q") ?? "", {
     scope: q.get("scope") === "mine" ? "mine" : "shared", user: ctx.session.username, kind: parseKind(q.get("kind")),
+    limit: Math.min(Math.max(Number(q.get("limit")) || 200, 1), 1000),
   });
   return NextResponse.json({ entries });
 }

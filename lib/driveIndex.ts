@@ -40,7 +40,7 @@ export function searchEntries(
   opts: { scope: "mine" | "shared"; user: string; kind?: DriveKind; limit?: number },
 ): DriveEntry[] {
   const words = fold(q).split(/\s+/).filter(Boolean);
-  if (!words.length) return [];
+  if (!words.length && !opts.kind) return [];
   const base = scopeRoot(opts.scope, opts.user);
   const scored: { e: DriveEntry; score: number }[] = [];
   for (const e of all) {

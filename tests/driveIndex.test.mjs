@@ -29,6 +29,12 @@ test("search", () => {
   assert.equal(x.scopeRoot("shared", "joy"), "");
 });
 
+test("empty query lists a kind, newest first", () => {
+  assert.deepEqual(x.searchEntries(all, "", { ...S, kind: "image" }).map((r) => r.name), ["beach.jpg", "Café.jpg"]);
+  assert.deepEqual(x.searchEntries(all, "  ", { scope: "mine", user: "joy", kind: "image" }).map((r) => r.name), ["beach.jpg", "Café.jpg"]);
+  assert.deepEqual(x.searchEntries(all, "", S), []);
+});
+
 test("list", () => {
   const byName = x.listEntries(all, "joy", { sort: "name", order: "asc" });
   assert.equal(byName[0].name, "Holiday Goa");

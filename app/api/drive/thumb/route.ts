@@ -14,6 +14,12 @@ const ffmpegOnPath = () => (hasFfmpeg ??= spawnSync("ffmpeg", ["-version"], { st
 const make = (args: string[]) =>
   new Promise<boolean>((resolve) => execFile("ffmpeg", args, { timeout: 20_000 }, (err) => resolve(!err)));
 
+const duration = (abs: string) =>
+  new Promise<number>((resolve) =>
+    execFile("ffprobe", ["-v", "error", "-protocol_whitelist", "file", "-show_entries", "format=duration", "-of", "csv=p=0", abs], { timeout: 10_000 }, (err, out) =>
+      resolve(err ? 0 : Number(String(out).trim()) || 0)),
+  );
+
 export async function GET(req: Request) {
   const ctx = requireDrive(req);
   if (ctx instanceof NextResponse) return ctx;
@@ -21,15 +27,27 @@ export async function GET(req: Request) {
     if (!ffmpegOnPath()) return NextResponse.json({ error: "No thumbnails here" }, { status: 404 });
     const { rel, abs } = readable(ctx.root, new URL(req.url).searchParams.get("path") ?? "");
     const kind = kindOf(rel, false);
-    if (kind !== "image" && kind !== "video") return NextResponse.json({ error: "No thumbnail" }, { status: 404 });
+    if (kind !== "image" && kind !== "video" && kind !== "audio") return NextResponse.json({ error: "No thumbnail" }, { status: 404 });
     const dir = path.join(process.cwd(), "data", "drive-thumbs");
     fs.mkdirSync(dir, { recursive: true });
-    const key = crypto.createHash("sha1").update(rel + fs.statSync(abs).mtimeMs).digest("hex");
+    const size = new URL(req.url).searchParams.get("size") === "backdrop" ? "backdrop" : "thumb";
+    const key = crypto.createHash("sha1").update(`${rel}${fs.statSync(abs).mtimeMs}${size}`).digest("hex");
     const out = path.join(dir, `${key}.jpg`);
     if (!fs.existsSync(out)) {
-      const tmp = `${out}.${process.pid}.tmp.jpg`;
-      const seek = kind === "video" ? ["-ss", "1"] : [];
-      const ok = await make(["-y", ...seek, "-i", abs, "-frames:v", "1", "-vf", "scale=320:-2", tmp]);
+      const tmp = `${out}.${process.pid}.${crypto.randomBytes(6).toString("hex")}.tmp.jpg`;
+      const scale = ["-vf", `scale=${size === "backdrop" ? 1280 : 320}:-2`];
+      const grab = (pre: string[], map: string[] = []) =>
+        make(["-y", "-protocol_whitelist", "file", ...pre, "-i", abs, ...map, "-an", "-frames:v", "1", ...scale, tmp]);
+      let ok = false;
+      if (kind === "video") {
+        // about 10 % in; a short clip makes that seek fail, so retry at 1 s
+        const d = await duration(abs);
+        ok = d > 0 && (await grab(["-ss", String(Math.max(d * 0.1, 0.1).toFixed(2))])) && fs.existsSync(tmp);
+        if (!ok) ok = (await grab(["-ss", "1"])) && fs.existsSync(tmp);
+      } else {
+        // audio: the embedded cover art; no picture stream makes ffmpeg fail, so 404
+        ok = await grab([], kind === "audio" ? ["-map", "0:v:0"] : []);
+      }
       if (!ok || !fs.existsSync(tmp)) {
         fs.rmSync(tmp, { force: true });
         return NextResponse.json({ error: "No thumbnail" }, { status: 404 });
