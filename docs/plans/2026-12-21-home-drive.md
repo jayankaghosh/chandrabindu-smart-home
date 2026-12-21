@@ -1,6 +1,5 @@
 # Home Drive Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** A household file library on the hub (`DRIVE_ROOT`), usable only from the home network, with My Drive / Shared Drive, search, viewing, chunked uploads, in the web app (Sleek + Nebula), Android phone and TV, iOS and macOS.
 
@@ -8,7 +7,7 @@
 
 **Tech Stack:** Next 14 route handlers + node:test; React/Tailwind/framer (Sleek, Nebula); Kotlin/Compose + OkHttp + Media3 (Android); SwiftUI + AVKit/PDFKit/QuickLook (iOS); AppKit + WKWebView (macOS).
 
-**Spec:** `docs/superpowers/specs/2026-12-21-files-and-sharing-design.md` (Part 1 and "Shared foundation"). Nearby Share (Part 2) gets its own plan after this ships.
+**Spec:** `docs/specs/2026-12-21-files-and-sharing-design.md` (Part 1 and "Shared foundation"). Nearby Share (Part 2) gets its own plan after this ships.
 
 ## Global Constraints
 
@@ -23,7 +22,7 @@
 - Sort keys `name|date|size|type`, order `asc|desc`; folders always first.
 - Log actions with `logAction`: `DRIVE_UPLOAD`, `DRIVE_FOLDER`, `DRIVE_RENAME`, `DRIVE_MOVE`, `DRIVE_DELETE` (user, path, size).
 - Off-LAN copy, everywhere: **"Only available on the home Wi-Fi"**; web adds an "Open on home Wi-Fi" link to `lanUrl` + current path.
-- Repo rules (CLAUDE.md): route files export only handlers/config; libs imported by tests have no extensionless relative runtime imports; no AI traces; never commit `data/`, `.env`, keystores, CLAUDE.md, `.claude/`; destructive tests on the sandbox hub, never the house. New Sleek feature needs a Nebula surface.
+- Repo rules (project notes): route files export only handlers/config; libs imported by tests have no extensionless relative runtime imports; never commit `data/`, `.env`, keystores, CLAUDE.md, `.claude/`; destructive tests on the sandbox hub, never the house. New Sleek feature needs a Nebula surface.
 
 ## Review Focus
 
