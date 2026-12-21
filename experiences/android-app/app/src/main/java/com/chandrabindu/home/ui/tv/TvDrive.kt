@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -39,8 +40,12 @@ import com.chandrabindu.home.data.DriveEntry
 import com.chandrabindu.home.data.DriveException
 import com.chandrabindu.home.data.DriveKind
 import com.chandrabindu.home.data.HomeRepository
+import com.chandrabindu.home.data.DriveMedia
 import com.chandrabindu.home.data.MediaTitles
+import com.chandrabindu.home.data.Series
+import com.chandrabindu.home.data.SeriesFinder
 import com.chandrabindu.home.data.Subtitles
+import com.chandrabindu.home.data.TvSides
 import com.chandrabindu.home.ui.sleek.BtnGhost
 import com.chandrabindu.home.ui.sleek.BtnIcon
 import com.chandrabindu.home.ui.sleek.BtnText
@@ -59,22 +64,44 @@ import kotlinx.coroutines.delay
 private val KINDS = listOf("video", "audio", "image", "pdf", "text", "other")
 private const val SEARCH_LIMIT = 200
 
-/** Library rows from the per-kind lists (or one search's results). Subtitle files stay with their videos. */
-private fun libraryRows(by: (DriveKind) -> List<DriveEntry>) = listOf(
-    TvRowData("Videos", by(DriveKind.VIDEO)),
+/**
+ * Library rows from the per-kind lists (or one search's results). Subtitle files stay with their
+ * videos; episodes of [series] show as one card each in a Series row after Videos.
+ */
+private fun libraryRows(series: List<Series> = emptyList(), by: (DriveKind) -> List<DriveEntry>) = listOf(
+    TvRowData("Videos", SeriesFinder.plain(by(DriveKind.VIDEO), series)),
+    TvRowData("Series", emptyList(), series = series),
     TvRowData("Music", by(DriveKind.AUDIO)),
     TvRowData("Photos", by(DriveKind.IMAGE).filterNot { MediaTitles.isArtwork(it.name) }),
-    TvRowData("Documents", (by(DriveKind.PDF) + by(DriveKind.TEXT)).sortedByDescending { it.mtime }),
+    TvRowData("Documents", (by(DriveKind.PDF) + by(DriveKind.TEXT)).filterNot { SeriesFinder.isSeriesFile(it.name) }.sortedByDescending { it.mtime }),
     TvRowData("Other", by(DriveKind.OTHER).filterNot { Subtitles.isSubtitle(it.name) }),
 )
 
 /**
- * Home Drive on the TV, for watching only: Library (rows by type) or Theatre (videos, streaming
- * style), across the whole house drive. Back closes the search, then goes up to the mode switch,
- * then falls through to the rail.
+ * The series among [videos]: every series.json on the drive (read with the signed-in token, at most
+ * [SeriesFinder.MAX_BYTES]), then episode-named files. A failed lookup just means no series.json ones.
+ */
+private suspend fun findSeries(repo: HomeRepository, videos: List<DriveEntry>): List<Series> {
+    val files = try {
+        repo.drive.search("series.json", "shared", "text", 200).filter { SeriesFinder.isSeriesFile(it.name) }
+    } catch (_: DriveException) {
+        emptyList()
+    }
+    val byPath = videos.associateBy { it.path }
+    val token = repo.client.token
+    val fromJson = coroutineScope {
+        files.map { f -> async { SeriesFinder.parse(DriveMedia.text(repo.drive.fileUrl(f.path), token, SeriesFinder.MAX_BYTES), f.path, byPath) } }.awaitAll()
+    }.filterNotNull()
+    return SeriesFinder.detect(videos, fromJson)
+}
+
+/**
+ * Home Drive on the TV, full screen and for watching only: Library (rows by type) or Theatre
+ * (videos, streaming style), across the whole house drive. Back closes the search, then goes up to
+ * the top bar, then [onExit] (the launcher). [toHome] is the switch to Home Control.
  */
 @Composable
-fun TvDrive(repo: HomeRepository, contentFocused: Boolean) {
+fun TvDrive(repo: HomeRepository, toHome: () -> Unit, onExit: () -> Unit) {
     val sk = LocalSleek.current
     val keyboard = LocalSoftwareKeyboardController.current
     val context = LocalContext.current
@@ -83,6 +110,8 @@ fun TvDrive(repo: HomeRepository, contentFocused: Boolean) {
 
     var mode by rememberSaveable { mutableStateOf(prefs.getString("mode", null) ?: "theatre") }
     var lists by remember { mutableStateOf<Map<DriveKind, List<DriveEntry>>?>(null) }
+    var series by remember { mutableStateOf(emptyList<Series>()) }
+    var openSeries by remember { mutableStateOf<Pair<Series, TvRowData>?>(null) }
     var error by remember { mutableStateOf<DriveException?>(null) }
     var attempt by remember { mutableIntStateOf(0) }
     var waitedForLan by remember { mutableStateOf(false) }
@@ -94,7 +123,7 @@ fun TvDrive(repo: HomeRepository, contentFocused: Boolean) {
     var open by remember { mutableStateOf<Pair<DriveEntry, TvRowData>?>(null) }
     var watched by remember { mutableIntStateOf(0) }
     var restore by remember { mutableStateOf<TvRestore?>(null) }
-    var modeFocused by remember { mutableStateOf(false) }
+    var topFocused by remember { mutableStateOf(false) }
     val firstCard = remember { FocusRequester() }
     val searchField = remember { FocusRequester() }
     val modeSwitch = remember { FocusRequester() }
@@ -111,17 +140,16 @@ fun TvDrive(repo: HomeRepository, contentFocused: Boolean) {
         if (lan == null || lists != null) return@LaunchedEffect
         error = null
         try {
-            lists = coroutineScope {
+            val l = coroutineScope {
                 KINDS.map { k -> async { DriveKind.valueOf(k.uppercase()) to repo.drive.search("", "shared", k, if (k == "video") 1000 else 300) } }.awaitAll().toMap()
             }
+            // Found before the rows show, so the cards don't jump about once they are on screen.
+            series = findSeries(repo, l[DriveKind.VIDEO].orEmpty())
+            lists = l
             error = null
         } catch (e: DriveException) {
             error = e
         }
-    }
-    // Coming back to Drive after a failed first load tries again.
-    LaunchedEffect(contentFocused) {
-        if (contentFocused && lists == null && error != null) attempt++
     }
     LaunchedEffect(dq, lan) {
         // A new query never shows the last one's results or error.
@@ -130,7 +158,7 @@ fun TvDrive(repo: HomeRepository, contentFocused: Boolean) {
         if (dq.isEmpty() || lan == null) return@LaunchedEffect
         try {
             results = repo.drive.search(dq, "shared", null, SEARCH_LIMIT)
-                .filter { it.kind != DriveKind.FOLDER && !Subtitles.isSubtitle(it.name) && !MediaTitles.isArtwork(it.name) }
+                .filter { it.kind != DriveKind.FOLDER && !Subtitles.isSubtitle(it.name) && !MediaTitles.isArtwork(it.name) && !SeriesFinder.isSeriesFile(it.name) }
         } catch (e: DriveException) {
             searchError = e
         }
@@ -153,18 +181,28 @@ fun TvDrive(repo: HomeRepository, contentFocused: Boolean) {
         delay(1_000)
         restore = null
     }
-    BackHandler(enabled = contentFocused && open == null && (searching || dq.isNotEmpty() || !modeFocused)) {
-        when {
-            searching -> searching = false
-            dq.isNotEmpty() -> { q = ""; dq = "" }
-            else -> runCatching { modeSwitch.requestFocus() }
+    BackHandler(enabled = open == null && openSeries == null) {
+        when (TvSides.driveBack(searching, dq.isNotEmpty(), topFocused)) {
+            TvSides.DriveBack.CLOSE_SEARCH -> searching = false
+            TvSides.DriveBack.CLEAR_QUERY -> { q = ""; dq = "" }
+            TvSides.DriveBack.TO_TOP -> runCatching { modeSwitch.requestFocus() }
+            TvSides.DriveBack.TO_LAUNCHER -> onExit()
         }
     }
     fun openEntry(e: DriveEntry, row: TvRowData) {
         if (e.kind == DriveKind.OTHER || e.kind == DriveKind.FOLDER) repo.show("Open this file on your phone or the web app") else open = e to row
     }
 
+    fun showSeries(s: Series, row: TvRowData) { openSeries = s to row }
+
     // Drawn ahead of the checks below, so a brief Wi-Fi re-check never closes a film mid-play.
+    openSeries?.let { (s, row) ->
+        TvSeriesScreen(repo, folders, s) {
+            openSeries = null
+            watched++
+            restore = TvRestore(row.key, s.id, (restore?.n ?: 0) + 1)
+        }
+    }
     open?.let { (e, row) ->
         TvPlayer(repo, folders, e, row.entries) { last ->
             open = null
@@ -175,11 +213,11 @@ fun TvDrive(repo: HomeRepository, contentFocused: Boolean) {
 
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         // Always composed, so focus has somewhere to land while the rows load.
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.onFocusChanged { topFocused = it.hasFocus }, horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Drive", fontSize = 32.sp, fontWeight = FontWeight.SemiBold, color = sk.title)
             Segments(
                 listOf("library" to "Library", "theatre" to "Theatre"), mode,
-                Modifier.width(300.dp).onFocusChanged { modeFocused = it.hasFocus }.focusRequester(modeSwitch).focusRestorer().focusGroup(),
+                Modifier.width(300.dp).focusRequester(modeSwitch).focusRestorer().focusGroup(),
             ) {
                 mode = it
                 restore = null
@@ -200,6 +238,11 @@ fun TvDrive(repo: HomeRepository, contentFocused: Boolean) {
                     BtnIcon(Lucide.Search, 20.dp)
                     BtnText(if (dq.isEmpty()) "Search" else "“$dq”", 18)
                 }
+                Spacer(Modifier.weight(1f))
+            }
+            BtnGhost(onClick = toHome) {
+                BtnIcon(Lucide.House, 20.dp)
+                BtnText("Home Control", 18)
             }
         }
 
@@ -220,10 +263,10 @@ fun TvDrive(repo: HomeRepository, contentFocused: Boolean) {
                 all == null -> Loading()
                 dq.isNotEmpty() -> results?.let { r ->
                     if (r.isEmpty()) Text("Nothing found", fontSize = 18.sp, color = sk.muted)
-                    else TvLibrary(repo, folders, libraryRows { k -> r.filter { it.kind == k } }, firstCard, restore, ::openEntry)
+                    else TvLibrary(repo, folders, libraryRows { k -> r.filter { it.kind == k } }, firstCard, restore, ::showSeries, ::openEntry)
                 } ?: searchError?.let { ErrorNote(if (it.lanOnly) "Only available on the home Wi-Fi" else it.message) } ?: Loading()
-                mode == "library" -> TvLibrary(repo, folders, libraryRows { all[it].orEmpty() }, firstCard, restore, ::openEntry)
-                else -> TvTheatre(repo, folders, all[DriveKind.VIDEO].orEmpty(), watched, firstCard, restore, ::openEntry)
+                mode == "library" -> TvLibrary(repo, folders, libraryRows(series) { all[it].orEmpty() }, firstCard, restore, ::showSeries, ::openEntry)
+                else -> TvTheatre(repo, folders, SeriesFinder.plain(all[DriveKind.VIDEO].orEmpty(), series), series, watched, firstCard, restore, ::showSeries, ::openEntry)
             }
         }
     }

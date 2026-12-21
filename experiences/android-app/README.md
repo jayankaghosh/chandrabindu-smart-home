@@ -247,10 +247,16 @@ password is typed on the TV. "Use username and password" is there as a fallback.
 The hub only hands out sessions for pairing codes when its pairing secret allows
 it; if it refuses, the TV says so and the password route still works.
 
-**Using it.** A rail on the left (Home, the rooms, Routines, What's on, Offline,
-Schedules, Usage, Drive, Settings, All off) and the content on the right. Left from the
+**Using it.** Every launch opens on two big choices: **Home Control** and **Drive**
+(Drive can be picked only when the hub has a drive; otherwise the card says why). Each
+side has one button to jump to the other (Drive at the top of the Home Control rail,
+Home Control at the top right of the Drive), and Back from a side's top level returns
+to the choice, where Back exits.
+
+Home Control is a rail on the left (Home, the rooms, Routines, What's on, Offline,
+Schedules, Usage, Settings, All off) and the content on the right. Left from the
 content goes to the rail, Back goes from the content to the rail, then to Home, then
-exits. On a tile:
+to the choice. On a tile:
 
 - **Select** switches it, or for a fan or dimmer turns it on or off.
 - **Left / right** step a fan through its speeds or a dimmer in tenths.
@@ -262,15 +268,47 @@ locked rooms ask for their password, and the app lock and setup gate cover the
 screen, as on the phone. The screensaver is on by default on a TV (Settings,
 Screensaver); any key wakes it without doing anything else.
 
-**Drive.** Shows when the hub has a drive, and works only on the home Wi-Fi, as on
-the phone. It covers the whole house drive, newest first, in two modes picked at the
+**Drive.** Full screen, with none of the Home Control screens. Offered when the hub has
+a drive, and works only on the home Wi-Fi, as on the phone. It covers the whole house drive, newest first, in two modes picked at the
 top (the TV remembers the last one):
 
 - **Theatre** is for films: a large picture of the focused video with its title and
   Play (or Resume), then rows for Continue watching, Recently added and one per
   top-level folder (each person's uploads, house folders such as Movies). Titles are
   tidied from file names, so "The.Movie.2019.1080p.mkv" shows as "The Movie (2019)".
-- **Library** has a row per type: Videos, Music, Photos, Documents and Other.
+- **Library** has a row per type: Videos, Series, Music, Photos, Documents and Other.
+- **Series.** A TV series shows as one card (in a Series row on both modes) instead of
+  a card per episode. Opening it shows the title, **Resume** ("Resume S2 E4, 12:31")
+  or **Play**, a **Season** picker and that season's episodes; focus starts on Resume
+  or Play. The TV remembers the last episode watched and how far in, per hub, person
+  and series, on the TV itself (not synced). An episode watched past 95% counts as
+  finished, so Resume moves on to the next one. At the end of an episode a "Next
+  episode" prompt plays the next one (into the next season too) after 10 seconds;
+  Back cancels it. A folder becomes a series in one of two ways:
+  - a **series.json** in the folder (wins when there is one):
+
+    ```json
+    { "title": "Lost",
+      "seasons": [
+        { "season": 1, "episodes": [
+          { "episode": 1, "file": "Season 1/Lost.S01E01.mkv", "title": "Pilot, Part 1" },
+          { "episode": 2, "file": "Season 1/Lost.S01E02.mkv" } ] } ] }
+    ```
+
+    `file` is relative to the folder holding series.json. The series title defaults to
+    the folder name and an episode without a title shows as "Episode 2". Files that
+    aren't on the drive (or that the person can't see) are left out; a series.json that
+    can't be read (or is over 256 KB) is ignored.
+  - otherwise **from file names**: two or more videos named with a season and episode
+    (S01E02, s1e2 or 1x02) make a series. Under "Season 1" style subfolders the series is
+    the folder above them, named after it; loose in one folder, each show name before the
+    episode number is its own series (Lost.S01E01 and Office.S01E01 make two). Specials
+    (season 0) come after the numbered seasons.
+
+  A series being watched shows in Continue watching, with the episode Resume plays.
+
+  The series folder's poster.png and fanart.png work as for films. series.json files
+  don't show in Documents or search.
 
 Pictures are frames from the videos and cover art from the songs, made by the hub
 (they need ffmpeg there; without it a card is a coloured tile with the title).
@@ -283,7 +321,8 @@ Pictures are frames from the videos and cover art from the songs, made by the hu
   one film its own. These pictures don't show in the Photos row or search.
 
 Search opens the TV keyboard and looks through every type. Back closes the search,
-then goes up to the Library | Theatre switch, then to the rail. On the TV the drive is for watching: uploads, new folders, renaming, moving and
+then goes up to the top bar (Library | Theatre, Search, Home Control), then to the
+choice. On the TV the drive is for watching: uploads, new folders, renaming, moving and
 deleting stay on the phone and the web.
 
 - **Films** play full screen. **Select** (or Play/Pause) plays and pauses, **left /

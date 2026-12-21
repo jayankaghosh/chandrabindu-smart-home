@@ -367,19 +367,18 @@ private fun DriveItem(
         }
     }
     if (big) {
-        Column(modifier.glass(sk, Rounded2xl).padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // The whole card opens it (preview included); the actions button is a child clickable and keeps its own taps.
+        Column(modifier.pressable(onClick = open).glass(sk, Rounded2xl).padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Box {
                 Thumb(repo, e, true)
                 Box(Modifier.align(Alignment.TopEnd).padding(4.dp)) { actions() }
             }
-            label(Modifier.fillMaxWidth().pressable(onClick = open))
+            label(Modifier.fillMaxWidth())
         }
     } else {
-        Row(modifier.fillMaxWidth().glass(sk, Rounded2xl).padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(Modifier.weight(1f).pressable(onClick = open), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Thumb(repo, e, false)
-                label(Modifier.weight(1f))
-            }
+        Row(modifier.fillMaxWidth().pressable(onClick = open).glass(sk, Rounded2xl).padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Thumb(repo, e, false)
+            label(Modifier.weight(1f))
             actions()
         }
     }

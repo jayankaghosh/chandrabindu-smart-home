@@ -125,4 +125,28 @@ class TvTest {
     }
 
     // endregion
+
+    // region Launcher sides and Back
+
+    @Test fun driveNoteSaysWhyDriveCantBePicked() {
+        assertEquals("Checking the drive", TvSides.driveNote(null))
+        assertEquals("The drive isn't set up on this hub", TvSides.driveNote(false))
+        assertEquals("Films, music, photos and documents", TvSides.driveNote(true))
+    }
+
+    @Test fun homeBackGoesContentRailHomeLauncher() {
+        assertEquals(TvSides.HomeBack.TO_RAIL, TvSides.homeBack(railFocused = false, atHome = false))
+        assertEquals(TvSides.HomeBack.TO_RAIL, TvSides.homeBack(railFocused = false, atHome = true))
+        assertEquals(TvSides.HomeBack.TO_HOME_VIEW, TvSides.homeBack(railFocused = true, atHome = false))
+        assertEquals(TvSides.HomeBack.TO_LAUNCHER, TvSides.homeBack(railFocused = true, atHome = true))
+    }
+
+    @Test fun driveBackStaysInsideDriveUntilTheTopBar() {
+        assertEquals(TvSides.DriveBack.CLOSE_SEARCH, TvSides.driveBack(searching = true, hasQuery = true, topFocused = true))
+        assertEquals(TvSides.DriveBack.CLEAR_QUERY, TvSides.driveBack(searching = false, hasQuery = true, topFocused = true))
+        assertEquals(TvSides.DriveBack.TO_TOP, TvSides.driveBack(searching = false, hasQuery = false, topFocused = false))
+        assertEquals(TvSides.DriveBack.TO_LAUNCHER, TvSides.driveBack(searching = false, hasQuery = false, topFocused = true))
+    }
+
+    // endregion
 }
