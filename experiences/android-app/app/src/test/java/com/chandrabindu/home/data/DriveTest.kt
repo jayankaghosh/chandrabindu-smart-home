@@ -39,6 +39,15 @@ class DriveTest {
         assertEquals(5_000_000_000L, l.entries[1].size)
     }
 
+    @Test fun parsesSharedFields() {
+        val l = DriveParse.entries(JSONObject("""{"entries":[
+            {"path":"joy/a","name":"a","kind":"image","shared":true,"sharedVia":"joy/Trip"},
+            {"path":"joy/b","name":"b","kind":"image","shared":true},
+            {"path":"joy/c","name":"c","kind":"image"}]}"""))
+        assertEquals(listOf(true, true, false), l.map { it.shared })
+        assertEquals(listOf("joy/Trip", null, null), l.map { it.sharedVia })
+    }
+
     @Test fun noLanAddressMeansLanOnly() {
         val api = DriveApi(OkHttpClient(), { null }, { null })
         assertEquals(null, api.fileUrl("a.mkv"))
@@ -65,6 +74,26 @@ class DriveUploadTest {
             Response.Builder().request(r).protocol(Protocol.HTTP_1_1).code(code).message("x").body(body.toResponseBody(json)).build()
         }.build()
         return DriveApi(http, { "http://hub.test" }, { "t" })
+    }
+
+    @Test fun setSharedPutsPathAndFlag() {
+        val log = mutableListOf<String>()
+        var sent = ""
+        val http = OkHttpClient.Builder().addInterceptor { chain ->
+            val r = chain.request()
+            log += "${r.method} ${r.url.encodedPath} ${r.header("Authorization")}"
+            val b = okio.Buffer(); r.body?.writeTo(b); sent = b.readUtf8()
+            Response.Builder().request(r).protocol(Protocol.HTTP_1_1).code(200).message("x").body("""{"path":"joy/a","shared":true}""".toResponseBody(json)).build()
+        }.build()
+        runBlocking { DriveApi(http, { "http://hub.test" }, { "t" }).setShared("joy/a", true) }
+        assertEquals(listOf("PUT /api/drive/share Bearer t"), log)
+        assertEquals(JSONObject().put("path", "joy/a").put("shared", true).toString(), sent)
+    }
+
+    @Test fun setSharedMapsAnInheritedRefusal() {
+        val e = runCatching { runBlocking { api(mutableListOf()) { 409 to """{"error":"Shared by folder Trip"}""" }.setShared("joy/Trip/a", false) } }.exceptionOrNull() as DriveException
+        assertEquals(409, e.status)
+        assertEquals("Shared by folder Trip", e.message)
     }
 
     @Test fun eachUploadRequestWaitsForTheLanAddress() {

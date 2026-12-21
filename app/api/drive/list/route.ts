@@ -1,9 +1,11 @@
 import fs from "node:fs";
 import { NextResponse } from "next/server";
 import { fail, requireDrive, toEntry } from "@/lib/driveApi";
-import { canAddTo, cleanRel, DrivePathError, resolveInRoot } from "@/lib/drivePaths";
-import { getIndex, listEntries, scopeRoot, upsert } from "@/lib/driveIndex";
+import { canAddTo, cleanRel, DrivePathError, realRel, resolveInRoot } from "@/lib/drivePaths";
+import { getIndex, listEntries, scopeRoot, sortEntries, upsert } from "@/lib/driveIndex";
+import type { DriveEntry } from "@/lib/driveIndex";
 import { parseKind } from "@/lib/driveQuery";
+import { annotateShares, canSee, loadShares, visibleRootsUnder } from "@/lib/driveShares";
 
 export const dynamic = "force-dynamic";
 
@@ -16,6 +18,18 @@ export async function GET(req: Request) {
     const scope = q.get("scope") === "mine" ? "mine" : "shared";
     const rel = cleanRel(q.get("path") ?? "") || scopeRoot(scope, me);
     if (rel.split("/").some((s) => s.startsWith("."))) throw new DrivePathError("Not found", 404);
+    const shares = loadShares();
+    const sees = (p: string) => canSee(p, ctx.session, ctx.users, shares);
+    const sort = ["name", "date", "size", "type"].includes(q.get("sort") ?? "") ? (q.get("sort") as "name") : "name";
+    const opts = { kind: parseKind(q.get("kind")), sort, order: q.get("order") === "desc" ? "desc" as const : "asc" as const };
+    const all = getIndex(ctx.root, ctx.users);
+    const annotate = (list: DriveEntry[]) => annotateShares(list, ctx.users, shares);
+    if (rel && !sees(rel)) {
+      // A folder above someone's shared items: show just those items, flattened.
+      const roots = visibleRootsUnder(rel, all, ctx.session, ctx.users, shares);
+      if (!roots.length) throw new DrivePathError("Not found", 404);
+      return NextResponse.json({ entries: annotate(sortEntries(roots, opts)), path: rel, canWrite: canAddTo(rel, ctx.session, ctx.users) });
+    }
     if (rel) {
       const abs = resolveInRoot(ctx.root, rel, false);
       if (!fs.existsSync(abs) && rel === me) {
@@ -23,13 +37,15 @@ export async function GET(req: Request) {
         fs.mkdirSync(abs, { recursive: true });
         upsert(toEntry(ctx.root, rel, ctx.users));
       }
-      if (!fs.statSync(resolveInRoot(ctx.root, rel, true)).isDirectory()) throw new DrivePathError("Not a folder", 400);
+      const real = resolveInRoot(ctx.root, rel, true);
+      if (!sees(realRel(ctx.root, real))) throw new DrivePathError("Not found", 404); // a symlink into a hidden folder
+      if (!fs.statSync(real).isDirectory()) throw new DrivePathError("Not a folder", 400);
     }
-    const sort = ["name", "date", "size", "type"].includes(q.get("sort") ?? "") ? (q.get("sort") as "name") : "name";
-    const entries = listEntries(getIndex(ctx.root, ctx.users), rel, {
-      kind: parseKind(q.get("kind")), sort, order: q.get("order") === "desc" ? "desc" : "asc",
-    });
-    return NextResponse.json({ entries, path: rel, canWrite: canAddTo(rel, ctx.session, ctx.users) });
+    // At the root, someone's folder shows when it holds something shared.
+    const visible = (e: DriveEntry) =>
+      sees(e.path) || (rel === "" && visibleRootsUnder(e.path, all, ctx.session, ctx.users, shares).length > 0);
+    const entries = listEntries(all, rel, { ...opts, visible });
+    return NextResponse.json({ entries: annotate(entries), path: rel, canWrite: canAddTo(rel, ctx.session, ctx.users) });
   } catch (e) {
     return fail(e);
   }

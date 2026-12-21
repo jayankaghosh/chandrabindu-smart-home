@@ -2,7 +2,7 @@ import fs from "node:fs";
 import { Readable } from "node:stream";
 import { NextResponse } from "next/server";
 import { contentDisposition } from "@/lib/drive";
-import { fail, readable, requireDrive } from "@/lib/driveApi";
+import { fail, readableBy, requireDrive } from "@/lib/driveApi";
 import { DrivePathError, mimeOf } from "@/lib/drivePaths";
 import { parseRange } from "@/lib/httpRange";
 
@@ -13,7 +13,7 @@ export async function GET(req: Request) {
   if (ctx instanceof NextResponse) return ctx;
   try {
     const q = new URL(req.url).searchParams;
-    const { rel, abs } = readable(ctx.root, q.get("path") ?? "");
+    const { rel, abs } = readableBy(ctx, q.get("path") ?? "");
     const st = fs.statSync(abs);
     if (!st.isFile()) throw new DrivePathError("Not a file", 400);
     const name = rel.split("/").pop()!;

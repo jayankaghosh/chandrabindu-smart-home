@@ -127,7 +127,7 @@ to the browser), `app/api/gateway/route.ts` + `app/api/gateway/reinit/route.ts`
 
 | File / dir | Contents | Written by |
 |------------|----------|------------|
-| `config.json` | Admin `passwordHash`/`Salt`, auto-generated `sessionSecret`, `houseName`, `users[]` (standard users), room locks, Tuya creds, insights model, **protected controls**, **`superProtected`** (the lifeline switch, or `{none:true}`), `shortcutToken` (shortcut API secret), `goodnight` (`{order, skip}` room ids for the Goodnight round), `location` (lat/lng), app `locked`+`lockInfo`, `loopGuard` thresholds | onboarding, Settings, `lib/config.ts` (+ gateway `loopguard.js` writes `locked`) |
+| `config.json` | Admin `passwordHash`/`Salt`, auto-generated `sessionSecret`, `houseName`, `users[]` (standard users), room locks, Tuya creds, insights model, **protected controls**, **`superProtected`** (the lifeline switch, or `{none:true}`), `shortcutToken` (shortcut API secret), `goodnight` (`{order, skip}` room ids for the Goodnight round), `location` (lat/lng), app `locked`+`lockInfo`, `loopGuard` thresholds, `driveRetired` (removed users whose Drive folders stay private) | onboarding, Settings, `lib/config.ts` (+ gateway `loopguard.js` writes `locked`) |
 | `catalog.json` | Synced device catalog: `rooms[]` + `devices[]` (id, **key**, version, category, cloudName, functions with dpId/type/name/range) | cloud sync, `lib/store.ts` |
 | `overrides.json` | Local edits that survive re-sync: `deviceRoom`, `deviceName`, `roomName`, `controlName`, `extraRooms` | Settings/rename, `lib/store.ts` |
 | `automations.json` | `automations[]` (match all/any, conditions[] incl. time/sun triggers, actions[] incl. run-routine) | web UI, `lib/automations.ts` |
@@ -137,6 +137,7 @@ to the browser), `app/api/gateway/route.ts` + `app/api/gateway/reinit/route.ts`
 | `suntimes.json` / `automationFired.json` | Cached daily sun times / per-trigger fired dates | `lib/sunTimes.ts`, `lib/automationScheduler.ts` |
 | `history/YYYY-MM-DD.jsonl` | Boolean on/off transitions `{deviceId,code,value,at}` for the Usage report | **gateway** `device-gateway/src/history.js` |
 | `screensaver/<id>.<ext>` | Admin-uploaded screensaver images | `/api/screensaver/images` |
+| `driveShares.json` | `{shared: string[]}`: Home Drive paths (inside people's own folders) made visible to the whole house; a shared folder shares everything under it. Backed up | `/api/drive/share`, rename/move/delete in `/api/drive/entry` (`lib/driveShares.ts`) |
 | `drive-thumbs/` | Cached Home Drive thumbnails (only made when ffmpeg is installed). The drive's files themselves are NOT here: they live under `DRIVE_ROOT` (external disk, not backed up) | `/api/drive/thumb` |
 | `homekit/` | Apple Home bridge identity (`identity.json`: setup code, MAC-style id) + HAP pairing data (`persist/`). Included in backups so a restored hub stays paired | gateway `src/homekit.js` |
 | `routines.json` | Routines (named lists of actions) | web UI, `lib/store.ts` |
@@ -350,7 +351,7 @@ real time when the gateway is up.
 - **Backup / restore** (`lib/backup.ts`, `/api/backup`, `/api/restore`, Settings →
   Backup & restore): `GET /api/backup` (admin) bundles the state JSON files
   **including secrets** (config, catalog, overrides, routines, automations,
-  switchGroups, favourites/, chatbot/) into a `.cnbdu` JSON envelope downloaded as
+  switchGroups, driveShares, favourites/, chatbot/) into a `.cnbdu` JSON envelope downloaded as
   `<timestamp>.cnbdu`. `POST /api/restore` (admin, multipart or raw body) validates
   and writes them back (path-traversal-guarded), then `gatewayReinit()`. The file
   holds password hashes + keys — treat as a credential; a restore can end sessions
@@ -445,13 +446,43 @@ real time when the gateway is up.
     the only ones who can create top-level house folders; the drive root and
     each user's top-level folder are structural for everyone, admins included: they
     cannot be renamed, moved or deleted (`isStructural`).
+  - **Sharing** (`lib/driveShares.ts`, `PUT /api/drive/share {path, shared}`): a
+    person's own folder is private (them + admin). The owner or admin can make any
+    item inside it "Visible to everyone in the house"; a shared folder shares
+    everything beneath it, files added later included, and an item under it can't
+    be unshared alone (409 "Shared by folder <name>"). House items are always
+    visible (400 on share), a user's top-level folder can't be shared (400).
+    `canSee` gates list, search (so the TV's kind listings too), file, thumb and
+    entry; a hidden item is always **404**, never 403. Listing a hidden folder that
+    holds shared items returns just those shared roots, flattened; at the root a
+    person's folder shows only when it holds something shared. List entries carry
+    `shared` and `sharedVia` (the shared folder above, when inherited). Sharing never
+    grants write rights. Rename/move rewrites stored paths (a move into a house
+    folder drops them), delete drops them.
+    Owners match usernames case-insensitively (`Joy/x` belongs to `joy`, for
+    exFAT disks); share paths match exactly. A full index walk of a mounted disk
+    drops stored shares whose path is gone (never when a folder couldn't be read
+    or the disk reads empty), so deleting and re-creating an item outside the app
+    within the 10-minute index age keeps its share until the next rebuild.
+    Removing a user drops their shares and adds the name to
+    `config.json#driveRetired`, so their folder stays private (admin only) instead
+    of becoming a house folder; adding the name back removes it from that list.
+    Reads also check the real path behind symlinks. Known and accepted: the
+    names of hidden folders above a shared item show in its `path`/`parent` and
+    match in search.
+    A corrupt store is renamed to `driveShares.json.corrupt-<time>` before a
+    change starts it empty; any other read error fails the change.
+    **Upgrading:** a hub that ran the Drive before sharing has no
+    `data/driveShares.json`, so after the update every person's folder is private.
+    House folders stay visible. The owner or admin should switch on "Visible to
+    everyone in the house" for anything others (and the TV) should still see.
   - **Uploads:** chunked and resumable (32 MiB pieces, `lib/driveUpload.ts`), never
     overwrite (a clash gets a new name). Partials live in `DRIVE_ROOT/.uploads` and
     are dropped after 24h idle. Downloads and video/audio stream with HTTP Range
     (`lib/httpRange.ts`). Thumbnails come from ffmpeg and are skipped when it is
     not installed.
   - **Log actions:** `DRIVE_UPLOAD`, `DRIVE_FOLDER`, `DRIVE_RENAME`, `DRIVE_MOVE`,
-    `DRIVE_DELETE`.
+    `DRIVE_DELETE`, `DRIVE_SHARE`, `DRIVE_UNSHARE`.
   - **UI:** Sleek "Drive" tile + screen (`DriveBrowser`), Nebula dock panel. Off the
     LAN both show "Only available on the home Wi-Fi" (`LanOnly.tsx`) with an "Open
     on home Wi-Fi" link to `<lanUrl>/?drive=<scope>:<path>`; the target is kept

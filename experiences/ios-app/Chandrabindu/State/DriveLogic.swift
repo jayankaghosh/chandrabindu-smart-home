@@ -77,6 +77,12 @@ enum DriveRules {
         return (isAdmin || e.owner == username) && !structural
     }
 
+    /// The visibility switch: your own items (admins: anyone's) inside a person's folder,
+    /// never a top-level folder and never house items.
+    static func canShare(_ e: DriveEntry, username: String, isAdmin: Bool) -> Bool {
+        e.owner != "house" && e.path.contains("/") && (isAdmin || e.owner == username)
+    }
+
     /// Breadcrumb parts after the root label. My Drive hides the user's own top folder.
     static func crumbs(path: String, scope: String) -> [(name: String, path: String)] {
         let segs = path.isEmpty ? [] : path.split(separator: "/", omittingEmptySubsequences: false).map(String.init)

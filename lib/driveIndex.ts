@@ -2,21 +2,23 @@ import fs from "node:fs";
 import path from "node:path";
 import { kindOf, ownerOf } from "./drivePaths.ts";
 import type { DriveKind } from "./drivePaths.ts";
+import { pruneShares } from "./driveShares.ts";
 
 export type DriveEntry = {
   path: string; name: string; parent: string; owner: string; kind: DriveKind; size: number; mtime: number;
 };
 
-export function walk(root: string, users: string[]): DriveEntry[] {
+/** Every visible entry under `root`. `report.complete` turns false if any folder couldn't be read. */
+export function walk(root: string, users: string[], report?: { complete: boolean }): DriveEntry[] {
   const out: DriveEntry[] = [];
   const visit = (rel: string) => {
     let names: string[];
-    try { names = fs.readdirSync(path.join(root, rel)); } catch { return; }
+    try { names = fs.readdirSync(path.join(root, rel)); } catch { if (report) report.complete = false; return; }
     for (const name of names) {
       if (name.startsWith(".")) continue; // dotfiles and .uploads
       const p = rel ? `${rel}/${name}` : name;
       let st: fs.Stats;
-      try { st = fs.lstatSync(path.join(root, p)); } catch { continue; }
+      try { st = fs.lstatSync(path.join(root, p)); } catch { if (report) report.complete = false; continue; }
       if (st.isSymbolicLink()) continue;
       const isDir = st.isDirectory();
       out.push({
@@ -37,7 +39,7 @@ export const scopeRoot = (scope: "mine" | "shared", user: string): string => (sc
 export function searchEntries(
   all: DriveEntry[],
   q: string,
-  opts: { scope: "mine" | "shared"; user: string; kind?: DriveKind; limit?: number },
+  opts: { scope: "mine" | "shared"; user: string; kind?: DriveKind; limit?: number; visible?: (e: DriveEntry) => boolean },
 ): DriveEntry[] {
   const words = fold(q).split(/\s+/).filter(Boolean);
   if (!words.length && !opts.kind) return [];
@@ -46,6 +48,7 @@ export function searchEntries(
   for (const e of all) {
     if (base && e.path !== base && !e.path.startsWith(base + "/")) continue;
     if (opts.kind && e.kind !== opts.kind) continue;
+    if (opts.visible && !opts.visible(e)) continue;
     const p = fold(e.path);
     if (!words.every((w) => p.includes(w))) continue;
     const n = fold(e.name);
@@ -56,11 +59,14 @@ export function searchEntries(
   return scored.slice(0, opts.limit ?? 200).map((s) => s.e);
 }
 
-export function listEntries(
-  all: DriveEntry[],
-  parent: string,
-  opts: { kind?: DriveKind; sort: "name" | "date" | "size" | "type"; order: "asc" | "desc" },
-): DriveEntry[] {
+type ListOpts = { kind?: DriveKind; sort: "name" | "date" | "size" | "type"; order: "asc" | "desc"; visible?: (e: DriveEntry) => boolean };
+
+export function listEntries(all: DriveEntry[], parent: string, opts: ListOpts): DriveEntry[] {
+  return sortEntries(all.filter((e) => e.parent === parent), opts);
+}
+
+/** Folders first, then by the chosen key; drops entries of another kind or not visible. */
+export function sortEntries(list: DriveEntry[], opts: ListOpts): DriveEntry[] {
   const dir = (e: DriveEntry) => (e.kind === "folder" ? 0 : 1);
   const byName = (a: DriveEntry, b: DriveEntry) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" });
   const key = {
@@ -70,8 +76,8 @@ export function listEntries(
     type: (a: DriveEntry, b: DriveEntry) => a.kind.localeCompare(b.kind) || byName(a, b),
   }[opts.sort];
   const sign = opts.order === "desc" ? -1 : 1;
-  return all
-    .filter((e) => e.parent === parent && (!opts.kind || e.kind === opts.kind))
+  return list
+    .filter((e) => (!opts.kind || e.kind === opts.kind) && (!opts.visible || opts.visible(e)))
     .sort((a, b) => dir(a) - dir(b) || sign * key(a, b));
 }
 
@@ -83,7 +89,12 @@ const box = (g.__shcDriveIndex ??= { c: null });
 
 export function getIndex(root: string, users: string[]): DriveEntry[] {
   if (!box.c || box.c.root !== root || Date.now() - box.c.at > MAX_AGE_MS) {
-    box.c = { root, at: Date.now(), entries: walk(root, users) };
+    const report = { complete: true };
+    box.c = { root, at: Date.now(), entries: walk(root, users, report) };
+    // Forget shares of items gone from disk, only after a full walk of a mounted disk (an unplugged one reads empty).
+    if (report.complete && box.c.entries.length) {
+      try { pruneShares(new Set(box.c.entries.map((e) => e.path))); } catch { /* store unreadable: leave it */ }
+    }
   }
   return box.c.entries;
 }

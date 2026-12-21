@@ -2,16 +2,18 @@ import fs from "node:fs";
 import path from "node:path";
 import { NextResponse } from "next/server";
 import { getSession, guard } from "./auth";
-import { listUsers, SUPERADMIN_USERNAME } from "./config";
+import { getDriveRetired, listUsers, SUPERADMIN_USERNAME } from "./config";
 import { homeOnly } from "./lanGuard";
 import { DrivePathError, canWrite, cleanRel, resolveInRoot } from "./drivePaths.ts";
 import { UploadError } from "./driveUpload.ts";
 import { driveRoot, driveStatus } from "./drive.ts";
+import { assertSees, canSee, loadShares } from "./driveShares.ts";
 import type { Session } from "./auth";
 
 export type DriveCtx = { session: Session; root: string; users: string[] };
 
-export const driveUsers = (): string[] => [SUPERADMIN_USERNAME, ...listUsers().map((u) => u.username)];
+/** Owner names for the drive: the admin, every user, and removed users (their folders stay private). */
+export const driveUsers = (): string[] => [SUPERADMIN_USERNAME, ...listUsers().map((u) => u.username), ...getDriveRetired()];
 
 /** Signed in, on the home network, drive enabled and plugged in. Returns the context or the response to send. */
 export function requireDrive(req: Request): DriveCtx | NextResponse {
@@ -50,6 +52,21 @@ export function readable(root: string, rel: string): { rel: string; abs: string 
   const p = cleanRel(rel);
   if (!p || p.split("/").some((s) => s.startsWith("."))) throw new DrivePathError("Not found", 404);
   return { rel: p, abs: entryAbs(root, p) };
+}
+
+/** A predicate for "may this person see that path", reading the share store once. */
+export function seer(ctx: DriveCtx): (rel: string) => boolean {
+  const shares = loadShares();
+  return (rel) => canSee(rel, ctx.session, ctx.users, shares);
+}
+
+/** Like readable(), but a path this person may not see answers 404 too. */
+export function readableBy(ctx: DriveCtx, rel: string): { rel: string; abs: string } {
+  const shares = loadShares();
+  if (!canSee(cleanRel(rel), ctx.session, ctx.users, shares)) throw new DrivePathError("Not found", 404);
+  const r = readable(ctx.root, rel);
+  assertSees(ctx.root, r.rel, r.abs, ctx.session, ctx.users, shares);
+  return r;
 }
 
 export function entryAbs(root: string, rel: string): string {

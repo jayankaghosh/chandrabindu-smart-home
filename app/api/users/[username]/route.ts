@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSession, guard } from "@/lib/auth";
 import { removeUser, setUserPassword, setUserRole, SUPERADMIN_USERNAME } from "@/lib/config";
+import { dropUserShares } from "@/lib/driveShares";
 import { logAction } from "@/lib/logger";
 
 export const dynamic = "force-dynamic";
@@ -59,6 +60,7 @@ export async function DELETE(
   const username = decodeURIComponent(params.username);
   try {
     removeUser(username, by);
+    dropUserShares(username);
   } catch (err) {
     return NextResponse.json({ error: (err as Error).message }, { status: 400 });
   }

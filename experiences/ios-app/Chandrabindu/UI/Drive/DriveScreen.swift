@@ -227,12 +227,28 @@ struct DriveScreen: View {
             + Date(timeIntervalSince1970: e.mtime / 1000).formatted(date: .abbreviated, time: .omitted)
             + (!dq.isEmpty && !e.parent.isEmpty ? " · \(e.parent)" : "")
         let label = VStack(alignment: .leading, spacing: 2) {
-            Text(e.name).font(.subheadline.weight(.medium)).foregroundStyle(s.title).lineLimit(1)
+            HStack(spacing: 6) {
+                Text(e.name).font(.subheadline.weight(.medium)).foregroundStyle(s.title).lineLimit(1)
+                if e.shared {
+                    Text("Shared").font(.caption2.weight(.semibold)).foregroundStyle(s.muted)
+                        .padding(.horizontal, 6).padding(.vertical, 1).background(.ultraThinMaterial, in: Capsule())
+                }
+            }
             Text(sub).font(.caption).foregroundStyle(s.muted).lineLimit(1)
         }
         let menu = Menu {
             Button { open(e) } label: { Label("Open", systemImage: "eye") }
             if e.kind != .folder { Button { download(e) } label: { Label("Download", systemImage: "square.and.arrow.down") } }
+            if DriveRules.canShare(e, username: store.username, isAdmin: store.isAdmin) {
+                if let via = e.sharedVia {
+                    Toggle("Visible to everyone in the house", isOn: .constant(true)).disabled(true)
+                    Text("Shared by folder \(via.split(separator: "/").last.map(String.init) ?? via)")
+                } else {
+                    Toggle("Visible to everyone in the house", isOn: Binding(get: { e.shared }, set: { on in
+                        act { try await $0.setShared(path: e.path, on: on) }
+                    }))
+                }
+            }
             if canModify {
                 Button { nameTarget = e; nameText = e.name; naming = true } label: { Label("Rename", systemImage: "pencil") }
                 Button { moving = e } label: { Label("Move", systemImage: "folder") }

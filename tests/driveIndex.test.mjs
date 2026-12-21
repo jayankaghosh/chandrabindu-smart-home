@@ -4,6 +4,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
+// getIndex prunes data/driveShares.json under the cwd: keep it away from a real checkout's data.
+process.chdir(fs.mkdtempSync(path.join(os.tmpdir(), "idx-cwd-")));
 const x = await import("../lib/driveIndex.ts");
 const e = (p, size = 1, mtime = 1) => {
   const name = p.split("/").pop();

@@ -2,17 +2,21 @@ import fs from "node:fs";
 import path from "node:path";
 import { NextResponse } from "next/server";
 import { cleanName, isStructural } from "@/lib/drive";
-import { entryAbs, fail, requireDrive, toEntry, writable, writableDir } from "@/lib/driveApi";
+import { entryAbs, fail, requireDrive, writable, writableDir } from "@/lib/driveApi";
 import type { DriveCtx } from "@/lib/driveApi";
 import { invalidate, removePrefix, upsert } from "@/lib/driveIndex";
-import { DrivePathError, ownerOf, resolveInRoot, uniqueName } from "@/lib/drivePaths";
+import { cleanRel, DrivePathError, ownerOf, resolveInRoot, uniqueName } from "@/lib/drivePaths";
+import { assertSees, dropShares, loadShares, moveShares } from "@/lib/driveShares";
 import { logAction } from "@/lib/logger";
 
 export const dynamic = "force-dynamic";
 
 /** The entry to change: writable by this user and never a root or a user's top-level folder. */
 function target(raw: unknown, ctx: DriveCtx): string {
-  const rel = writable(String(raw ?? ""), ctx);
+  const p = cleanRel(String(raw ?? ""));
+  // Hidden items answer 404 (the real path too, so a symlink can't reach one).
+  assertSees(ctx.root, p, resolveInRoot(ctx.root, p), ctx.session, ctx.users, loadShares());
+  const rel = writable(p, ctx);
   if (isStructural(rel, ctx.users)) throw new DrivePathError("That folder can't be changed", 403);
   entryAbs(ctx.root, rel);
   return rel;
@@ -57,6 +61,7 @@ export async function PATCH(req: Request) {
       fs.renameSync(from, path.join(destAbs, finalName));
       removePrefix(rel);
       invalidate(); // a moved folder takes its whole subtree with it
+      moveShares(rel, to, ctx.users);
     }
     if (to !== rel) logAction(hasTo ? "DRIVE_MOVE" : "DRIVE_RENAME", { user: ctx.session.username, path: rel, to, size: 0 });
     return NextResponse.json({ ok: true, path: to });
@@ -75,6 +80,7 @@ export async function DELETE(req: Request) {
     const size = sizeOf(abs);
     fs.rmSync(abs, { recursive: true, force: true });
     removePrefix(rel);
+    dropShares(rel);
     logAction("DRIVE_DELETE", { user: ctx.session.username, path: rel, size });
     return NextResponse.json({ ok: true });
   } catch (e) {
