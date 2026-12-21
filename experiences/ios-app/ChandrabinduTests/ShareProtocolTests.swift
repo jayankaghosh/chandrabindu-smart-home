@@ -40,6 +40,8 @@ final class ShareProtocolTests: XCTestCase {
         let long = cleanFileName(String(repeating: "v", count: 296) + ".mp4", taken: [])
         XCTAssertEqual(long.count, 200)
         XCTAssertTrue(long.hasSuffix(".mp4"))
+        // A suffix over 20 characters is not an extension: the name is still cut to 200.
+        XCTAssertEqual(cleanFileName("a." + String(repeating: "x", count: 250), taken: []).count, 200)
     }
 
     func testCopy() {

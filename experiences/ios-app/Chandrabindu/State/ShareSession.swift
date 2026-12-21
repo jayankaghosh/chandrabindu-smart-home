@@ -11,6 +11,8 @@ let shareBackgroundStopped = "iPhone stopped the transfer in the background"
 protocol ShareTransport: AnyObject {
     func send(ctl: Ctl)
     func close()
+    /// Wait (briefly) until control messages already sent have left.
+    func flush() async
     /// Send an accepted file's bytes.
     func sendFile(id: String, url: URL, size: Int64)
     func stopFile(id: String)
@@ -19,6 +21,7 @@ protocol ShareTransport: AnyObject {
 }
 
 extension ShareTransport {
+    func flush() async {}
     func sendFile(id: String, url: URL, size: Int64) {}
     func stopFile(id: String) {}
     func receiveFile(id: String, size: Int64) {}
@@ -27,7 +30,8 @@ extension ShareTransport {
 struct ShareFile: Identifiable, Equatable {
     enum Status { case waiting, active, done, cancelled, failed }
     let id: String
-    let name: String
+    /// Receiver: the offered name, then the saved (cleaned) name.
+    var name: String
     let size: Int64
     let mime: String
     let outgoing: Bool
@@ -74,7 +78,15 @@ final class ShareSession {
     @ObservationIgnored private var eventsTask: Task<Void, Never>?
     @ObservationIgnored private var timeoutTask: Task<Void, Never>?
     @ObservationIgnored private var chain: Task<Void, Never>?
-    @ObservationIgnored private var bgTask = UIBackgroundTaskIdentifier.invalid
+    @ObservationIgnored var bgTask = UIBackgroundTaskIdentifier.invalid
+    /// A close sequence is still running: keep the background task until bye is out.
+    @ObservationIgnored private var holdBackground = false
+    /// Receiver: partner ICE that came before the offer (the web sends them in parallel).
+    @ObservationIgnored private var earlyIce: [[String: Any]] = []
+    /// Incoming files whose `f:<id>` channel closed before every byte arrived.
+    @ObservationIgnored private var channelClosed: Set<String> = []
+    /// The last close sequence (close, bye, drop the connection).
+    @ObservationIgnored private(set) var closing: Task<Void, Never>?
 
     static let dir = FileManager.default.temporaryDirectory.appendingPathComponent("share")
     static let doneDir = dir.appendingPathComponent("done")
@@ -91,6 +103,7 @@ final class ShareSession {
         guard me == nil, !starting else { return }
         starting = true
         notice = nil
+        try? FileManager.default.removeItem(at: Self.dir) // left over from a killed app
         Task { [weak self, client] in
             do {
                 let h = try await client.hello(role: role, device: Self.device)
@@ -130,7 +143,7 @@ final class ShareSession {
             notice = nil
             partner = p
         }
-        signal(accept ? "accept" : "decline", to: from) { [weak self] e in
+        signal(accept ? "accept" : "decline", to: from, accept ? [:] : ["reason": "declined"]) { [weak self] e in
             guard let self, accept, self.partner?.peerId == from else { return }
             self.endConnection(unfinished: .failed)
             self.notice = e.status == 404 ? "\(p.name) left" : "Can't reach your home hub."
@@ -138,12 +151,12 @@ final class ShareSession {
     }
 
     func add(files urls: [URL]) {
-        guard role == .send, partner != nil else { return }
+        guard role == .send, partner != nil else { urls.forEach(release); return }
         for u in urls {
             _ = u.startAccessingSecurityScopedResource()
             guard let n = try? u.resourceValues(forKeys: [.fileSizeKey]).fileSize else { release(u); continue }
             let mime = UTType(filenameExtension: u.pathExtension)?.preferredMIMEType ?? "application/octet-stream"
-            files.append(ShareFile(id: newFileId(), name: String(u.lastPathComponent.prefix(255)), size: Int64(n), mime: mime, outgoing: true, source: u))
+            files.append(ShareFile(id: newFileId(), name: utf16Prefix(u.lastPathComponent, 255), size: Int64(n), mime: mime, outgoing: true, source: u))
         }
         pump()
     }
@@ -171,9 +184,15 @@ final class ShareSession {
 
     /// The background time ran out: unfinished files fail and the partner is told now,
     /// rather than waiting out the hub's 30 s expiry.
+    /// The background task ends once close and bye are out, or after 2 s at most.
     func backgroundExpired() {
         hangUp(unfinished: .failed, note: shareBackgroundStopped)
-        endBackgroundTask()
+        let id = bgTask
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(2))
+            if self?.bgTask == id { self?.endBackgroundTask() }
+        }
+        if closing == nil { endBackgroundTask() }
     }
 
     func scene(background: Bool) {
@@ -200,29 +219,48 @@ final class ShareSession {
     // MARK: - Connection
 
     /// Use `transport` for the connection with `partner` (tests use a fake).
-    func attach(transport: ShareTransport, partner: SharePeer, role: ShareRole) {
+    func attach(transport: ShareTransport?, partner: SharePeer?, role: ShareRole, me: ShareHello? = nil) {
         self.transport = transport
         self.partner = partner
         self.role = role
+        if let me { self.me = me }
     }
 
+    /// Contract close order (shareProtocol.ts closeSequence): ctl close, then bye, then close the connection.
     private func hangUp(unfinished: ShareFile.Status, note: String?) {
-        guard let p = partner else { return }
+        guard let p = partner else { closing = nil; return }
         transport?.send(ctl: .close)
-        endConnection(unfinished: unfinished, note: note)
-        signal("bye", to: p.peerId)
+        holdBackground = true
+        let t = endConnection(unfinished: unfinished, note: note, keep: true)
+        let bye = signal("bye", to: p.peerId)
+        closing = Task { [weak self] in
+            await t?.flush()
+            await bye?.value
+            t?.close()
+            guard let self else { return }
+            self.holdBackground = false
+            if !self.inFlight { self.endBackgroundTask() }
+        }
     }
 
     /// Drop the connection; files still going become `unfinished`. Back to waiting or the receiver list.
-    private func endConnection(unfinished: ShareFile.Status, note: String? = nil) {
+    /// With `keep`, the transport is handed back open instead of closed.
+    @discardableResult
+    private func endConnection(unfinished: ShareFile.Status, note: String? = nil, keep: Bool = false) -> ShareTransport? {
         ready = false
         timeoutTask?.cancel()
         for f in files where f.unfinished { finish(f.id, unfinished, note: note) }
-        transport?.close()
+        let t = transport
         transport = nil
         partner = nil
         relay = false
+        earlyIce = []
+        if !keep { t?.close() }
+        return keep ? t : nil
     }
+
+    /// Is `t` this session's current connection (not one being closed)?
+    func owns(_ t: ShareTransport) -> Bool { transport === t }
 
     private func connect(_ p: SharePeer) {
         partner = p
@@ -241,11 +279,22 @@ final class ShareSession {
         guard let p = partner, let me, !relay else { return }
         transport?.close()
         relay = true
+        // Queued offers line up behind the relay signal, so the receiver switches first.
         if announce { signal("relay", to: p.peerId) }
         transport = RelayTransport(session: self, client: client, me: me, partner: p.peerId) { [weak self] type, data in
             self?.signal(type, to: p.peerId, data)
         }
         ready = true
+        // shareProtocol.ts relayResumes: files accepted before the switch start over through the relay.
+        for f in files where !f.outgoing && f.status == .active {
+            guard let h = handles[f.id], (try? h.truncate(atOffset: 0)) != nil, let i = index(f.id) else { transferFailed(f.id); continue }
+            incoming[f.id] = Incoming(size: f.size)
+            files[i].bytes = 0
+            files[i].doneSeen = false
+            channelClosed.remove(f.id)
+            transport?.send(ctl: .accept(f.id))
+            transport?.receiveFile(id: f.id, size: f.size)
+        }
         pump()
     }
 
@@ -256,11 +305,16 @@ final class ShareSession {
         pump()
     }
 
-    /// The direct link dropped (Wi-Fi gone, app killed) before anyone said goodbye.
+    /// The direct link dropped under us. Their close or bye may still be on its way
+    /// (shareProtocol.ts CLOSE_GRACE_MS), so it only counts as leaving after the grace.
     func transportLost(_ t: ShareTransport) {
         guard transport === t, ready, let p = partner else { return }
-        endConnection(unfinished: .failed)
-        notice = "\(p.name) left"
+        Task { [weak self] in
+            try? await Task.sleep(for: ShareLimits.closeGrace)
+            guard let self, self.transport === t, self.partner == p else { return }
+            self.endConnection(unfinished: .failed)
+            self.notice = "\(p.name) left"
+        }
     }
 
     /// Offer queued files while fewer than 3 are in flight.
@@ -313,7 +367,7 @@ final class ShareSession {
         }
     }
 
-    private func onSignal(from: String, type: String, data: [String: Any]) {
+    func onSignal(from: String, type: String, data: [String: Any]) {
         let fromPartner = partner?.peerId == from
         switch type {
         case "request":
@@ -335,13 +389,22 @@ final class ShareSession {
             if let p = partner, fromPartner { endConnection(unfinished: .cancelled); notice = "\(p.name) closed the connection" }
         case "offer", "answer", "ice":
             guard fromPartner, !relay else { return }
+            if type == "ice", transport == nil, role == .receive { earlyIce.append(data); return }
             if type == "offer", transport == nil, role == .receive {
-                transport = RtcTransport(session: self) { [weak self] type, data in self?.signal(type, to: from, data) }
+                let t = RtcTransport(session: self) { [weak self] type, data in self?.signal(type, to: from, data) }
+                transport = t
+                t.remote(type: type, data: data)
+                // The transport holds these until the offer is set as the remote description.
+                earlyIce.forEach { t.remote(type: "ice", data: $0) }
+                earlyIce = []
+                return
             }
             (transport as? RtcTransport)?.remote(type: type, data: data)
         case "relay":
             if fromPartner { switchToRelay(announce: false) }
         case "ctl":
+            // A ctl signal means the sender is on the relay, even if its relay signal was lost.
+            if fromPartner, !relay { switchToRelay(announce: false) }
             guard fromPartner, relay, let d = try? JSONSerialization.data(withJSONObject: data),
                   let m = parseCtl(String(decoding: d, as: UTF8.self)) else { return }
             handle(m)
@@ -350,14 +413,16 @@ final class ShareSession {
     }
 
     /// Signals go out one at a time, in order (an offer must reach the hub before its ICE).
-    private func signal(_ type: String, to: String, _ data: [String: Any] = [:], onError: ((ShareError) -> Void)? = nil) {
-        guard let me else { return }
+    @discardableResult
+    private func signal(_ type: String, to: String, _ data: [String: Any] = [:], onError: ((ShareError) -> Void)? = nil) -> Task<Void, Never>? {
+        guard let me else { return nil }
         let client = client, prev = chain
         chain = Task {
             await prev?.value
             do { try await client.signal(me, to: to, type: type, data: data) }
             catch { if let e = error as? ShareError { onError?(e) } }
         }
+        return chain
     }
 
     // MARK: - Files
@@ -388,8 +453,8 @@ final class ShareSession {
         case .done(let id):
             guard let i = index(id), !files[i].outgoing, files[i].status == .active else { return }
             files[i].doneSeen = true
-            // Bytes on the file channel (or relay) can still be on their way.
-            if incoming[id]?.complete == true { save(id) }
+            // Bytes on the file channel (or relay) can still be on their way, unless that channel already closed.
+            if incoming[id]?.complete == true { save(id) } else if channelClosed.contains(id) { transferFailed(id) }
         case .received(let id):
             guard let i = index(id), files[i].outgoing, files[i].status == .active else { return }
             files[i].bytes = files[i].size
@@ -415,13 +480,12 @@ final class ShareSession {
 
     /// The sender closed the file's channel: everything it sent has arrived.
     func fileChannelClosed(_ id: String) {
-        guard let i = index(id), !files[i].outgoing, files[i].status == .active, files[i].doneSeen,
-              incoming[id]?.complete != true else { return }
-        transferFailed(id)
+        guard let i = index(id), !files[i].outgoing, files[i].status == .active, incoming[id]?.complete != true else { return }
+        if files[i].doneSeen { transferFailed(id) } else { channelClosed.insert(id) }
     }
 
     func sent(_ id: String, bytes: Int64) {
-        guard let i = index(id), files[i].status == .active else { return }
+        guard let i = index(id), files[i].status == .active, bytes > files[i].bytes else { return }
         progress(i, bytes, Int(bytes - files[i].bytes))
     }
 
@@ -455,6 +519,7 @@ final class ShareSession {
             try fm.moveItem(at: Self.partURL(id), to: out)
         } catch { transferFailed(id); return }
         files[i].saved = out
+        files[i].name = out.lastPathComponent
         files[i].bytes = files[i].size
         transport?.send(ctl: .received(id))
         finish(id, .done)
@@ -473,9 +538,10 @@ final class ShareSession {
             transport?.stopFile(id: id)
             try? handles.removeValue(forKey: id)?.close()
             incoming[id] = nil
+            channelClosed.remove(id)
             if status != .done { try? FileManager.default.removeItem(at: Self.partURL(id)) }
         }
-        if !inFlight { endBackgroundTask() }
+        if !inFlight, !holdBackground { endBackgroundTask() }
         pump()
     }
 
@@ -587,6 +653,14 @@ final class RtcTransport: NSObject, ShareTransport {
         ctl.sendData(RTCDataBuffer(data: Data(encodeCtl(m).utf8), isBinary: false))
     }
 
+    /// Up to 1 s for the control channel's buffered messages (the close) to leave.
+    func flush() async {
+        for _ in 0..<50 {
+            guard let ctl, ctl.readyState == .open, ctl.bufferedAmount > 0 else { return }
+            try? await Task.sleep(for: .milliseconds(20))
+        }
+    }
+
     func close() {
         session = nil
         outgoing.values.forEach { try? $0.handle.close() }
@@ -620,7 +694,7 @@ final class RtcTransport: NSObject, ShareTransport {
             guard let d = try? o.handle.read(upToCount: n), d.count == n,
                   o.channel.sendData(RTCDataBuffer(data: d, isBinary: true)) else { session?.transferFailed(id); return }
             o.offset += Int64(n)
-            session?.sent(id, bytes: o.offset)
+            session?.sent(id, bytes: o.offset - Int64(o.channel.bufferedAmount))
         }
         guard o.offset == o.size else { return }
         outgoing[id] = nil
@@ -680,7 +754,7 @@ extension RtcTransport: RTCPeerConnectionDelegate, RTCDataChannelDelegate {
     nonisolated func dataChannel(_ dataChannel: RTCDataChannel, didReceiveMessageWith buffer: RTCDataBuffer) {
         let label = dataChannel.label, data = buffer.data, binary = buffer.isBinary
         Self.main { [weak self] in
-            guard let session = self?.session else { return }
+            guard let self, let session = self.session, session.owns(self) else { return }
             if label == "ctl" {
                 if !binary, let m = parseCtl(String(decoding: data, as: UTF8.self)) { session.handle(m) }
             } else if label.hasPrefix("f:"), binary {
@@ -750,8 +824,9 @@ final class RelayTransport: ShareTransport {
                 } catch let e as ShareError {
                     if e.status == 410 { return }
                     if e.status == 409, let x = e.expected { seq = x; continue }
-                    if e.status != 429 { failures += 1 }
-                    if failures > 5 || (400..<500).contains(e.status) && e.status != 429 { self?.session?.transferFailed(id); return }
+                    let full = e.status == 429 || e.status == 503 // the hub is full or busy: try again
+                    if !full { failures += 1 }
+                    if failures > 5 || (400..<500).contains(e.status) && !full { self?.session?.transferFailed(id); return }
                     try? await Task.sleep(for: .seconds(failures))
                 } catch { return }
             }

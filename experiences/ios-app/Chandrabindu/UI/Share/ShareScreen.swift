@@ -124,10 +124,6 @@ struct ShareScreen: View {
                 HStack(spacing: 12) {
                     Image(systemName: deviceSymbol(p.device)).font(.title3).foregroundStyle(Tw.teal500).frame(width: 36)
                     Text(p.name).font(.body.weight(.medium)).foregroundStyle(s.title)
-                    if p.guest {
-                        Text("Guest").font(.caption.weight(.semibold)).foregroundStyle(s.muted)
-                            .padding(.horizontal, 8).padding(.vertical, 3).background(s.chipBg, in: Capsule())
-                    }
                     Spacer()
                     Image(systemName: "chevron.right").foregroundStyle(s.faint)
                 }

@@ -16,6 +16,8 @@ enum ShareLimits {
     static let maxInFlight = 3
     static let relayPiece = 1048576
     static let connectTimeout: Duration = .seconds(10)
+    /// How long an unexpected ctl close waits for a close or bye before it counts as the partner leaving.
+    static let closeGrace: Duration = .seconds(2)
     static let maxCtl = 4096
 }
 
@@ -84,13 +86,21 @@ func cleanFileName(_ name: String, taken: Set<String>) -> String {
     }))
     while let f = s.first, f == "." || f == " " { s.removeFirst() }
     if s.isEmpty { s = "file" }
-    let dot = s.lastIndex(of: ".").flatMap { $0 == s.startIndex ? nil : $0 }
+    // A suffix over 20 characters is not an extension.
+    let dot = s.lastIndex(of: ".").flatMap { $0 == s.startIndex || s.distance(from: $0, to: s.endIndex) > 20 ? nil : $0 }
     var stem = dot.map { String(s[..<$0]) } ?? s
     let ext = dot.map { String(s[$0...]) } ?? ""
     if stem.count + ext.count > 200 { stem = String(stem.prefix(max(1, 200 - ext.count))) }
     var out = stem + ext
     var n = 2
     while taken.contains(out) { out = "\(stem) (\(n))\(ext)"; n += 1 }
+    return out
+}
+
+/// At most `max` UTF-16 units (what a browser's `name.length` counts), never splitting a character.
+func utf16Prefix(_ s: String, _ max: Int) -> String {
+    var out = s
+    while out.utf16.count > max { out.removeLast() }
     return out
 }
 
