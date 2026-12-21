@@ -90,7 +90,7 @@ private val BAD_CHARS = Regex("[/\\\\:\\u0000-\\u001f\\u007f]")
 fun cleanFileName(name: String, taken: Set<String>): String {
     var n = name.replace(BAD_CHARS, "_").trimStart('.', ' ')
     val dot = n.lastIndexOf('.')
-    val ext = if (dot > 0) n.substring(dot) else ""
+    val ext = if (dot > 0 && n.length - dot <= 20) n.substring(dot) else "" // a 300-char "extension" is not one
     if (n.length > 200) n = n.take(maxOf(0, 200 - ext.length)) + ext
     if (n.isEmpty()) n = "file"
     if (n !in taken) return n

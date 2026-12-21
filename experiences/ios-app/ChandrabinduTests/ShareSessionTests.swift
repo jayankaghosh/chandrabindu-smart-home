@@ -71,6 +71,22 @@ final class ShareSessionTests: XCTestCase {
         s.leave()
     }
 
+    /// A received file is in Files (the app's Documents) at once, and leaving or starting again keeps it.
+    func testLeavingKeepsReceivedFiles() throws {
+        let s = ShareSession(client: stubClient())
+        s.attach(transport: FakeShareTransport(), partner: ria, role: .receive, me: me)
+        s.handle(.offer(id: "kkkkkkkkkkk1", name: "keep.txt", size: 3, mime: "text/plain"))
+        s.receive(Data("abc".utf8), for: "kkkkkkkkkkk1")
+        s.handle(.done("kkkkkkkkkkk1"))
+        let saved = try XCTUnwrap(s.files.first?.saved)
+        defer { try? FileManager.default.removeItem(at: saved) }
+        let docs = try FileManager.default.url(for: .documentDirectory, in: .userDomainMask, appropriateFor: nil, create: false)
+        XCTAssertTrue(saved.path.hasPrefix(docs.path))
+        s.leave()
+        ShareSession(client: stubClient()).start(role: .receive)
+        XCTAssertEqual(try Data(contentsOf: saved), Data("abc".utf8))
+    }
+
     func testCloseSendsCloseThenByeThenDrops() async {
         let s = ShareSession(client: stubClient())
         let fake = FakeShareTransport()

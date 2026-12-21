@@ -56,6 +56,8 @@ class ShareProtocolTest {
         assertEquals(200, long.length)
         assertTrue(long.endsWith(".mp4"))
         assertEquals("a (3).jpg", cleanFileName("a.jpg", setOf("a.jpg", "a (2).jpg")))
+        // A 300-character "extension" is not one (same as the web and iPhone).
+        assertEquals(200, cleanFileName("a." + "y".repeat(300), emptySet()).length)
     }
 
     @Test

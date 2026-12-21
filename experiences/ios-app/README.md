@@ -137,8 +137,9 @@ adds photos and videos (sent as the originals) or files, as many and as often as
 they like, and both sides see progress and speed. Files go straight between the two
 devices over WebRTC (no STUN or TURN, nothing leaves the house); if no direct link
 forms in 10 seconds they go through the hub instead, more slowly. Received files are
-written to disk as they arrive, then offer Save to Files, and Save to Photos for
-photos and videos. iPhone pauses apps in the background, so keep Nearby Share open
+written to disk as they arrive and, once complete, kept in Files (On My iPhone >
+Chandrabindu > Received), even after you leave the screen. Each one also offers Save
+to Files, and Save to Photos for photos and videos. iPhone pauses apps in the background, so keep Nearby Share open
 until the files finish: after the short background time iOS allows, unfinished files
 fail and the other device is told the connection closed.
 

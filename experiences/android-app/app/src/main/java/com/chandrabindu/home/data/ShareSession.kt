@@ -368,7 +368,7 @@ class ShareSession(private val context: Context, private val api: ShareApi, priv
             type == "ice" -> {
                 val sdp = data.optString("candidate")
                 if (sdp.isEmpty()) return
-                val c = IceCandidate(data.optString("sdpMid"), data.optInt("sdpMLineIndex"), sdp)
+                val c = IceCandidate(if (data.isNull("sdpMid")) "" else data.optString("sdpMid"), data.optInt("sdpMLineIndex"), sdp)
                 val p = pc
                 if (p != null && p.remoteDescription != null) p.addIceCandidate(c) else pendingIce += c
             }
@@ -453,6 +453,7 @@ class ShareSession(private val context: Context, private val api: ShareApi, priv
 
     private fun newPc(to: String): PeerConnection {
         val config = PeerConnection.RTCConfiguration(emptyList()).apply { sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN }
+        var mine: PeerConnection? = null // this callback's own pc, so an old link's FAILED can't end a newer pairing
         val conn = factory.createPeerConnection(config, object : PeerConnection.Observer {
             override fun onIceCandidate(c: IceCandidate) {
                 val data = JSONObject().put("candidate", c.sdp).put("sdpMid", c.sdpMid).put("sdpMLineIndex", c.sdpMLineIndex)
@@ -474,7 +475,7 @@ class ShareSession(private val context: Context, private val api: ShareApi, priv
             override fun onConnectionChange(newState: PeerConnection.PeerConnectionState) {
                 // The link died after it worked (Wi-Fi off, out of range): sooner than waiting for the hub's expiry.
                 if (newState == PeerConnection.PeerConnectionState.FAILED) post {
-                    if (ctlOpened && s.phase == SharePhase.CONNECTED && !s.relay) lostAfterGrace { pc != null && !s.relay }
+                    if (pc === mine && ctlOpened && s.phase == SharePhase.CONNECTED && !s.relay) lostAfterGrace { pc === mine && !s.relay }
                 }
             }
 
@@ -487,6 +488,7 @@ class ShareSession(private val context: Context, private val api: ShareApi, priv
             override fun onRemoveStream(p0: MediaStream) {}
             override fun onRenegotiationNeeded() {}
         }) ?: throw IOException("no peer connection")
+        mine = conn
         pc = conn
         return conn
     }
@@ -565,7 +567,7 @@ class ShareSession(private val context: Context, private val api: ShareApi, priv
         val to = s.partner?.peerId ?: return
         // Taken before any other relay signal: queued offers line up behind it, so the receiver switches first.
         if (initiator) relaySignals { api.signal(to, "relay") }
-        else for (t in relayResumes(order.mapNotNull { txs[it] })) acceptFile(t)
+        else for (t in relayResumes(order.mapNotNull { txs[it] }.filter { !it.saving })) acceptFile(t)
         pump()
     }
 

@@ -89,7 +89,9 @@ final class ShareSession {
     @ObservationIgnored private(set) var closing: Task<Void, Never>?
 
     static let dir = FileManager.default.temporaryDirectory.appendingPathComponent("share")
-    static let doneDir = dir.appendingPathComponent("done")
+    /// Received files go straight to Files (On My iPhone > Chandrabindu > Received), outside the temp
+    /// folder that leave() and start() clear, so a file the sender sees as done can't be lost.
+    static let doneDir = URL.documentsDirectory.appendingPathComponent("Received")
     static func partURL(_ id: String) -> URL { dir.appendingPathComponent("\(id).part") }
     static var device: String { UIDevice.current.userInterfaceIdiom == .pad ? "tablet" : "phone" }
 
@@ -170,7 +172,7 @@ final class ShareSession {
     /// Close the connection: `close` on the channel, then `bye`, then drop it.
     func close() { hangUp(unfinished: .cancelled, note: nil) }
 
-    /// The screen went away: close, say bye, delete every temp file.
+    /// The screen went away: close, say bye, delete every temp file (received files are kept).
     func leave() {
         close()
         eventsTask?.cancel()

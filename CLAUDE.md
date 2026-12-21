@@ -531,9 +531,13 @@ real time when the gateway is up.
     `X-Real-IP` (home IPv4 only; none in dev). For `ice` the copy is a second signal.
   - **Relay:** only after the pair exchanged a `relay` signal. `PUT` pieces of 1 to
     1048576 bytes in seq order (409 `seq`, 413 `tooBig`), at most 8 queued per file
-    (waits 25 s, then 429 `full`), 256 MiB on the whole hub (503 `busy`); `GET` waits
+    (waits 25 s, then 429 `full`), 256 MiB on the whole hub (503 `busy`). Seq, queue
+    and total are checked before the body is read, a waiting PUT's length counts
+    toward the 256 MiB, one PUT per file at a time (a second gets 429 `full`), and a
+    body without Content-Length reserves 1 MiB and is cut off past it. `GET` waits
     25 s (then 204), frees every piece below the asked seq, 410 `gone` after a
-    `ctl cancel`/`close`, `bye` or removal.
+    `ctl cancel`/`close`/`received`, `bye` or removal. `peerToken` rides in the
+    `events`/`relay` query strings, so it shows in proxy access logs (short-lived).
   - **Guest names:** `cleanGuestName` (NFKC, 1 to 24 letters, marks, digits, spaces,
     `.`, `'`, `-`, a trailing "(guest)" dropped) shown as `<name> (guest)`;
     `foldName` (look-alike Cyrillic/Greek letters, accents, case and punctuation
@@ -561,8 +565,9 @@ real time when the gateway is up.
     Swift package pinned in `Package.resolved`), `Hub/ShareClient.swift` +
     `State/ShareProtocol.swift` + `State/ShareSession.swift` (`RtcTransport`,
     `RelayTransport`) + `UI/Share/ShareScreen.swift`; talks only to `lanBase`;
-    writes to `tmp/share/<id>.part`, then Save to Files (move) or Save to Photos
-    (add-only); a background task, and when it runs out unfinished files fail with
+    writes to `tmp/share/<id>.part`, a finished file moves to `Documents/Received`
+    (visible in Files, `UIFileSharingEnabled`; leaving the screen never deletes it),
+    then Save to Files (move elsewhere) or Save to Photos (add-only); a background task, and when it runs out unfinished files fail with
     "iPhone stopped the transfer in the background" and the partner gets `close`.
   - **macOS app:** opens `<lanUrl>/share` in its web window (a Nearby Share row next to Drive; blob downloads save to Downloads).
 - **Auto-restore protected controls** (superadmin toggle, default OFF):
@@ -796,7 +801,7 @@ the app:
   detail, Routines, Automations, Shortcuts, Switch Groups, Usage, Insights and
   the AI assistant chat, plus Nearby Share (phone only: WebRTC straight to the other
   device, relay through the hub as a fallback, received files saved to Downloads,
-  a foreground service while files are going; see §8); Screensaver, Voice and admin
+  a foreground service while connected; see §8); Screensaver, Voice and admin
   Edit Mode authoring are intentionally not in the Android app (web only). The gear opens the app's own
   settings (hub address, theme, tile bindings, account). Keep it visually in
   step with `components/sleek/` when the web UI changes.

@@ -1,9 +1,12 @@
 // The slow fallback for Nearby Share: 1 MiB pieces held in memory only until the receiver
 // asks for the next one. Nothing touches the disk.
 
-type PutResult = { ok: true } | { error: "seq"; expected: number } | { error: "full" } | { error: "busy" } | { error: "gone" };
+type PutResult = { ok: true } | { error: "seq"; expected: number } | { error: "full" } | { error: "busy" } | { error: "gone" } | { error: "tooBig" };
 
-type Entry = { next: number; pieces: Map<number, Uint8Array>; waiters: Set<() => void> };
+/** A body read only once its seq, queue room and total are checked; `read` gives null past `len`. */
+export type PutBody = { len: number; read: () => Promise<Uint8Array | null> };
+
+type Entry = { next: number; pieces: Map<number, Uint8Array>; waiters: Set<() => void>; putting?: boolean };
 
 const FILE_ID = /^[A-Za-z0-9]{12}$/;
 // shortcut: past this many cancelled/finished ids per pair the oldest mark is forgotten, so a
@@ -57,25 +60,39 @@ export class ShareRelay {
     return this.files.get(`${pair}|${file}`) !== e;
   }
 
-  async put(pair: string, file: string, seq: number, bytes: Uint8Array): Promise<PutResult> {
+  async put(pair: string, file: string, seq: number, body: Uint8Array | PutBody): Promise<PutResult> {
+    const { len, read } = body instanceof Uint8Array ? { len: body.length, read: async () => body } : body;
     if (this.isGone(pair, file)) return { error: "gone" };
     const e = this.entry(pair, file);
     if (seq !== e.next) return { error: "seq", expected: e.next };
-    const deadline = Date.now() + this.waitMs;
-    while (e.pieces.size >= this.maxPerFile) {
-      const left = deadline - Date.now();
-      if (left <= 0) return { error: "full" };
-      await this.wait(e, left);
+    // One upload per file at a time, so parallel PUTs can't each park a body. "full" (429) makes
+    // an honest retry of a lost request wait for the first one instead of failing.
+    if (e.putting) return { error: "full" };
+    if (this.total + len > this.maxTotal) return { error: "busy" };
+    // The length is reserved while this PUT waits, so waiting bodies count against the cap.
+    e.putting = true;
+    this.total += len;
+    let held = len;
+    try {
+      const deadline = Date.now() + this.waitMs;
+      while (e.pieces.size >= this.maxPerFile) {
+        const left = deadline - Date.now();
+        if (left <= 0) return { error: "full" };
+        await this.wait(e, left);
+        if (this.dropped(pair, file, e)) return { error: "gone" };
+      }
+      const bytes = await read();
+      if (!bytes || bytes.length < 1 || bytes.length > len) return { error: "tooBig" };
       if (this.dropped(pair, file, e)) return { error: "gone" };
+      e.pieces.set(seq, bytes);
+      e.next++;
+      held = len - bytes.length; // the piece itself stays counted until a GET or drop frees it
+      this.wake(e);
+      return { ok: true };
+    } finally {
+      this.total -= held;
+      e.putting = false;
     }
-    // Another PUT of the same seq may have landed while this one waited.
-    if (seq !== e.next) return { error: "seq", expected: e.next };
-    if (this.total + bytes.length > this.maxTotal) return { error: "busy" };
-    e.pieces.set(seq, bytes);
-    e.next++;
-    this.total += bytes.length;
-    this.wake(e);
-    return { ok: true };
   }
 
   async get(pair: string, file: string, seq: number): Promise<Uint8Array | null | "gone"> {
@@ -122,6 +139,24 @@ export class ShareRelay {
       this.files.delete(key);
       this.wake(e);
     }
+  }
+}
+
+// Reads at most `cap` bytes; null if the body is longer. Stops reading as soon as it goes over.
+export async function readCapped(body: ReadableStream<Uint8Array> | null, cap: number): Promise<Uint8Array | null> {
+  const reader = body?.getReader();
+  if (!reader) return null;
+  const out = new Uint8Array(cap);
+  let n = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return n === cap ? out : out.slice(0, n); // a copy, so a short piece doesn't pin the 1 MiB buffer
+    if (n + value.length > cap) {
+      await reader.cancel().catch(() => {});
+      return null;
+    }
+    out.set(value, n);
+    n += value.length;
   }
 }
 

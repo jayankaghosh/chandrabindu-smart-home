@@ -125,7 +125,7 @@
             android:exported="false"
             android:foregroundServiceType="dataSync" />
 
-        <!-- Nearby Share: keeps transfers going while files are in flight -->
+        <!-- Nearby Share: keeps the connection and its transfers going while connected -->
         <service
             android:name=".ShareService"
             android:exported="false"

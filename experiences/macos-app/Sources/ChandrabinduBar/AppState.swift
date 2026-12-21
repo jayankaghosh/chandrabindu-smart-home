@@ -517,9 +517,11 @@ final class AppState: ObservableObject {
         lanChecked = true
     }
 
-    /// Is Drive on for this hub?
+    /// Is Drive on for this hub? A late answer after sign-out or a network change is dropped.
     func refreshDrive() async {
+        let mine = lanCheck
         let on = (try? await client.get("/api/drive/status") as DriveStatus)?.enabled ?? false
+        guard mine == lanCheck else { return }
         driveEnabled = on
     }
 

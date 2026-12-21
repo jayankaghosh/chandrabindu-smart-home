@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { homeOnly } from "@/lib/lanGuard";
 import { peerFrom } from "@/lib/shareApi";
 import { sharePresence } from "@/lib/sharePresence";
-import { shareRelay } from "@/lib/shareRelay";
+import { readCapped, shareRelay } from "@/lib/shareRelay";
 
 export const dynamic = "force-dynamic";
 
@@ -29,13 +29,18 @@ export async function PUT(req: Request) {
   if (denied) return denied;
   const p = piece(req, "sender");
   if (p instanceof NextResponse) return p;
-  const len = Number(req.headers.get("content-length"));
+  // Without Content-Length the full 1 MiB is reserved and the stream is cut off past it.
+  const header = req.headers.get("content-length");
+  const len = header === null ? MAX_PIECE : Number(header);
   if (!(len >= 1 && len <= MAX_PIECE)) return NextResponse.json({ error: "tooBig" }, { status: 413 });
-  const bytes = new Uint8Array(await req.arrayBuffer());
-  if (bytes.length < 1 || bytes.length > MAX_PIECE) return NextResponse.json({ error: "tooBig" }, { status: 413 });
-  const r = await shareRelay().put(p.key, p.file, p.seq, bytes);
+  let r;
+  try {
+    r = await shareRelay().put(p.key, p.file, p.seq, { len, read: () => readCapped(req.body, len) });
+  } catch {
+    return NextResponse.json({ error: "badRequest" }, { status: 400 });
+  }
   if ("ok" in r) return NextResponse.json(r);
-  const status = { seq: 409, full: 429, busy: 503, gone: 410 }[r.error];
+  const status = { seq: 409, full: 429, busy: 503, gone: 410, tooBig: 413 }[r.error];
   return NextResponse.json(r, { status });
 }
 
