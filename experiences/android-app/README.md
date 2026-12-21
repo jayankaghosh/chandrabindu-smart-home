@@ -70,7 +70,7 @@ everything the Sleek view has:
 - **Home**: greeting and house name, sun/moon theme toggle (defaults to the system,
   remembered), settings, log out, the "N on" pill, Cloud sync (admins in Edit Mode),
   and the section tiles: Favourites, Rooms, Goodnight, Routines, Automations,
-  Shortcuts, Switch Groups, Schedules ("N pending"), Usage, Screensaver, Insights, Assistant.
+  Shortcuts, Switch Groups, Schedules ("N pending"), Usage, Drive (only when the hub has a drive set up), Screensaver, Insights, Assistant.
 - **What's on**: tap the "N on" pill for everything that makes up the count, by room:
   each switch or running fan (with its speed) and its panel, with Turn off, and Turn all
   off behind a confirm when two or more can go. Rows leave as things go off. Password-locked
@@ -108,6 +108,14 @@ everything the Sleek view has:
   every few seconds while open. Locked rooms ask for their password.
 - **Routines, Automations, Shortcuts, Switch Groups**: run, view and enable/disable.
   Shortcuts show "Conditions not met" when their IF fails.
+- **Drive**: the hub's Home Drive, on the home Wi-Fi only ("Only available on the home Wi-Fi"
+  elsewhere; the app checks the hub's home address every time the screen opens). My Drive
+  and Shared Drive, breadcrumb, search, kind filter, sort, grid or list. Tap a file to
+  preview it: video and audio with seeking (Media3), images with pinch zoom, PDFs page by
+  page, text. Item menu: open, download (system downloader), rename, move, delete, for
+  your own files (admins: everything). Upload photos, videos or any files; the tray shows
+  per-file progress with cancel, and a foreground service (data sync) with a progress
+  notification keeps uploads going with the app in the background.
 - **Goodnight**: the room-by-room bedtime dial (re-reads each room from the panels,
   one-tap Turn off, "what changed since your last check").
 - **Usage**: pick the last 1 day, 7 days, 30 days or your own dates, and it draws the
@@ -289,6 +297,7 @@ controls and widget, and you sign in again.
 | `data/RealtimeSession.kt` | The assistant's voice: OpenAI Realtime over a WebSocket, mic capture and playback |
 | `data/Schedules.kt`, `data/Wattage.kt`, `data/Quality.kt` | One-time schedules (what can be scheduled, relative times), switch wattage and cost, mains voltage problems |
 | `data/Power.kt`, `data/Energy.kt` | Mains state (half-second grace on top of the gateway's 5 s), power cut alerts, plug readings, usage ranges, the tariff |
+| `DriveUploadService.kt` | The foreground service (data sync) behind Drive uploads; the queue itself is `data/DriveUploads.kt` |
 | `PowerWatchService.kt` | The optional "Watch for power cuts" foreground service |
 | `data/Extras.kt`, `Glanceables.kt` | Launcher shortcuts and alert notifications (what to show, when) |
 | `controls/HomeControlsService.kt` | Device controls provider |

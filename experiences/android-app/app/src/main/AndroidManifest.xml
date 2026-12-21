@@ -16,6 +16,8 @@
     <!-- "Watch for power cuts": a foreground service holds the live stream with the app closed -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <!-- Home Drive uploads keep going with the app in the background -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
 
     <application
         android:name=".App"
@@ -116,6 +118,12 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Keeps a local connection to the home hub open to notify about mains power cuts" />
         </service>
+
+        <!-- Home Drive uploads: progress notification while files are going -->
+        <service
+            android:name=".DriveUploadService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
 
         <!-- Home-screen widget (Jetpack Glance) -->
         <receiver

@@ -85,6 +85,9 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     implementation("androidx.core:core-splashscreen:1.2.0")
 
+    implementation("androidx.media3:media3-exoplayer:1.11.2")
+    implementation("androidx.media3:media3-ui:1.11.2")
+
     testImplementation("junit:junit:4.13.2")
     // The Android jar's org.json is a stub in JVM tests; use the real one there.
     testImplementation("org.json:json:20250517")
