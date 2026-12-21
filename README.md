@@ -96,7 +96,8 @@ A file drive on an external disk plugged into the hub, available on the home
 Wi-Fi only. It is off until `DRIVE_ROOT` is set.
 
 1. Plug the disk into the hub and find its UUID: `sudo blkid`.
-2. Mount it by UUID in `/etc/fstab` (use `nofail` so a missing disk never blocks boot):
+2. Mount it by UUID in `/etc/fstab` (use `nofail` so a missing disk never blocks boot; ext4 is recommended, exFAT and
+   NTFS also work):
 
    ```
    UUID=<uuid>  /mnt/drive  ext4  defaults,nofail  0  2
@@ -117,6 +118,11 @@ could fake it. First watch for a few minutes that nothing connects to :3000 from
 outside: `ss -tnp state established '( sport = :3000 )'` should list only
 127.0.0.1 peers. Then start the app with `-H 127.0.0.1` (pm2: args
 `start -- -H 127.0.0.1`) and restart it.
+
+nginx must also overwrite the header in the location that proxies to the app:
+`proxy_set_header X-Real-IP $remote_addr;` (the hub already has this, keep it).
+Check from outside the home network (e.g. over Tailscale): a request with a forged
+header, `curl -H 'X-Real-IP: 192.168.1.5' <hub>/api/drive/list`, must get 403 `lanOnly`.
 
 Uploads are resumable, never overwrite existing files, and partial uploads
 older than 24 hours are removed.

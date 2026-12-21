@@ -431,7 +431,8 @@ real time when the gateway is up.
   `connected` (the folder has something visible, so an unmounted disk reads as
   not connected).
   - **Home-only guard** (`lib/lanNet.ts`, `lib/lanGuard.ts`, `homeOnly()`): every
-    drive route requires the request's `X-Real-IP` (set by nginx) to be inside a
+    drive route except `/api/drive/status` (signed in only, so a client away from
+    home can see why it is blocked) requires the request's `X-Real-IP` (set by nginx) to be inside a
     LAN subnet (the hub's own IPv4 interfaces, or `LAN_SUBNETS`). Loopback and
     100.64.0.0/10 (Tailscale) are never home. In dev (`NODE_ENV` not production) a
     missing header counts as home. Off the LAN the route answers 403
@@ -441,8 +442,9 @@ real time when the gateway is up.
     listen on 127.0.0.1 only (see §13).
   - **Scopes:** *My Drive* and *Shared Drive*. The owner of a path is its first
     segment if that is a username, else "house". Admins edit everything and are
-    the only ones who can create top-level house folders; a user's top-level
-    folder cannot be renamed, moved or deleted (`isStructural`).
+    the only ones who can create top-level house folders; the drive root and
+    each user's top-level folder are structural for everyone, admins included: they
+    cannot be renamed, moved or deleted (`isStructural`).
   - **Uploads:** chunked and resumable (32 MiB pieces, `lib/driveUpload.ts`), never
     overwrite (a clash gets a new name). Partials live in `DRIVE_ROOT/.uploads` and
     are dropped after 24h idle. Downloads and video/audio stream with HTTP Range
@@ -727,7 +729,11 @@ npm run build                   # production build — must be EXIT 0
 - `telegram-bot/`: `npm start`.
 - On the hub the app runs `next start -H 127.0.0.1` (pm2 args `start -- -H 127.0.0.1`),
   reachable only through nginx. The Drive home check trusts nginx's `X-Real-IP`,
-  so nothing may reach :3000 directly.
+  so nothing may reach :3000 directly, and nginx must overwrite the header in the
+  location that proxies to the app (`proxy_set_header X-Real-IP $remote_addr;`,
+  already set on the hub, keep it). Check: from outside the home network (e.g. over
+  Tailscale), `curl -H 'X-Real-IP: 192.168.1.5' <hub>/api/drive/list` must return
+  403 `lanOnly`.
 - `.claude/launch.json` has `autoPort: true` — the dev preview auto-picks a free
   port (the user runs another project, `qsr_commerce`, on 3000; **do not kill it**).
 
