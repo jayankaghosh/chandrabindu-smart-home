@@ -265,7 +265,35 @@ top (the TV remembers the last one):
   Play (or Resume), then rows for Continue watching, Recently added and one per
   top-level folder (each person's uploads, house folders such as Movies). Titles are
   tidied from file names, so "The.Movie.2019.1080p.mkv" shows as "The Movie (2019)".
-- **Library** has a row per type: Videos, Music, Photos, Documents and Other.
+- **Library** has a row per type: Videos, Series, Music, Photos, Documents and Other.
+- **Series.** A TV series shows as one card (in a Series row on both modes) instead of
+  a card per episode. Opening it shows the title, **Resume** ("Resume S2 E4, 12:31")
+  or **Play**, a **Season** picker and that season's episodes; focus starts on Resume
+  or Play. The TV remembers the last episode watched and how far in, per hub, person
+  and series, on the TV itself (not synced). An episode watched past 95% counts as
+  finished, so Resume moves on to the next one. At the end of an episode a "Next
+  episode" prompt plays the next one (into the next season too) after 10 seconds;
+  Back cancels it. A folder becomes a series in one of two ways:
+  - a **series.json** in the folder (wins when there is one):
+
+    ```json
+    { "title": "Lost",
+      "seasons": [
+        { "season": 1, "episodes": [
+          { "episode": 1, "file": "Season 1/Lost.S01E01.mkv", "title": "Pilot, Part 1" },
+          { "episode": 2, "file": "Season 1/Lost.S01E02.mkv" } ] } ] }
+    ```
+
+    `file` is relative to the folder holding series.json. The series title defaults to
+    the folder name and an episode without a title shows as "Episode 2". Files that
+    aren't on the drive (or that the person can't see) are left out; a series.json that
+    can't be read (or is over 256 KB) is ignored.
+  - otherwise **from file names**: two or more videos in a folder and its subfolders
+    named with a season and episode (S01E02, s1e2 or 1x02) make one series named after
+    the folder. "Season 1" style subfolders count toward the folder above them.
+
+  The series folder's poster.png and fanart.png work as for films. series.json files
+  don't show in Documents or search.
 
 Pictures are frames from the videos and cover art from the songs, made by the hub
 (they need ffmpeg there; without it a card is a coloured tile with the title).

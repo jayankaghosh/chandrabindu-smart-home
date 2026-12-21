@@ -733,6 +733,15 @@ the app:
   asked every launch). Home Control = rail + content (`TvHomeControl`), Drive = full-screen
   `TvDrive` (Library / Theatre); each has one switch to the other, Back from a side's top
   level returns to the launcher.
+- **TV series** (`data/Series.kt`, `ui/tv/TvSeries.kt`, TV only): episodes on the drive
+  group into one series card (Library and Theatre "Series" row; episodes leave the other
+  rows), from a `series.json` in the folder (`{title, seasons:[{season, episodes:[{episode,
+  file, title}]}]}`, `file` relative to it, missing files skipped, broken file ignored,
+  read up to 256 KB with the session token) or else from S01E02 / s1e2 / 1x02 names (2+
+  videos; a "Season N" folder counts toward its parent). The series screen has Resume /
+  Play, a season picker and the episode list; the player's up next runs across seasons.
+  Progress (last episode + position, 95% = finished) is kept in the TV's `tv-series`
+  SharedPreferences keyed by hub id + username + series folder, not synced.
 `data/HomeRepository.kt` holds all state; live updates are reference-counted
 (app, controls panel, open tiles) and stop 15s after nothing is visible. Token +
 cookie jar are encrypted with an Android Keystore AES-GCM wrapper
