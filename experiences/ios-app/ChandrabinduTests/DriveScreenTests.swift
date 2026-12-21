@@ -112,4 +112,40 @@ final class DriveScreenTests: XCTestCase {
         XCTAssertEqual(DriveRules.size(5 * 1024 * 1024 + 512 * 1024), "5.5 MB")
         XCTAssertEqual(DriveRules.size(3 * 1024 * 1024 * 1024), "3.00 GB")
     }
+
+    // MARK: upload runner
+
+    /// A photo-style temp copy: one file in a drive-pick- folder of its own.
+    private func tempPick() throws -> URL {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("drive-pick-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let f = dir.appendingPathComponent("p.jpg")
+        try Data(count: 10).write(to: f)
+        return f
+    }
+
+    @MainActor
+    func testRunnerKeepsTwoSlotsAndCancelAllCleansUp() async throws {
+        StubProtocol.reset()
+        StubProtocol.replies["/api/drive/upload"] = .init(status: 500, body: #"{"error":"boom"}"#)
+        let lan = URL(string: "http://192.168.1.5")!
+        let client = DriveClient(configuration: StubProtocol.configuration,
+                                 sender: SessionSender(session: URLSession(configuration: StubProtocol.configuration)),
+                                 base: { lan }, token: { "tok" })
+        let files = try (0..<3).map { _ in try tempPick() }
+        let up = DriveUploads()
+        up.add(files.map { PickedUpload(url: $0, temp: true) }, dir: "joy", client: client)
+        XCTAssertEqual(up.items.map(\.status), [.uploading, .uploading, .queued])
+
+        // The cancelled file keeps its slot until its task has stopped.
+        up.cancel(up.items[0].id)
+        XCTAssertEqual(up.items.map(\.status), [.cancelled, .uploading, .queued])
+
+        up.cancelAll()
+        XCTAssertTrue(up.items.isEmpty)
+        for f in files { XCTAssertFalse(FileManager.default.fileExists(atPath: f.deletingLastPathComponent().path)) }
+        // Winding-down tasks must not bring rows back.
+        try await Task.sleep(for: .milliseconds(300))
+        XCTAssertTrue(up.items.isEmpty)
+    }
 }

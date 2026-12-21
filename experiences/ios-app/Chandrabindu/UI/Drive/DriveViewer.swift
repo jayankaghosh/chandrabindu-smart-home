@@ -1,3 +1,4 @@
+import AVFoundation
 import AVKit
 import PDFKit
 import QuickLook
@@ -15,6 +16,7 @@ struct DriveViewer: View {
     @State private var error: String?
     @State private var share: DriveSharedFile?
     @State private var preparing = false
+    @State private var downloading: Task<Void, Never>?
 
     private var streams: Bool { entry.kind == .video || entry.kind == .audio }
     private var fetches: Bool { [.image, .pdf, .text].contains(entry.kind) }
@@ -39,9 +41,19 @@ struct DriveViewer: View {
         }
         .task { await prepare() }
         .onDisappear {
-            player?.pause()
+            downloading?.cancel()
+            if let player {
+                player.pause()
+                // Back to the app's usual session: mixes with other audio, quiet on silent.
+                let session = AVAudioSession.sharedInstance()
+                try? session.setActive(false, options: .notifyOthersOnDeactivation)
+                try? session.setCategory(.ambient, options: .mixWithOthers)
+            }
             if let local { try? FileManager.default.removeItem(at: local.deletingLastPathComponent()) }
         }
+        .alert("Something went wrong", isPresented: Binding(get: { store.lastError != nil }, set: { if !$0 { store.lastError = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: { Text(store.lastError ?? "") }
         .sheet(item: $share) { f in
             ShareSheet(items: [f.url]).ignoresSafeArea().presentationDetents([.medium, .large]).onDisappear { f.discard() }
         }
@@ -65,13 +77,19 @@ struct DriveViewer: View {
         guard let drive = store.drive else { error = driveLanOnly; return }
         if streams {
             guard let asset = drive.mediaAsset(entry.path) else { error = driveLanOnly; return }
+            // Video and audio play even with the silent switch on.
+            try? AVAudioSession.sharedInstance().setCategory(.playback)
+            try? AVAudioSession.sharedInstance().setActive(true)
             let p = AVPlayer(playerItem: AVPlayerItem(asset: asset))
             player = p
             p.play()
         } else if fetches {
             do {
                 // Text shows its first megabyte only, like the web.
-                local = try await drive.fetch(entry.path, name: entry.name, firstBytes: entry.kind == .text ? 1 << 20 : nil)
+                let file = try await drive.fetch(entry.path, name: entry.name, firstBytes: entry.kind == .text ? 1 << 20 : nil)
+                // Closed while it was coming: nothing will show or delete it.
+                if Task.isCancelled { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()); return }
+                local = file
             } catch {
                 if !(error is CancellationError) { self.error = UploadTray.message(error) }
             }
@@ -81,9 +99,11 @@ struct DriveViewer: View {
     private func download() {
         guard let drive = store.drive else { return }
         preparing = true
-        Task {
-            do { share = DriveSharedFile(url: try await drive.fetch(entry.path, name: entry.name, download: true)) }
-            catch { if !(error is CancellationError) { self.error = UploadTray.message(error) } }
+        downloading = Task {
+            do {
+                let f = DriveSharedFile(url: try await drive.fetch(entry.path, name: entry.name, download: true))
+                if Task.isCancelled { f.discard() } else { share = f }
+            } catch { if !(error is CancellationError) { store.lastError = UploadTray.message(error) } }
             preparing = false
         }
     }

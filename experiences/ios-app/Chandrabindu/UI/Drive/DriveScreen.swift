@@ -51,6 +51,7 @@ struct DriveScreen: View {
     @State private var viewer: DriveEntry?
     @State private var share: DriveSharedFile?
     @State private var preparing: String?
+    @State private var downloading: Task<Void, Never>?
     // Name prompt: new folder (target nil) or rename.
     @State private var naming = false
     @State private var nameTarget: DriveEntry?
@@ -101,6 +102,7 @@ struct DriveScreen: View {
             if !Task.isCancelled { dq = q.trimmingCharacters(in: .whitespaces) }
         }
         .task(id: key) { await load() }
+        .onDisappear { downloading?.cancel() }
         .sheet(item: $viewer) { DriveViewer(store: store, entry: $0) }
         .sheet(item: $share) { f in
             ShareSheet(items: [f.url]).ignoresSafeArea().presentationDetents([.medium, .large])
@@ -300,7 +302,8 @@ struct DriveScreen: View {
     private func load() async {
         guard let drive = store.drive, store.lanBase != nil else { return }
         loading = true
-        defer { loading = false }
+        // A newer load (scope or folder switch) owns the spinner; don't flash an empty folder.
+        defer { if !Task.isCancelled { loading = false } }
         do {
             let d = dq.isEmpty
                 ? try await drive.list(scope: scope, path: path, kind: kind, sort: sort, order: asc ? "asc" : "desc")
@@ -308,7 +311,7 @@ struct DriveScreen: View {
             if Task.isCancelled { return }
             data = d; error = nil; limit = page
         } catch let e as DriveError {
-            error = e
+            if !Task.isCancelled { error = e }
         } catch {}
     }
 
@@ -321,9 +324,11 @@ struct DriveScreen: View {
     private func download(_ e: DriveEntry) {
         guard let drive = store.drive, preparing == nil else { return }
         preparing = e.name
-        Task {
-            do { share = DriveSharedFile(url: try await drive.fetch(e.path, name: e.name, download: true)) }
-            catch { if !(error is CancellationError) { store.lastError = UploadTray.message(error) } }
+        downloading = Task {
+            do {
+                let f = DriveSharedFile(url: try await drive.fetch(e.path, name: e.name, download: true))
+                if Task.isCancelled { f.discard() } else { share = f }
+            } catch { if !(error is CancellationError) { store.lastError = UploadTray.message(error) } }
             preparing = nil
         }
     }
@@ -376,7 +381,8 @@ struct PickedPhoto: Transferable {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("drive-pick-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let out = dir.appendingPathComponent(file.lastPathComponent)
-        try FileManager.default.copyItem(at: file, to: out)
+        do { try FileManager.default.copyItem(at: file, to: out) }
+        catch { try? FileManager.default.removeItem(at: dir); throw error }
         return PickedPhoto(url: out)
     }
 }
