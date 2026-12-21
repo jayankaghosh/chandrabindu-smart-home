@@ -36,6 +36,11 @@ little as possible.
   one-click segments and dimmer sliders. A smart plug is one control named
   after the plug, with its live watts where it measures them. Each panel shows its **physical button
   lock** (admins can toggle it).
+- **Drive** (when the hub has it on): opens the hub's Drive in the full app
+  window, with uploads (several files at once), downloads and inline video. Files
+  only travel over the home LAN: the app asks the hub for its LAN address, checks
+  that it answers as the same hub (no token sent), and loads Drive from there. Away
+  from home the row reads "Only available on the home Wi-Fi".
 - **Automations**: enable or disable (admin).
 - **All off / All on**, with a confirm click.
 - **Open the full app** (window icon): the complete web app in a native window,

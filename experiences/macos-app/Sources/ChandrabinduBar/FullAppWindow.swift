@@ -9,13 +9,14 @@ import WebKit
 @MainActor
 final class FullAppWindowController: NSWindowController, NSWindowDelegate, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
     private let webView: WKWebView
-    private let base: String
+    private var base: String
     var onClose: (() -> Void)?
 
-    init(base: String, token: String?, title: String) {
+    init(base: String, path: String = "/", token: String?, title: String) {
         self.base = base
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .default()
+        config.mediaTypesRequiringUserActionForPlayback = [] // Drive videos play inline
         webView = WKWebView(frame: .zero, configuration: config)
         webView.allowsBackForwardNavigationGestures = true
 
@@ -32,13 +33,15 @@ final class FullAppWindowController: NSWindowController, NSWindowDelegate, WKNav
         window.delegate = self
         webView.navigationDelegate = self
         webView.uiDelegate = self
-        load(token: token)
+        load(base: base, path: path, token: token)
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }
 
-    func load(token: String?) {
-        guard let url = URL(string: base + "/") else { return }
+    /// `path` starts with "/". The token cookie is set for this base's host (the LAN host for Drive).
+    func load(base: String, path: String = "/", token: String?) {
+        self.base = base
+        guard let url = URL(string: base + path) else { return }
         guard let token, let host = url.host,
               let cookie = HTTPCookie(properties: [
                   .name: "shc_session", .value: token, .domain: host, .path: "/",

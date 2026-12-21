@@ -55,6 +55,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, UNU
         popover.contentViewController = NSHostingController(rootView: PanelView().environmentObject(state))
 
         state.openFullApp = { [weak self] in self?.openFullApp() }
+        state.openDrive = { [weak self] lan in self?.openFullApp(base: lan, path: "/?drive=mine%3A") }
         state.objectWillChange
             .debounce(for: .milliseconds(80), scheduler: RunLoop.main)
             .sink { [weak self] _ in self?.refreshStatusItem() }
@@ -146,10 +147,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, UNU
         state.panelClosed()
     }
 
-    func openFullApp() {
+    func openFullApp(base: String? = nil, path: String = "/") {
         popover.performClose(nil)
-        if fullApp == nil {
-            let controller = FullAppWindowController(base: state.client.base, token: state.session?.token,
+        let base = base ?? state.client.base
+        if let fullApp {
+            fullApp.load(base: base, path: path, token: state.session?.token)
+        } else {
+            let controller = FullAppWindowController(base: base, path: path, token: state.session?.token,
                                                      title: state.houseName)
             controller.onClose = { [weak self] in
                 self?.fullApp = nil

@@ -118,6 +118,18 @@ final class HubClient: @unchecked Sendable {
         }
     }
 
+    /// Does `lan` answer /api/metadata within 2 s with this hub's id? Sends no token and no cookies.
+    static func probeLan(_ lan: String, hubId: String) async -> Bool {
+        guard let url = URL(string: lan + "/api/metadata") else { return false }
+        let c = URLSessionConfiguration.ephemeral
+        c.httpShouldSetCookies = false
+        c.httpCookieStorage = nil
+        guard let (data, response) = try? await URLSession(configuration: c).data(for: URLRequest(url: url, timeoutInterval: 2)),
+              (response as? HTTPURLResponse)?.statusCode == 200,
+              let meta = try? JSONDecoder().decode(Metadata.self, from: data) else { return false }
+        return meta.name == expectedName && meta.hubId == hubId
+    }
+
     /// Streams /api/events until it ends or fails. Returns false (immediately)
     /// when the hub has no live stream (no device gateway, HTTP 204).
     func streamEvents(_ onEvent: @escaping @Sendable (String, Data) async -> Void) async throws -> Bool {

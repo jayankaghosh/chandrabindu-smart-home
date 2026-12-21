@@ -98,8 +98,16 @@ final class AppState: ObservableObject {
     @Published private(set) var backupCodes: [String]?
     private var pendingSession: StoredSession?
 
+    /// Drive is on for this hub (from /api/drive/status).
+    @Published private(set) var driveEnabled = false
+    /// The hub's LAN address, set only after it answered a token-free probe with this hub's id.
+    @Published private(set) var driveLan: String?
+    @Published private(set) var driveChecked = false
+    private var driveCheck = 0
+
     let client: HubClient
     var openFullApp: () -> Void = {}
+    var openDrive: (String) -> Void = { _ in }
 
     private var eventsTask: Task<Void, Never>?
     private var pollTask: Task<Void, Never>?
@@ -169,6 +177,7 @@ final class AppState: ObservableObject {
         do {
             try await loadAll()
             phase = .ready
+            Task { await refreshDrive() }
             if !live { startEvents() }
             // No live stream after a moment (hub without the gateway)? Read states directly.
             try? await Task.sleep(nanoseconds: 1_500_000_000)
@@ -210,6 +219,7 @@ final class AppState: ObservableObject {
                 guard let self else { return }
                 try? await Task.sleep(nanoseconds: 1_500_000_000) // let DHCP settle
                 if self.phase != .ready || !self.live { await self.checkAndLoad() }
+                if self.phase == .ready { await self.refreshDrive() }
             }
         }
         monitor.start(queue: .global(qos: .utility))
@@ -229,6 +239,7 @@ final class AppState: ObservableObject {
             if lastLoad.map({ Date().timeIntervalSince($0) > 20 }) ?? true {
                 Task { await reloadQuietly() }
             }
+            Task { await refreshDrive() }
             startPolling()
         }
     }
@@ -478,6 +489,32 @@ final class AppState: ObservableObject {
         if let s = pendingSession { pendingSession = nil; await adopt(s) }
     }
 
+    /// Is Drive on, and can this Mac reach the hub's LAN address? Drive files only
+    /// travel over the LAN, so the probe carries no token or cookies and the LAN
+    /// base is cleared first: a token can never reach a previous hub's address.
+    func refreshDrive() async {
+        driveCheck += 1
+        let mine = driveCheck
+        driveLan = nil
+        driveChecked = false
+        guard let status: DriveStatus = try? await client.get("/api/drive/status"), status.enabled,
+              let meta: Metadata = try? await client.get("/api/metadata"),
+              let hubId = meta.hubId, let raw = meta.lanUrl, !raw.isEmpty else {
+            if mine == driveCheck { driveEnabled = false; driveChecked = true }
+            return
+        }
+        driveEnabled = true
+        let lan = HubClient.normalize(raw)
+        let ok = await HubClient.probeLan(lan, hubId: hubId)
+        guard mine == driveCheck else { return }
+        driveLan = ok ? lan : nil
+        driveChecked = true
+    }
+
+    func driveTapped() {
+        if let lan = driveLan { openDrive(lan) }
+    }
+
     /// Back to the password from the code step.
     func cancelTwoFactor() {
         twoFactor = nil
@@ -504,6 +541,10 @@ final class AppState: ObservableObject {
         if !ephemeral { SessionStore.clear() }
         session = nil
         client.token = nil
+        driveCheck += 1
+        driveEnabled = false
+        driveLan = nil
+        driveChecked = false
         if let url = URL(string: client.base) {
             for cookie in HTTPCookieStorage.shared.cookies(for: url) ?? [] {
                 HTTPCookieStorage.shared.deleteCookie(cookie)
