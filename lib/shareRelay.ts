@@ -94,7 +94,11 @@ export class ShareRelay {
     const deadline = Date.now() + this.waitMs;
     while (!e.pieces.has(seq)) {
       const left = deadline - Date.now();
-      if (left <= 0) return null;
+      if (left <= 0) {
+        // Nothing was ever sent for it: forget the entry so polling random ids can't pile them up.
+        if (e.next === 0 && !e.pieces.size && !e.waiters.size) this.files.delete(`${pair}|${file}`);
+        return null;
+      }
       await this.wait(e, left);
       if (this.dropped(pair, file, e)) return "gone";
     }

@@ -96,3 +96,9 @@ test("a finished file frees its last piece", async () => {
   assert.equal(r["total"], 0);
   assert.equal(r["files"].size, 0);
 });
+
+test("a get for a file nobody sent leaves nothing behind", async () => {
+  const r = new ShareRelay({ waitMs: 20 });
+  for (let i = 0; i < 50; i++) assert.equal(await r.get("p", `abcdefghij${String(i).padStart(2, "0")}`, 0), null);
+  assert.equal(r["files"].size, 0);
+});
