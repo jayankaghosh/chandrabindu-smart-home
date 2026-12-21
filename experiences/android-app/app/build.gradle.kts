@@ -41,6 +41,8 @@ android {
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             if (keystoreProps.isNotEmpty()) signingConfig = signingConfigs.getByName("release")
+            // Phones only: WebRTC's native code for x86 / x86_64 (emulators) doubles the APK.
+            ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
         }
     }
 
@@ -87,6 +89,9 @@ dependencies {
 
     implementation("androidx.media3:media3-exoplayer:1.11.2")
     implementation("androidx.media3:media3-ui:1.11.2")
+
+    // Nearby Share: WebRTC data channels straight to the other device
+    implementation("io.getstream:stream-webrtc-android:1.3.10")
 
     testImplementation("junit:junit:4.13.2")
     // The Android jar's org.json is a stub in JVM tests; use the real one there.

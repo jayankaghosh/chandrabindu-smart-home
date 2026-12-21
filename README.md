@@ -141,6 +141,36 @@ anything others (and the TV) should still see.
 
 ---
 
+## Nearby Share
+
+Send files straight from one device in the house to another, from the web app, the
+Android phone app, the iOS app or the Mac app. Pick **Send** or **Receive**, tap the
+receiver, and once they accept, add as many files as you like. Files go directly
+between the two devices; the hub only introduces them, and if no direct link forms it
+passes 1 MiB pieces through memory (slower). Nothing is stored on the hub, and it
+works whether or not the Home Drive is set up.
+
+It works on the home Wi-Fi only. Guests without an account can open
+`http://<hub>/share` in a browser and type a name; they show up as `<name> (guest)`
+and can't take the name of anyone in the house.
+
+On the web: signed-in users open **Nearby Share** from the Sleek home tile or the
+Nebula dock; everyone else opens `/share`. Pick Send or Receive. A browser receiver
+keeps each file in memory and saves it when it finishes (a file over 2 GB asks first).
+
+nginx: in the location that proxies `/api/share/`, turn buffering off so relay pieces
+are never written to disk:
+
+```
+proxy_request_buffering off;
+proxy_buffering off;
+client_body_buffer_size 1m;
+```
+
+Run the app as a single process (not pm2 cluster mode): who is around is kept in memory.
+
+---
+
 ## Troubleshooting
 
 - **Device shows "Searching network…":** the app couldn't hear the device's

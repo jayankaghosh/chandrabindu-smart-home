@@ -56,6 +56,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, UNU
 
         state.openFullApp = { [weak self] in self?.openFullApp() }
         state.openDrive = { [weak self] lan in self?.openFullApp(base: lan, path: "/?drive=mine%3A") }
+        state.openShare = { [weak self] lan in self?.openFullApp(base: lan, path: "/share") }
         state.objectWillChange
             .debounce(for: .milliseconds(80), scheduler: RunLoop.main)
             .sink { [weak self] _ in self?.refreshStatusItem() }

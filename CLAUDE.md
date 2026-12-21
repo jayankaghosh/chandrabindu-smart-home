@@ -495,6 +495,81 @@ real time when the gateway is up.
     images and text are fetched to a temp file (PDFKit / QuickLook) and deleted on
     close. Uploads: PhotosPicker (originals, as files) + Files, two at a time,
     tray in `HomeStore.driveUploads` so they outlive the screen.
+- **Nearby Share** (`lib/shareNames.ts`, `shareSdp.ts`, `sharePresence.ts`,
+  `shareRelay.ts`, `shareApi.ts`, `/api/share/*`): send files straight between two
+  devices in the house over WebRTC data channels, like AirDrop across every app and
+  browser. The hub only introduces the peers (signalling) and, as a slow fallback,
+  relays 1 MiB pieces held in memory. **Home network only** (every route calls
+  `homeOnly(req)` first, 403 `lanOnly`), no session needed (a session names the
+  peer), and it **never depends on the Drive** (no `DRIVE_ROOT`, no `/api/drive/status`).
+  Nothing is written to disk and file names are never logged. All state lives in
+  one `globalThis.__share` singleton in the Next process.
+  - **Routes:** `POST hello {role:"send"|"receive", name?, device?}` ->
+    `{peerId, peerToken, name, guest}` (429 `busy` over 64 live peers or 8 from one
+    IP); `GET events?peerId&peerToken` (SSE, `: ka` every 20 s, a second stream
+    closes the first); `POST signal {peerId, peerToken, to, type, data?}`;
+    `POST bye`; `PUT`/`GET relay`. 401 `badPeer` on a wrong peer or token
+    (`timingSafeEqual`).
+  - **SSE events:** `peers` (every receiver but you, sorted by name, on connect and
+    whenever the receiver set changes), `signal {from, type, data}`, `gone {peerId}`.
+  - **Signals:** `request` (sender -> receiver only, else 403 `notReceiver`; 409
+    `busy` if the receiver, or the sender, is already paired; the hub fills `data`
+    with the sender's `{name, device, guest}` so a guest can't pose as someone),
+    `accept` / `decline` (receiver -> a sender with a pending request, else 403
+    `notPaired`; accepting pairs them and sends every other pending sender
+    `decline {reason:"busy"}`), `offer`/`answer`/`ice`/`relay`/`ctl` (paired only),
+    `bye` (paired or pending). Data over 65536 bytes or an unknown type -> 400
+    `badSignal`; unknown `to` -> 404 `gone`.
+  - **Lifetime:** a peer is removed 30 s after its stream closes (a reconnect inside
+    30 s keeps it), 30 s after hello if no stream opened, or on `bye`; removal sends
+    `gone` to everyone, clears its pairing and requests and drops its relay pieces.
+    An unanswered request times out at 60 s (sender gets `decline {reason:"timeout"}`,
+    receiver a `bye`). A 5 s sweep does both.
+  - **LAN candidate injection:** browsers hide their address behind `.local`
+    candidates that native WebRTC can't resolve, so when relaying `offer`/`answer`/
+    `ice` the hub adds a copy of each `.local` candidate carrying the sender's
+    `X-Real-IP` (home IPv4 only; none in dev). For `ice` the copy is a second signal.
+  - **Relay:** only after the pair exchanged a `relay` signal. `PUT` pieces of 1 to
+    1048576 bytes in seq order (409 `seq`, 413 `tooBig`), at most 8 queued per file
+    (waits 25 s, then 429 `full`), 256 MiB on the whole hub (503 `busy`). Seq, queue
+    and total are checked before the body is read, a waiting PUT's length counts
+    toward the 256 MiB, one PUT per file at a time (a second gets 429 `full`), and a
+    body without Content-Length reserves 1 MiB and is cut off past it. `GET` waits
+    25 s (then 204), frees every piece below the asked seq, 410 `gone` after a
+    `ctl cancel`/`close`/`received`, `bye` or removal. `peerToken` rides in the
+    `events`/`relay` query strings, so it shows in proxy access logs (short-lived).
+  - **Guest names:** `cleanGuestName` (NFKC, 1 to 24 letters, marks, digits, spaces,
+    `.`, `'`, `-`, a trailing "(guest)" dropped) shown as `<name> (guest)`;
+    `foldName` (look-alike Cyrillic/Greek letters, accents, case and punctuation
+    ignored) makes a name matching any account 409 `nameTaken`.
+  - **Web:** `components/share/`: `shareProtocol.ts` (pure framing, file names, speed;
+    unit tested), `shareClient.ts` (a no-React `ShareClient`: hub calls, SSE, one
+    `RTCPeerConnection`, `ctl` + `f:<id>` channels with `bufferedAmount` back-pressure,
+    10 s switch to the relay), `useNearbyShare.ts` (creates the client inside the
+    effect so the dev double mount is safe; `leave()` on unmount, a `pagehide`
+    beacon to `/api/share/bye`) and `NearbyShare.tsx`, used by a Sleek home tile
+    (`share` screen), a Nebula dock panel and the guest page `app/share/page.tsx`
+    (no sign-in redirect; a session, if present, is the account). Guests type a name
+    (`GuestName.tsx`, `localStorage["share-guest-name"]`); `nameTaken`/`badName`
+    from hello send them back to it. Off the home Wi-Fi it renders `LanOnly` with
+    its optional `href` (`<lanUrl>/share`). Browser receivers keep each file in
+    memory and save with an `<a download>`; over 2 GiB they ask first.
+  - **Android app:** phone only (home tile "Nearby Share", never on the TV),
+    `stream-webrtc-android`. `data/ShareProtocol.kt` (pure, tested), `ShareApi.kt`
+    (always the probed `repo.lanBase`), `ShareSession.kt` (`repo.share`: one serial
+    thread for bookkeeping, received bytes written straight to `cacheDir/share/<id>.part`,
+    then copied to Downloads via MediaStore, app Downloads folder on Android 8/9),
+    `ShareService.kt` (dataSync foreground service while connected),
+    `ui/sleek/SleekShare.kt`. Leaving the screen leaves Nearby Share unless files are going.
+  - **iOS app:** `stasel/WebRTC` 159.0.0 (the app's first third-party package, a
+    Swift package pinned in `Package.resolved`), `Hub/ShareClient.swift` +
+    `State/ShareProtocol.swift` + `State/ShareSession.swift` (`RtcTransport`,
+    `RelayTransport`) + `UI/Share/ShareScreen.swift`; talks only to `lanBase`;
+    writes to `tmp/share/<id>.part`, a finished file moves to `Documents/Received`
+    (visible in Files, `UIFileSharingEnabled`; leaving the screen never deletes it),
+    then Save to Files (move elsewhere) or Save to Photos (add-only); a background task, and when it runs out unfinished files fail with
+    "iPhone stopped the transfer in the background" and the partner gets `close`.
+  - **macOS app:** opens `<lanUrl>/share` in its web window (a Nearby Share row next to Drive; blob downloads save to Downloads).
 - **Auto-restore protected controls** (superadmin toggle, default OFF):
   `config.json#autoRestoreProtected` (getter/setter in `lib/config.ts`, toggle
   API `/api/protected/auto-restore` GET/PUT admin-only, UI switch in Settings →
@@ -678,7 +753,7 @@ the status item shows the number of switches on, **⌃⌥H** (Carbon hotkey, no
 Accessibility permission) opens the panel with search focused (Return toggles
 the highlighted control or runs a routine), favourites and routines are one
 click, rooms expand inline with a one-click room-off, master all-off/on needs a
-confirm click. A **Drive** row (shown when `/api/drive/status` says enabled) opens `<lanUrl>/?drive=mine:` in that same window: `lanUrl` and `hubId` come from `/api/metadata`, the LAN address is probed with no token and a 2 s timeout and used only if the hubId matches (cleared on every re-probe, sign-out and hub change), the token cookie is set for the LAN host, and off the home Wi-Fi the row says "Only available on the home Wi-Fi". Anything heavier opens the full web app in a `WKWebView` window,
+confirm click. A **Drive** row (shown when `/api/drive/status` says enabled) opens `<lanUrl>/?drive=mine:` in that same window: `lanUrl` and `hubId` come from `/api/metadata`, the LAN address is probed with no token and a 2 s timeout and used only if the hubId matches (cleared on every re-probe, sign-out and hub change), the token cookie is set for the LAN host, and off the home Wi-Fi the row says "Only available on the home Wi-Fi". A **Nearby Share** row (always shown when signed in, same LAN probe via `AppState.refreshLan()`, which Drive also reads as `lanBase`) opens `<lanUrl>/share` in the same window; it is the web page, so files are held in memory until the transfer is done, the 2 GB warning applies and closing the window stops a transfer (received files save to Downloads: `DownloadPolicy` turns `download` links, blob links included, into downloads). Anything heavier opens the full web app in a `WKWebView` window,
 signed in by handing the panel's token over as the `shc_session` cookie.
 
 - Auth: `POST /api/auth/login` returns `token` for native clients; it is sent as
@@ -724,8 +799,10 @@ the app:
   protected popup, app-lock overlay and setup gate. Icons come from `Lucide.kt`,
   generated from the repo's lucide-react glyphs. Native Favourites, Rooms, room
   detail, Routines, Automations, Shortcuts, Switch Groups, Usage, Insights and
-  the AI assistant chat; Screensaver, Voice and admin Edit Mode authoring are
-  intentionally not in the Android app (web only). The gear opens the app's own
+  the AI assistant chat, plus Nearby Share (phone only: WebRTC straight to the other
+  device, relay through the hub as a fallback, received files saved to Downloads,
+  a foreground service while connected; see §8); Screensaver, Voice and admin
+  Edit Mode authoring are intentionally not in the Android app (web only). The gear opens the app's own
   settings (hub address, theme, tile bindings, account). Keep it visually in
   step with `components/sleek/` when the web UI changes.
 - **TV layout** (`ui/tv/`, Fire TV / Android TV, `data/Tv.kt`): after sign-in a launcher
@@ -786,6 +863,12 @@ npm run build                   # production build — must be EXIT 0
   already set on the hub, keep it). Check: from outside the home network (e.g. over
   Tailscale), `curl -H 'X-Real-IP: 192.168.1.5' <hub>/api/drive/list` must return
   403 `lanOnly`.
+- Nearby Share on the hub: the nginx location for `/api/share/` needs
+  `proxy_request_buffering off; proxy_buffering off; client_body_buffer_size 1m;`
+  so relay pieces are never spooled to disk (and the SSE stream isn't held back).
+  Presence is in memory, so the hub must run **one** Next process (not pm2 cluster
+  mode). Check from off the LAN: `curl -XPOST -H 'X-Real-IP: 192.168.1.5'
+  <tailscale address>/api/share/hello` must return 403 `lanOnly`.
 - `.claude/launch.json` has `autoPort: true` — the dev preview auto-picks a free
   port (the user runs another project, `qsr_commerce`, on 3000; **do not kill it**).
 

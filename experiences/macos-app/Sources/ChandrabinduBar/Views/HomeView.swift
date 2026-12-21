@@ -19,6 +19,7 @@ struct HomeView: View {
                     VStack(alignment: .leading, spacing: 14) {
                         if state.query.isEmpty {
                             DriveRow()
+                            ShareRow()
                             FavouritesSection()
                             RoutinesSection()
                             RoomsSection()
@@ -136,9 +137,9 @@ private struct DriveRow: View {
                     Image(systemName: "externaldrive.fill").foregroundStyle(brand)
                     Text("Drive").font(.system(size: 12.5, weight: .medium))
                     Spacer()
-                    if state.driveChecked && state.driveLan == nil {
+                    if state.lanChecked && state.lanBase == nil {
                         Text("Only available on the home Wi-Fi").font(.system(size: 10.5)).foregroundStyle(.secondary)
-                    } else if !state.driveChecked {
+                    } else if !state.lanChecked {
                         ProgressView().controlSize(.mini)
                     } else {
                         Image(systemName: "chevron.right").font(.system(size: 10)).foregroundStyle(.tertiary)
@@ -150,8 +151,36 @@ private struct DriveRow: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .disabled(state.driveLan == nil)
+            .disabled(state.lanBase == nil)
         }
+    }
+}
+
+/// Nearby Share is the hub's /share page in the full app window, LAN only.
+private struct ShareRow: View {
+    @EnvironmentObject var state: AppState
+
+    var body: some View {
+        Button { state.shareTapped() } label: {
+            HStack(spacing: 8) {
+                Image(systemName: "dot.radiowaves.left.and.right").foregroundStyle(brand)
+                Text("Nearby Share").font(.system(size: 12.5, weight: .medium))
+                Spacer()
+                if state.lanChecked && state.lanBase == nil {
+                    Text("Only available on the home Wi-Fi").font(.system(size: 10.5)).foregroundStyle(.secondary)
+                } else if !state.lanChecked {
+                    ProgressView().controlSize(.mini)
+                } else {
+                    Image(systemName: "chevron.right").font(.system(size: 10)).foregroundStyle(.tertiary)
+                }
+            }
+            .padding(.horizontal, 10)
+            .frame(height: 34)
+            .background(RoundedRectangle(cornerRadius: 9).fill(Color.primary.opacity(0.06)))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(state.lanBase == nil)
     }
 }
 

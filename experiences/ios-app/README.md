@@ -1,8 +1,11 @@
 # Chandrabindu for iPhone and iPad
 
 A native SwiftUI client for the Chandrabindu hub (iOS 17+), with the web app's
-Sleek look (light and dark) and every feature of the web app. No WebView and no
-third-party packages.
+Sleek look (light and dark) and every feature of the web app. No WebView. The one
+third-party package is the prebuilt WebRTC Swift package
+([stasel/WebRTC](https://github.com/stasel/WebRTC) 159.0.0, pinned in
+`Package.resolved`) for Nearby Share; Xcode fetches it on the first build (about
+100 MB download, about 12 MB added to the app on the phone).
 
 ## Build and install
 
@@ -128,6 +131,18 @@ upload keeps going while the app is open and for a short while after you leave i
 (iOS allows about 30 seconds); if it gets cut off, starting the same upload again
 resumes from where the hub's copy ends. Signing out or switching hub stops it.
 
+Nearby Share (home Wi-Fi only): pick Send or Receive. Receivers show up live on a
+sender's screen; tap one and they get Accept or Decline. Once connected the sender
+adds photos and videos (sent as the originals) or files, as many and as often as
+they like, and both sides see progress and speed. Files go straight between the two
+devices over WebRTC (no STUN or TURN, nothing leaves the house); if no direct link
+forms in 10 seconds they go through the hub instead, more slowly. Received files are
+written to disk as they arrive and, once complete, kept in Files (On My iPhone >
+Chandrabindu > Received), even after you leave the screen. Each one also offers Save
+to Files, and Save to Photos for photos and videos. iPhone pauses apps in the background, so keep Nearby Share open
+until the files finish: after the short background time iOS allows, unfinished files
+fail and the other device is told the connection closed.
+
 Not yet: Home Screen and Lock Screen widgets and Control Center, because with a
 free account they would expire every 7 days along with the app.
 
@@ -136,8 +151,8 @@ free account they would expire every 7 days along with the app.
 | Folder | What |
 |--------|------|
 | `Chandrabindu/App` | App entry and version info |
-| `Chandrabindu/Hub` | `HubClient` (REST, SSE, uploads), `ServerStore` (addresses and Keychain sessions), `DriveClient` (Home Drive over the LAN) |
-| `Chandrabindu/State` | `AppRouter` (splash, address, sign-in, home), `HomeStore` (rooms, live state, commands), rules, settings, AI models |
+| `Chandrabindu/Hub` | `HubClient` (REST, SSE, uploads), `ServerStore` (addresses and Keychain sessions), `DriveClient` (Home Drive over the LAN), `ShareClient` (Nearby Share signalling and relay) |
+| `Chandrabindu/State` | `AppRouter` (splash, address, sign-in, home), `HomeStore` (rooms, live state, commands), rules, settings, AI models, `ShareSession` (Nearby Share over WebRTC or the relay) |
 | `Chandrabindu/Model` | Codable mirrors of the hub's types |
 | `Chandrabindu/UI` | SwiftUI screens, one folder per area (`Sleek` holds the shell and theme) |
 | `Chandrabindu/Voice` | Realtime voice session and audio |

@@ -70,7 +70,7 @@ everything the Sleek view has:
 - **Home**: greeting and house name, sun/moon theme toggle (defaults to the system,
   remembered), settings, log out, the "N on" pill, Cloud sync (admins in Edit Mode),
   and the section tiles: Favourites, Rooms, Goodnight, Routines, Automations,
-  Shortcuts, Switch Groups, Schedules ("N pending"), Usage, Drive (only when the hub has a drive set up), Screensaver, Insights, Assistant.
+  Shortcuts, Switch Groups, Schedules ("N pending"), Usage, Drive (only when the hub has a drive set up), Nearby Share, Screensaver, Insights, Assistant.
 - **What's on**: tap the "N on" pill for everything that makes up the count, by room:
   each switch or running fan (with its speed) and its panel, with Turn off, and Turn all
   off behind a confirm when two or more can go. Rows leave as things go off. Password-locked
@@ -116,6 +116,17 @@ everything the Sleek view has:
   your own files (admins: everything). Upload photos, videos or any files; the tray shows
   per-file progress with cancel, and a foreground service (data sync) with a progress
   notification keeps uploads going with the app in the background.
+- **Nearby Share** (phone only, not on the TV): send files straight to another phone,
+  tablet or browser in the house, on the home Wi-Fi only. Pick Send or Receive; receivers
+  show up live, a sender taps one and the receiver accepts. Then the sender adds photos,
+  videos or any files (more while earlier ones are going), each row shows progress and
+  speed, and either side can close the connection. Files go over WebRTC directly between
+  the two devices; if no direct link forms in 10 s they go through the hub instead
+  ("Sending through the hub (slower)"). Received files are written to disk as they arrive
+  and saved to Downloads ("Saved to Downloads"; the app's own Downloads folder on
+  Android 8 and 9). A foreground service with a "Nearby Share" notification keeps
+  the connection and transfers going with the app in the background while connected.
+  Leaving the screen leaves Nearby Share, at once or once the files still going finish.
 - **Goodnight**: the room-by-room bedtime dial (re-reads each room from the panels,
   one-tap Turn off, "what changed since your last check").
 - **Usage**: pick the last 1 day, 7 days, 30 days or your own dates, and it draws the
@@ -392,6 +403,8 @@ controls and widget, and you sign in again.
 | `data/Schedules.kt`, `data/Wattage.kt`, `data/Quality.kt` | One-time schedules (what can be scheduled, relative times), switch wattage and cost, mains voltage problems |
 | `data/Power.kt`, `data/Energy.kt` | Mains state (half-second grace on top of the gateway's 5 s), power cut alerts, plug readings, usage ranges, the tariff |
 | `DriveUploadService.kt` | The foreground service (data sync) behind Drive uploads; the queue itself is `data/DriveUploads.kt` |
+| `data/ShareProtocol.kt`, `data/ShareApi.kt`, `data/ShareSession.kt` | Nearby Share: the peer protocol (pure, tested), the hub's `/api/share` routes, and the WebRTC connection, transfers and saving |
+| `ShareService.kt` | The foreground service (data sync) that keeps Nearby Share transfers going |
 | `PowerWatchService.kt` | The optional "Watch for power cuts" foreground service |
 | `data/Extras.kt`, `Glanceables.kt` | Launcher shortcuts and alert notifications (what to show, when) |
 | `controls/HomeControlsService.kt` | Device controls provider |

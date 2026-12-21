@@ -250,6 +250,8 @@ struct ScreenHost: View {
             DriveScreen(store: store, nav: nav, reloads: reloads)
         case .driveAt(let scope, let path):
             DriveScreen(store: store, nav: nav, reloads: reloads, scope: scope, path: path)
+        case .share:
+            ShareScreen(store: store)
         case .insights:
             InsightsView(store: store, reloads: reloads) { nav.push(.settings) }
         default:

@@ -21,6 +21,7 @@ import SleekScreensaverSettings from "../sleek/SleekScreensaverSettings";
 import SleekVoice from "../sleek/SleekVoice";
 import SleekLearn from "../sleek/SleekLearn";
 import DriveBrowser from "../drive/DriveBrowser";
+import NearbyShare from "../share/NearbyShare";
 import { takeDriveLink } from "../drive/driveLink";
 import type { Scope } from "../drive/driveApi";
 import { useDriveEnabled } from "../drive/useDriveEnabled";
@@ -48,7 +49,7 @@ import { FavouritesPanel, GroupsPanel } from "./panels/ControlPanels";
 import { SOUND_EVENT, emitWarp, setSoundOn, sfx, soundOn } from "./fx";
 
 const VIEW_KEY = "nebula-view";
-const PANELS: PanelKind[] = ["favourites", "routines", "automations", "shortcuts", "switchGroups", "schedules", "usage", "insights", "voice", "screensaver", "learn", "drive"];
+const PANELS: PanelKind[] = ["favourites", "routines", "automations", "shortcuts", "switchGroups", "schedules", "usage", "insights", "voice", "screensaver", "learn", "drive", "share"];
 /** Panels whose authoring (admin, Edit Mode) reuses the shared editors. */
 const MANAGED: PanelKind[] = ["routines", "automations", "shortcuts", "switchGroups"];
 
@@ -274,6 +275,8 @@ export default function NebulaApp({ role, username }: { role: "admin" | "user"; 
         return isAdmin ? <SleekLearn /> : null;
       case "drive":
         return <DriveBrowser key={driveInit ? `${driveInit.scope}:${driveInit.path}` : "drive"} username={username} isAdmin={isAdmin} initial={driveInit} />;
+      case "share":
+        return <NearbyShare account={username} />;
     }
   }
 

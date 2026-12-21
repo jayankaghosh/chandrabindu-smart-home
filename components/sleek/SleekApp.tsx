@@ -28,6 +28,7 @@ import SleekScreensaverSettings from "./SleekScreensaverSettings";
 import SleekVoice from "./SleekVoice";
 import SleekLearn from "./SleekLearn";
 import DriveBrowser from "../drive/DriveBrowser";
+import NearbyShare from "../share/NearbyShare";
 import { takeDriveLink } from "../drive/driveLink";
 import type { Scope } from "../drive/driveApi";
 import ProtectedAlert from "../ProtectedAlert";
@@ -299,6 +300,7 @@ export default function SleekApp({ role, username }: { role: "admin" | "user"; u
               {screen.k === "voice" && <SleekVoice />}
               {screen.k === "learn" && isAdmin && <SleekLearn />}
               {screen.k === "drive" && <DriveBrowser key={driveInit ? `${driveInit.scope}:${driveInit.path}` : "drive"} username={username} isAdmin={isAdmin} initial={driveInit} />}
+              {screen.k === "share" && <NearbyShare account={username} />}
               {screen.k === "insights" && <Insights isAdmin={isAdmin} />}
             </motion.div>
           </AnimatePresence>

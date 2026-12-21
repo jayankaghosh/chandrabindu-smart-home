@@ -1,13 +1,13 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { Star, LayoutGrid, Play, Zap, Sparkles, Lightbulb, WifiOff, Mic, Link2, BarChart3, Monitor, Command, Moon, AlarmClock, GraduationCap, HardDrive } from "lucide-react";
+import { Star, LayoutGrid, Play, Zap, Sparkles, Lightbulb, WifiOff, Mic, Link2, BarChart3, Monitor, Command, Moon, AlarmClock, GraduationCap, HardDrive, Share2 } from "lucide-react";
 import NavTile from "./NavTile";
 import { gridContainer } from "./motion";
 import { useSchedules } from "../schedules";
 import { useDriveEnabled } from "../drive/useDriveEnabled";
 
-export type Section = "favourites" | "rooms" | "goodnight" | "routines" | "automations" | "shortcuts" | "switchGroups" | "schedules" | "usage" | "screensaver" | "insights" | "voice" | "learn" | "drive";
+export type Section = "favourites" | "rooms" | "goodnight" | "routines" | "automations" | "shortcuts" | "switchGroups" | "schedules" | "usage" | "screensaver" | "insights" | "voice" | "learn" | "drive" | "share";
 
 const SECTIONS: { key: Section; title: string; subtitle: string; icon: any; accent: string; adminOnly?: boolean; driveOnly?: boolean }[] = [
   { key: "favourites", title: "Favourites", subtitle: "Your starred switches", icon: Star, accent: "from-amber-400 to-orange-500" },
@@ -24,6 +24,7 @@ const SECTIONS: { key: Section; title: string; subtitle: string; icon: any; acce
   { key: "voice", title: "Voice", subtitle: "Talk to your home", icon: Mic, accent: "from-violet-500 to-purple-600" },
   { key: "learn", title: "Teach", subtitle: "Teach the assistant", icon: GraduationCap, accent: "from-amber-400 to-orange-500", adminOnly: true },
   { key: "drive", title: "Drive", subtitle: "Files on the hub", icon: HardDrive, accent: "from-cyan-500 to-blue-600", driveOnly: true },
+  { key: "share", title: "Nearby Share", subtitle: "Send files to a device", icon: Share2, accent: "from-teal-500 to-emerald-600" },
 ];
 
 export default function SleekHome({
