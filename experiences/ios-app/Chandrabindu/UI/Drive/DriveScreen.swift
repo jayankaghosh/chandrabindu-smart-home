@@ -32,10 +32,12 @@ struct DriveSharedFile: Identifiable {
 struct DriveScreen: View {
     @Environment(\.sleek) private var s
     let store: HomeStore
+    let nav: NavStack
     var reloads = 0
+    /// The folder this level shows; opening one pushes a new level, so Back goes up.
+    let path: String
 
-    @State private var scope = "mine"
-    @State private var path = ""
+    @State private var scope: String
     @State private var kind = "all"
     @State private var sort = "name"
     @State private var asc = true
@@ -61,6 +63,11 @@ struct DriveScreen: View {
     @State private var picking = false
     @State private var photos = false
     @State private var photoItems: [PhotosPickerItem] = []
+
+    init(store: HomeStore, nav: NavStack, reloads: Int = 0, scope: String = "mine", path: String = "") {
+        self.store = store; self.nav = nav; self.reloads = reloads; self.path = path
+        _scope = State(initialValue: scope)
+    }
 
     private var grid: Bool { view != "list" }
     private var here: String { data?.path ?? path }
@@ -102,7 +109,8 @@ struct DriveScreen: View {
             if !Task.isCancelled { dq = q.trimmingCharacters(in: .whitespaces) }
         }
         .task(id: key) { await load() }
-        .onDisappear { downloading?.cancel() }
+        .onChange(of: q) { _, v in nav.interceptBack = v.isEmpty ? nil : { q = ""; return true } }
+        .onDisappear { downloading?.cancel(); nav.interceptBack = nil }
         .sheet(item: $viewer) { DriveViewer(store: store, entry: $0) }
         .sheet(item: $share) { f in
             ShareSheet(items: [f.url]).ignoresSafeArea().presentationDetents([.medium, .large])
@@ -210,10 +218,10 @@ struct DriveScreen: View {
     private var breadcrumb: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 6) {
-                Button(rootLabel) { path = ""; q = "" }.font(.subheadline.weight(.semibold)).foregroundStyle(s.title)
+                Button(rootLabel) { q = ""; nav.driveJump(scope: scope, to: "") }.font(.subheadline.weight(.semibold)).foregroundStyle(s.title)
                 ForEach(DriveRules.crumbs(path: here, scope: scope), id: \.path) { c in
                     Image(systemName: "chevron.right").font(.caption).foregroundStyle(s.faint)
-                    Button(c.name) { path = c.path; q = "" }.font(.subheadline).foregroundStyle(s.muted).lineLimit(1)
+                    Button(c.name) { q = ""; nav.driveJump(scope: scope, to: c.path) }.font(.subheadline).foregroundStyle(s.muted).lineLimit(1)
                 }
             }
             .padding(.vertical, 6)
@@ -315,10 +323,13 @@ struct DriveScreen: View {
         } catch {}
     }
 
-    private func switchScope(_ sc: String) { scope = sc; path = ""; q = ""; data = nil }
+    private func switchScope(_ sc: String) {
+        guard sc != scope else { return }
+        q = ""; nav.driveRestart(scope: sc)
+    }
 
     private func open(_ e: DriveEntry) {
-        if e.kind == .folder { path = e.path; q = "" } else { viewer = e }
+        if e.kind == .folder { q = ""; nav.push(.driveAt(scope: scope, path: e.path)) } else { viewer = e }
     }
 
     private func download(_ e: DriveEntry) {
