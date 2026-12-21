@@ -1,0 +1,203 @@
+package com.chandrabindu.home.data
+
+import android.content.ContentResolver
+import android.net.Uri
+import android.provider.OpenableColumns
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody
+import okhttp3.RequestBody.Companion.toRequestBody
+import okio.BufferedSink
+import org.json.JSONObject
+import java.io.IOException
+import java.io.InputStream
+
+enum class DriveKind { FOLDER, IMAGE, VIDEO, AUDIO, PDF, TEXT, OTHER }
+
+data class DriveEntry(val path: String, val name: String, val parent: String, val owner: String, val kind: DriveKind, val size: Long, val mtime: Long)
+
+data class DriveStatus(val enabled: Boolean, val connected: Boolean, val lanUrl: String?)
+
+data class DriveList(val entries: List<DriveEntry>, val path: String, val canWrite: Boolean)
+
+/** status 0 = no answer from the hub. [lanUrl] is set only for a 403 "lanOnly". */
+class DriveException(message: String, val status: Int, val lanUrl: String? = null, val offset: Long? = null) : Exception(message) {
+    val lanOnly get() = status == 403 && lanUrl != null
+    val notConnected get() = status == 503
+}
+
+private val KINDS = mapOf(
+    DriveKind.IMAGE to "jpg jpeg png gif webp heic heif bmp",
+    DriveKind.VIDEO to "mp4 m4v mov webm mkv",
+    DriveKind.AUDIO to "mp3 m4a aac wav flac ogg opus",
+    DriveKind.PDF to "pdf",
+    DriveKind.TEXT to "txt md csv json log",
+).mapValues { it.value.split(' ').toSet() }
+
+/** Same table as the hub's lib/drivePaths.ts. */
+fun kindOf(name: String, isDir: Boolean): DriveKind {
+    if (isDir) return DriveKind.FOLDER
+    val ext = name.substringAfterLast('.', "").lowercase()
+    return KINDS.entries.firstOrNull { ext in it.value }?.key ?: DriveKind.OTHER
+}
+
+object DriveParse {
+    fun entry(o: JSONObject) = DriveEntry(
+        o.getString("path"), o.getString("name"), o.optString("parent"), o.optString("owner"),
+        runCatching { DriveKind.valueOf(o.optString("kind").uppercase()) }.getOrDefault(DriveKind.OTHER),
+        o.optLong("size"), o.optLong("mtime"),
+    )
+
+    fun entries(o: JSONObject): List<DriveEntry> = o.optJSONArray("entries")?.let { a -> (0 until a.length()).map { entry(a.getJSONObject(it)) } } ?: emptyList()
+
+    fun list(o: JSONObject) = DriveList(entries(o), o.optString("path"), o.optBoolean("canWrite"))
+}
+
+const val DRIVE_UNCONFIRMED = "Couldn't confirm the upload. Check the folder before trying again."
+
+/**
+ * The hub's /api/drive routes. [baseUrl] is the LAN address (null when off the home Wi-Fi) and
+ * [http] should carry no cookie jar: the Bearer [token] is all the drive needs.
+ */
+class DriveApi(
+    private val http: OkHttpClient,
+    private val baseUrl: () -> String?,
+    private val token: () -> String?,
+) {
+    private fun url(path: String, vararg q: Pair<String, String?>): okhttp3.HttpUrl {
+        val base = baseUrl() ?: throw DriveException("Connect to your home Wi-Fi to use the drive.", 403, lanUrl = "")
+        return base.toHttpUrl().newBuilder().encodedPath(path).apply { q.forEach { (k, v) -> if (v != null) addQueryParameter(k, v) } }.build()
+    }
+
+    private fun req(u: okhttp3.HttpUrl) = Request.Builder().url(u).header("Accept", "application/json").apply { token()?.let { header("Authorization", "Bearer $it") } }
+
+    private suspend fun run(r: Request.Builder, body: RequestBody? = null, method: String = "GET"): JSONObject {
+        val request = r.method(method, body).build()
+        val res = try {
+            http.newCall(request).awaitText()
+        } catch (e: IOException) {
+            throw DriveException("Can't reach your home hub.", 0)
+        }
+        val o = try { JSONObject(res.text.ifBlank { "{}" }) } catch (_: Exception) { JSONObject() }
+        if (res.code in 200..299) return o
+        val lan = if (res.code == 403 && o.optString("error") == "lanOnly") o.optString("lanUrl") else null
+        throw DriveException(o.optString("error").ifEmpty { "Something went wrong" }, res.code, lan, if (o.has("offset")) o.optLong("offset") else null)
+    }
+
+    private fun json(o: JSONObject) = o.toString().toRequestBody(JSON)
+
+    suspend fun status(): DriveStatus = run(req(url("/api/drive/status"))).let {
+        DriveStatus(it.optBoolean("enabled"), it.optBoolean("connected"), it.optString("lanUrl").ifEmpty { null })
+    }
+
+    suspend fun list(scope: String, path: String, kind: String? = null, sort: String = "name", order: String = "asc"): DriveList =
+        DriveParse.list(run(req(url("/api/drive/list", "scope" to scope, "path" to path.ifEmpty { null }, "kind" to kind?.takeIf { it != "all" }, "sort" to sort, "order" to order))))
+
+    suspend fun search(q: String, scope: String, kind: String? = null): List<DriveEntry> =
+        DriveParse.entries(run(req(url("/api/drive/search", "scope" to scope, "q" to q, "kind" to kind?.takeIf { it != "all" }))))
+
+    /** Null off the home Wi-Fi. Fetch with the Bearer token (the hub has no signed links). */
+    fun fileUrl(path: String, download: Boolean = false): String? =
+        baseUrl()?.let { url("/api/drive/file", "path" to path, "download" to if (download) "1" else null).toString() }
+
+    fun thumbUrl(path: String): String? = baseUrl()?.let { url("/api/drive/thumb", "path" to path).toString() }
+
+    suspend fun folder(path: String, name: String): String =
+        run(req(url("/api/drive/folder")), json(JSONObject().put("path", path).put("name", name)), "POST").getString("path")
+
+    suspend fun rename(path: String, name: String): String =
+        run(req(url("/api/drive/entry")), json(JSONObject().put("path", path).put("name", name)), "PATCH").getString("path")
+
+    suspend fun move(path: String, to: String): String =
+        run(req(url("/api/drive/entry")), json(JSONObject().put("path", path).put("to", to)), "PATCH").getString("path")
+
+    suspend fun delete(path: String) {
+        run(req(url("/api/drive/entry")), json(JSONObject().put("path", path)), "DELETE")
+    }
+
+    /** Streams one slice of the file, so nothing bigger than a buffer is ever in memory. */
+    private class Slice(val open: () -> InputStream, val offset: Long, val length: Long, val onSent: (Long) -> Unit) : RequestBody() {
+        override fun contentType() = "application/octet-stream".toMediaType()
+        override fun contentLength() = length
+        override fun writeTo(sink: BufferedSink) {
+            open().use { ins ->
+                var skip = offset
+                while (skip > 0) {
+                    val n = ins.skip(skip)
+                    if (n <= 0) throw IOException("File ended early")
+                    skip -= n
+                }
+                val buf = ByteArray(64 * 1024)
+                var left = length
+                var sent = 0L
+                while (left > 0) {
+                    val n = ins.read(buf, 0, minOf(buf.size.toLong(), left).toInt())
+                    if (n < 0) throw IOException("File ended early")
+                    sink.write(buf, 0, n)
+                    left -= n
+                    sent += n
+                    onSent(sent)
+                }
+            }
+        }
+    }
+
+    /**
+     * Upload a content Uri into [dir] in the hub's chunk size. A failed chunk is retried 3 times,
+     * first asking the hub where its copy ends. A 404 after a failure means the hub may have
+     * finished the file, so we stop and say we couldn't confirm.
+     */
+    suspend fun upload(resolver: ContentResolver, uri: Uri, dir: String, onProgress: (Long) -> Unit) {
+        val (name, size) = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use { c ->
+            if (c.moveToFirst()) c.getString(0) to c.getLong(1) else null
+        } ?: throw DriveException("Can't read that file.", 0)
+        uploadSlices(name, size, dir, { resolver.openInputStream(uri) ?: throw IOException("Can't open file") }, onProgress)
+    }
+
+    internal suspend fun uploadSlices(name: String, size: Long, dir: String, open: () -> InputStream, onProgress: (Long) -> Unit, pause: suspend (Long) -> Unit = { delay(it) }) {
+        val start = run(req(url("/api/drive/upload")), json(JSONObject().put("dir", dir).put("name", name).put("size", size)), "POST")
+        val id = start.getString("uploadId")
+        val chunk = start.getLong("chunkSize")
+        var offset = start.optLong("offset")
+        var failures = 0
+        // An empty file still needs one (empty) PUT to finish.
+        while (true) {
+            val end = minOf(size, offset + chunk)
+            try {
+                val base = offset
+                val res = run(
+                    req(url("/api/drive/upload/$id", "offset" to offset.toString())),
+                    Slice(open, offset, end - offset) { onProgress(base + it) }, "PUT",
+                )
+                failures = 0
+                if (res.optBoolean("done")) break
+                offset = if (res.has("offset")) res.getLong("offset") else end
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: DriveException) {
+                val fatal = e.status in 400..499 && e.status != 409 && e.status != 413
+                if (fatal || ++failures > 3) throw e
+                pause(500L shl (failures - 1))
+                offset = try {
+                    run(req(url("/api/drive/upload/$id"))).getLong("offset")
+                } catch (s: DriveException) {
+                    if (s.status == 404) throw DriveException(DRIVE_UNCONFIRMED, 404)
+                    throw s
+                }
+            }
+        }
+        onProgress(size)
+    }
+
+    companion object {
+        private val JSON = "application/json".toMediaType()
+
+        /** The byte ranges still to send, each at most [chunk] long. */
+        fun plan(size: Long, chunk: Long, from: Long = 0): List<LongRange> =
+            generateSequence(from) { it + chunk }.takeWhile { it < size }.map { it..minOf(it + chunk, size) - 1 }.toList()
+    }
+}

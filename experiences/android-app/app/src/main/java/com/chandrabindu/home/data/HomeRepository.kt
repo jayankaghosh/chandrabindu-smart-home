@@ -50,6 +50,23 @@ class HomeRepository(context: Context) {
 
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
+    // Home Drive only answers on the home Wi-Fi: the hub's LAN address once it has answered as our hub, else null.
+    private val _lanBase = MutableStateFlow<String?>(null)
+    val lanBase: StateFlow<String?> = _lanBase.asStateFlow()
+    private val driveHttp = okhttp3.OkHttpClient.Builder().connectTimeout(5, java.util.concurrent.TimeUnit.SECONDS).readTimeout(60, java.util.concurrent.TimeUnit.SECONDS).build()
+    val drive = DriveApi(driveHttp, { lanBase.value }, { client.token })
+    private var lanJob: Job? = null
+
+    /** Re-check the LAN address: on network change, after a hub check, and whenever Drive opens. */
+    fun refreshLan() {
+        lanJob?.cancel()
+        lanJob = scope.launch {
+            val hubId = current.hubId
+            val lan = (client.probe() as? Probe.Hub)?.takeIf { it.meta.hubId == hubId }?.meta?.lanUrl
+            _lanBase.value = lan?.let { Lan.pick(it, Lan.probe(driveHttp, it, hubId)) }
+        }
+    }
+
     private val watchers = mutableSetOf<String>()
     private var eventSource: EventSource? = null
     private var noLiveStream = false
@@ -206,6 +223,7 @@ class HomeRepository(context: Context) {
         reconnectJob?.cancel()
         reconnectJob = scope.launch {
             delay(1_500) // let DHCP settle
+            refreshLan()
             val s = current
             when {
                 s.phase != Phase.READY || (isWatched && !s.live && !noLiveStream) -> checkAndLoad()
@@ -270,6 +288,7 @@ class HomeRepository(context: Context) {
         }
         client.token = session?.token
         _state.update { it.copy(session = session, hubId = meta.hubId) }
+        refreshLan()
         when {
             !meta.onboarded -> return _state.update { it.copy(phase = Phase.ONBOARDING) }
             session == null -> return _state.update { it.copy(phase = Phase.NEEDS_LOGIN) }
