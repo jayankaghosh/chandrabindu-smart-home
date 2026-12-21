@@ -1,6 +1,7 @@
-// A small upload queue: a few files at a time, progress per file, a failed file is
-// retried with a growing pause. Pure (no DOM, no React) so node can test it.
-// Retrying calls upload() again; the real upload resumes from what the hub already has.
+// A small upload queue: a few files at a time, progress per file. Pure (no DOM, no React)
+// so node can test it. A failed file is retried up to 3 times with a growing pause, and each
+// retry calls upload() again, which starts a NEW upload from zero (chunk-level resume lives
+// inside upload()). Errors that retrying can't fix (a 4xx other than 409/413) fail at once.
 
 export type UploadItem = {
   id: string;
@@ -16,6 +17,10 @@ type FileLike = { name: string; size: number };
 export type UploadFn<F extends FileLike> = (file: F, dir: string, onProgress: (loaded: number) => void, signal: AbortSignal) => Promise<void>;
 
 const RETRIES = 3;
+const fatal = (err: unknown) => {
+  const s = (err as { status?: number })?.status;
+  return typeof s === "number" && s >= 400 && s < 500 && s !== 409 && s !== 413;
+};
 
 export function createQueue<F extends FileLike = File>(opts: { concurrency: number; upload: UploadFn<F>; backoffMs?: number }) {
   const backoff = opts.backoffMs ?? 800;
@@ -38,7 +43,7 @@ export function createQueue<F extends FileLike = File>(opts: { concurrency: numb
         break;
       } catch (err) {
         if (e.ctl.signal.aborted) { e.item.status = "cancelled"; break; }
-        if (attempt >= RETRIES) {
+        if (attempt >= RETRIES || fatal(err)) {
           e.item.status = "failed";
           e.item.error = err instanceof Error ? err.message : "Upload failed";
           break;

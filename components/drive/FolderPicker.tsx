@@ -6,7 +6,7 @@ import { listDir, type Scope } from "./driveApi";
 import DriveSheet from "./DriveSheet";
 
 /** Pick a destination folder to move something into. Starts in `start` and can't enter `exclude`. */
-export default function FolderPicker({ scope, start, exclude, onPick, onClose }: { scope: Scope; start: string; exclude: string; onPick: (dir: string) => void; onClose: () => void }) {
+export default function FolderPicker({ scope, start, exclude, error: moveError, onPick, onClose }: { scope: Scope; start: string; exclude: string; error?: string | null; onPick: (dir: string) => void; onClose: () => void }) {
   const [path, setPath] = useState(start);
   const [dirs, setDirs] = useState<{ name: string; path: string }[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -26,7 +26,7 @@ export default function FolderPicker({ scope, start, exclude, onPick, onClose }:
             <ChevronLeft size={15} /> Up
           </button>
         )}
-        {error && <p className="text-sm text-red-500">{error}</p>}
+        {(moveError || error) && <p className="text-sm text-red-500">{moveError || error}</p>}
         {!dirs && !error && <Loader2 size={18} className="animate-spin text-slate-400" />}
         <ul className="space-y-1">
           {dirs?.map((d) => (

@@ -97,3 +97,20 @@ test("a queued file can be cancelled before it starts", async () => {
   assert.deepEqual(statuses(q), ["done", "cancelled"]);
   assert.equal(f.calls.length, 1);
 });
+
+test("a fatal 4xx fails at once without retrying", async () => {
+  let n = 0;
+  const q = createQueue({ concurrency: 1, backoffMs: 0, upload: async () => { n++; throw Object.assign(new Error("no"), { status: 403 }); } });
+  q.add([file("a")], "me");
+  await new Promise((r) => setTimeout(r, 20));
+  assert.deepEqual(statuses(q), ["failed"]);
+  assert.equal(n, 1);
+});
+
+test("a 409 is retried", async () => {
+  let n = 0;
+  const q = createQueue({ concurrency: 1, backoffMs: 0, upload: async () => { if (++n < 2) throw Object.assign(new Error("busy"), { status: 409 }); } });
+  q.add([file("a")], "me");
+  await new Promise((r) => setTimeout(r, 20));
+  assert.deepEqual(statuses(q), ["done"]);
+});

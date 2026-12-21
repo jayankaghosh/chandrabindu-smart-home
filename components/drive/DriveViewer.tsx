@@ -13,9 +13,9 @@ function TextPreview({ path }: { path: string }) {
   useEffect(() => {
     // Only the first megabyte.
     fetch(fileUrl(path), { headers: { Range: `bytes=0-${MB - 1}` } })
-      .then((r) => r.text())
+      .then((r) => (r.ok ? r.text() : Promise.reject(new Error("Couldn't read this file"))))
       .then(setText)
-      .catch(() => setText("Couldn't read this file"));
+      .catch((e) => setText(e.message));
   }, [path]);
   if (text === null) return <Loader2 size={20} className="animate-spin text-slate-400" />;
   return <pre className="max-h-[70vh] overflow-auto whitespace-pre-wrap break-words rounded-xl bg-slate-900/5 p-3 text-xs text-slate-800 dark:bg-white/5 dark:text-slate-200">{text}</pre>;

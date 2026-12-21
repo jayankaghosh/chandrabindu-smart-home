@@ -1,12 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { stashDriveLink } from "./drive/driveLink";
 import { useRouter } from "next/navigation";
 import { Loader2, Lock, User } from "lucide-react";
 import { BackupCodes, CodeStep, type Challenge } from "./TwoFactorSteps";
 
 export default function LoginForm() {
   const router = useRouter();
+  useEffect(stashDriveLink, []);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);

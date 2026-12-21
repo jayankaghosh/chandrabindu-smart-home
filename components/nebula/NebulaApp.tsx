@@ -21,6 +21,8 @@ import SleekScreensaverSettings from "../sleek/SleekScreensaverSettings";
 import SleekVoice from "../sleek/SleekVoice";
 import SleekLearn from "../sleek/SleekLearn";
 import DriveBrowser from "../drive/DriveBrowser";
+import { takeDriveLink } from "../drive/driveLink";
+import type { Scope } from "../drive/driveApi";
 import { useDriveEnabled } from "../drive/useDriveEnabled";
 import SleekRoutines from "../sleek/SleekRoutines";
 import SleekAutomations from "../sleek/SleekAutomations";
@@ -73,6 +75,7 @@ function loadView(): View {
 export default function NebulaApp({ role, username }: { role: "admin" | "user"; username: string }) {
   const isAdmin = role === "admin";
   const driveOn = useDriveEnabled();
+  const [driveInit, setDriveInit] = useState<{ scope: Scope; path: string } | null>(null);
   const router = useRouter();
   const data = useHomeData();
   const { rooms, statusByDevice, favourites } = data;
@@ -82,6 +85,14 @@ export default function NebulaApp({ role, username }: { role: "admin" | "user"; 
   });
 
   const [view, setView] = useState<View>(loadView);
+  // A link from off the home Wi-Fi opens the Drive panel at its folder, once.
+  useEffect(() => {
+    const l = takeDriveLink();
+    if (l) {
+      setDriveInit(l);
+      setView({ room: null, panel: "drive" });
+    }
+  }, []);
   const [origin, setOrigin] = useState<Anchor>({ x: 0, y: 0 });
   const [commandOpen, setCommandOpen] = useState(false);
   const [manage, setManage] = useState(false);
@@ -262,7 +273,7 @@ export default function NebulaApp({ role, username }: { role: "admin" | "user"; 
       case "learn":
         return isAdmin ? <SleekLearn /> : null;
       case "drive":
-        return <DriveBrowser username={username} isAdmin={isAdmin} />;
+        return <DriveBrowser username={username} isAdmin={isAdmin} initial={driveInit} />;
     }
   }
 

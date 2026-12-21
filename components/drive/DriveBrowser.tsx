@@ -37,9 +37,9 @@ function Thumb({ entry, big }: { entry: DriveEntry; big: boolean }) {
 
 type Sheet = { type: "rename" | "delete" | "move"; entry: DriveEntry } | { type: "folder" } | null;
 
-export default function DriveBrowser({ username, isAdmin }: { username: string; isAdmin: boolean }) {
-  const [scope, setScope] = useState<Scope>("mine");
-  const [path, setPath] = useState("");
+export default function DriveBrowser({ username, isAdmin, initial }: { username: string; isAdmin: boolean; initial?: { scope: Scope; path: string } | null }) {
+  const [scope, setScope] = useState<Scope>(initial?.scope ?? "mine");
+  const [path, setPath] = useState(initial?.path ?? "");
   const [kind, setKind] = useState("all");
   const [sort, setSort] = useState<Sort>("name");
   const [order, setOrder] = useState<"asc" | "desc">("asc");
@@ -70,9 +70,6 @@ export default function DriveBrowser({ username, isAdmin }: { username: string; 
 
   useEffect(() => {
     setGrid(localStorage.getItem("drive-view") !== "list");
-    // A link from off the home Wi-Fi can carry the folder to open.
-    const p = new URLSearchParams(location.search).get("drivePath");
-    if (p) setPath(p);
   }, []);
   useEffect(() => localStorage.setItem("drive-view", grid ? "grid" : "list"), [grid]);
   useEffect(() => {
@@ -111,7 +108,7 @@ export default function DriveBrowser({ username, isAdmin }: { username: string; 
     return segs.slice(skip).map((s, i) => ({ name: s, path: segs.slice(0, skip + i + 1).join("/") }));
   }, [here, scope]);
 
-  if (error?.lanOnly) return <LanOnly lanUrl={error.lanUrl} path={here} />;
+  if (error?.lanOnly) return <LanOnly lanUrl={error.lanUrl} scope={scope} path={here} />;
   if (error?.notConnected)
     return (
       <div className="card flex flex-col items-center gap-3 p-10 text-center">
@@ -276,6 +273,7 @@ function EntrySheet({ sheet, scope, here, username, isAdmin, onClose, onDone }: 
         scope={isAdmin ? "shared" : "mine"}
         start={start}
         exclude={sheet.entry.path}
+        error={error}
         onClose={onClose}
         onPick={(dir) => run(() => moveEntry(sheet.entry.path, dir))}
       />

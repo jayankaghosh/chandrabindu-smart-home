@@ -2,10 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { WifiOff } from "lucide-react";
-import { lanLink } from "./driveApi";
+import { lanLink, type Scope } from "./driveApi";
 
 /** Shown when the hub refuses the drive away from home. Falls back to /api/net for the home address. */
-export default function LanOnly({ lanUrl, path = "" }: { lanUrl?: string | null; path?: string }) {
+export default function LanOnly({ lanUrl, scope, path = "" }: { lanUrl?: string | null; scope: Scope; path?: string }) {
   const [url, setUrl] = useState<string | null>(lanUrl ?? null);
   useEffect(() => {
     if (lanUrl) return setUrl(lanUrl);
@@ -16,7 +16,7 @@ export default function LanOnly({ lanUrl, path = "" }: { lanUrl?: string | null;
       <WifiOff size={30} className="text-slate-400" />
       <p className="text-base font-medium text-slate-800 dark:text-slate-100">Only available on the home Wi-Fi</p>
       {url && (
-        <a href={lanLink(url, path)} className="btn-primary">
+        <a href={lanLink(url, scope, path)} className="btn-primary">
           Open on home Wi-Fi
         </a>
       )}

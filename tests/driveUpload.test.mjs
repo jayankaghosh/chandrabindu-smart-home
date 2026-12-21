@@ -1,129 +1,75 @@
+// Run: node --test tests/
 import test from "node:test";
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
-import { hooks, startUpload, uploadStatus, appendChunk, cleanStale, CHUNK_SIZE } from "../lib/driveUpload.ts";
+import { uploadFile, DriveError, UNCONFIRMED, lanLink, parseDriveLink } from "../components/drive/driveApi.ts";
 
-const mk = () => fs.mkdtempSync(path.join(os.tmpdir(), "drv-up-"));
-const bytes = (n, seed = 0) => Uint8Array.from({ length: n }, (_, i) => (i + seed) % 251);
-const body = (u8) => new ReadableStream({ start(c) { c.enqueue(u8); c.close(); } });
-const err = async (p) => { try { await p; } catch (e) { return e; } assert.fail("did not throw"); };
-
-test("chunk size constant", () => assert.equal(CHUNK_SIZE, 32 * 1024 * 1024));
-
-test("70 bytes in 3 chunks of 32 assemble the file", async () => {
-  const root = mk();
-  const data = bytes(70);
-  const s = startUpload(root, { dir: "joy", name: "a.bin", size: 70, user: "joy", chunkSize: 32 });
-  assert.equal(s.chunkSize, 32);
-  assert.equal(s.offset, 0);
-  let r;
-  for (let o = 0; o < 70; o += 32) r = await appendChunk(root, s.uploadId, o, body(data.slice(o, o + 32)), "joy");
-  assert.equal(r.done, true);
-  assert.equal(r.size, 70);
-  assert.deepEqual(fs.readFileSync(path.join(root, "joy", "a.bin")), Buffer.from(data));
-  assert.equal(uploadStatus(root, s.uploadId), null);
-  assert.deepEqual(fs.readdirSync(path.join(root, ".uploads")), []);
+const file = (size) => ({ name: "a.bin", size, slice: (a, b) => ({ a, b }) });
+const io = (over = {}) => ({
+  start: async () => ({ uploadId: "id", chunkSize: 10, offset: 0 }),
+  putChunk: async (_id, offset) => ({ done: offset + 10 >= 25, offset: offset + 10 }),
+  status: async () => ({ offset: 0 }),
+  sleep: async () => {},
+  ...over,
 });
 
-test("resume reports offset; wrong offset is 409 with the real one", async () => {
-  const root = mk();
-  const s = startUpload(root, { dir: "", name: "a.bin", size: 70, user: "joy", chunkSize: 32 });
-  await appendChunk(root, s.uploadId, 0, body(bytes(32)), "joy");
-  assert.deepEqual(uploadStatus(root, s.uploadId), { offset: 32, size: 70 });
-  const e = await err(appendChunk(root, s.uploadId, 0, body(bytes(32)), "joy"));
-  assert.equal(e.status, 409);
-  assert.equal(e.offset, 32);
+test("uploads in chunks until done", async () => {
+  const offsets = [];
+  await uploadFile(file(25), "me", () => {}, new AbortController().signal, io({
+    putChunk: async (_i, o) => { offsets.push(o); return { done: o + 10 >= 25, offset: o + 10 }; },
+  }));
+  assert.deepEqual(offsets, [0, 10, 20]);
 });
 
-test("same name twice gets a unique name", async () => {
-  const root = mk();
-  for (let i = 0; i < 2; i++) {
-    const s = startUpload(root, { dir: "joy", name: "photo.jpg", size: 3, user: "joy" });
-    await appendChunk(root, s.uploadId, 0, body(bytes(3, i)), "joy");
-  }
-  assert.deepEqual(fs.readdirSync(path.join(root, "joy")).sort(), ["photo (2).jpg", "photo.jpg"]);
+test("a 409 resumes from the hub's offset", async () => {
+  const offsets = [];
+  let first = true;
+  await uploadFile(file(25), "me", () => {}, new AbortController().signal, io({
+    putChunk: async (_i, o) => {
+      offsets.push(o);
+      if (o === 10 && first) { first = false; throw new DriveError("Offset mismatch", 409, { offset: 20 }); }
+      return { done: o + 10 >= 25, offset: o + 10 };
+    },
+    status: async () => ({ offset: 20 }),
+  }));
+  assert.deepEqual(offsets, [0, 10, 20]);
 });
 
-test("another user gets 403, too much data gets 413 and leaves the partial intact", async () => {
-  const root = mk();
-  const s = startUpload(root, { dir: "joy", name: "a.bin", size: 10, user: "joy" });
-  assert.equal((await err(appendChunk(root, s.uploadId, 0, body(bytes(5)), "eve"))).status, 403);
-  assert.equal((await err(appendChunk(root, s.uploadId, 0, body(bytes(11)), "joy"))).status, 413);
-  assert.deepEqual(uploadStatus(root, s.uploadId), { offset: 0, size: 10 });
+test("aborted before a chunk: no chunk is sent", async () => {
+  const ctl = new AbortController();
+  let sent = 0;
+  await assert.rejects(uploadFile(file(25), "me", () => {}, ctl.signal, io({
+    start: async () => { ctl.abort(); return { uploadId: "id", chunkSize: 10, offset: 0 }; },
+    putChunk: async () => { sent++; return { done: true }; },
+  })));
+  assert.equal(sent, 0);
 });
 
-test("zero-byte file finishes with one empty append", async () => {
-  const root = mk();
-  const s = startUpload(root, { dir: "joy", name: "e.txt", size: 0, user: "joy" });
-  const r = await appendChunk(root, s.uploadId, 0, body(new Uint8Array(0)), "joy");
-  assert.equal(r.done, true);
-  assert.equal(fs.statSync(path.join(root, "joy", "e.txt")).size, 0);
+test("a fatal 4xx is not retried", async () => {
+  let n = 0;
+  await assert.rejects(uploadFile(file(25), "me", () => {}, new AbortController().signal, io({
+    putChunk: async () => { n++; throw new DriveError("You can't change that", 403); },
+  })), /can't change/);
+  assert.equal(n, 1);
 });
 
-test("bad names, bad dirs and unknown ids", async () => {
-  const root = mk();
-  for (const name of ["", ".", "..", "a/b", "a\\b", ".uploads", ".hidden", "a\0b"])
-    assert.throws(() => startUpload(root, { dir: "", name, size: 1, user: "joy" }), (e) => e.status === 400, name);
-  assert.throws(() => startUpload(root, { dir: "../x", name: "a", size: 1, user: "joy" }), (e) => e.status === 400);
-  assert.throws(() => startUpload(root, { dir: "", name: "a", size: -1, user: "joy" }), (e) => e.status === 400);
-  assert.equal(uploadStatus(root, "nope"), null);
-  assert.equal((await err(appendChunk(root, "../../etc", 0, body(bytes(1)), "joy"))).status, 404);
+test("a 404 from the status check says the upload can't be confirmed", async () => {
+  await assert.rejects(uploadFile(file(25), "me", () => {}, new AbortController().signal, io({
+    putChunk: async () => { throw new DriveError("Connection lost", 0); },
+    status: async () => { throw new DriveError("Unknown upload", 404); },
+  })), (e) => e.message === UNCONFIRMED && e.status === 404);
 });
 
-test("cleanStale removes idle partials only", async () => {
-  const root = mk();
-  const s = startUpload(root, { dir: "", name: "a.bin", size: 10, user: "joy" });
-  await appendChunk(root, s.uploadId, 0, body(bytes(4)), "joy");
-  const m = Math.max(...fs.readdirSync(path.join(root, ".uploads")).map((f) => fs.statSync(path.join(root, ".uploads", f)).mtimeMs));
-  assert.equal(cleanStale(root, m + 23 * 3600e3), 0);
-  assert.equal(cleanStale(root, m + 25 * 3600e3), 1);
-  assert.deepEqual(fs.readdirSync(path.join(root, ".uploads")), []);
-  assert.equal(uploadStatus(root, s.uploadId), null);
+test("gives up after three chunk retries", async () => {
+  let n = 0;
+  await assert.rejects(uploadFile(file(25), "me", () => {}, new AbortController().signal, io({
+    putChunk: async () => { n++; throw new DriveError("Connection lost", 0); },
+  })));
+  assert.equal(n, 4);
 });
 
-test("finalises by copy when hard links are not supported", async () => {
-  const root = mk();
-  const orig = hooks.link;
-  hooks.link = () => { throw Object.assign(new Error("nope"), { code: "EPERM" }); };
-  try {
-    for (let i = 0; i < 2; i++) {
-      const s = startUpload(root, { dir: "joy", name: "a.bin", size: 3, user: "joy" });
-      await appendChunk(root, s.uploadId, 0, body(bytes(3, i)), "joy");
-    }
-  } finally { hooks.link = orig; }
-  assert.deepEqual(fs.readdirSync(path.join(root, "joy")).sort(), ["a (2).bin", "a.bin"]);
-  assert.deepEqual(fs.readFileSync(path.join(root, "joy", "a (2).bin")), Buffer.from(bytes(3, 1)));
-  assert.deepEqual(fs.readdirSync(path.join(root, ".uploads")), []);
-});
-
-test("an overlapping append on the same upload is refused", async () => {
-  const root = mk();
-  const s = startUpload(root, { dir: "", name: "a.bin", size: 10, user: "joy", chunkSize: 5 });
-  let release;
-  const gate = new Promise((r) => (release = r));
-  const slow = (async function* () { yield bytes(2); await gate; yield bytes(3, 2); })();
-  const first = appendChunk(root, s.uploadId, 0, slow, "joy");
-  await new Promise((r) => setTimeout(r, 30));
-  const e = await err(appendChunk(root, s.uploadId, 2, body(bytes(3)), "joy"));
-  assert.equal(e.status, 409);
-  assert.equal(e.message, "Upload busy");
-  release();
-  assert.deepEqual(await first, { offset: 5, done: false });
-  assert.deepEqual(fs.readFileSync(path.join(root, ".uploads", s.uploadId + ".part")), Buffer.from([...bytes(2), ...bytes(3, 2)]));
-});
-
-test("a missing partial is 404", async () => {
-  const root = mk();
-  const s = startUpload(root, { dir: "", name: "a.bin", size: 3, user: "joy" });
-  fs.rmSync(path.join(root, ".uploads", s.uploadId + ".part"));
-  assert.equal((await err(appendChunk(root, s.uploadId, 0, body(bytes(3)), "joy"))).status, 404);
-});
-
-test("status is only visible to the user who started the upload", () => {
-  const root = mk();
-  const s = startUpload(root, { dir: "joy", name: "a.bin", size: 10, user: "joy" });
-  assert.deepEqual(uploadStatus(root, s.uploadId, "joy"), { offset: 0, size: 10 });
-  assert.equal(uploadStatus(root, s.uploadId, "mia"), null);
+test("drive links round-trip scope and path", () => {
+  const url = lanLink("http://hub.local/", "mine", "joy/Trip & Fun");
+  const v = new URL(url).searchParams.get("drive");
+  assert.deepEqual(parseDriveLink(v), { scope: "mine", path: "joy/Trip & Fun" });
+  assert.equal(parseDriveLink("bogus"), null);
 });

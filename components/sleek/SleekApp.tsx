@@ -28,6 +28,8 @@ import SleekScreensaverSettings from "./SleekScreensaverSettings";
 import SleekVoice from "./SleekVoice";
 import SleekLearn from "./SleekLearn";
 import DriveBrowser from "../drive/DriveBrowser";
+import { takeDriveLink } from "../drive/driveLink";
+import type { Scope } from "../drive/driveApi";
 import ProtectedAlert from "../ProtectedAlert";
 import LockedOverlay from "../LockedOverlay";
 import PowerQualityBanner from "../PowerQualityBanner";
@@ -54,6 +56,16 @@ export default function SleekApp({ role, username }: { role: "admin" | "user"; u
   const [dir, setDir] = useState(1);
   const screen = stack[stack.length - 1];
   const atHome = screen.k === "home";
+
+  // A link from off the home Wi-Fi opens the Drive at its folder, once.
+  const [driveInit, setDriveInit] = useState<{ scope: Scope; path: string } | null>(null);
+  useEffect(() => {
+    const l = takeDriveLink();
+    if (l) {
+      setDriveInit(l);
+      setStack([{ k: "home" }, { k: "drive" }]);
+    }
+  }, []);
 
   // Persist the nav stack so a refresh returns to the same screen.
   useEffect(() => saveNav(NAV_KEY, stack), [stack]);
@@ -286,7 +298,7 @@ export default function SleekApp({ role, username }: { role: "admin" | "user"; u
               {screen.k === "screensaver" && <SleekScreensaverSettings isAdmin={isAdmin} />}
               {screen.k === "voice" && <SleekVoice />}
               {screen.k === "learn" && isAdmin && <SleekLearn />}
-              {screen.k === "drive" && <DriveBrowser username={username} isAdmin={isAdmin} />}
+              {screen.k === "drive" && <DriveBrowser username={username} isAdmin={isAdmin} initial={driveInit} />}
               {screen.k === "insights" && <Insights isAdmin={isAdmin} />}
             </motion.div>
           </AnimatePresence>
