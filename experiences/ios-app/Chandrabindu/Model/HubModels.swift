@@ -118,6 +118,8 @@ struct Metadata: Decodable {
     let name: String
     var hubId: String?
     var onboarded: Bool?
+    /// The hub's home Wi-Fi address (Home Drive only answers there); nil when it has none.
+    var lanUrl: String?
 }
 
 // Server-sent events from /api/events (relayed from the device gateway).

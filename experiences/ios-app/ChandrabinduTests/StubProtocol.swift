@@ -4,6 +4,8 @@ import Foundation
 final class StubProtocol: URLProtocol {
     struct Reply { var status: Int; var body: String; var headers: [String: String] = [:] }
     nonisolated(unsafe) static var replies: [String: Reply] = [:]
+    /// Replies served once each, in order, before `replies` (for a path that is hit repeatedly).
+    nonisolated(unsafe) static var queued: [String: [Reply]] = [:]
     nonisolated(unsafe) static var failAll = false
     nonisolated(unsafe) static var seen: [URLRequest] = []
 
@@ -21,7 +23,7 @@ final class StubProtocol: URLProtocol {
 
     static func lastBody(_ path: String) -> [String: Any] { body(seen.last { $0.url?.path == path }) }
 
-    static func reset() { replies = [:]; failAll = false; seen = [] }
+    static func reset() { replies = [:]; queued = [:]; failAll = false; seen = [] }
 
     static var configuration: URLSessionConfiguration {
         let c = URLSessionConfiguration.ephemeral
@@ -37,7 +39,10 @@ final class StubProtocol: URLProtocol {
         if Self.failAll {
             client?.urlProtocol(self, didFailWithError: URLError(.cannotConnectToHost)); return
         }
-        let reply = Self.replies[request.url?.path ?? ""] ?? Reply(status: 404, body: #"{"error":"Not found"}"#)
+        let path = request.url?.path ?? ""
+        let next = Self.queued[path]?.first
+        if next != nil { Self.queued[path]?.removeFirst() }
+        let reply = next ?? Self.replies[path] ?? Reply(status: 404, body: #"{"error":"Not found"}"#)
         let resp = HTTPURLResponse(url: request.url!, statusCode: reply.status, httpVersion: nil,
                                    headerFields: ["Content-Type": "application/json"].merging(reply.headers) { $1 })!
         client?.urlProtocol(self, didReceive: resp, cacheStoragePolicy: .notAllowed)
