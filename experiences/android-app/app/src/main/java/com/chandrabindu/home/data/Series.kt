@@ -5,6 +5,9 @@ import org.json.JSONObject
 /** One episode of a [Series]. [title] is from series.json; without one it shows as "Episode N". */
 data class Episode(val season: Int, val number: Int, val title: String?, val entry: DriveEntry) {
     val label: String get() = title ?: "Episode $number"
+
+    /** "S1 E2". */
+    val code: String get() = "S$season E$number"
 }
 
 /** A TV series on the drive: [folder] holds it (and its series.json, if any); [episodes] are in watching order. */
