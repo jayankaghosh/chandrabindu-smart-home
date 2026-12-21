@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
@@ -54,7 +55,7 @@ class HomeRepository(context: Context) {
     private val _lanBase = MutableStateFlow<String?>(null)
     val lanBase: StateFlow<String?> = _lanBase.asStateFlow()
     private val driveHttp = okhttp3.OkHttpClient.Builder().connectTimeout(5, java.util.concurrent.TimeUnit.SECONDS).readTimeout(60, java.util.concurrent.TimeUnit.SECONDS).build()
-    val drive = DriveApi(driveHttp, { lanBase.value }, { client.token })
+    val drive = DriveApi(driveHttp, { lanBase.value }, { client.token }, { withTimeoutOrNull(10_000) { lanBase.first { it != null } } })
     private var lanJob: Job? = null
 
     /** Re-check the LAN address: on network change, after a hub check, and whenever Drive opens. */
@@ -652,6 +653,8 @@ class HomeRepository(context: Context) {
     }
 
     private fun clearSession() {
+        // Never let a queued upload go out later with the next person's token.
+        DriveUploads.cancelAll()
         stopEvents()
         pollJob?.cancel()
         noLiveStream = false

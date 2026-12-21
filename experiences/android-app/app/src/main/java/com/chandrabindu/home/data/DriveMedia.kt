@@ -16,11 +16,25 @@ import okhttp3.Callback
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
+import java.io.InputStream
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
+
+/** At most [limit] bytes (InputStream.readNBytes needs Android 13). */
+internal fun InputStream.readUpTo(limit: Int): ByteArray {
+    val out = ByteArrayOutputStream()
+    val buf = ByteArray(8 * 1024)
+    while (out.size() < limit) {
+        val n = read(buf, 0, minOf(buf.size, limit - out.size()))
+        if (n < 0) break
+        out.write(buf, 0, n)
+    }
+    return out.toByteArray()
+}
 
 /**
  * Fetches drive files (thumbnails, images, PDFs, text). The hub has no signed links, so every
@@ -39,7 +53,8 @@ object DriveMedia {
         enqueue(object : Callback {
             override fun onFailure(call: Call, e: IOException) { if (cont.isActive) cont.resumeWithException(e) }
             override fun onResponse(call: Call, response: Response) {
-                val r = try { response.use(read) } catch (e: Exception) { if (cont.isActive) cont.resumeWithException(e); return }
+                // This is OkHttp's thread: nothing may escape it, not even an Error.
+                val r = try { response.use(read) } catch (e: Throwable) { if (cont.isActive) cont.resumeWithException(e); return }
                 if (cont.isActive) cont.resume(r)
             }
         })
@@ -74,7 +89,7 @@ object DriveMedia {
     suspend fun text(url: String?, token: String?, limit: Int = 1024 * 1024): String? {
         if (url == null) return null
         return try {
-            http.newCall(req(url, token, "bytes=0-${limit - 1}")).await { r -> if (r.isSuccessful) r.body.byteStream().use { it.readNBytes(limit).decodeToString() } else null }
+            http.newCall(req(url, token, "bytes=0-${limit - 1}")).await { r -> if (r.isSuccessful) r.body.byteStream().use { it.readUpTo(limit).decodeToString() } else null }
         } catch (e: IOException) {
             null
         }
@@ -91,8 +106,9 @@ object DriveMedia {
                 out.outputStream().use { o -> r.body.byteStream().use { it.copyTo(o) } }
                 out
             }
-        } catch (e: IOException) {
-            null
+        } catch (e: Exception) {
+            out.delete() // a half-written copy is no use to anyone
+            if (e is IOException) null else throw e
         }
     }
 

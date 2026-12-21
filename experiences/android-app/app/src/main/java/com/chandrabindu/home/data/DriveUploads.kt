@@ -21,11 +21,13 @@ import kotlinx.coroutines.launch
  * foreground [DriveUploadService] keeps the process alive while files are going.
  */
 object DriveUploads {
-    private val _items = MutableStateFlow<List<UploadItem>>(emptyList())
+    internal val _items = MutableStateFlow<List<UploadItem>>(emptyList())
     val items: StateFlow<List<UploadItem>> = _items.asStateFlow()
 
-    private val jobs = mutableMapOf<Int, Job>()
+    internal val jobs = mutableMapOf<Int, Job>()
     private val sources = mutableMapOf<Int, Uri>()
+    // Items holding a persisted read grant on their Uri, released when the item ends.
+    private val granted = mutableSetOf<Int>()
     private var seq = 0
 
     private fun info(context: Context, uri: Uri): Pair<String, Long>? =
@@ -44,6 +46,8 @@ object DriveUploads {
                 continue
             }
             sources[id] = uri
+            // The picker's grant dies with the activity, and every chunk reopens the Uri.
+            if (runCatching { app.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }.isSuccess) granted += id
             _items.update { it + UploadItem(id, i.first, dir, i.second) }
             any = true
         }
@@ -89,7 +93,7 @@ object DriveUploads {
             _items.update { UploadTray.fail(it, item.id, "Upload failed") }
         } finally {
             jobs.remove(item.id)
-            sources.remove(item.id)
+            forget(item.id)
             pump(app)
         }
     }
@@ -97,7 +101,23 @@ object DriveUploads {
     fun cancel(id: Int) {
         _items.update { UploadTray.cancel(it, id) }
         jobs.remove(id)?.cancel()
-        sources.remove(id)
+        forget(id)
+    }
+
+    /** Stop and forget everything (sign-out): nothing may upload later under someone else's token. */
+    fun cancelAll() {
+        jobs.values.forEach { it.cancel() }
+        jobs.clear()
+        sources.keys.toList().forEach(::forget)
+        _items.value = emptyList()
+    }
+
+    private fun forget(id: Int) {
+        val uri = sources.remove(id) ?: return
+        // The same file can be queued twice; keep the grant while another item still needs it.
+        if (granted.remove(id) && uri !in sources.values) {
+            runCatching { App.instance.contentResolver.releasePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+        }
     }
 
     fun clearFinished() = _items.update { UploadTray.clearFinished(it) }

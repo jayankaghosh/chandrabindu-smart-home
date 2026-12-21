@@ -50,6 +50,6 @@ object UploadTray {
         return if (total == 0L) 0f else (live.sumOf { it.loaded }.toDouble() / total).toFloat()
     }
 
-    /** A retry can't fix a refusal (4xx other than 409/413) or an unconfirmed upload. */
-    fun retryable(e: DriveException) = !(e.status in 400..499 && e.status != 409 && e.status != 413) && e.message != DRIVE_UNCONFIRMED
+    /** A retry can't fix a refusal from the hub or an unconfirmed upload; a missing LAN address can pass. */
+    fun retryable(e: DriveException) = !e.refused && e.message != DRIVE_UNCONFIRMED
 }

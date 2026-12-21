@@ -30,6 +30,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -50,6 +51,7 @@ import com.chandrabindu.home.data.DriveKind
 import com.chandrabindu.home.data.DriveList
 import com.chandrabindu.home.data.DriveMedia
 import com.chandrabindu.home.data.DriveUploads
+import com.chandrabindu.home.data.UploadTray
 import com.chandrabindu.home.data.HomeRepository
 import com.chandrabindu.home.data.HomeState
 import com.chandrabindu.home.data.UploadStatus
@@ -99,12 +101,12 @@ fun SleekDrive(repo: HomeRepository, s: HomeState) {
     val lan by repo.lanBase.collectAsState()
     val uploads by DriveUploads.items.collectAsState()
 
-    var driveScope by remember { mutableStateOf("mine") }
-    var path by remember { mutableStateOf("") }
-    var kind by remember { mutableStateOf("all") }
-    var sort by remember { mutableStateOf("name") }
-    var asc by remember { mutableStateOf(true) }
-    var grid by remember { mutableStateOf(repo.prefs.get(VIEW_PREF) != "list") }
+    var driveScope by rememberSaveable { mutableStateOf("mine") }
+    var path by rememberSaveable { mutableStateOf("") }
+    var kind by rememberSaveable { mutableStateOf("all") }
+    var sort by rememberSaveable { mutableStateOf("name") }
+    var asc by rememberSaveable { mutableStateOf(true) }
+    var grid by rememberSaveable { mutableStateOf(repo.prefs.get(VIEW_PREF) != "list") }
     var q by remember { mutableStateOf("") }
     var dq by remember { mutableStateOf("") }
     var data by remember { mutableStateOf<DriveList?>(null) }
@@ -118,7 +120,8 @@ fun SleekDrive(repo: HomeRepository, s: HomeState) {
 
     // Re-check the home address every time Drive opens; give the check a few seconds to answer.
     LaunchedEffect(Unit) {
-        repo.refreshLan()
+        // Not while uploading: the re-check blanks the address and the uploads would have to wait it out.
+        if (!UploadTray.busy(DriveUploads.items.value)) repo.refreshLan()
         delay(4_000)
         waitedForLan = true
     }

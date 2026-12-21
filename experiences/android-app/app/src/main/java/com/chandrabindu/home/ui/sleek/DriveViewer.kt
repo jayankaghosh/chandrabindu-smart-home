@@ -59,9 +59,11 @@ import com.chandrabindu.home.data.DriveKind
 import com.chandrabindu.home.data.DriveMedia
 import com.chandrabindu.home.data.HomeRepository
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.text.DateFormat
 import java.util.Date
 
@@ -105,9 +107,11 @@ private fun Failed(text: String = "Couldn't open this file") = Text(text, color 
 
 @Composable
 private fun ImageBody(url: String?, token: String?) {
-    val bmp by produceState<Bitmap?>(null, url) { value = DriveMedia.bitmap(url, token, 2048) }
-    var loaded by remember { mutableStateOf(false) }
-    LaunchedEffect(bmp) { if (bmp != null) loaded = true }
+    var failed by remember(url) { mutableStateOf(false) }
+    val bmp by produceState<Bitmap?>(null, url) {
+        value = DriveMedia.bitmap(url, token, 2048)
+        if (value == null) failed = true
+    }
     var scale by remember { mutableFloatStateOf(1f) }
     var offset by remember { mutableStateOf(Offset.Zero) }
     val b = bmp
@@ -124,7 +128,7 @@ private fun ImageBody(url: String?, token: String?) {
                 }
                 .graphicsLayer { scaleX = scale; scaleY = scale; translationX = offset.x; translationY = offset.y },
         )
-        loaded -> Failed()
+        failed -> Failed()
         else -> Spinner(26.dp, Tw.slate400)
     }
 }
@@ -164,17 +168,26 @@ private fun PdfBody(url: String?, token: String?, name: String) {
     val context = LocalContext.current
     val widthPx = with(LocalDensity.current) { LocalConfiguration.current.screenWidthDp.dp.roundToPx() }.coerceAtMost(1440)
     var failed by remember { mutableStateOf(false) }
+    // PdfRenderer opens one page at a time, and must not close mid-render.
+    val lock = remember { Mutex() }
     val renderer by produceState<PdfRenderer?>(null, url) {
-        val file = DriveMedia.toCache(context, url, token, name)
-        value = file?.let { f ->
-            withContext(Dispatchers.IO) { runCatching { PdfRenderer(ParcelFileDescriptor.open(f, ParcelFileDescriptor.MODE_READ_ONLY)) }.getOrNull() }
+        var file: File? = null
+        var made: PdfRenderer? = null
+        try {
+            file = DriveMedia.toCache(context, url, token, name)
+            // Not cancellable, so a renderer opened as the viewer closes is still seen (and closed) below.
+            made = file?.let { f ->
+                withContext(NonCancellable + Dispatchers.IO) { runCatching { PdfRenderer(ParcelFileDescriptor.open(f, ParcelFileDescriptor.MODE_READ_ONLY)) }.getOrNull() }
+            }
+            value = made
+            if (made == null) failed = true
+            awaitDispose {}
+        } finally {
+            withContext(NonCancellable) { lock.withLock { runCatching { made?.close() } } }
+            file?.delete()
         }
-        if (value == null) failed = true
     }
     val r = renderer
-    DisposableEffect(r) { onDispose { runCatching { r?.close() } } }
-    // PdfRenderer opens one page at a time.
-    val lock = remember { Mutex() }
     when {
         r != null -> LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items((0 until r.pageCount).toList()) { i ->

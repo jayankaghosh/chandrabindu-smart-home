@@ -1,5 +1,6 @@
 package com.chandrabindu.home.data
 
+import kotlinx.coroutines.Job
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -49,5 +50,20 @@ class DriveQueueTest {
         assertTrue(UploadTray.retryable(DriveException("x", 409)))
         assertTrue(UploadTray.retryable(DriveException("x", 0)))
         assertTrue(UploadTray.retryable(DriveException("x", 503)))
+    }
+
+    @Test fun aMissingLanAddressIsRetriedButAHubLanOnlyIsNot() {
+        assertTrue(UploadTray.retryable(DriveException("wifi", 403, lanOnly = true, local = true)))
+        assertFalse(UploadTray.retryable(DriveException("lanOnly", 403, lanOnly = true)))
+    }
+
+    @Test fun cancelAllStopsAndForgetsEverything() {
+        val job = Job()
+        DriveUploads.jobs[1] = job
+        DriveUploads._items.value = listOf(item(1, status = UploadStatus.UPLOADING), item(2), item(3, status = UploadStatus.DONE))
+        DriveUploads.cancelAll()
+        assertTrue(job.isCancelled)
+        assertTrue(DriveUploads.jobs.isEmpty())
+        assertTrue(DriveUploads.items.value.isEmpty())
     }
 }

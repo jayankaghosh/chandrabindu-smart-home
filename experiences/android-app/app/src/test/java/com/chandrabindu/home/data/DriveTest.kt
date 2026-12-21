@@ -6,7 +6,9 @@ import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
+import okio.Buffer
 import java.io.ByteArrayInputStream
+import java.io.IOException
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -63,6 +65,43 @@ class DriveUploadTest {
             Response.Builder().request(r).protocol(Protocol.HTTP_1_1).code(code).message("x").body(body.toResponseBody(json)).build()
         }.build()
         return DriveApi(http, { "http://hub.test" }, { "t" })
+    }
+
+    @Test fun eachUploadRequestWaitsForTheLanAddress() {
+        // The address is blanked after every request (a re-check), and the wait brings it back.
+        var base: String? = "http://hub.test"
+        var waits = 0
+        val log = mutableListOf<String>()
+        val http = OkHttpClient.Builder().addInterceptor { chain ->
+            val r = chain.request()
+            log += "${r.method} ${r.url.encodedPath}"
+            base = null
+            val body = if (r.method == "POST") start else if (log.size == 2) """{"offset":10}""" else """{"done":true}"""
+            Response.Builder().request(r).protocol(Protocol.HTTP_1_1).code(200).message("x").body(body.toResponseBody(json)).build()
+        }.build()
+        val api = DriveApi(http, { base }, { "t" }, { waits++; base = "http://hub.test" })
+        runBlocking { api.uploadSlices("a.bin", 20, "joy", { ByteArrayInputStream(ByteArray(20)) }, {}, pause = {}) }
+        assertEquals(3, log.size)
+        assertEquals(3, waits)
+    }
+
+    @Test fun noLanAddressAfterTheWaitIsALocalLanOnly() {
+        val e = runCatching {
+            runBlocking { DriveApi(OkHttpClient(), { null }, { "t" }, {}).uploadSlices("a.bin", 1, "joy", { ByteArrayInputStream(ByteArray(1)) }, {}, pause = {}) }
+        }.exceptionOrNull() as DriveException
+        assertTrue(e.lanOnly && e.local && !e.refused)
+    }
+
+    @Test fun aRevokedFileGrantBecomesAnIOException() {
+        val slice = DriveApi.Slice({ throw SecurityException("grant gone") }, 0, 1) {}
+        val e = runCatching { slice.writeTo(Buffer()) }.exceptionOrNull()
+        assertTrue(e is IOException && e.cause is SecurityException)
+    }
+
+    @Test fun readUpToStopsAtTheLimitOrTheEnd() {
+        assertEquals(5, ByteArrayInputStream(ByteArray(20_000)).readUpTo(5).size)
+        assertEquals(10_000, ByteArrayInputStream(ByteArray(20_000)).readUpTo(10_000).size)
+        assertEquals(3, ByteArrayInputStream(ByteArray(3)).readUpTo(10).size)
     }
 
     private val start = """{"uploadId":"u1","chunkSize":10,"offset":0}"""

@@ -24,9 +24,15 @@ data class DriveStatus(val enabled: Boolean, val connected: Boolean, val lanUrl:
 
 data class DriveList(val entries: List<DriveEntry>, val path: String, val canWrite: Boolean)
 
-/** status 0 = no answer from the hub. [lanUrl] is set only for a 403 "lanOnly". */
-class DriveException(message: String, val status: Int, val lanUrl: String? = null, val offset: Long? = null, val lanOnly: Boolean = false) : Exception(message) {
+/**
+ * status 0 = no answer from the hub. [lanUrl] is set only for a 403 "lanOnly". [local] means the
+ * app raised it itself without asking the hub (no LAN address right now), so it can pass.
+ */
+class DriveException(message: String, val status: Int, val lanUrl: String? = null, val offset: Long? = null, val lanOnly: Boolean = false, val local: Boolean = false) : Exception(message) {
     val notConnected get() = status == 503
+
+    /** A refusal from the hub (4xx other than 409/413): sending again won't help. */
+    val refused get() = !local && status in 400..499 && status != 409 && status != 413
 }
 
 private val KINDS = mapOf(
@@ -67,9 +73,11 @@ class DriveApi(
     private val http: OkHttpClient,
     private val baseUrl: () -> String?,
     private val token: () -> String?,
+    // Uploads call this before each request: the LAN address is briefly null while it is re-checked.
+    private val awaitBase: suspend () -> Unit = {},
 ) {
     private fun url(path: String, vararg q: Pair<String, String?>): okhttp3.HttpUrl {
-        val base = baseUrl() ?: throw DriveException("Connect to your home Wi-Fi to use the drive.", 403, lanOnly = true)
+        val base = baseUrl() ?: throw DriveException("Connect to your home Wi-Fi to use the drive.", 403, lanOnly = true, local = true)
         val root = try { base.toHttpUrl() } catch (_: IllegalArgumentException) { throw DriveException("Can't reach your home hub.", 0) }
         return root.newBuilder().encodedPath(path).apply { q.forEach { (k, v) -> if (v != null) addQueryParameter(k, v) } }.build()
     }
@@ -123,11 +131,25 @@ class DriveApi(
         run(req(url("/api/drive/entry")), json(JSONObject().put("path", path)), "DELETE")
     }
 
-    /** Streams one slice of the file, so nothing bigger than a buffer is ever in memory. */
-    private class Slice(val open: () -> InputStream, val offset: Long, val length: Long, val onSent: (Long) -> Unit) : RequestBody() {
+    /**
+     * Streams one slice of the file, so nothing bigger than a buffer is ever in memory. OkHttp runs
+     * this on its own thread, where anything but an IOException (a revoked Uri grant throws
+     * SecurityException) would crash the app, so everything else is turned into one.
+     */
+    internal class Slice(val open: () -> InputStream, val offset: Long, val length: Long, val onSent: (Long) -> Unit) : RequestBody() {
         override fun contentType() = "application/octet-stream".toMediaType()
         override fun contentLength() = length
         override fun writeTo(sink: BufferedSink) {
+            try {
+                send(sink)
+            } catch (e: IOException) {
+                throw e
+            } catch (e: Exception) {
+                throw IOException("Can't read the file", e)
+            }
+        }
+
+        private fun send(sink: BufferedSink) {
             open().use { ins ->
                 var skip = offset
                 while (skip > 0) {
@@ -163,7 +185,11 @@ class DriveApi(
     }
 
     internal suspend fun uploadSlices(name: String, size: Long, dir: String, open: () -> InputStream, onProgress: (Long) -> Unit, pause: suspend (Long) -> Unit = { delay(it) }) {
-        val start = run(req(url("/api/drive/upload")), json(JSONObject().put("dir", dir).put("name", name).put("size", size)), "POST")
+        suspend fun call(path: String, body: RequestBody? = null, method: String = "GET", vararg q: Pair<String, String?>): JSONObject {
+            awaitBase()
+            return run(req(url(path, *q)), body, method)
+        }
+        val start = call("/api/drive/upload", json(JSONObject().put("dir", dir).put("name", name).put("size", size)), "POST")
         val id = start.getString("uploadId")
         val chunk = start.getLong("chunkSize")
         var offset = start.optLong("offset")
@@ -173,21 +199,17 @@ class DriveApi(
             val end = minOf(size, offset + chunk)
             try {
                 val base = offset
-                val res = run(
-                    req(url("/api/drive/upload/$id", "offset" to offset.toString())),
-                    Slice(open, offset, end - offset) { onProgress(base + it) }, "PUT",
-                )
+                val res = call("/api/drive/upload/$id", Slice(open, offset, end - offset) { onProgress(base + it) }, "PUT", "offset" to offset.toString())
                 failures = 0
                 if (res.optBoolean("done")) break
                 offset = if (res.has("offset")) res.getLong("offset") else end
             } catch (e: CancellationException) {
                 throw e
             } catch (e: DriveException) {
-                val fatal = e.status in 400..499 && e.status != 409 && e.status != 413
-                if (fatal || ++failures > 3) throw e
+                if (e.refused || ++failures > 3) throw e
                 pause(500L shl (failures - 1))
                 offset = try {
-                    run(req(url("/api/drive/upload/$id"))).getLong("offset")
+                    call("/api/drive/upload/$id").getLong("offset")
                 } catch (s: DriveException) {
                     if (s.status == 404) throw DriveException(DRIVE_UNCONFIRMED, 404)
                     throw s
