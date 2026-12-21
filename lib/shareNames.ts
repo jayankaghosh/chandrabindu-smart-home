@@ -21,7 +21,8 @@ const LOOKALIKE: Record<string, string> = {
 };
 
 export function foldName(s: string): string {
-  return [...s.toLowerCase()]
+  // Marks off first too, so a look-alike with a mark (ӧ) still folds.
+  return [...s.toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "")]
     .map((c) => LOOKALIKE[c] ?? c)
     .join("")
     .normalize("NFKD")

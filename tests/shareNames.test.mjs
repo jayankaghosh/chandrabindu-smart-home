@@ -14,4 +14,5 @@ test("guest names", () => {
   for (const n of ["Joy", "JOY", "jöy", "J.o.y", "Jоy", "Admin"]) assert.equal(guestNameTaken(n, accounts), true, n);
   for (const n of ["Joyce", "Ria"]) assert.equal(guestNameTaken(n, accounts), false, n);
   assert.equal(foldName("JоY"), "joy");
+  assert.equal(foldName("J\u04e7y"), "joy");
 });

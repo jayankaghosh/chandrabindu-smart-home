@@ -5,11 +5,15 @@ type PutResult = { ok: true } | { error: "seq"; expected: number } | { error: "f
 
 type Entry = { next: number; pieces: Map<number, Uint8Array>; waiters: Set<() => void> };
 
+const FILE_ID = /^[A-Za-z0-9]{12}$/;
+// shortcut: past this many cancelled/finished ids per pair the oldest mark is forgotten, so a
+// very late PUT for that file is accepted again; raise it if sessions get that long.
+const MAX_MARKS = 256;
+
 export class ShareRelay {
   private files = new Map<string, Entry>();
-  // shortcut: dropped keys are kept for the life of the process (peer ids are random, so a
-  // few short strings per transfer); prune them if the hub ever runs for years without restart.
-  private gone = new Set<string>();
+  // Cancelled or finished file ids per pair, forgotten when the pair closes.
+  private cancelled = new Map<string, Set<string>>();
   private total = 0;
   private maxPerFile: number;
   private maxTotal: number;
@@ -22,7 +26,7 @@ export class ShareRelay {
   }
 
   private isGone(pair: string, file: string) {
-    return this.gone.has(pair) || this.gone.has(`${pair}|${file}`);
+    return !!this.cancelled.get(pair)?.has(file);
   }
 
   private entry(pair: string, file: string): Entry {
@@ -48,6 +52,11 @@ export class ShareRelay {
     for (const w of [...e.waiters]) w();
   }
 
+  // A dropped entry is no longer in `files`; waiters use that to see the drop.
+  private dropped(pair: string, file: string, e: Entry) {
+    return this.files.get(`${pair}|${file}`) !== e;
+  }
+
   async put(pair: string, file: string, seq: number, bytes: Uint8Array): Promise<PutResult> {
     if (this.isGone(pair, file)) return { error: "gone" };
     const e = this.entry(pair, file);
@@ -57,8 +66,10 @@ export class ShareRelay {
       const left = deadline - Date.now();
       if (left <= 0) return { error: "full" };
       await this.wait(e, left);
-      if (this.isGone(pair, file)) return { error: "gone" };
+      if (this.dropped(pair, file, e)) return { error: "gone" };
     }
+    // Another PUT of the same seq may have landed while this one waited.
+    if (seq !== e.next) return { error: "seq", expected: e.next };
     if (this.total + bytes.length > this.maxTotal) return { error: "busy" };
     e.pieces.set(seq, bytes);
     e.next++;
@@ -85,13 +96,21 @@ export class ShareRelay {
       const left = deadline - Date.now();
       if (left <= 0) return null;
       await this.wait(e, left);
-      if (this.isGone(pair, file)) return "gone";
+      if (this.dropped(pair, file, e)) return "gone";
     }
     return e.pieces.get(seq)!;
   }
 
+  /** Without `file` the pair is closed and forgotten, so the same two peers can pair again. */
   drop(pair: string, file?: string) {
-    this.gone.add(file === undefined ? pair : `${pair}|${file}`);
+    if (file === undefined) this.cancelled.delete(pair);
+    else {
+      if (!FILE_ID.test(file)) return;
+      let marks = this.cancelled.get(pair);
+      if (!marks) this.cancelled.set(pair, (marks = new Set()));
+      marks.add(file);
+      if (marks.size > MAX_MARKS) marks.delete(marks.values().next().value!);
+    }
     for (const [key, e] of this.files) {
       if (file === undefined ? !key.startsWith(`${pair}|`) : key !== `${pair}|${file}`) continue;
       for (const b of e.pieces.values()) this.total -= b.length;

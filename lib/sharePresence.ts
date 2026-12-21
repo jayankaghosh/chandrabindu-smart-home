@@ -156,7 +156,8 @@ export class SharePresence {
         const pair = this.pairs.get(from);
         if (!pair || (pair.sender !== m.to && pair.receiver !== m.to)) return { error: "notPaired", status: 403 };
         if (m.type === "relay") pair.relay = true;
-        if (m.type === "ctl" && data.t === "cancel" && typeof data.id === "string") shareRelay().drop(pairKey(pair), data.id);
+        // A finished file is freed like a cancelled one; drop() ignores ids that aren't file ids.
+        if (m.type === "ctl" && (data.t === "cancel" || data.t === "received") && typeof data.id === "string") shareRelay().drop(pairKey(pair), data.id);
         if (m.type === "ctl" && data.t === "close") shareRelay().drop(pairKey(pair));
         if (ip && (m.type === "offer" || m.type === "answer") && typeof data.sdp === "string") {
           this.deliver(m.to, from, m.type, { ...data, sdp: injectLanCandidates(data.sdp, ip) });
