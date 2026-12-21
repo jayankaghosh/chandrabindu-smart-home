@@ -1,7 +1,7 @@
 // Nearby Share web client: hub calls, SSE, RTCPeerConnection, relay fallback. No React.
 import {
-  CHUNK, CONNECT_TIMEOUT_MS, HIGH_WATER, Incoming, LOW_WATER, MAX_IN_FLIGHT, RELAY_PIECE, Speed,
-  cleanFileName, deviceKind, encodeCtl, needsBigFileWarning, newFileId, parseCtl, pendingCopy, sliceRanges,
+  CHUNK, CLOSE_GRACE_MS, CONNECT_TIMEOUT_MS, HIGH_WATER, Incoming, LOW_WATER, MAX_IN_FLIGHT, RELAY_PIECE, Speed,
+  cleanFileName, deviceKind, encodeCtl, needsBigFileWarning, newFileId, parseCtl, pendingCopy, closeSequence, relayResumes, serial, sliceRanges,
   type Ctl,
 } from "./shareProtocol";
 
@@ -33,6 +33,7 @@ type Tx = FileRow & {
   dcClosed?: boolean;
   stopped?: boolean;
   offered?: boolean;
+  relayStarted?: boolean;
 };
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -48,6 +49,7 @@ export class ShareClient extends EventTarget {
   private pc: RTCPeerConnection | null = null;
   private ctl: RTCDataChannel | null = null;
   private pendingIce: RTCIceCandidateInit[] = [];
+  private relaySignals = serial(); // relay-mode signals reach the hub in the order sent
   private txs = new Map<string, Tx>();
   private order: string[] = [];
   private saved = new Set<string>();
@@ -144,11 +146,18 @@ export class ShareClient extends EventTarget {
   }
 
   /** End the connection (or a pending request) but stay visible. */
-  close() {
+  async close() {
     const p = this.state.partner;
-    if (p && this.state.phase === "connected") this.sendCtl({ t: "close" });
-    if (p) this.signal(p.peerId, "bye");
+    const connected = this.state.phase === "connected";
+    const pc = this.pc;
+    this.pc = null; // kept open until bye is through, so the close message gets out first
+    const done = closeSequence({
+      sendClose: () => (p && connected ? this.sendCtl({ t: "close" }) : undefined),
+      bye: () => (p ? this.signal(p.peerId, "bye") : undefined),
+      closePc: () => { try { pc?.close(); } catch {} },
+    });
     this.endPair(null);
+    await done;
   }
 
   private endPair(notice: string | null) {
@@ -170,6 +179,7 @@ export class ShareClient extends EventTarget {
     try { this.pc?.close(); } catch {}
     this.pc = null;
     this.pendingIce = [];
+    this.relaySignals = serial();
     this.emitFiles(); // the final rows stay on screen until the next pairing
   }
 
@@ -301,6 +311,7 @@ export class ShareClient extends EventTarget {
   private bindCtl(ch: RTCDataChannel) {
     this.ctl = ch;
     ch.onmessage = (e) => {
+      if (this.ctl !== ch) return; // we already closed this pairing
       const m = typeof e.data === "string" ? parseCtl(e.data) : null;
       if (m) this.onCtl(m);
     };
@@ -310,12 +321,15 @@ export class ShareClient extends EventTarget {
       this.pump();
     };
     ch.onclose = () => {
-      // closed under us (not by close() or the relay switch): the partner is gone
-      if (this.ctl === ch && this.state.phase === "connected") {
+      // closed under us (not by close() or the relay switch): the partner is gone,
+      // unless their close / bye is still on its way
+      if (this.ctl !== ch) return;
+      setTimeout(() => {
+        if (this.ctl !== ch || this.state.phase !== "connected") return;
         const n = this.state.partner?.name ?? "";
         for (const t of this.txs.values()) if (t.status === "active" || t.status === "waiting") t.status = "failed";
         this.endPair(`${n} left`);
-      }
+      }, CLOSE_GRACE_MS);
     };
   }
 
@@ -354,7 +368,10 @@ export class ShareClient extends EventTarget {
     try { this.pc?.close(); } catch {}
     this.pc = null;
     this.set({ relay: true });
-    if (initiator) this.signal(this.state.partner!.peerId, "relay");
+    const to = this.state.partner!.peerId;
+    // queued offers line up behind the relay signal, so the receiver switches first
+    if (initiator) this.relaySignals(() => this.signal(to, "relay"));
+    else for (const t of relayResumes([...this.txs.values()])) this.acceptFile(t);
     this.pump();
   }
 
@@ -362,10 +379,10 @@ export class ShareClient extends EventTarget {
     return this.state.phase === "connected" && (this.state.relay || this.ctl?.readyState === "open");
   }
 
-  private sendCtl(m: Ctl) {
+  private sendCtl(m: Ctl): Promise<unknown> | undefined {
     if (this.state.relay) {
       const p = this.state.partner;
-      if (p) this.signal(p.peerId, "ctl", m);
+      if (p) return this.relaySignals(() => this.signal(p.peerId, "ctl", m));
     } else if (this.ctl?.readyState === "open") this.ctl.send(encodeCtl(m));
   }
 
@@ -503,9 +520,13 @@ export class ShareClient extends EventTarget {
   private acceptFile(t: Tx) {
     t.status = "active";
     t.chunks = [];
+    t.done = 0;
     t.incoming = new Incoming(t.size);
     this.sendCtl({ t: "accept", id: t.id });
-    if (this.state.relay) this.receiveRelay(t).catch(() => this.failRecv(t));
+    if (this.state.relay) {
+      t.relayStarted = true;
+      this.receiveRelay(t).catch(() => this.failRecv(t));
+    }
     this.emitFiles();
   }
 
@@ -564,12 +585,19 @@ export class ShareClient extends EventTarget {
     while (!t.stopped && t.status === "active") {
       const q = new URLSearchParams({ ...this.auth(), from, file: t.id, seq: String(seq) });
       let r: Response | null = null;
-      try { r = await fetch(`/api/share/relay?${q}`); } catch {}
-      if (!r) { await sleep(500); continue; }
-      if (r.status === 204 || r.status === 429) continue;
-      if (!r.ok) throw new Error("relay");
-      this.onBytes(t, await r.arrayBuffer());
-      seq++;
+      let buf: ArrayBuffer | null = null;
+      try {
+        r = await fetch(`/api/share/relay?${q}`);
+        if (r.status === 200) buf = await r.arrayBuffer();
+      } catch {}
+      if (buf) {
+        this.onBytes(t, buf);
+        seq++;
+        continue;
+      }
+      if (r && r.status !== 200 && r.status !== 204 && r.status !== 429) throw new Error("relay");
+      // lost request or body: ask for the same seq again (the hub keeps it until a higher seq is asked)
+      if (r?.status !== 204) await sleep(r?.status === 429 ? 1000 : 500);
     }
   }
 }

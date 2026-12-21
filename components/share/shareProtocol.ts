@@ -68,7 +68,7 @@ export class Incoming {
 export function cleanFileName(name: string, taken: Set<string>): string {
   let n = name.replace(/[/\\:]/g, "_").replace(/[\u0000-\u001f\u007f]/g, "_").replace(/^[. ]+/, "");
   const dot = n.lastIndexOf(".");
-  const ext = dot > 0 ? n.slice(dot) : "";
+  const ext = dot > 0 && n.length - dot <= 20 ? n.slice(dot) : ""; // a 300-char "extension" is not one
   if (n.length > 200) n = n.slice(0, Math.max(0, 200 - ext.length)) + ext;
   if (!n) n = "file";
   if (!taken.has(n)) return n;
@@ -105,3 +105,30 @@ export class Speed {
 
 export const pendingCopy = (name: string, reason: "declined" | "busy" | "timeout") =>
   reason === "busy" ? `${name} is receiving from someone else` : reason === "timeout" ? `${name} didn't answer` : `${name} declined`;
+
+/** Runs async steps one after another in call order (relay-mode signals race over parallel POSTs otherwise). */
+export function serial() {
+  let tail: Promise<unknown> = Promise.resolve();
+  return <T>(fn: () => Promise<T>): Promise<T> => {
+    const next = tail.then(fn, fn);
+    tail = next.catch(() => {});
+    return next;
+  };
+}
+
+/** Receive rows accepted before the switch to relay: re-send accept and start relay GETs for them. */
+export const relayResumes = <T extends { dir: string; status: string; relayStarted?: boolean }>(rows: T[]) =>
+  rows.filter((r) => r.dir === "receive" && r.status === "active" && !r.relayStarted);
+
+/** Contract close order: ctl close (sent before the first await), then bye, then close the connection. */
+export async function closeSequence(io: { sendClose: () => unknown; bye: () => Promise<unknown> | unknown; closePc: () => void }) {
+  const sent = io.sendClose();
+  try {
+    await sent;
+    await io.bye();
+  } catch {}
+  io.closePc();
+}
+
+/** How long an unexpected ctl close waits for a close/bye before it counts as the partner leaving. */
+export const CLOSE_GRACE_MS = 2000;
