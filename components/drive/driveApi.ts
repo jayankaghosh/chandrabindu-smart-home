@@ -1,7 +1,7 @@
 // Browser-side helpers for the hub's /api/drive routes.
 
 export type DriveKind = "folder" | "image" | "video" | "audio" | "pdf" | "text" | "other";
-export type DriveEntry = { path: string; name: string; parent: string; owner: string; kind: DriveKind; size: number; mtime: number };
+export type DriveEntry = { path: string; name: string; parent: string; owner: string; kind: DriveKind; size: number; mtime: number; shared?: boolean; sharedVia?: string };
 export type Scope = "mine" | "shared";
 export type Sort = "name" | "date" | "size" | "type";
 export type DriveStatus = { enabled: boolean; connected: boolean; lanUrl: string | null };
@@ -46,6 +46,7 @@ export const searchDrive = (scope: Scope, q: string, kind: string) =>
 export const makeFolder = (path: string, name: string) => call<{ ok: true; path: string }>("/api/drive/folder", json("POST", { path, name }));
 export const renameEntry = (path: string, name: string) => call<{ ok: true; path: string }>("/api/drive/entry", json("PATCH", { path, name }));
 export const moveEntry = (path: string, to: string) => call<{ ok: true; path: string }>("/api/drive/entry", json("PATCH", { path, to }));
+export const setShared = (path: string, on: boolean) => call<{ path: string; shared: boolean }>("/api/drive/share", json("PUT", { path, shared: on }));
 export const deleteEntry = (path: string) => call<{ ok: true }>("/api/drive/entry", json("DELETE", { path }));
 
 export const fileUrl = (path: string, download = false) => `/api/drive/file?${qs({ path, download: download ? "1" : undefined })}`;

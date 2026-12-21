@@ -3,10 +3,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowDownAZ, ArrowUpAZ, ChevronRight, Download, File as FileIcon, FileText, Film, Folder, FolderPlus, Image as ImageIcon,
-  LayoutGrid, List, Loader2, Music, MoreVertical, Pencil, Search, Trash2, Upload, FolderInput, HardDrive,
+  LayoutGrid, List, Loader2, Music, MoreVertical, Pencil, Search, Trash2, Upload, Users, FolderInput, HardDrive,
 } from "lucide-react";
 import {
-  DriveError, deleteEntry, fileUrl, listDir, makeFolder, moveEntry, renameEntry, searchDrive, thumbUrl, uploadFile,
+  DriveError, deleteEntry, fileUrl, listDir, makeFolder, moveEntry, renameEntry, searchDrive, setShared, thumbUrl, uploadFile,
   type DriveEntry, type DriveKind, type Scope, type Sort,
 } from "./driveApi";
 import { createQueue, type UploadItem } from "./uploadQueue";
@@ -94,6 +94,10 @@ export default function DriveBrowser({ username, isAdmin, initial }: { username:
   const canEdit = (e: DriveEntry) => isAdmin || e.owner === username;
   // The root and each person's top-level folder can't be renamed, moved or deleted.
   const structural = (e: DriveEntry) => !e.path.includes("/") && e.owner !== "house";
+  // Sharing applies inside a person's folder, never to their top-level folder or house items.
+  const canShare = (e: DriveEntry) => canEdit(e) && e.owner !== "house" && e.path.includes("/");
+  const toggleShare = (e: DriveEntry) =>
+    setShared(e.path, !e.shared).then(reload).catch((err) => setError(err instanceof DriveError ? err : new DriveError("Something went wrong", 0)));
   const open = (e: DriveEntry) => {
     if (e.kind === "folder") { setPath(e.path); setQ(""); } else setViewer(e);
   };
@@ -185,7 +189,7 @@ export default function DriveBrowser({ username, isAdmin, initial }: { username:
             <button onClick={() => open(e)} className={`min-w-0 text-left ${grid ? "block w-full" : "flex flex-1 items-center gap-3"}`}>
               <Thumb entry={e} big={grid} />
               <span className={`min-w-0 ${grid ? "mt-2 block" : "flex-1"}`}>
-                <span className="block truncate text-sm font-medium text-slate-800 dark:text-slate-100">{e.name}</span>
+                <span className="block truncate text-sm font-medium text-slate-800 dark:text-slate-100">{e.name}{e.shared && <span className="ml-1.5 inline-flex items-center gap-1 rounded-full bg-brand-500/15 px-1.5 py-0.5 align-middle text-[10px] font-medium text-brand-600 dark:text-brand-300"><Users size={10} /> Shared</span>}</span>
                 <span className="block truncate text-xs text-slate-500 dark:text-slate-400">
                   {e.kind === "folder" ? "Folder" : fmtSize(e.size)} · {new Date(e.mtime).toLocaleDateString()}
                   {dq && e.parent ? ` · ${e.parent}` : ""}
@@ -202,13 +206,32 @@ export default function DriveBrowser({ username, isAdmin, initial }: { username:
             {menu === e.path && (
               <>
                 <div className="fixed inset-0 z-10" onClick={() => setMenu(null)} />
-                <ul className="card absolute right-2 top-12 z-20 w-44 space-y-0.5 p-1.5 text-sm" onClick={() => setMenu(null)}>
+                <ul className="card absolute right-2 top-12 z-20 w-56 space-y-0.5 p-1.5 text-sm" onClick={() => setMenu(null)}>
                   <MenuItem icon={ChevronRight} label="Open" onClick={() => open(e)} />
                   {e.kind !== "folder" && (
                     <li>
                       <a href={fileUrl(e.path, true)} download={e.name} className="flex items-center gap-2 rounded-lg px-2.5 py-2 hover:bg-slate-900/5 dark:hover:bg-white/10">
                         <Download size={15} /> Download
                       </a>
+                    </li>
+                  )}
+                  {canShare(e) && (
+                    <li>
+                      <button
+                        role="switch"
+                        aria-checked={!!e.shared}
+                        disabled={!!e.sharedVia}
+                        onClick={() => toggleShare(e)}
+                        className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left hover:bg-slate-900/5 disabled:opacity-60 dark:hover:bg-white/10"
+                      >
+                        <Users size={15} className="shrink-0" />
+                        <span className="min-w-0 flex-1">
+                          {e.sharedVia ? `Shared by folder ${e.sharedVia.split("/").pop()}` : "Visible to everyone in the house"}
+                        </span>
+                        <span className={`relative h-4 w-7 shrink-0 rounded-full transition ${e.shared ? "bg-brand-500" : "bg-slate-400/50"}`}>
+                          <span className={`absolute top-0.5 h-3 w-3 rounded-full bg-white transition-all ${e.shared ? "left-3.5" : "left-0.5"}`} />
+                        </span>
+                      </button>
                     </li>
                   )}
                   {canEdit(e) && !structural(e) && (
