@@ -37,7 +37,7 @@ export const scopeRoot = (scope: "mine" | "shared", user: string): string => (sc
 export function searchEntries(
   all: DriveEntry[],
   q: string,
-  opts: { scope: "mine" | "shared"; user: string; kind?: DriveKind; limit?: number },
+  opts: { scope: "mine" | "shared"; user: string; kind?: DriveKind; limit?: number; visible?: (e: DriveEntry) => boolean },
 ): DriveEntry[] {
   const words = fold(q).split(/\s+/).filter(Boolean);
   if (!words.length && !opts.kind) return [];
@@ -46,6 +46,7 @@ export function searchEntries(
   for (const e of all) {
     if (base && e.path !== base && !e.path.startsWith(base + "/")) continue;
     if (opts.kind && e.kind !== opts.kind) continue;
+    if (opts.visible && !opts.visible(e)) continue;
     const p = fold(e.path);
     if (!words.every((w) => p.includes(w))) continue;
     const n = fold(e.name);
@@ -56,11 +57,14 @@ export function searchEntries(
   return scored.slice(0, opts.limit ?? 200).map((s) => s.e);
 }
 
-export function listEntries(
-  all: DriveEntry[],
-  parent: string,
-  opts: { kind?: DriveKind; sort: "name" | "date" | "size" | "type"; order: "asc" | "desc" },
-): DriveEntry[] {
+type ListOpts = { kind?: DriveKind; sort: "name" | "date" | "size" | "type"; order: "asc" | "desc"; visible?: (e: DriveEntry) => boolean };
+
+export function listEntries(all: DriveEntry[], parent: string, opts: ListOpts): DriveEntry[] {
+  return sortEntries(all.filter((e) => e.parent === parent), opts);
+}
+
+/** Folders first, then by the chosen key; drops entries of another kind or not visible. */
+export function sortEntries(list: DriveEntry[], opts: ListOpts): DriveEntry[] {
   const dir = (e: DriveEntry) => (e.kind === "folder" ? 0 : 1);
   const byName = (a: DriveEntry, b: DriveEntry) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" });
   const key = {
@@ -70,8 +74,8 @@ export function listEntries(
     type: (a: DriveEntry, b: DriveEntry) => a.kind.localeCompare(b.kind) || byName(a, b),
   }[opts.sort];
   const sign = opts.order === "desc" ? -1 : 1;
-  return all
-    .filter((e) => e.parent === parent && (!opts.kind || e.kind === opts.kind))
+  return list
+    .filter((e) => (!opts.kind || e.kind === opts.kind) && (!opts.visible || opts.visible(e)))
     .sort((a, b) => dir(a) - dir(b) || sign * key(a, b));
 }
 

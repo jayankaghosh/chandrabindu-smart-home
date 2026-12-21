@@ -3,7 +3,7 @@ import { execFile, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { NextResponse } from "next/server";
-import { fail, readable, requireDrive } from "@/lib/driveApi";
+import { fail, readableBy, requireDrive } from "@/lib/driveApi";
 import { kindOf } from "@/lib/drivePaths";
 import { thumbJob } from "@/lib/driveThumbs";
 
@@ -52,7 +52,7 @@ export async function GET(req: Request) {
   if (ctx instanceof NextResponse) return ctx;
   try {
     if (!ffmpegOnPath()) return NextResponse.json({ error: "No thumbnails here" }, { status: 404 });
-    const { rel, abs } = readable(ctx.root, new URL(req.url).searchParams.get("path") ?? "");
+    const { rel, abs } = readableBy(ctx, new URL(req.url).searchParams.get("path") ?? "");
     const kind = kindOf(rel, false);
     if (kind !== "image" && kind !== "video" && kind !== "audio") return NextResponse.json({ error: "No thumbnail" }, { status: 404 });
     const dir = path.join(process.cwd(), "data", "drive-thumbs");

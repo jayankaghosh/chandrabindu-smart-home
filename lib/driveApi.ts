@@ -7,6 +7,7 @@ import { homeOnly } from "./lanGuard";
 import { DrivePathError, canWrite, cleanRel, resolveInRoot } from "./drivePaths.ts";
 import { UploadError } from "./driveUpload.ts";
 import { driveRoot, driveStatus } from "./drive.ts";
+import { canSee, loadShares } from "./driveShares.ts";
 import type { Session } from "./auth";
 
 export type DriveCtx = { session: Session; root: string; users: string[] };
@@ -50,6 +51,18 @@ export function readable(root: string, rel: string): { rel: string; abs: string 
   const p = cleanRel(rel);
   if (!p || p.split("/").some((s) => s.startsWith("."))) throw new DrivePathError("Not found", 404);
   return { rel: p, abs: entryAbs(root, p) };
+}
+
+/** A predicate for "may this person see that path", reading the share store once. */
+export function seer(ctx: DriveCtx): (rel: string) => boolean {
+  const shares = loadShares();
+  return (rel) => canSee(rel, ctx.session, ctx.users, shares);
+}
+
+/** Like readable(), but a path this person may not see answers 404 too. */
+export function readableBy(ctx: DriveCtx, rel: string): { rel: string; abs: string } {
+  if (!seer(ctx)(cleanRel(rel))) throw new DrivePathError("Not found", 404);
+  return readable(ctx.root, rel);
 }
 
 export function entryAbs(root: string, rel: string): string {

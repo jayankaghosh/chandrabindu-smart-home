@@ -127,6 +127,13 @@ header, `curl -H 'X-Real-IP: 192.168.1.5' <hub>/api/drive/list`, must get 403 `l
 Uploads are resumable, never overwrite existing files, and partial uploads
 older than 24 hours are removed.
 
+Each person's folder is private: only they and the admin see it. The owner or the
+admin can turn on "Visible to everyone in the house" for any file or folder in it;
+a shared folder shares everything inside it, including files added later. Others
+can view, stream and download shared items but never change them. House folders
+(top level, not a person's folder) are visible to everyone. The shared list is
+kept in `data/driveShares.json` and included in backups.
+
 ---
 
 ## Troubleshooting

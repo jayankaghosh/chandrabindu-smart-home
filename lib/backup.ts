@@ -19,6 +19,7 @@ const FILES = [
   "switchGroups.json",
   "shortcuts.json",
   "schedules.json",
+  "driveShares.json", // which Home Drive items are visible to the whole house
   "wattage.json", // learned switch wattages take weeks of switching to rebuild
 ];
 
