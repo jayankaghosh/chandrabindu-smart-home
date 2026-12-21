@@ -12,11 +12,15 @@ struct DriveEntry: Decodable, Equatable, Identifiable {
     var kind: DriveKind = .other
     var size: Int64 = 0
     var mtime: Double = 0
+    var shared = false
+    /// Set when a folder above shares this item; the item itself can't be unshared.
+    var sharedVia: String?
     var id: String { path }
 
-    private enum Keys: String, CodingKey { case path, name, parent, owner, kind, size, mtime }
+    private enum Keys: String, CodingKey { case path, name, parent, owner, kind, size, mtime, shared, sharedVia }
 
-    init(path: String, name: String, parent: String = "", owner: String = "", kind: DriveKind = .other, size: Int64 = 0, mtime: Double = 0) {
+    init(path: String, name: String, parent: String = "", owner: String = "", kind: DriveKind = .other, size: Int64 = 0, mtime: Double = 0, shared: Bool = false, sharedVia: String? = nil) {
+        self.shared = shared; self.sharedVia = sharedVia
         self.path = path; self.name = name; self.parent = parent; self.owner = owner
         self.kind = kind; self.size = size; self.mtime = mtime
     }
@@ -31,6 +35,8 @@ struct DriveEntry: Decodable, Equatable, Identifiable {
         kind = (try? c.decode(DriveKind.self, forKey: .kind)) ?? .other
         size = (try? c.decode(Int64.self, forKey: .size)) ?? 0
         mtime = (try? c.decode(Double.self, forKey: .mtime)) ?? 0
+        shared = (try? c.decode(Bool.self, forKey: .shared)) ?? false
+        sharedVia = try? c.decode(String.self, forKey: .sharedVia)
     }
 }
 

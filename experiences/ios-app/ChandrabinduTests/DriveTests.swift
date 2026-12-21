@@ -110,6 +110,34 @@ final class DriveTests: XCTestCase {
         XCTAssertEqual(StubProtocol.seen.last { $0.httpMethod == "PUT" }?.value(forHTTPHeaderField: "Authorization"), "Bearer tok")
     }
 
+    func testSetSharedPutsToTheLanAddress() async throws {
+        StubProtocol.replies["/api/drive/share"] = .init(status: 200, body: #"{"path":"joy/a","shared":true}"#)
+        try await client().setShared(path: "joy/a", on: true)
+        let r = try XCTUnwrap(StubProtocol.seen.last)
+        XCTAssertEqual(r.httpMethod, "PUT")
+        XCTAssertEqual(r.url?.host, "hub.lan")
+        XCTAssertEqual(r.value(forHTTPHeaderField: "Authorization"), "Bearer tok")
+        let body = try XCTUnwrap(r.httpBody ?? r.httpBodyStream.map { s -> Data in
+            s.open(); defer { s.close() }
+            var d = Data(); var b = [UInt8](repeating: 0, count: 1024)
+            while s.hasBytesAvailable { let n = s.read(&b, maxLength: 1024); if n <= 0 { break }; d.append(b, count: n) }
+            return d })
+        let o = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: Any])
+        XCTAssertEqual(o["path"] as? String, "joy/a")
+        XCTAssertEqual(o["shared"] as? Bool, true)
+
+        StubProtocol.replies["/api/drive/share"] = .init(status: 409, body: #"{"error":"Shared by folder Trips"}"#)
+        do { try await client().setShared(path: "joy/Trips/a", on: false); XCTFail("expected throw") }
+        catch let e as DriveError { XCTAssertEqual(e.message, "Shared by folder Trips") }
+    }
+
+    func testEntryDecodesShareFields() throws {
+        let e = try JSONDecoder().decode(DriveEntry.self, from: Data(#"{"path":"joy/a","name":"a","shared":true,"sharedVia":"joy/Trips"}"#.utf8))
+        XCTAssertTrue(e.shared); XCTAssertEqual(e.sharedVia, "joy/Trips")
+        let plain = try JSONDecoder().decode(DriveEntry.self, from: Data(#"{"path":"joy/a","name":"a"}"#.utf8))
+        XCTAssertFalse(plain.shared); XCTAssertNil(plain.sharedVia)
+    }
+
     func testLanOnlyIsFatalAndNotRetried() async {
         StubProtocol.replies["/api/drive/upload"] = .init(status: 200, body: started)
         StubProtocol.queued["/api/drive/upload/u1"] = [.init(status: 403, body: #"{"error":"lanOnly","lanUrl":"http://192.168.1.5"}"#)]
