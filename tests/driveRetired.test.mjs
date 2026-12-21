@@ -25,3 +25,7 @@ test("a removed user's folder stays private; adding the name back gives it back"
   c.addUser("Joy", "secret1");
   assert.deepEqual(c.getDriveRetired(), []);
 });
+
+test("house is a reserved username", () => {
+  assert.throws(() => c.addUser("House", "secret1"), /reserved/);
+});

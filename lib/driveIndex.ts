@@ -18,7 +18,7 @@ export function walk(root: string, users: string[], report?: { complete: boolean
       if (name.startsWith(".")) continue; // dotfiles and .uploads
       const p = rel ? `${rel}/${name}` : name;
       let st: fs.Stats;
-      try { st = fs.lstatSync(path.join(root, p)); } catch { continue; }
+      try { st = fs.lstatSync(path.join(root, p)); } catch { if (report) report.complete = false; continue; }
       if (st.isSymbolicLink()) continue;
       const isDir = st.isDirectory();
       out.push({

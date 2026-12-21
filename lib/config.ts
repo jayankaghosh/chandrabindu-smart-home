@@ -322,8 +322,8 @@ export function addUser(username: string, password: string, role: Role = "user")
       "Username must be 2–32 characters: letters, numbers, dot, dash or underscore",
     );
   }
-  if (name.toLowerCase() === SUPERADMIN_USERNAME) {
-    throw new Error(`"${SUPERADMIN_USERNAME}" is reserved`);
+  if (name.toLowerCase() === SUPERADMIN_USERNAME || name.toLowerCase() === "house") {
+    throw new Error(`"${name}" is reserved`);
   }
   if (password.length < 6) {
     throw new Error("Password must be at least 6 characters");
