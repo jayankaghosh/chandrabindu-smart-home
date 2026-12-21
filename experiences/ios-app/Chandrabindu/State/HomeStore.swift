@@ -141,6 +141,9 @@ final class HomeStore {
         drive?.invalidate()
         drive = nil
         client = nil
+        driveEnabled = false
+        driveUploads.cancelAll()
+        DriveThumbs.cache.removeAllObjects()
     }
 
     /// The hub is gone for now: stop streaming and polling (each request carries the token)
