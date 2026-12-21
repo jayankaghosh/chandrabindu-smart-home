@@ -77,7 +77,7 @@ Every client must match these byte for byte.
 - iOS while connected: `Keep Nearby Share open until the files finish. iPhone pauses it in the background.`; files cut off by the background limit: `iPhone stopped the transfer in the background`.
 
 **Guest names**
-- `cleanGuestName`: NFKC, drop control characters, collapse whitespace, trim, drop one trailing `(guest)` (any case), then require 1 to 24 characters, each a letter, digit, space, `.`, `'` or `-` (`/^[\p{L}\p{N} .'-]{1,24}$/u`), else `badName`.
+- `cleanGuestName`: NFKC, drop control characters, collapse whitespace, trim, drop one trailing `(guest)` (any case), then require 1 to 24 characters, each a letter (with its combining marks), digit, space, `.`, `'` or `-` (`/^[\p{L}\p{M}\p{N} .'-]{1,24}$/u`), else `badName`.
 - Taken when `foldName(name)` equals `foldName(u)` for any account username (`SUPERADMIN_USERNAME` plus `listUsers()`). `foldName`: map look-alikes (Cyrillic а е о р с у х і ј ѕ һ ԁ to a e o p c y x i j s h d; Greek α ο ρ τ ι κ υ ν to a o p t i k u v), NFKD, drop combining marks, lowercase, keep only `[a-z0-9]`.
 
 ## Review Focus
