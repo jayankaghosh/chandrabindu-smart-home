@@ -937,4 +937,31 @@ object Lucide {
             "M12 16L12.01 16",
         )
     }
+
+    val Share2: ImageVector by lazy {
+        icon(
+            "share-2",
+            "M15 5a3 3 0 1 0 6 0a3 3 0 1 0 -6 0",
+            "M3 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0",
+            "M15 19a3 3 0 1 0 6 0a3 3 0 1 0 -6 0",
+            "M8.59 13.51L15.42 17.49",
+            "M15.41 6.51L8.59 10.49",
+        )
+    }
+
+    val Smartphone: ImageVector by lazy {
+        icon(
+            "smartphone",
+            "M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-16a2 2 0 0 1 2 -2Z",
+            "M12 18h.01",
+        )
+    }
+
+    val Tablet: ImageVector by lazy {
+        icon(
+            "tablet",
+            "M6 2h12a2 2 0 0 1 2 2v16a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-16a2 2 0 0 1 2 -2Z",
+            "M12 18L12.01 18",
+        )
+    }
 }

@@ -51,6 +51,7 @@ enum class Section(val title: String, val subtitle: String, val from: Color, val
     SCHEDULES("Schedules", "Turn things on or off later", Tw.sky400, Tw.blue500),
     USAGE("Usage", "Power, cost and switch time", Tw.rose400, Tw.red500),
     DRIVE("Drive", "Photos, videos and files at home", Tw.sky500, Tw.blue500),
+    SHARE("Nearby Share", "Send files to a device", Tw.teal500, Tw.emerald500),
     SCREENSAVER("Screensaver", "Clock & photos when idle", Tw.slate500, Tw.slate400),
     INSIGHTS("Insights", "Your home at a glance", Tw.sky400, Tw.cyan500),
     ASSISTANT("Assistant", "Type or talk to your home", Tw.violet500, Tw.purple600),
@@ -67,6 +68,7 @@ enum class Section(val title: String, val subtitle: String, val from: Color, val
             SCHEDULES -> Lucide.AlarmClock
             USAGE -> Lucide.BarChart3
             DRIVE -> Lucide.HardDrive
+            SHARE -> Lucide.Share2
             INSIGHTS -> Lucide.Sparkles
             GOODNIGHT -> Lucide.Moon
             SCREENSAVER -> Lucide.Monitor

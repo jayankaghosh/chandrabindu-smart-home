@@ -72,6 +72,7 @@ sealed class Screen(val key: String) {
     data object Schedules : Screen("schedules")
     data object Usage : Screen("usage")
     data object Drive : Screen("drive")
+    data object Share : Screen("share")
     data object Insights : Screen("insights")
     data object Settings : Screen("settings")
     data object Screensaver : Screen("screensaver")
@@ -79,7 +80,7 @@ sealed class Screen(val key: String) {
     companion object {
         fun of(key: String): Screen? = when {
             key.startsWith("room:") -> Room(key.removePrefix("room:"))
-            else -> listOf(Home, Favourites, Rooms, Routines, Automations, Shortcuts, SwitchGroups, Schedules, Usage, Drive, Insights, Settings, Screensaver)
+            else -> listOf(Home, Favourites, Rooms, Routines, Automations, Shortcuts, SwitchGroups, Schedules, Usage, Drive, Share, Insights, Settings, Screensaver)
                 .firstOrNull { it.key == key }
         }
 
@@ -93,6 +94,7 @@ sealed class Screen(val key: String) {
             Section.SCHEDULES -> Schedules
             Section.USAGE -> Usage
             Section.DRIVE -> Drive
+            Section.SHARE -> Share
             Section.INSIGHTS -> Insights
             Section.SCREENSAVER -> Screensaver
             // Overlays, opened by SleekApp.
@@ -209,6 +211,7 @@ fun SleekApp(repo: HomeRepository, api: SleekApi, s: HomeState, theme: ThemeStor
         Screen.Schedules -> "Schedules"
         Screen.Usage -> "Usage"
         Screen.Drive -> "Drive"
+        Screen.Share -> "Nearby Share"
         Screen.Insights -> "Insights"
         Screen.Settings -> "Settings"
         Screen.Screensaver -> "Screensaver"
@@ -272,6 +275,7 @@ fun SleekApp(repo: HomeRepository, api: SleekApi, s: HomeState, theme: ThemeStor
                         Screen.Schedules -> SleekSchedulesScreen(repo, s)
                         Screen.Usage -> SleekUsage(api)
                         Screen.Drive -> SleekDrive(repo, s)
+                        Screen.Share -> SleekShare(repo)
                         Screen.Insights -> SleekInsights(api, s) { go(Screen.Settings) }
                         Screen.Settings -> SleekSettings(repo, s, theme) { home() }
                         Screen.Screensaver -> SleekScreensaverScreen(repo, s)

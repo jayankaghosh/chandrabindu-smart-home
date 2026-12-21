@@ -540,8 +540,13 @@ real time when the gateway is up.
     ignored) makes a name matching any account 409 `nameTaken`.
   - **Web:** `components/share/`, a Sleek home tile, a Nebula dock panel and the
     `/share` guest page.
-  - **Android app:** phone only, `stream-webrtc-android`, a foreground service keeps
-    transfers alive, saves to Downloads.
+  - **Android app:** phone only (home tile "Nearby Share", never on the TV),
+    `stream-webrtc-android`. `data/ShareProtocol.kt` (pure, tested), `ShareApi.kt`
+    (always the probed `repo.lanBase`), `ShareSession.kt` (`repo.share`: one serial
+    thread for bookkeeping, received bytes written straight to `cacheDir/share/<id>.part`,
+    then copied to Downloads via MediaStore, app Downloads folder on Android 8/9),
+    `ShareService.kt` (dataSync foreground service while files are in flight),
+    `ui/sleek/SleekShare.kt`. Leaving the screen leaves Nearby Share unless files are going.
   - **iOS app:** `stasel/WebRTC` (the app's first third-party package), a background
     task, saves to Files or Photos.
   - **macOS app:** opens `<lanUrl>/share` in its web window.
@@ -774,8 +779,10 @@ the app:
   protected popup, app-lock overlay and setup gate. Icons come from `Lucide.kt`,
   generated from the repo's lucide-react glyphs. Native Favourites, Rooms, room
   detail, Routines, Automations, Shortcuts, Switch Groups, Usage, Insights and
-  the AI assistant chat; Screensaver, Voice and admin Edit Mode authoring are
-  intentionally not in the Android app (web only). The gear opens the app's own
+  the AI assistant chat, plus Nearby Share (phone only: WebRTC straight to the other
+  device, relay through the hub as a fallback, received files saved to Downloads,
+  a foreground service while files are going; see §8); Screensaver, Voice and admin
+  Edit Mode authoring are intentionally not in the Android app (web only). The gear opens the app's own
   settings (hub address, theme, tile bindings, account). Keep it visually in
   step with `components/sleek/` when the web UI changes.
 `data/HomeRepository.kt` holds all state; live updates are reference-counted

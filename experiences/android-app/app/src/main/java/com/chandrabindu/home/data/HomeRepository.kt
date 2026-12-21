@@ -56,6 +56,7 @@ class HomeRepository(context: Context) {
     val lanBase: StateFlow<String?> = _lanBase.asStateFlow()
     private val driveHttp = okhttp3.OkHttpClient.Builder().connectTimeout(5, java.util.concurrent.TimeUnit.SECONDS).readTimeout(60, java.util.concurrent.TimeUnit.SECONDS).build()
     val drive = DriveApi(driveHttp, { lanBase.value }, { client.token }, { withTimeoutOrNull(10_000) { lanBase.first { it != null } } })
+    val share = ShareSession(context.applicationContext, ShareApi(driveHttp, { withTimeoutOrNull(10_000) { lanBase.first { it != null } } }, { client.token }), scope)
     private var lanJob: Job? = null
 
     /** Re-check the LAN address: on network change, after a hub check, and whenever Drive opens. */
@@ -655,6 +656,7 @@ class HomeRepository(context: Context) {
     private fun clearSession() {
         // Never let a queued upload go out later with the next person's token.
         DriveUploads.cancelAll()
+        share.leave()
         stopEvents()
         pollJob?.cancel()
         noLiveStream = false

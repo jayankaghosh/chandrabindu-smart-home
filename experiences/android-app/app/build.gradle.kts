@@ -88,6 +88,9 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer:1.11.2")
     implementation("androidx.media3:media3-ui:1.11.2")
 
+    // Nearby Share: WebRTC data channels straight to the other device
+    implementation("io.getstream:stream-webrtc-android:1.3.10")
+
     testImplementation("junit:junit:4.13.2")
     // The Android jar's org.json is a stub in JVM tests; use the real one there.
     testImplementation("org.json:json:20250517")
