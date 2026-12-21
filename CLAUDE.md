@@ -564,7 +564,7 @@ real time when the gateway is up.
     writes to `tmp/share/<id>.part`, then Save to Files (move) or Save to Photos
     (add-only); a background task, and when it runs out unfinished files fail with
     "iPhone stopped the transfer in the background" and the partner gets `close`.
-  - **macOS app:** opens `<lanUrl>/share` in its web window.
+  - **macOS app:** opens `<lanUrl>/share` in its web window (a Nearby Share row next to Drive; blob downloads save to Downloads).
 - **Auto-restore protected controls** (superadmin toggle, default OFF):
   `config.json#autoRestoreProtected` (getter/setter in `lib/config.ts`, toggle
   API `/api/protected/auto-restore` GET/PUT admin-only, UI switch in Settings →
@@ -748,7 +748,7 @@ the status item shows the number of switches on, **⌃⌥H** (Carbon hotkey, no
 Accessibility permission) opens the panel with search focused (Return toggles
 the highlighted control or runs a routine), favourites and routines are one
 click, rooms expand inline with a one-click room-off, master all-off/on needs a
-confirm click. A **Drive** row (shown when `/api/drive/status` says enabled) opens `<lanUrl>/?drive=mine:` in that same window: `lanUrl` and `hubId` come from `/api/metadata`, the LAN address is probed with no token and a 2 s timeout and used only if the hubId matches (cleared on every re-probe, sign-out and hub change), the token cookie is set for the LAN host, and off the home Wi-Fi the row says "Only available on the home Wi-Fi". Anything heavier opens the full web app in a `WKWebView` window,
+confirm click. A **Drive** row (shown when `/api/drive/status` says enabled) opens `<lanUrl>/?drive=mine:` in that same window: `lanUrl` and `hubId` come from `/api/metadata`, the LAN address is probed with no token and a 2 s timeout and used only if the hubId matches (cleared on every re-probe, sign-out and hub change), the token cookie is set for the LAN host, and off the home Wi-Fi the row says "Only available on the home Wi-Fi". A **Nearby Share** row (always shown when signed in, same LAN probe via `AppState.refreshLan()`, which Drive also reads as `lanBase`) opens `<lanUrl>/share` in the same window; it is the web page, so files are held in memory until the transfer is done, the 2 GB warning applies and closing the window stops a transfer (received files save to Downloads: `DownloadPolicy` turns `download` links, blob links included, into downloads). Anything heavier opens the full web app in a `WKWebView` window,
 signed in by handing the panel's token over as the `shc_session` cookie.
 
 - Auth: `POST /api/auth/login` returns `token` for native clients; it is sent as
