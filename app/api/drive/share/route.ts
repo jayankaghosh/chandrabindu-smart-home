@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { entryAbs, fail, requireDrive } from "@/lib/driveApi";
 import { cleanRel, DrivePathError } from "@/lib/drivePaths";
-import { canSee, loadShares, setShared, shareRefusal } from "@/lib/driveShares";
+import { assertSees, canSee, loadShares, setShared, shareRefusal } from "@/lib/driveShares";
 import { logAction } from "@/lib/logger";
 
 export const dynamic = "force-dynamic";
@@ -19,7 +19,7 @@ export async function PUT(req: Request) {
       throw new DrivePathError("Not found", 404);
     const refused = shareRefusal(rel, body.shared, ctx.session, ctx.users, shares);
     if (refused) return NextResponse.json({ error: refused.error }, { status: refused.status });
-    entryAbs(ctx.root, rel); // must exist
+    assertSees(ctx.root, rel, entryAbs(ctx.root, rel), ctx.session, ctx.users, shares); // must exist, real path too
     setShared(rel, body.shared);
     logAction(body.shared ? "DRIVE_SHARE" : "DRIVE_UNSHARE", { user: ctx.session.username, path: rel });
     return NextResponse.json({ path: rel, shared: body.shared });

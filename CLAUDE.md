@@ -127,7 +127,7 @@ to the browser), `app/api/gateway/route.ts` + `app/api/gateway/reinit/route.ts`
 
 | File / dir | Contents | Written by |
 |------------|----------|------------|
-| `config.json` | Admin `passwordHash`/`Salt`, auto-generated `sessionSecret`, `houseName`, `users[]` (standard users), room locks, Tuya creds, insights model, **protected controls**, **`superProtected`** (the lifeline switch, or `{none:true}`), `shortcutToken` (shortcut API secret), `goodnight` (`{order, skip}` room ids for the Goodnight round), `location` (lat/lng), app `locked`+`lockInfo`, `loopGuard` thresholds | onboarding, Settings, `lib/config.ts` (+ gateway `loopguard.js` writes `locked`) |
+| `config.json` | Admin `passwordHash`/`Salt`, auto-generated `sessionSecret`, `houseName`, `users[]` (standard users), room locks, Tuya creds, insights model, **protected controls**, **`superProtected`** (the lifeline switch, or `{none:true}`), `shortcutToken` (shortcut API secret), `goodnight` (`{order, skip}` room ids for the Goodnight round), `location` (lat/lng), app `locked`+`lockInfo`, `loopGuard` thresholds, `driveRetired` (removed users whose Drive folders stay private) | onboarding, Settings, `lib/config.ts` (+ gateway `loopguard.js` writes `locked`) |
 | `catalog.json` | Synced device catalog: `rooms[]` + `devices[]` (id, **key**, version, category, cloudName, functions with dpId/type/name/range) | cloud sync, `lib/store.ts` |
 | `overrides.json` | Local edits that survive re-sync: `deviceRoom`, `deviceName`, `roomName`, `controlName`, `extraRooms` | Settings/rename, `lib/store.ts` |
 | `automations.json` | `automations[]` (match all/any, conditions[] incl. time/sun triggers, actions[] incl. run-routine) | web UI, `lib/automations.ts` |
@@ -459,6 +459,19 @@ real time when the gateway is up.
     `shared` and `sharedVia` (the shared folder above, when inherited). Sharing never
     grants write rights. Rename/move rewrites stored paths (a move into a house
     folder drops them), delete drops them.
+    Owners match usernames case-insensitively (`Joy/x` belongs to `joy`, for
+    exFAT disks); share paths match exactly. A full index walk of a mounted disk
+    drops stored shares whose path is gone (never when a folder couldn't be read
+    or the disk reads empty), so deleting and re-creating an item outside the app
+    within the 10-minute index age keeps its share until the next rebuild.
+    Removing a user drops their shares and adds the name to
+    `config.json#driveRetired`, so their folder stays private (admin only) instead
+    of becoming a house folder; adding the name back removes it from that list.
+    Reads also check the real path behind symlinks. Known and accepted: the
+    names of hidden folders above a shared item show in its `path`/`parent` and
+    match in search.
+    A corrupt store is renamed to `driveShares.json.corrupt-<time>` before a
+    change starts it empty; any other read error fails the change.
   - **Uploads:** chunked and resumable (32 MiB pieces, `lib/driveUpload.ts`), never
     overwrite (a clash gets a new name). Partials live in `DRIVE_ROOT/.uploads` and
     are dropped after 24h idle. Downloads and video/audio stream with HTTP Range

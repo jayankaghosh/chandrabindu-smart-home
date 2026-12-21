@@ -113,3 +113,75 @@ test("share refusals", () => {
   assert.equal(r("joy/A", false, joy), null);
   assert.equal(r("joy/secret.mp4", true, admin), null);
 });
+
+test("owners match case-insensitively; share lookups stay exact", async () => {
+  const { ownerOf, canWrite } = await import("../lib/drivePaths.ts");
+  assert.equal(ownerOf("Joy/secret.mp4", users), "joy");
+  assert.equal(ownerOf("JOY", users), "joy");
+  assert.equal(canWrite("Joy/x", mum, users), false);
+  assert.equal(x.canSee("Joy/secret.mp4", mum, users, new Set()), false);
+  assert.equal(x.canSee("Joy/secret.mp4", mum, users, new Set(["joy/secret.mp4"])), false);
+  // listing Joy/x for mum: hidden and nothing shared under it -> the route answers 404
+  assert.deepEqual(x.visibleRootsUnder("Joy/x", all, mum, users, new Set()), []);
+});
+
+test("a full walk drops shares for paths that are gone; a failed walk keeps them", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "drive-prune-"));
+  fs.mkdirSync(path.join(root, "joy", "here"), { recursive: true });
+  reset(["joy/here", "joy/gone"]);
+  idx.invalidate();
+  idx.getIndex(path.join(root, "missing"), users);
+  assert.deepEqual([...x.loadShares()].sort(), ["joy/gone", "joy/here"]);
+  const empty = fs.mkdtempSync(path.join(os.tmpdir(), "drive-empty-"));
+  idx.invalidate();
+  idx.getIndex(empty, users); // an unplugged disk reads as an empty mount point
+  assert.deepEqual([...x.loadShares()].sort(), ["joy/gone", "joy/here"]);
+  idx.invalidate();
+  idx.getIndex(root, users);
+  assert.deepEqual([...x.loadShares()], ["joy/here"]);
+  idx.invalidate();
+});
+
+test("a corrupt store is set aside, not overwritten; other read errors fail", () => {
+  fs.rmSync(path.dirname(store), { recursive: true, force: true });
+  fs.mkdirSync(path.dirname(store), { recursive: true });
+  fs.writeFileSync(store, "{oops");
+  x.setShared("joy/A", true);
+  const names = fs.readdirSync(path.dirname(store));
+  const aside = names.find((n) => n.startsWith("driveShares.json.corrupt-"));
+  assert.ok(aside);
+  assert.equal(fs.readFileSync(path.join(path.dirname(store), aside), "utf8"), "{oops");
+  assert.deepEqual([...x.loadShares()], ["joy/A"]);
+  fs.rmSync(store);
+  fs.mkdirSync(store); // reading it fails with EISDIR
+  assert.throws(() => x.setShared("joy/B", true));
+  assert.ok(fs.statSync(store).isDirectory());
+  fs.rmSync(store, { recursive: true });
+});
+
+test("removing a user drops their shares, whatever the case", () => {
+  reset(["joy/A", "Joy/B", "joyce/C", "mum/D"]);
+  x.dropUserShares("joy");
+  assert.deepEqual([...x.loadShares()].sort(), ["joyce/C", "mum/D"]);
+});
+
+test("a move into a house folder drops the share, a move inside keeps it", () => {
+  reset(["joy/A", "joy/B"]);
+  x.moveShares("joy/A", "Movies/A", users);
+  x.moveShares("joy/B", "joy/Sub/B", users);
+  assert.deepEqual([...x.loadShares()], ["joy/Sub/B"]);
+});
+
+test("reads check the real path too, so a symlink can't reach a private file", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "drive-link-"));
+  fs.mkdirSync(path.join(root, "joy", "secret"), { recursive: true });
+  fs.writeFileSync(path.join(root, "joy", "secret", "a.mp4"), "x");
+  fs.mkdirSync(path.join(root, "Movies"));
+  fs.symlinkSync(path.join(root, "joy", "secret"), path.join(root, "Movies", "peek"));
+  const abs = fs.realpathSync(path.join(root, "Movies", "peek", "a.mp4"));
+  assert.throws(() => x.assertSees(root, "Movies/peek/a.mp4", abs, mum, users, new Set()), (err) => err.status === 404);
+  assert.doesNotThrow(() => x.assertSees(root, "Movies/peek/a.mp4", abs, joy, users, new Set()));
+  // another user's private file by its exact path: 404 (the file and thumb routes)
+  const own = fs.realpathSync(path.join(root, "joy", "secret", "a.mp4"));
+  assert.throws(() => x.assertSees(root, "joy/secret/a.mp4", own, mum, users, new Set()), (err) => err.status === 404);
+});

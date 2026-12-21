@@ -57,6 +57,8 @@ interface AppConfig {
   houseName?: string;
   /** Users added by an admin. Superadmin is the top-level password. */
   users?: StoredUser[];
+  /** Names of removed users whose Home Drive folder stays private (admin only). */
+  driveRetired?: string[];
   /** The super admin's authenticator app. */
   totp?: TotpRecord;
   /** When required, every password sign-in also needs an authenticator code. */
@@ -338,7 +340,9 @@ export function addUser(username: string, password: string, role: Role = "user")
     createdAt: Date.now(),
     ...(role === "admin" ? { role } : {}),
   });
-  write({ ...config, users });
+  // The name comes back with its old Drive folder (shares were dropped on removal).
+  const driveRetired = (config.driveRetired ?? []).filter((n) => n.toLowerCase() !== name.toLowerCase());
+  write({ ...config, users, driveRetired });
 }
 
 /** Refuses changes to the super admin, and to yourself. */
@@ -357,7 +361,15 @@ export function removeUser(username: string, by?: string): void {
   const users = (config.users ?? []).filter(
     (u) => u.username.toLowerCase() !== username.trim().toLowerCase(),
   );
-  write({ ...config, users });
+  const gone = (config.users ?? []).find((u) => !users.includes(u));
+  // Their Drive folder stays theirs (private, admin only) instead of turning into a house folder.
+  const driveRetired = gone ? [...(config.driveRetired ?? []), gone.username] : config.driveRetired;
+  write({ ...config, users, ...(driveRetired ? { driveRetired } : {}) });
+}
+
+/** Removed users whose Drive folders stay private. */
+export function getDriveRetired(): string[] {
+  return read()?.driveRetired ?? [];
 }
 
 /** Reset an existing user's password. */

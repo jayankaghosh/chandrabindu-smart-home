@@ -73,10 +73,15 @@ export function resolveInRoot(root: string, rel: string, mustExist = false): str
   return path.join(real, ...rest);
 }
 
+/** The username a path belongs to (its first segment, any case, as the canonical name), else "house". */
 export function ownerOf(rel: string, users: string[]): string {
-  const first = rel.split("/").filter(Boolean)[0];
-  return first && users.includes(first) ? first : "house";
+  const first = rel.split("/").filter(Boolean)[0]?.toLowerCase();
+  return (first && users.find((u) => u.toLowerCase() === first)) || "house";
 }
+
+/** `abs` (a resolved, real path) as a drive-relative path against the real root. */
+export const realRel = (root: string, abs: string): string =>
+  path.relative(fs.realpathSync(root), abs).split(path.sep).join("/");
 
 export function canWrite(
   rel: string,

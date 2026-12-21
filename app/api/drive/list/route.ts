@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import { NextResponse } from "next/server";
 import { fail, requireDrive, toEntry } from "@/lib/driveApi";
-import { canAddTo, cleanRel, DrivePathError, resolveInRoot } from "@/lib/drivePaths";
+import { canAddTo, cleanRel, DrivePathError, realRel, resolveInRoot } from "@/lib/drivePaths";
 import { getIndex, listEntries, scopeRoot, sortEntries, upsert } from "@/lib/driveIndex";
 import type { DriveEntry } from "@/lib/driveIndex";
 import { parseKind } from "@/lib/driveQuery";
@@ -37,7 +37,9 @@ export async function GET(req: Request) {
         fs.mkdirSync(abs, { recursive: true });
         upsert(toEntry(ctx.root, rel, ctx.users));
       }
-      if (!fs.statSync(resolveInRoot(ctx.root, rel, true)).isDirectory()) throw new DrivePathError("Not a folder", 400);
+      const real = resolveInRoot(ctx.root, rel, true);
+      if (!sees(realRel(ctx.root, real))) throw new DrivePathError("Not found", 404); // a symlink into a hidden folder
+      if (!fs.statSync(real).isDirectory()) throw new DrivePathError("Not a folder", 400);
     }
     // At the root, someone's folder shows when it holds something shared.
     const visible = (e: DriveEntry) =>

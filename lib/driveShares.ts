@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { ownerOf } from "./drivePaths.ts";
+import { DrivePathError, ownerOf, realRel } from "./drivePaths.ts";
 import type { DriveEntry } from "./driveIndex.ts";
 
 // Which items inside people's own folders are visible to the whole house.
@@ -21,10 +21,29 @@ export function loadShares(dataDir?: string): Set<string> {
   }
 }
 
+/** The store as it is on disk for a change: missing = empty; unreadable = throw; unparseable = set aside, start empty. */
+function readForUpdate(file: string): Set<string> {
+  let text: string;
+  try {
+    text = fs.readFileSync(file, "utf8");
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === "ENOENT") return new Set();
+    throw e;
+  }
+  try {
+    const raw = JSON.parse(text);
+    if (Array.isArray(raw?.shared)) return new Set(raw.shared.filter((s: unknown) => typeof s === "string" && s));
+  } catch { /* fall through */ }
+  fs.renameSync(file, `${file}.corrupt-${Date.now()}`);
+  return new Set();
+}
+
 /** Read, change and write back in one synchronous step (no await in between), via a temp file + rename. */
 function update(change: (shares: Set<string>) => Set<string>): void {
   const file = storeFile();
-  const next = change(loadShares());
+  const before = readForUpdate(file);
+  const next = change(new Set(before));
+  if (next.size === before.size && [...next].every((p) => before.has(p))) return; // nothing changed: no write
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const tmp = `${file}.${process.pid}.${crypto.randomBytes(6).toString("hex")}.tmp`;
   fs.writeFileSync(tmp, JSON.stringify({ shared: [...next].sort() }, null, 2));
@@ -51,6 +70,23 @@ export function dropShares(prefix: string): void {
   update((s) => new Set([...s].filter((p) => !under(p, prefix))));
 }
 
+/** After a rename or move: the flag follows the item, but in a house folder it is visible anyway. */
+export function moveShares(from: string, to: string, users: string[]): void {
+  if (ownerOf(to, users) === "house") dropShares(from);
+  else renameShares(from, to);
+}
+
+/** Forget everything a removed user had shared (their folder name in any case). */
+export function dropUserShares(username: string): void {
+  const u = username.toLowerCase();
+  update((s) => new Set([...s].filter((p) => p.split("/")[0].toLowerCase() !== u)));
+}
+
+/** Keep only shared paths that still exist (`present` = every path a complete walk found). */
+export function pruneShares(present: Set<string>): void {
+  update((s) => new Set([...s].filter((p) => present.has(p))));
+}
+
 /** `rel` itself if it is shared, else its nearest shared ancestor, else null. */
 export function sharedVia(rel: string, shares: Set<string>): string | null {
   const segs = rel.split("/").filter(Boolean);
@@ -74,6 +110,11 @@ export function visibleRootsUnder(parent: string, all: DriveEntry[], s: Viewer, 
   return all.filter((e) =>
     (parent ? e.path.startsWith(parent + "/") : true) &&
     canSee(e.path, s, users, shares) && !canSee(e.parent, s, users, shares));
+}
+
+/** 404 unless the viewer may see both the requested path and the real one behind it (symlinks). */
+export function assertSees(root: string, rel: string, abs: string, s: Viewer, users: string[], shares: Set<string>): void {
+  if (!canSee(rel, s, users, shares) || !canSee(realRel(root, abs), s, users, shares)) throw new DrivePathError("Not found", 404);
 }
 
 /** `shared` (itself or by a folder above) and `sharedVia` (that folder, when inherited) for a list entry. */
