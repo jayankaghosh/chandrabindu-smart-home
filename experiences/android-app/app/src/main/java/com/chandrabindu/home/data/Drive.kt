@@ -18,7 +18,10 @@ import java.io.InputStream
 
 enum class DriveKind { FOLDER, IMAGE, VIDEO, AUDIO, PDF, TEXT, OTHER }
 
-data class DriveEntry(val path: String, val name: String, val parent: String, val owner: String, val kind: DriveKind, val size: Long, val mtime: Long)
+data class DriveEntry(val path: String, val name: String, val parent: String, val owner: String, val kind: DriveKind, val size: Long, val mtime: Long,
+    /** Visible to the whole house: shared itself or by a folder above ([sharedVia] is that folder's path). */
+    val shared: Boolean = false, val sharedVia: String? = null,
+)
 
 data class DriveStatus(val enabled: Boolean, val connected: Boolean, val lanUrl: String?)
 
@@ -56,6 +59,7 @@ object DriveParse {
         o.getString("path"), o.getString("name"), o.optString("parent"), o.optString("owner"),
         runCatching { DriveKind.valueOf(o.optString("kind").uppercase()) }.getOrDefault(DriveKind.OTHER),
         o.optLong("size"), o.optLong("mtime"),
+        o.optBoolean("shared"), o.optString("sharedVia").ifEmpty { null },
     )
 
     fun entries(o: JSONObject): List<DriveEntry> = o.optJSONArray("entries")?.let { a -> (0 until a.length()).map { entry(a.getJSONObject(it)) } } ?: emptyList()
@@ -129,6 +133,11 @@ class DriveApi(
 
     suspend fun move(path: String, to: String): String =
         run(req(url("/api/drive/entry")), json(JSONObject().put("path", path).put("to", to)), "PATCH").getString("path")
+
+    /** Owner or admin, inside a user's folder. 409 "Shared by folder X" when a folder above is shared. */
+    suspend fun setShared(path: String, on: Boolean) {
+        run(req(url("/api/drive/share")), json(JSONObject().put("path", path).put("shared", on)), "PUT")
+    }
 
     suspend fun delete(path: String) {
         run(req(url("/api/drive/entry")), json(JSONObject().put("path", path)), "DELETE")
