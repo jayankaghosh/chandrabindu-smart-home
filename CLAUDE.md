@@ -455,8 +455,8 @@ real time when the gateway is up.
   - **UI:** Sleek "Drive" tile + screen (`DriveBrowser`), Nebula dock panel. Off the
     LAN both show "Only available on the home Wi-Fi" (`LanOnly.tsx`) with an "Open
     on home Wi-Fi" link to `<lanUrl>/?drive=<scope>:<path>`; the target is kept
-    through sign-in (`driveLink.ts`) and opens the folder once. Native clients
-    (Android, iOS, macOS) are coming and not built yet.
+    through sign-in (`driveLink.ts`) and opens the folder once. The native apps
+    (Android phone and TV, iOS, macOS) have their own Drive surfaces, below.
   - **iOS app:** `experiences/ios-app/Chandrabindu/UI/Drive/` (screen, viewer,
     upload tray) on `Hub/DriveClient.swift`, talking only to the probed LAN
     address (`HomeStore.lanBase`). Tile shown when `/api/drive/status` says
