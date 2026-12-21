@@ -15,6 +15,8 @@ struct ChandrabinduApp: App {
     @AppStorage("ui-theme") private var theme: ThemeChoice = .system
     @Environment(\.scenePhase) private var scenePhase
 
+    init() { DriveClient.sweepSlices() }
+
     var body: some Scene {
         WindowGroup {
             RootView(router: router, store: store)

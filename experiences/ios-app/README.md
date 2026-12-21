@@ -115,6 +115,11 @@ Chandrabindu". A switch answers to its full name (room first), its own name, and
 joined words split ("striplight" as "strip light"). The mains plug is never
 offered to Siri or Shortcuts.
 
+Home Drive uploads go to the hub's home Wi-Fi address only, in 32 MiB slices. A long
+upload keeps going while the app is open and for a short while after you leave it
+(iOS allows about 30 seconds); if it gets cut off, starting the same upload again
+resumes from where the hub's copy ends. Signing out or switching hub stops it.
+
 Not yet: Home Screen and Lock Screen widgets and Control Center, because with a
 free account they would expire every 7 days along with the app.
 

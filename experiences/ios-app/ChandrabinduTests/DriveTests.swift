@@ -175,6 +175,109 @@ final class DriveTests: XCTestCase {
         do { try await client().upload(file: missing, dir: "joy") { _ in }; XCTFail("expected throw") }
         catch let e as DriveError { XCTAssertEqual(e.message, "Can't read that file.") }
     }
+
+    // MARK: fix round 1
+
+    private func tmpSlice(_ l: Int64) throws -> URL {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("t-\(UUID().uuidString)")
+        try Data(count: Int(l)).write(to: url)
+        return url
+    }
+
+    func testInvalidateStopsAnUploadBeforeItsNextRequest() async {
+        StubProtocol.replies["/api/drive/upload"] = .init(status: 200, body: started)
+        StubProtocol.queued["/api/drive/upload/u1"] = [.init(status: 200, body: #"{"offset":4}"#), .init(status: 200, body: #"{"offset":8}"#)]
+        let c = client()
+        do {
+            try await c.uploadSlices(name: "f", size: 10, dir: "joy", slice: { o, l in
+                if o == 4 { c.invalidate() } // sign-out while the second chunk is being cut
+                return try self.tmpSlice(l)
+            }, onProgress: { _ in }, pause: { _ in })
+            XCTFail("expected throw")
+        } catch { XCTAssertTrue(error is CancellationError, "\(error)") }
+        XCTAssertEqual(StubProtocol.seen.filter { $0.httpMethod == "PUT" }.count, 1)
+        XCTAssertFalse(c.isUploading)
+    }
+
+    func testStatusFailureWhileRecoveringCountsAsAFailureAndLoops() async throws {
+        StubProtocol.replies["/api/drive/upload"] = .init(status: 200, body: #"{"uploadId":"u1","chunkSize":4,"offset":0}"#)
+        StubProtocol.queued["/api/drive/upload/u1"] = [
+            .init(status: 500, body: #"{"error":"boom"}"#),   // PUT
+            .init(status: 502, body: #"{"error":"bad gateway"}"#), // status
+            .init(status: 200, body: #"{"offset":0}"#),        // status again
+            .init(status: 200, body: #"{"done":true}"#),       // PUT
+        ]
+        try await client().uploadSlices(name: "f", size: 4, dir: "joy", slice: { _, l in try self.tmpSlice(l) }, onProgress: { _ in }, pause: { _ in })
+        XCTAssertEqual(StubProtocol.seen.filter { $0.httpMethod == "PUT" }.count, 2)
+        XCTAssertEqual(StubProtocol.seen.filter { $0.httpMethod == "GET" }.count, 2)
+    }
+
+    func testStatusFailuresStillStopAtTheRetryCap() async {
+        StubProtocol.replies["/api/drive/upload"] = .init(status: 200, body: started)
+        StubProtocol.replies["/api/drive/upload/u1"] = .init(status: 500, body: #"{"error":"boom"}"#)
+        do { try await run(client()); XCTFail("expected throw") }
+        catch let e as DriveError { XCTAssertEqual(e.status, 500) }
+        catch { XCTFail("\(error)") }
+        XCTAssertEqual(StubProtocol.seen.count, 1 + 1 + 3, "start, PUT, then 3 failed status checks")
+    }
+
+    func testWaitsForTheLanAddressInsteadOfFailing() async throws {
+        StubProtocol.replies["/api/drive/upload"] = .init(status: 200, body: #"{"uploadId":"u1","chunkSize":4,"offset":0}"#)
+        StubProtocol.replies["/api/drive/upload/u1"] = .init(status: 200, body: #"{"done":true}"#)
+        let box = LockedBox<URL?>(nil)
+        let pauses = LockedBox(0)
+        let c = DriveClient(configuration: StubProtocol.configuration, sender: SessionSender(session: URLSession(configuration: StubProtocol.configuration)),
+                            base: { box.value }, token: { "tok" })
+        try await c.uploadSlices(name: "f", size: 4, dir: "joy", slice: { _, l in try self.tmpSlice(l) }, onProgress: { _ in },
+                                 pause: { _ in pauses.value += 1; if pauses.value == 3 { box.value = URL(string: "http://hub.lan") } })
+        XCTAssertGreaterThanOrEqual(pauses.value, 3)
+        XCTAssertEqual(StubProtocol.seen.filter { $0.httpMethod == "PUT" }.count, 1)
+    }
+
+    func testNeverGettingALanAddressEndsAsLanOnly() async {
+        let c = DriveClient(configuration: StubProtocol.configuration, sender: SessionSender(session: URLSession(configuration: StubProtocol.configuration)),
+                            base: { nil }, token: { "tok" })
+        do { try await c.uploadSlices(name: "f", size: 4, dir: "joy", slice: { _, l in try self.tmpSlice(l) }, onProgress: { _ in }, pause: { _ in }); XCTFail("expected throw") }
+        catch let e as DriveError { XCTAssertTrue(e.lanOnly) }
+        catch { XCTFail("\(error)") }
+        XCTAssertTrue(StubProtocol.seen.isEmpty)
+    }
+
+    func testBadHubRepliesAreRejected() async {
+        for body in [#"{"uploadId":"u1","chunkSize":0,"offset":0}"#, #"{"uploadId":"u1","chunkSize":4,"offset":11}"#, #"{"uploadId":"u1","chunkSize":4,"offset":-1}"#] {
+            StubProtocol.reset()
+            StubProtocol.replies["/api/drive/upload"] = .init(status: 200, body: body)
+            do { try await run(client()); XCTFail("expected throw") }
+            catch let e as DriveError { XCTAssertEqual(e.code, "badReply") }
+            catch { XCTFail("\(error)") }
+        }
+        StubProtocol.reset()
+        StubProtocol.replies["/api/drive/upload"] = .init(status: 200, body: started)
+        StubProtocol.queued["/api/drive/upload/u1"] = [.init(status: 200, body: #"{"offset":99}"#)]
+        do { try await run(client()); XCTFail("expected throw") }
+        catch let e as DriveError { XCTAssertEqual(e.code, "badReply") }
+        catch { XCTFail("\(error)") }
+    }
+
+    func testAHubThatNeverAdvancesHitsTheLoopCap() async {
+        StubProtocol.replies["/api/drive/upload"] = .init(status: 200, body: started)
+        StubProtocol.replies["/api/drive/upload/u1"] = .init(status: 200, body: #"{"offset":0}"#)
+        do { try await run(client()); XCTFail("expected throw") }
+        catch let e as DriveError { XCTAssertEqual(e.code, "badReply") }
+        catch { XCTFail("\(error)") }
+    }
+
+    func testASliceThatCantBeReadIsRetried() async throws {
+        StubProtocol.replies["/api/drive/upload"] = .init(status: 200, body: #"{"uploadId":"u1","chunkSize":4,"offset":0}"#)
+        StubProtocol.queued["/api/drive/upload/u1"] = [.init(status: 200, body: #"{"offset":0}"#), .init(status: 200, body: #"{"done":true}"#)]
+        let tries = LockedBox(0)
+        try await client().uploadSlices(name: "f", size: 4, dir: "joy", slice: { _, l in
+            tries.value += 1
+            if tries.value == 1 { throw CocoaError(.fileReadUnknown) }
+            return try self.tmpSlice(l)
+        }, onProgress: { _ in }, pause: { _ in })
+        XCTAssertEqual(tries.value, 2)
+    }
 }
 
 @MainActor
@@ -209,5 +312,21 @@ final class LanBaseTests: XCTestCase {
         let store = attached(hubId: "h1")
         await settle(store, true)
         XCTAssertNil(store.lanBase)
+    }
+
+    func testAnOldDriveClientNeverReachesTheNextHub() async throws {
+        StubProtocol.replies["/api/metadata"] = .init(status: 200, body: #"{"name":"Chandrabindu Smart Home","hubId":"h1","lanUrl":"http://192.168.1.5"}"#)
+        let store = attached(hubId: "h1")
+        await settle(store, true)
+        let old = try XCTUnwrap(store.drive)
+        store.detach()
+        StubProtocol.replies["/api/metadata"] = .init(status: 200, body: #"{"name":"Chandrabindu Smart Home","hubId":"h2","lanUrl":"http://192.168.2.9"}"#)
+        store.attach(HubClient(base: "http://hub2.test", configuration: StubProtocol.configuration),
+                     session: StoredSession(token: "t2", username: "admin", role: "admin"), hubId: "h2", onLost: {}, onUnauthorized: {})
+        await settle(store, true)
+        XCTAssertEqual(store.lanBase?.absoluteString, "http://192.168.2.9")
+        StubProtocol.seen = []
+        do { _ = try await old.status(); XCTFail("expected throw") } catch { XCTAssertTrue(error is CancellationError) }
+        XCTAssertTrue(StubProtocol.seen.isEmpty, "no request, so no token, went to the new hub's address")
     }
 }

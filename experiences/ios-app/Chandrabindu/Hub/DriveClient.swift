@@ -1,4 +1,5 @@
 import Foundation
+import UIKit
 
 let driveUnconfirmed = "Couldn't confirm the upload. Check the folder before trying again."
 
@@ -9,13 +10,17 @@ struct DriveError: LocalizedError, Equatable {
     var code: String?
     var lanUrl: String?
     var offset: Int64?
+    /// Raised here (no LAN address yet), not by the hub: worth retrying, unlike the hub's own 403.
+    var local = false
 
     var errorDescription: String? { message }
     /// Off the home Wi-Fi (the hub says so, or we have no LAN address to ask).
     var lanOnly: Bool { status == 403 && code == "lanOnly" }
     var notConnected: Bool { status == 503 }
 
-    static let offLan = DriveError(message: "Connect to your home Wi-Fi to use the drive.", status: 403, code: "lanOnly")
+    static let offLan = DriveError(message: "Connect to your home Wi-Fi to use the drive.", status: 403, code: "lanOnly", local: true)
+    /// The hub answered with something that can't be right; retrying won't help.
+    static let badReply = DriveError(message: "Unexpected response from the hub.", status: 0, code: "badReply")
 }
 
 /// Sends one chunk file as the body of a PUT.
@@ -98,6 +103,15 @@ final class DriveClient: @unchecked Sendable {
     private let sender: ChunkSender
     private let base: @Sendable () -> URL?
     private let token: @Sendable () -> String?
+    private let dead = LockedBox(false)
+    private let running = LockedBox(0)
+
+    /// Is an upload in progress? Drive opening must not re-probe the LAN address meanwhile.
+    var isUploading: Bool { running.value > 0 }
+
+    /// Sign-out or a hub change: every call from here on fails, so an upload that started
+    /// against one hub can never carry its token to another hub's address.
+    func invalidate() { dead.value = true }
 
     init(configuration: URLSessionConfiguration = .ephemeral, sender: ChunkSender? = nil,
          base: @escaping @Sendable () -> URL?, token: @escaping @Sendable () -> String?) {
@@ -114,6 +128,7 @@ final class DriveClient: @unchecked Sendable {
     // MARK: - Requests
 
     private func url(_ path: String, _ query: [(String, String?)] = []) throws -> URL {
+        if dead.value { throw CancellationError() }
         guard let base = base(), var parts = URLComponents(url: base, resolvingAgainstBaseURL: false) else { throw DriveError.offLan }
         parts.path = path
         let items = query.compactMap { k, v in v.map { URLQueryItem(name: k, value: $0) } }
@@ -232,6 +247,8 @@ final class DriveClient: @unchecked Sendable {
         let handle: FileHandle
         do { handle = try FileHandle(forReadingFrom: file) } catch { throw DriveError(message: "Can't read that file.", status: 0) }
         defer { try? handle.close() }
+        let grace = await BackgroundGrace.begin()
+        defer { Task { await grace.end() } }
         try await uploadSlices(name: file.lastPathComponent, size: size, dir: dir, slice: { offset, length in
             try DriveClient.writeSlice(from: handle, offset: offset, length: length)
         }, onProgress: onProgress)
@@ -255,52 +272,115 @@ final class DriveClient: @unchecked Sendable {
         return out
     }
 
-    /// A failed chunk is retried 3 times, first asking the hub where its copy ends. A 404
-    /// from that question means the hub may have finished the file, so we stop and say we
-    /// couldn't confirm.
+    /// Delete slices a killed app left behind. Call once at launch.
+    static func sweepSlices() {
+        let dir = FileManager.default.temporaryDirectory
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []
+        for n in names where n.hasPrefix("drive-slice-") { try? FileManager.default.removeItem(at: dir.appendingPathComponent(n)) }
+    }
+
+    /// Wait (up to ~10 s) for the LAN address to be known again, e.g. while it is re-probed
+    /// after a network change.
+    private func waitForBase(_ pause: (UInt64) async -> Void) async throws {
+        for _ in 0..<40 {
+            if dead.value { throw CancellationError() }
+            if base() != nil { return }
+            await pause(250)
+        }
+        if dead.value { throw CancellationError() }
+        if base() == nil { throw DriveError.offLan }
+    }
+
+    /// A failed chunk is retried 3 times, first asking the hub where its copy ends (a failure
+    /// of that question counts as one more failure). A 404 from it means the hub may have
+    /// finished the file, so we stop and say we couldn't confirm.
     func uploadSlices(name: String, size: Int64, dir: String, slice: (Int64, Int64) throws -> URL,
                       onProgress: @escaping @Sendable (Int64) -> Void,
                       pause: (UInt64) async -> Void = { try? await Task.sleep(nanoseconds: $0 * 1_000_000) }) async throws {
         struct Started: Decodable { var uploadId: String; var chunkSize: Int64; var offset: Int64? }
         struct Offset: Decodable { var offset: Int64 }
         struct Sent: Decodable { var done: Bool?; var offset: Int64? }
+        running.value += 1
+        defer { running.value -= 1 }
 
-        let started = try JSONDecoder().decode(Started.self, from: try await run(
-            try request(try url("/api/drive/upload"), method: "POST", body: ["dir": dir, "name": name, "size": size])))
-        var offset = started.offset ?? 0
+        func sane(_ o: Int64) throws -> Int64 {
+            guard o >= 0, o <= size else { throw DriveError.badReply }
+            return o
+        }
+
         var failures = 0
+        var started: Started?
+        var offset: Int64 = 0
+        var needStatus = false
+        var steps = 0
+        var cap = 50 // widened once the chunk size is known
         // An empty file still needs one (empty) PUT to finish.
         while true {
-            let end = min(size, offset + started.chunkSize)
+            steps += 1
+            if steps > cap { throw DriveError.badReply }
             do {
+                if dead.value { throw CancellationError() }
+                try await waitForBase(pause)
+                guard let st = started else {
+                    let body = try await run(try request(try url("/api/drive/upload"), method: "POST", body: ["dir": dir, "name": name, "size": size]))
+                    guard let st = try? JSONDecoder().decode(Started.self, from: body), st.chunkSize > 0 else { throw DriveError.badReply }
+                    started = st
+                    offset = try sane(st.offset ?? 0)
+                    cap = Int(size / st.chunkSize + 2) * 5 + 20
+                    continue
+                }
+                if needStatus {
+                    let body = try await run(try request(try url("/api/drive/upload/\(st.uploadId)"), method: "GET"))
+                    guard let o = try? JSONDecoder().decode(Offset.self, from: body) else { throw DriveError.badReply }
+                    offset = try sane(o.offset)
+                    needStatus = false
+                    continue
+                }
+                let end = min(size, offset + st.chunkSize)
                 let part = try slice(offset, end - offset)
                 defer { try? FileManager.default.removeItem(at: part) }
-                var req = try request(try url("/api/drive/upload/\(started.uploadId)", [("offset", String(offset))]), method: "PUT", timeout: 120)
+                var req = try request(try url("/api/drive/upload/\(st.uploadId)", [("offset", String(offset))]), method: "PUT", timeout: 120)
                 req.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
                 let base = offset
                 let (data, http): (Data, HTTPURLResponse)
                 do { (data, http) = try await sender.put(req, file: part) { onProgress(base + $0) } }
                 catch { throw DriveClient.mapTransport(error) }
-                let body = try check(data, http)
-                guard let sent = try? JSONDecoder().decode(Sent.self, from: body)
-                else { throw DriveError(message: "Unexpected response from the hub.", status: 0) }
+                let reply = try check(data, http)
+                guard let sent = try? JSONDecoder().decode(Sent.self, from: reply) else { throw DriveError.badReply }
                 failures = 0
                 if sent.done == true { break }
-                offset = sent.offset ?? end
-            } catch let e as DriveError {
-                let fatal = (400..<500).contains(e.status) && e.status != 409 && e.status != 413
+                offset = try sane(sent.offset ?? end)
+            } catch {
+                if error is CancellationError { throw error }
+                // Anything else (a slice that couldn't be read, say) goes through the same retries.
+                let e = (error as? DriveError) ?? DriveError(message: "Can't read that file.", status: 0)
+                if needStatus && e.status == 404 { throw DriveError(message: driveUnconfirmed, status: 404) }
+                let fatal = e.code == "badReply" || ((400..<500).contains(e.status) && !e.local && e.status != 409 && e.status != 413)
                 failures += 1
                 if fatal || failures > 3 { throw e }
                 await pause(500 << UInt64(failures - 1))
-                do {
-                    offset = try JSONDecoder().decode(Offset.self, from: try await run(
-                        try request(try url("/api/drive/upload/\(started.uploadId)"), method: "GET"))).offset
-                } catch let s as DriveError {
-                    if s.status == 404 { throw DriveError(message: driveUnconfirmed, status: 404) }
-                    throw s
-                }
+                needStatus = started != nil
             }
         }
         onProgress(size)
+    }
+}
+
+/// Keeps the app running for a while after it goes to the background, so the upload loop
+/// can carry on between chunks. The chunk in flight rides on the background URLSession.
+@MainActor
+final class BackgroundGrace {
+    private var id = UIBackgroundTaskIdentifier.invalid
+
+    static func begin() -> BackgroundGrace {
+        let g = BackgroundGrace()
+        g.id = UIApplication.shared.beginBackgroundTask(withName: "drive-upload") { [g] in g.end() }
+        return g
+    }
+
+    func end() {
+        guard id != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(id)
+        id = .invalid
     }
 }

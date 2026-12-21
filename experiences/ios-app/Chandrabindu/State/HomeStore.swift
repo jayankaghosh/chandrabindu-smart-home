@@ -87,8 +87,9 @@ final class HomeStore {
     /// The hub's home Wi-Fi address once it has answered as our hub; nil off the home
     /// Wi-Fi. Home Drive talks only to this, and the token goes there only after the check.
     private(set) var lanBase: URL? { didSet { lanBox.value = lanBase } }
-    /// The same value for DriveClient, which reads it off the main actor.
-    private let lanBox = LockedBox<URL?>(nil)
+    /// The same value for DriveClient, which reads it off the main actor. A new box per
+    /// attach, so a DriveClient from a previous hub can never read this hub's address.
+    private var lanBox = LockedBox<URL?>(nil)
     private(set) var drive: DriveClient?
     private var lanTask: Task<Void, Never>?
     private var netMonitor: NWPathMonitor?
@@ -121,7 +122,8 @@ final class HomeStore {
         self.hubId = hubId
         self.onLost = onLost
         self.onUnauthorized = onUnauthorized
-        let box = lanBox
+        let box = LockedBox<URL?>(nil)
+        lanBox = box
         drive = DriveClient(base: { box.value }, token: { client.token })
         refreshLan()
         if streamsLive { startLanMonitor() }
@@ -130,6 +132,7 @@ final class HomeStore {
 
     func detach() {
         pause()
+        drive?.invalidate()
         drive = nil
         client = nil
     }
@@ -167,6 +170,12 @@ final class HomeStore {
             guard !Task.isCancelled, let self, self.client === client else { return }
             self.lanBase = Lan.pick(lanUrl: meta.lanUrl, probeOk: ok)
         }
+    }
+
+    /// Drive opened: re-check the address, unless an upload is running (it waits for the
+    /// network-change probe instead of losing its address under it).
+    func driveOpened() {
+        if drive?.isUploading != true { refreshLan() }
     }
 
     private func startLanMonitor() {
