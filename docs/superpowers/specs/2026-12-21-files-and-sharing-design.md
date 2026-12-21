@@ -129,6 +129,11 @@ anyone promoted to admin), matching `guard({admin:true})` elsewhere (my call).
     the same row is offered. Photos full screen, left/right through the row. Music on a
     player screen with cover art (embedded art if the file has it), play/pause, seek, next
     track. Documents in a page viewer (PDF page by page, text scrolling), up/down to move.
+  - Subtitles: files next to the video with the same name (`Movie.srt`, `.vtt`, `.ass`,
+    `.ssa`, optionally `Movie.en.srt` for a language) plus tracks embedded in mkv/mp4.
+    Up in the player (or the overlay's "Subtitles" button) picks Off or a track; the
+    choice is remembered for the next video. Subtitle files are hidden from the Library
+    rows. UTF-8 files are recommended (older encodings may show garbled letters).
   - Posters and backdrops are frames from the videos themselves (the user's choice: no
     online film database, nothing leaves the house). They need ffmpeg on the hub; without
     it a card shows a coloured tile with the title. The look is the house's own, in the
