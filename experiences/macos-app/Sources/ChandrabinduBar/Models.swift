@@ -193,7 +193,8 @@ struct CountsResponse: Decodable {
 }
 
 struct ErrorBody: Decodable { let error: String? }
-struct Metadata: Decodable { let name: String }
+struct Metadata: Decodable { let name: String; let hubId: String?; let lanUrl: String? }
+struct DriveStatus: Decodable { let enabled: Bool }
 
 // Server-sent events from /api/events (relayed from the device gateway).
 struct SnapshotEvent: Decodable {
