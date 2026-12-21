@@ -273,7 +273,7 @@ export default function NebulaApp({ role, username }: { role: "admin" | "user"; 
       case "learn":
         return isAdmin ? <SleekLearn /> : null;
       case "drive":
-        return <DriveBrowser username={username} isAdmin={isAdmin} initial={driveInit} />;
+        return <DriveBrowser key={driveInit ? `${driveInit.scope}:${driveInit.path}` : "drive"} username={username} isAdmin={isAdmin} initial={driveInit} />;
     }
   }
 

@@ -298,7 +298,7 @@ export default function SleekApp({ role, username }: { role: "admin" | "user"; u
               {screen.k === "screensaver" && <SleekScreensaverSettings isAdmin={isAdmin} />}
               {screen.k === "voice" && <SleekVoice />}
               {screen.k === "learn" && isAdmin && <SleekLearn />}
-              {screen.k === "drive" && <DriveBrowser username={username} isAdmin={isAdmin} initial={driveInit} />}
+              {screen.k === "drive" && <DriveBrowser key={driveInit ? `${driveInit.scope}:${driveInit.path}` : "drive"} username={username} isAdmin={isAdmin} initial={driveInit} />}
               {screen.k === "insights" && <Insights isAdmin={isAdmin} />}
             </motion.div>
           </AnimatePresence>
