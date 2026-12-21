@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { isOnboarded } from "@/lib/config";
 import { getHubId } from "@/lib/hubId";
+import { hubLanUrl } from "@/lib/lanGuard";
 
 export const dynamic = "force-dynamic";
 
@@ -23,5 +24,5 @@ const APP_METADATA = {
 } as const;
 
 export async function GET() {
-  return NextResponse.json({ ...APP_METADATA, hubId: getHubId(), onboarded: isOnboarded() });
+  return NextResponse.json({ ...APP_METADATA, hubId: getHubId(), onboarded: isOnboarded(), lanUrl: hubLanUrl() });
 }
