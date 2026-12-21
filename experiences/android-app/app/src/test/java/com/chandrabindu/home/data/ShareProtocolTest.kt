@@ -55,6 +55,7 @@ class ShareProtocolTest {
         val long = cleanFileName("x".repeat(296) + ".mp4", emptySet())
         assertEquals(200, long.length)
         assertTrue(long.endsWith(".mp4"))
+        assertEquals("a (3).jpg", cleanFileName("a.jpg", setOf("a.jpg", "a (2).jpg")))
     }
 
     @Test

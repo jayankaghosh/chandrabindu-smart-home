@@ -1,5 +1,8 @@
 package com.chandrabindu.home.data
 
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.json.JSONObject
 import java.security.SecureRandom
 
@@ -117,3 +120,33 @@ class Speed(private val now: () -> Long) {
         return events.sumOf { it.second } / 2
     }
 }
+
+/** Runs suspend steps one after another in call order (relay-mode signals race over parallel POSTs otherwise). Mutex waiters are first in, first out. */
+class Serial {
+    private val lock = Mutex()
+    suspend operator fun <T> invoke(f: suspend () -> T): T = lock.withLock { f() }
+}
+
+interface RelayRow {
+    val outgoing: Boolean
+    val active: Boolean
+    val relayStarted: Boolean
+}
+
+/** Receive rows accepted before the switch to relay: re-send accept and start relay GETs for them. */
+fun <T : RelayRow> relayResumes(rows: Iterable<T>): List<T> = rows.filter { !it.outgoing && it.active && !it.relayStarted }
+
+/** Contract close order: ctl close, then bye, then close the connection (even when a step fails). */
+suspend fun closeSequence(sendClose: suspend () -> Unit, bye: suspend () -> Unit, closePc: suspend () -> Unit) {
+    try {
+        sendClose()
+        bye()
+    } catch (e: Exception) {
+        if (e is CancellationException) throw e
+    } finally {
+        closePc()
+    }
+}
+
+/** How long an unexpected ctl close waits for a close/bye before it counts as the partner leaving. */
+const val CLOSE_GRACE_MS = 2000L

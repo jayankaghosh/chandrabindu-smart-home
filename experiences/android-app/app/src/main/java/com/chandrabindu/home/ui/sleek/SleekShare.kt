@@ -65,10 +65,13 @@ fun SleekShare(repo: HomeRepository) {
         delay(4_000)
         waitedForLan = true
     }
-    // Leaving the screen leaves Nearby Share, unless files are still going (the service carries them)
-    // or the screen is only being rebuilt (rotation).
+    // Leaving the screen leaves Nearby Share, at once or once the files in flight finish (the service
+    // carries them), unless the screen is only being rebuilt (rotation).
     val activity = LocalContext.current.findActivity()
-    DisposableEffect(Unit) { onDispose { if (activity?.isChangingConfigurations != true && share.state.value.inFlight == 0) share.leave() } }
+    DisposableEffect(Unit) {
+        share.screen(true)
+        onDispose { if (activity?.isChangingConfigurations != true) share.screen(false) }
+    }
 
     val pickMedia = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { if (it.isNotEmpty()) share.addFiles(it) }
     val pickFiles = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { if (it.isNotEmpty()) share.addFiles(it) }
@@ -85,7 +88,7 @@ fun SleekShare(repo: HomeRepository) {
         }
         when (st.error) {
             ShareError.BUSY -> ErrorNote("Too many devices are using Nearby Share right now.")
-            ShareError.NETWORK -> ErrorNote("Can't reach your home hub.")
+            ShareError.NETWORK -> ErrorNote("Can't reach the hub.")
             else -> {}
         }
         st.notice?.let { Note(it) }

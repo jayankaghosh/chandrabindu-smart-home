@@ -73,7 +73,7 @@ data class ShareUiState(
 }
 
 /** One file going either way. Receive-side bytes arrive on WebRTC's thread, under this object's lock. */
-private class Tx(val id: String, val name: String, val size: Long, val outgoing: Boolean, val mime: String, val uri: Uri? = null) {
+private class Tx(val id: String, val name: String, val size: Long, override val outgoing: Boolean, val mime: String, val uri: Uri? = null) : RelayRow {
     @Volatile var status = ShareFileStatus.WAITING
     @Volatile var done = 0L
     @Volatile var stopped = false
@@ -89,6 +89,8 @@ private class Tx(val id: String, val name: String, val size: Long, val outgoing:
     var doneSeen = false
     @Volatile var dcClosed = false
     var saving = false
+    override var relayStarted = false
+    override val active get() = status == ShareFileStatus.ACTIVE
 }
 
 /**
@@ -119,6 +121,10 @@ class ShareSession(private val context: Context, private val api: ShareApi, priv
     private var timer: Job? = null
     private var tick: Job? = null
     private var serviceOn = false
+    // The screen is gone with files still going: leave once they finish.
+    private var away = false
+    // Relay-mode signals reach the hub in the order sent: `relay` before any queued `ctl offer`.
+    private var relaySignals = Serial()
     // Bumped on every start and leave, so a late answer from an earlier session changes nothing.
     private var gen = 0
 
@@ -131,10 +137,29 @@ class ShareSession(private val context: Context, private val api: ShareApi, priv
             ShareFile(t.id, t.name, t.size, t.outgoing, t.status, t.done, if (t.status == ShareFileStatus.ACTIVE) t.speed.perSecond() else 0)
         }
         set { it.copy(files = files) }
-        val busy = s.inFlight > 0
-        // The foreground service keeps the process alive while files are going; it stops itself.
-        if (busy && !serviceOn) runCatching { ContextCompat.startForegroundService(context, Intent(context, ShareService::class.java)) }
-        serviceOn = busy
+        if (away && s.inFlight == 0 && s.phase != SharePhase.IDLE) post { if (away && s.inFlight == 0) leaveNow() }
+    }
+
+    /**
+     * The foreground service keeps the process alive while connected (it stops itself when the pairing
+     * ends). Android 12+ refuses a start from the background: retried on the next file or when the app
+     * comes back to the front.
+     */
+    private fun ensureService() {
+        if (serviceOn || s.phase != SharePhase.CONNECTED) return
+        serviceOn = runCatching { ContextCompat.startForegroundService(context, Intent(context, ShareService::class.java)) }.isSuccess
+    }
+
+    /** The app came to the front. */
+    fun onForeground() = post { ensureService() }
+
+    /** The service could not go to the foreground and stopped. */
+    fun serviceStopped() = post { serviceOn = false }
+
+    /** The Nearby Share screen opened or closed (not a rotation). Closing leaves now, or once files finish. */
+    fun screen(open: Boolean) = post {
+        away = !open
+        if (!open && s.inFlight == 0) leaveNow()
     }
 
     // region Lifecycle
@@ -215,7 +240,11 @@ class ShareSession(private val context: Context, private val api: ShareApi, priv
 
     private suspend fun leaveNow() {
         gen++
-        if (es != null) scope.launch(Dispatchers.IO) { api.bye() }
+        away = false
+        // Captured now: a start() right after replaces them.
+        val id = api.peerId
+        val token = api.peerToken
+        if (es != null) scope.launch(Dispatchers.IO) { api.bye(id, token) }
         teardownPair()
         stopStream()
         resetFiles()
@@ -225,9 +254,13 @@ class ShareSession(private val context: Context, private val api: ShareApi, priv
     /** End the connection (or a pending request) but stay visible. */
     fun close() = post {
         val p = s.partner ?: return@post
-        if (s.phase == SharePhase.CONNECTED) sendCtl(Ctl.Close)
-        api.signal(p.peerId, "bye")
-        endPair(null)
+        val connected = s.phase == SharePhase.CONNECTED
+        closeSequence(
+            sendClose = { if (connected) sendCtl(Ctl.Close) },
+            bye = { api.signal(p.peerId, "bye") },
+            // endPair disposes the channel and the peer connection; skipped if the pairing already ended.
+            closePc = { if (s.partner === p) endPair(null) },
+        )
     }
 
     private suspend fun endPair(notice: String?) {
@@ -245,6 +278,8 @@ class ShareSession(private val context: Context, private val api: ShareApi, priv
         timer = null
         markUnfinished(ShareFileStatus.CANCELLED)
         for (t in txs.values) stopTx(t)
+        relaySignals = Serial()
+        serviceOn = false // the service sees the pairing end and stops itself
         emitFiles()
         val c = ctl
         ctl = null
@@ -322,6 +357,7 @@ class ShareSession(private val context: Context, private val api: ShareApi, priv
             }
             type == "accept" && s.role == "send" && s.phase == SharePhase.WAITING -> {
                 set { it.copy(phase = SharePhase.CONNECTED, notice = null) }
+                ensureService()
                 runCatching { openAsSender(from) }.onFailure { if (it is CancellationException) throw it; goRelay(true) }
             }
             type == "offer" -> runCatching { openAsReceiver(from, data.optString("sdp")) }
@@ -374,6 +410,7 @@ class ShareSession(private val context: Context, private val api: ShareApi, priv
         // Pair first: the sender's offer can arrive before this POST returns.
         resetFiles()
         set { it.copy(phase = SharePhase.CONNECTED, partner = r, requests = emptyList(), notice = null) }
+        ensureService()
         if (api.signal(from, "accept") != 200) endPair(null)
     }
 
@@ -437,7 +474,7 @@ class ShareSession(private val context: Context, private val api: ShareApi, priv
             override fun onConnectionChange(newState: PeerConnection.PeerConnectionState) {
                 // The link died after it worked (Wi-Fi off, out of range): sooner than waiting for the hub's expiry.
                 if (newState == PeerConnection.PeerConnectionState.FAILED) post {
-                    if (ctlOpened && s.phase == SharePhase.CONNECTED && !s.relay) s.partner?.let { partnerLost(it.name) }
+                    if (ctlOpened && s.phase == SharePhase.CONNECTED && !s.relay) lostAfterGrace { pc != null && !s.relay }
                 }
             }
 
@@ -468,8 +505,9 @@ class ShareSession(private val context: Context, private val api: ShareApi, priv
                         timer = null
                         pump()
                     } else if (st == DataChannel.State.CLOSED && s.phase == SharePhase.CONNECTED) {
-                        // Closed under us (not by close() or the relay switch): the partner is gone.
-                        s.partner?.let { partnerLost(it.name) }
+                        // Closed under us (not by close() or the relay switch): the partner is gone,
+                        // unless their close / bye is still on its way.
+                        lostAfterGrace { ctl === ch }
                     }
                 }
             }
@@ -480,6 +518,16 @@ class ShareSession(private val context: Context, private val api: ShareApi, priv
                 post { parseCtl(String(bytes))?.let { onCtl(it) } }
             }
         })
+    }
+
+    /** "<name> left" after [CLOSE_GRACE_MS], if no close or bye came meanwhile and the pairing is unchanged. */
+    private fun lostAfterGrace(still: () -> Boolean) {
+        val p = s.partner ?: return
+        val g = gen
+        scope.launch(serial) {
+            delay(CLOSE_GRACE_MS)
+            if (g == gen && s.partner === p && s.phase == SharePhase.CONNECTED && still()) partnerLost(p.name)
+        }
     }
 
     private suspend fun openAsSender(to: String) {
@@ -514,7 +562,10 @@ class ShareSession(private val context: Context, private val api: ShareApi, priv
         pc?.dispose()
         pc = null
         set { it.copy(relay = true) }
-        s.partner?.let { if (initiator) api.signal(it.peerId, "relay") }
+        val to = s.partner?.peerId ?: return
+        // Taken before any other relay signal: queued offers line up behind it, so the receiver switches first.
+        if (initiator) relaySignals { api.signal(to, "relay") }
+        else for (t in relayResumes(order.mapNotNull { txs[it] })) acceptFile(t)
         pump()
     }
 
@@ -522,7 +573,7 @@ class ShareSession(private val context: Context, private val api: ShareApi, priv
 
     private suspend fun sendCtl(m: Ctl) {
         if (s.relay) {
-            s.partner?.let { api.signal(it.peerId, "ctl", ctlJson(m)) }
+            s.partner?.let { p -> relaySignals { api.signal(p.peerId, "ctl", ctlJson(m)) } }
         } else {
             runCatching { ctl?.send(DataChannel.Buffer(ByteBuffer.wrap(encodeCtl(m).toByteArray()), false)) }
         }
@@ -577,6 +628,7 @@ class ShareSession(private val context: Context, private val api: ShareApi, priv
     private fun startSending(t: Tx) {
         if (t.status != ShareFileStatus.WAITING) return
         t.status = ShareFileStatus.ACTIVE
+        ensureService()
         emitFiles()
         val relay = s.relay
         val to = s.partner?.peerId ?: return
@@ -633,7 +685,8 @@ class ShareSession(private val context: Context, private val api: ShareApi, priv
                 coroutineContext.ensureActive()
                 val n = input.readFull(buf)
                 if (n <= 0) break
-                while (shouldPause(dc.bufferedAmount())) {
+                // Paused above HIGH_WATER, resumes at LOW_WATER (also when only the 500 ms recheck wakes it).
+                if (shouldPause(dc.bufferedAmount())) while (dc.bufferedAmount() > LOW_WATER) {
                     withTimeoutOrNull(500) { t.low.receive() }
                     coroutineContext.ensureActive()
                     if (dc.state() != DataChannel.State.OPEN) throw IOException("closed")
@@ -696,13 +749,24 @@ class ShareSession(private val context: Context, private val api: ShareApi, priv
         order += m.id
         if (t.status == ShareFileStatus.FAILED) {
             sendCtl(Ctl.Cancel(m.id))
+            emitFiles()
         } else {
-            t.status = ShareFileStatus.ACTIVE
-            t.incoming = Incoming(m.size)
-            sendCtl(Ctl.Accept(m.id))
-            if (s.relay) receiveRelay(t)
+            ensureService()
+            acceptFile(t)
         }
+    }
+
+    /** Ready for bytes: also re-run for files accepted just before the switch to relay (that accept may be lost). */
+    private suspend fun acceptFile(t: Tx) {
+        t.status = ShareFileStatus.ACTIVE
+        synchronized(t) {
+            runCatching { t.out?.channel?.truncate(0) }
+            t.done = 0
+            t.incoming = Incoming(t.size)
+        }
+        if (s.relay) receiveRelay(t)
         emitFiles()
+        sendCtl(Ctl.Accept(t.id))
     }
 
     /** Writes bytes straight to the part file. False when the file has to stop (too many bytes, disk error). */
@@ -748,6 +812,7 @@ class ShareSession(private val context: Context, private val api: ShareApi, priv
 
     private fun receiveRelay(t: Tx) {
         val from = s.partner?.peerId ?: return
+        t.relayStarted = true
         t.job = scope.launch(Dispatchers.IO) {
             try {
                 var seq = 0
@@ -755,7 +820,8 @@ class ShareSession(private val context: Context, private val api: ShareApi, priv
                     val (code, bytes) = api.relayGet(from, t.id, seq)
                     when {
                         code == 0 -> delay(500)
-                        code == 204 || code == 429 -> {}
+                        code == 429 -> delay(1000)
+                        code == 204 -> {}
                         code != 200 || bytes == null -> throw IOException("relay $code")
                         !write(t, ByteBuffer.wrap(bytes)) -> return@launch
                         else -> seq++

@@ -119,6 +119,7 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         repo.acquire(TAG)
+        repo.share.onForeground()
         (application as com.chandrabindu.home.App).syncPowerWatch()
     }
 

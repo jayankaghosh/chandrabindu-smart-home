@@ -125,8 +125,8 @@ everything the Sleek view has:
   ("Sending through the hub (slower)"). Received files are written to disk as they arrive
   and saved to Downloads ("Saved to Downloads"; the app's own Downloads folder on
   Android 8 and 9). A foreground service with a "Nearby Share" notification keeps
-  transfers going with the app in the background. Leaving the screen leaves Nearby Share
-  unless files are still going.
+  the connection and transfers going with the app in the background while connected.
+  Leaving the screen leaves Nearby Share, at once or once the files still going finish.
 - **Goodnight**: the room-by-room bedtime dial (re-reads each room from the panels,
   one-tap Turn off, "what changed since your last check").
 - **Usage**: pick the last 1 day, 7 days, 30 days or your own dates, and it draws the

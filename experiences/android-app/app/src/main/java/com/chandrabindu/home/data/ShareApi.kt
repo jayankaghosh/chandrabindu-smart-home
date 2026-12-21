@@ -29,7 +29,8 @@ data class ShareHello(val peerId: String, val peerToken: String, val name: Strin
 class ShareApi(private val http: OkHttpClient, private val base: suspend () -> String?, private val token: () -> String?) {
     @Volatile var peerId = ""
         private set
-    @Volatile private var peerToken = ""
+    @Volatile var peerToken = ""
+        private set
 
     private val stream = http.newBuilder().readTimeout(90, TimeUnit.SECONDS).callTimeout(0, TimeUnit.SECONDS).build()
     // The hub holds a relay GET (or a full queue's PUT) for up to 25 s.
@@ -67,8 +68,8 @@ class ShareApi(private val http: OkHttpClient, private val base: suspend () -> S
         e.status
     }
 
-    suspend fun bye() {
-        runCatching { post("/api/share/bye", JSONObject().put("peerId", peerId).put("peerToken", peerToken)) }
+    suspend fun bye(id: String = peerId, token: String = peerToken) {
+        runCatching { post("/api/share/bye", JSONObject().put("peerId", id).put("peerToken", token)) }
     }
 
     interface Events {
