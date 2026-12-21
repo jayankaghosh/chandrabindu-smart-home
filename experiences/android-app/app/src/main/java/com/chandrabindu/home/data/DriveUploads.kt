@@ -106,10 +106,12 @@ object DriveUploads {
 
     /** Stop and forget everything (sign-out): nothing may upload later under someone else's token. */
     fun cancelAll() {
-        jobs.values.forEach { it.cancel() }
-        jobs.clear()
-        sources.keys.toList().forEach(::forget)
+        // Empty first, so a cancelled job's finally finds nothing queued to start.
         _items.value = emptyList()
+        sources.keys.toList().forEach(::forget)
+        // A cancel can run that job's finally inline, which removes it from [jobs]: iterate a copy.
+        jobs.values.toList().forEach { it.cancel() }
+        jobs.clear()
     }
 
     private fun forget(id: Int) {

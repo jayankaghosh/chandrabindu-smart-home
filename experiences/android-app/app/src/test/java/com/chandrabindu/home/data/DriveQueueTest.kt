@@ -58,11 +58,14 @@ class DriveQueueTest {
     }
 
     @Test fun cancelAllStopsAndForgetsEverything() {
-        val job = Job()
-        DriveUploads.jobs[1] = job
-        DriveUploads._items.value = listOf(item(1, status = UploadStatus.UPLOADING), item(2), item(3, status = UploadStatus.DONE))
+        // Like runOne's finally, each job takes itself out of the map the moment it is cancelled.
+        val a = Job().also { j -> j.invokeOnCompletion { DriveUploads.jobs.remove(1) } }
+        val b = Job().also { j -> j.invokeOnCompletion { DriveUploads.jobs.remove(2) } }
+        DriveUploads.jobs[1] = a
+        DriveUploads.jobs[2] = b
+        DriveUploads._items.value = listOf(item(1, status = UploadStatus.UPLOADING), item(2, status = UploadStatus.UPLOADING), item(3, status = UploadStatus.DONE))
         DriveUploads.cancelAll()
-        assertTrue(job.isCancelled)
+        assertTrue(a.isCancelled && b.isCancelled)
         assertTrue(DriveUploads.jobs.isEmpty())
         assertTrue(DriveUploads.items.value.isEmpty())
     }
