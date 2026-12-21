@@ -236,10 +236,16 @@ password is typed on the TV. "Use username and password" is there as a fallback.
 The hub only hands out sessions for pairing codes when its pairing secret allows
 it; if it refuses, the TV says so and the password route still works.
 
-**Using it.** A rail on the left (Home, the rooms, Routines, What's on, Offline,
-Schedules, Usage, Drive, Settings, All off) and the content on the right. Left from the
+**Using it.** Every launch opens on two big choices: **Home Control** and **Drive**
+(Drive can be picked only when the hub has a drive; otherwise the card says why). Each
+side has one button to jump to the other (Drive at the top of the Home Control rail,
+Home Control at the top right of the Drive), and Back from a side's top level returns
+to the choice, where Back exits.
+
+Home Control is a rail on the left (Home, the rooms, Routines, What's on, Offline,
+Schedules, Usage, Settings, All off) and the content on the right. Left from the
 content goes to the rail, Back goes from the content to the rail, then to Home, then
-exits. On a tile:
+to the choice. On a tile:
 
 - **Select** switches it, or for a fan or dimmer turns it on or off.
 - **Left / right** step a fan through its speeds or a dimmer in tenths.
@@ -251,8 +257,8 @@ locked rooms ask for their password, and the app lock and setup gate cover the
 screen, as on the phone. The screensaver is on by default on a TV (Settings,
 Screensaver); any key wakes it without doing anything else.
 
-**Drive.** Shows when the hub has a drive, and works only on the home Wi-Fi, as on
-the phone. It covers the whole house drive, newest first, in two modes picked at the
+**Drive.** Full screen, with none of the Home Control screens. Offered when the hub has
+a drive, and works only on the home Wi-Fi, as on the phone. It covers the whole house drive, newest first, in two modes picked at the
 top (the TV remembers the last one):
 
 - **Theatre** is for films: a large picture of the focused video with its title and
@@ -272,7 +278,8 @@ Pictures are frames from the videos and cover art from the songs, made by the hu
   one film its own. These pictures don't show in the Photos row or search.
 
 Search opens the TV keyboard and looks through every type. Back closes the search,
-then goes up to the Library | Theatre switch, then to the rail. On the TV the drive is for watching: uploads, new folders, renaming, moving and
+then goes up to the top bar (Library | Theatre, Search, Home Control), then to the
+choice. On the TV the drive is for watching: uploads, new folders, renaming, moving and
 deleting stay on the phone and the web.
 
 - **Films** play full screen. **Select** (or Play/Pause) plays and pauses, **left /

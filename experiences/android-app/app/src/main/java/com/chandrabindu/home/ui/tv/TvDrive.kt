@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -41,6 +42,7 @@ import com.chandrabindu.home.data.DriveKind
 import com.chandrabindu.home.data.HomeRepository
 import com.chandrabindu.home.data.MediaTitles
 import com.chandrabindu.home.data.Subtitles
+import com.chandrabindu.home.data.TvSides
 import com.chandrabindu.home.ui.sleek.BtnGhost
 import com.chandrabindu.home.ui.sleek.BtnIcon
 import com.chandrabindu.home.ui.sleek.BtnText
@@ -69,12 +71,12 @@ private fun libraryRows(by: (DriveKind) -> List<DriveEntry>) = listOf(
 )
 
 /**
- * Home Drive on the TV, for watching only: Library (rows by type) or Theatre (videos, streaming
- * style), across the whole house drive. Back closes the search, then goes up to the mode switch,
- * then falls through to the rail.
+ * Home Drive on the TV, full screen and for watching only: Library (rows by type) or Theatre
+ * (videos, streaming style), across the whole house drive. Back closes the search, then goes up to
+ * the top bar, then [onExit] (the launcher). [toHome] is the switch to Home Control.
  */
 @Composable
-fun TvDrive(repo: HomeRepository, contentFocused: Boolean) {
+fun TvDrive(repo: HomeRepository, toHome: () -> Unit, onExit: () -> Unit) {
     val sk = LocalSleek.current
     val keyboard = LocalSoftwareKeyboardController.current
     val context = LocalContext.current
@@ -94,7 +96,7 @@ fun TvDrive(repo: HomeRepository, contentFocused: Boolean) {
     var open by remember { mutableStateOf<Pair<DriveEntry, TvRowData>?>(null) }
     var watched by remember { mutableIntStateOf(0) }
     var restore by remember { mutableStateOf<TvRestore?>(null) }
-    var modeFocused by remember { mutableStateOf(false) }
+    var topFocused by remember { mutableStateOf(false) }
     val firstCard = remember { FocusRequester() }
     val searchField = remember { FocusRequester() }
     val modeSwitch = remember { FocusRequester() }
@@ -118,10 +120,6 @@ fun TvDrive(repo: HomeRepository, contentFocused: Boolean) {
         } catch (e: DriveException) {
             error = e
         }
-    }
-    // Coming back to Drive after a failed first load tries again.
-    LaunchedEffect(contentFocused) {
-        if (contentFocused && lists == null && error != null) attempt++
     }
     LaunchedEffect(dq, lan) {
         // A new query never shows the last one's results or error.
@@ -153,11 +151,12 @@ fun TvDrive(repo: HomeRepository, contentFocused: Boolean) {
         delay(1_000)
         restore = null
     }
-    BackHandler(enabled = contentFocused && open == null && (searching || dq.isNotEmpty() || !modeFocused)) {
-        when {
-            searching -> searching = false
-            dq.isNotEmpty() -> { q = ""; dq = "" }
-            else -> runCatching { modeSwitch.requestFocus() }
+    BackHandler(enabled = open == null) {
+        when (TvSides.driveBack(searching, dq.isNotEmpty(), topFocused)) {
+            TvSides.DriveBack.CLOSE_SEARCH -> searching = false
+            TvSides.DriveBack.CLEAR_QUERY -> { q = ""; dq = "" }
+            TvSides.DriveBack.TO_TOP -> runCatching { modeSwitch.requestFocus() }
+            TvSides.DriveBack.TO_LAUNCHER -> onExit()
         }
     }
     fun openEntry(e: DriveEntry, row: TvRowData) {
@@ -175,11 +174,11 @@ fun TvDrive(repo: HomeRepository, contentFocused: Boolean) {
 
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         // Always composed, so focus has somewhere to land while the rows load.
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.onFocusChanged { topFocused = it.hasFocus }, horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Drive", fontSize = 32.sp, fontWeight = FontWeight.SemiBold, color = sk.title)
             Segments(
                 listOf("library" to "Library", "theatre" to "Theatre"), mode,
-                Modifier.width(300.dp).onFocusChanged { modeFocused = it.hasFocus }.focusRequester(modeSwitch).focusRestorer().focusGroup(),
+                Modifier.width(300.dp).focusRequester(modeSwitch).focusRestorer().focusGroup(),
             ) {
                 mode = it
                 restore = null
@@ -200,6 +199,11 @@ fun TvDrive(repo: HomeRepository, contentFocused: Boolean) {
                     BtnIcon(Lucide.Search, 20.dp)
                     BtnText(if (dq.isEmpty()) "Search" else "“$dq”", 18)
                 }
+                Spacer(Modifier.weight(1f))
+            }
+            BtnGhost(onClick = toHome) {
+                BtnIcon(Lucide.House, 20.dp)
+                BtnText("Home Control", 18)
             }
         }
 

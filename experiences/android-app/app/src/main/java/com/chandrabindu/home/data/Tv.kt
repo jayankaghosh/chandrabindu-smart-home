@@ -92,3 +92,37 @@ object Pairing {
         else -> message?.takeIf { it.isNotBlank() } ?: "Something went wrong."
     }
 }
+
+/**
+ * The TV opens on a choice of two sides, Home Control and Drive, and Back from either side's top
+ * level returns to that choice (Back there leaves the app).
+ */
+object TvSides {
+    enum class Side { HOME, DRIVE }
+
+    /** Drive can be picked only once the hub says it's set up; [enabled] is null while that's being asked. */
+    fun driveNote(enabled: Boolean?): String = when (enabled) {
+        null -> "Checking the drive"
+        false -> "The drive isn't set up on this hub"
+        true -> "Films, music, photos and documents"
+    }
+
+    enum class HomeBack { TO_RAIL, TO_HOME_VIEW, TO_LAUNCHER }
+
+    /** Home Control: the content goes to the rail, the rail to Home, Home to the launcher. */
+    fun homeBack(railFocused: Boolean, atHome: Boolean) = when {
+        !railFocused -> HomeBack.TO_RAIL
+        !atHome -> HomeBack.TO_HOME_VIEW
+        else -> HomeBack.TO_LAUNCHER
+    }
+
+    enum class DriveBack { CLOSE_SEARCH, CLEAR_QUERY, TO_TOP, TO_LAUNCHER }
+
+    /** Drive: close the search, then clear its results, then go up to the top bar, then to the launcher. */
+    fun driveBack(searching: Boolean, hasQuery: Boolean, topFocused: Boolean) = when {
+        searching -> DriveBack.CLOSE_SEARCH
+        hasQuery -> DriveBack.CLEAR_QUERY
+        !topFocused -> DriveBack.TO_TOP
+        else -> DriveBack.TO_LAUNCHER
+    }
+}
