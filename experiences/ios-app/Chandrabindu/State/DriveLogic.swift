@@ -132,8 +132,17 @@ final class DriveUploads {
 
     func clearFinished() { items = UploadTray.clearFinished(items) }
 
+    /// Sign-out or a hub change: stop everything, drop temp copies and forget the rows.
+    /// Running uploads end their security-scoped access themselves as their tasks stop.
+    func cancelAll() {
+        tasks.values.forEach { $0.cancel() }
+        for id in Array(sources.keys) { release(id) }
+        items = []
+    }
+
     private func pump() {
-        for item in UploadTray.next(items) {
+        // A cancelled file still holds its slot until its task has really stopped.
+        for item in UploadTray.next(items).prefix(max(0, UploadTray.concurrency - tasks.count)) {
             guard let (file, client) = sources[item.id] else { continue }
             items = UploadTray.start(items, item.id)
             let id = item.id, dir = item.dir
