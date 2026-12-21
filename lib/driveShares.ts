@@ -117,6 +117,10 @@ export function assertSees(root: string, rel: string, abs: string, s: Viewer, us
   if (!canSee(rel, s, users, shares) || !canSee(realRel(root, abs), s, users, shares)) throw new DrivePathError("Not found", 404);
 }
 
+/** Entries with their `shareInfo` added (list and search results). */
+export const annotateShares = (list: DriveEntry[], users: string[], shares: Set<string>) =>
+  list.map((e) => ({ ...e, ...shareInfo(e.path, users, shares) }));
+
 /** `shared` (itself or by a folder above) and `sharedVia` (that folder, when inherited) for a list entry. */
 export function shareInfo(rel: string, users: string[], shares: Set<string>): { shared: boolean; sharedVia?: string } {
   if (ownerOf(rel, users) === "house") return { shared: false };

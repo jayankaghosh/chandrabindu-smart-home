@@ -5,7 +5,7 @@ import { canAddTo, cleanRel, DrivePathError, realRel, resolveInRoot } from "@/li
 import { getIndex, listEntries, scopeRoot, sortEntries, upsert } from "@/lib/driveIndex";
 import type { DriveEntry } from "@/lib/driveIndex";
 import { parseKind } from "@/lib/driveQuery";
-import { canSee, loadShares, shareInfo, visibleRootsUnder } from "@/lib/driveShares";
+import { annotateShares, canSee, loadShares, visibleRootsUnder } from "@/lib/driveShares";
 
 export const dynamic = "force-dynamic";
 
@@ -23,7 +23,7 @@ export async function GET(req: Request) {
     const sort = ["name", "date", "size", "type"].includes(q.get("sort") ?? "") ? (q.get("sort") as "name") : "name";
     const opts = { kind: parseKind(q.get("kind")), sort, order: q.get("order") === "desc" ? "desc" as const : "asc" as const };
     const all = getIndex(ctx.root, ctx.users);
-    const annotate = (list: DriveEntry[]) => list.map((e) => ({ ...e, ...shareInfo(e.path, ctx.users, shares) }));
+    const annotate = (list: DriveEntry[]) => annotateShares(list, ctx.users, shares);
     if (rel && !sees(rel)) {
       // A folder above someone's shared items: show just those items, flattened.
       const roots = visibleRootsUnder(rel, all, ctx.session, ctx.users, shares);

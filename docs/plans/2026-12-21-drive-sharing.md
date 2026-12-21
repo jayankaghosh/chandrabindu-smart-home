@@ -19,7 +19,7 @@
 - Log `DRIVE_SHARE` / `DRIVE_UNSHARE` with the path.
 - `list` entries carry `shared: boolean` (shared itself or by an ancestor) and `sharedVia?: string` (the shared ancestor's path, when inherited).
 - Copy: switch label "Visible to everyone in the house"; inherited state "Shared by folder <name>"; badge text "Shared".
-- No AI traces, no em-dashes. Never stage data/, .env, keystores, .superpowers/, .claude/.
+- No em-dashes. Never stage data/, .env, keystores, .superpowers/, .claude/.
 
 ## Review Focus
 

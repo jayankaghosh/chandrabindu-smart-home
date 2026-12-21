@@ -81,7 +81,11 @@ internal class TvFolders(private val repo: HomeRepository, private val scope: Co
         return d.await().also { if (it == null) lists.remove(folder) } // a failed listing is tried again next time
     }
 
-    suspend fun art(e: DriveEntry): MediaTitles.Artwork? = get(e.path.substringBeforeLast('/', ""))?.let { MediaTitles.artwork(e.name, it) }
+    suspend fun art(e: DriveEntry): MediaTitles.Artwork? {
+        val folder = e.path.substringBeforeLast('/', "")
+        // A flattened listing can hold deeper shared items; only siblings count.
+        return get(folder)?.let { l -> MediaTitles.artwork(e.name, l.filter { it.parent == folder }) }
+    }
 }
 
 private val Palette = listOf(Tw.brand600, Tw.sky700, Tw.emerald600, Tw.rose600, Tw.amber700, Tw.violet600, Tw.teal500, Tw.fuchsia600)

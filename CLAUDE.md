@@ -472,6 +472,10 @@ real time when the gateway is up.
     match in search.
     A corrupt store is renamed to `driveShares.json.corrupt-<time>` before a
     change starts it empty; any other read error fails the change.
+    **Upgrading:** a hub that ran the Drive before sharing has no
+    `data/driveShares.json`, so after the update every person's folder is private.
+    House folders stay visible. The owner or admin should switch on "Visible to
+    everyone in the house" for anything others (and the TV) should still see.
   - **Uploads:** chunked and resumable (32 MiB pieces, `lib/driveUpload.ts`), never
     overwrite (a clash gets a new name). Partials live in `DRIVE_ROOT/.uploads` and
     are dropped after 24h idle. Downloads and video/audio stream with HTTP Range

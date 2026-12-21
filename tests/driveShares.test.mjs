@@ -71,6 +71,13 @@ test("search and kind listings never return a private item to someone else", () 
   assert.deepEqual(idx.listEntries(all, "joy/Photos", { sort: "name", order: "asc", visible }).map((r) => r.path), ["joy/Photos/Trip"]);
 });
 
+test("search results carry shared and sharedVia", () => {
+  const s = new Set(["joy/Photos/Trip"]);
+  const visible = (en) => x.canSee(en.path, mum, users, s);
+  const r = x.annotateShares(idx.searchEntries(all, "", { scope: "shared", user: "mum", kind: "image", visible }), users, s);
+  assert.deepEqual(r.map((e) => [e.path, e.shared, e.sharedVia]), [["joy/Photos/Trip/beach.jpg", true, "joy/Photos/Trip"]]);
+});
+
 test("rename rewrites stored paths, delete drops them", () => {
   reset(["joy/Photos/Trip", "joy/Photos/Trip/x.jpg", "joy/PhotosOld"]);
   x.renameShares("joy/Photos", "joy/Pics");

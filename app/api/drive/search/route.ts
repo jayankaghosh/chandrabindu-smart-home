@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { requireDrive, seer } from "@/lib/driveApi";
 import { getIndex, searchEntries } from "@/lib/driveIndex";
 import { parseKind } from "@/lib/driveQuery";
+import { annotateShares, loadShares } from "@/lib/driveShares";
 
 export const dynamic = "force-dynamic";
 
@@ -15,5 +16,5 @@ export async function GET(req: Request) {
     visible: (e) => sees(e.path),
     limit: Math.min(Math.max(Number(q.get("limit")) || 200, 1), 1000),
   });
-  return NextResponse.json({ entries });
+  return NextResponse.json({ entries: annotateShares(entries, ctx.users, loadShares()) });
 }

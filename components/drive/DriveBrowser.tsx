@@ -48,6 +48,7 @@ export default function DriveBrowser({ username, isAdmin, initial }: { username:
   const [dq, setDq] = useState("");
   const [data, setData] = useState<{ entries: DriveEntry[]; path: string; canWrite: boolean } | null>(null);
   const [error, setError] = useState<DriveError | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null); // a failed action: inline only, the browser stays usable
   const [loading, setLoading] = useState(true);
   const [tick, setTick] = useState(0);
   const [menu, setMenu] = useState<string | null>(null);
@@ -88,7 +89,7 @@ export default function DriveBrowser({ username, isAdmin, initial }: { username:
     return () => { live = false; };
   }, [scope, path, kind, sort, order, dq, tick]);
 
-  const reload = () => setTick((t) => t + 1);
+  const reload = () => { setActionError(null); setTick((t) => t + 1); };
   const switchScope = (s: Scope) => { setScope(s); setPath(""); setQ(""); };
   const here = data?.path ?? path;
   const canEdit = (e: DriveEntry) => isAdmin || e.owner === username;
@@ -97,7 +98,7 @@ export default function DriveBrowser({ username, isAdmin, initial }: { username:
   // Sharing applies inside a person's folder, never to their top-level folder or house items.
   const canShare = (e: DriveEntry) => canEdit(e) && e.owner !== "house" && e.path.includes("/");
   const toggleShare = (e: DriveEntry) =>
-    setShared(e.path, !e.shared).then(reload).catch((err) => setError(err instanceof DriveError ? err : new DriveError("Something went wrong", 0)));
+    setShared(e.path, !e.shared).then(reload).catch((err) => setActionError(err instanceof DriveError ? err.message : "Something went wrong"));
   const open = (e: DriveEntry) => {
     if (e.kind === "folder") { setPath(e.path); setQ(""); } else setViewer(e);
   };
@@ -178,6 +179,7 @@ export default function DriveBrowser({ username, isAdmin, initial }: { username:
       </div>
 
       {error && !error.lanOnly && <p className="text-sm text-red-500">{error.message}</p>}
+      {actionError && <p className="text-sm text-red-500">{actionError}</p>}
       {loading && !data && <Loader2 size={22} className="animate-spin text-slate-400" />}
       {data && data.entries.length === 0 && !loading && (
         <p className="py-10 text-center text-sm text-slate-500 dark:text-slate-400">{dq ? "Nothing found" : "This folder is empty"}</p>

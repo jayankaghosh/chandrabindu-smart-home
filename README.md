@@ -134,6 +134,11 @@ can view, stream and download shared items but never change them. House folders
 (top level, not a person's folder) are visible to everyone. The shared list is
 kept in `data/driveShares.json` and included in backups.
 
+Upgrading: a hub that ran the Drive before sharing has no `data/driveShares.json`,
+so after this update every person's folder is private. House folders stay visible.
+The owner or admin should switch on "Visible to everyone in the house" for
+anything others (and the TV) should still see.
+
 ---
 
 ## Troubleshooting
