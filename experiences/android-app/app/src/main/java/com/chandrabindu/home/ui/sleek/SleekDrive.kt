@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -164,6 +165,8 @@ fun SleekDrive(repo: HomeRepository, s: HomeState) {
     val canEdit = { e: DriveEntry -> isAdmin || e.owner == username }
     // The root and each person's top-level folder can't be renamed, moved or deleted.
     val structural = { e: DriveEntry -> !e.path.contains('/') && e.owner != "house" }
+    // Sharing: the owner or admin, inside a user's folder (not the top-level folder, not house items).
+    val canShare = { e: DriveEntry -> canEdit(e) && e.owner != "house" && e.path.contains('/') }
     fun open(e: DriveEntry) { if (e.kind == DriveKind.FOLDER) { path = e.path; q = "" } else viewer = e }
     fun download(e: DriveEntry) {
         val ok = DriveMedia.download(context, repo.drive.fileUrl(e.path, true), repo.client.token, e.name)
@@ -246,7 +249,9 @@ fun SleekDrive(repo: HomeRepository, s: HomeState) {
         val cell: @Composable (DriveEntry, Modifier) -> Unit = { e, m ->
             DriveItem(
                 repo, e, big = grid, showParent = dq.isNotEmpty(), modifier = m,
-                canModify = canEdit(e) && !structural(e), open = { open(e) }, download = { download(e) },
+                canModify = canEdit(e) && !structural(e), canShare = canShare(e),
+                setShared = { on -> scope.launch { try { repo.drive.setShared(e.path, on) } catch (x: DriveException) { repo.show(x.message ?: "Couldn't change sharing", error = true) }; tick++ } },
+                open = { open(e) }, download = { download(e) },
                 rename = { sheet = DriveSheet.Rename(e) }, move = { sheet = DriveSheet.Move(e) }, delete = { sheet = DriveSheet.Delete(e) },
             )
         }
@@ -320,7 +325,7 @@ private fun Thumb(repo: HomeRepository, e: DriveEntry, big: Boolean) {
 
 @Composable
 private fun DriveItem(
-    repo: HomeRepository, e: DriveEntry, big: Boolean, showParent: Boolean, modifier: Modifier, canModify: Boolean,
+    repo: HomeRepository, e: DriveEntry, big: Boolean, showParent: Boolean, modifier: Modifier, canModify: Boolean, canShare: Boolean, setShared: (Boolean) -> Unit,
     open: () -> Unit, download: () -> Unit, rename: () -> Unit, move: () -> Unit, delete: () -> Unit,
 ) {
     val sk = LocalSleek.current
@@ -329,7 +334,10 @@ private fun DriveItem(
         (if (showParent && e.parent.isNotEmpty()) " · ${e.parent}" else "")
     val label: @Composable (Modifier) -> Unit = { m ->
         Column(m) {
-            Text(e.name, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = sk.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(e.name, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = sk.title, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                if (e.shared) Text("Shared", fontSize = 10.sp, color = sk.muted, modifier = Modifier.clip(Rounded2xl).background(sk.muted.copy(alpha = 0.15f)).padding(horizontal = 6.dp, vertical = 1.dp))
+            }
             Text(sub, fontSize = 12.sp, color = sk.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
@@ -339,6 +347,17 @@ private fun DriveItem(
             DropdownMenu(menu, { menu = false }) {
                 DropdownMenuItem(text = { Text("Open") }, onClick = { menu = false; open() })
                 if (e.kind != DriveKind.FOLDER) DropdownMenuItem(text = { Text("Download") }, onClick = { menu = false; download() })
+                if (canShare) DropdownMenuItem(
+                    text = {
+                        Column {
+                            Text("Visible to everyone in the house")
+                            e.sharedVia?.let { Text("Shared by folder ${it.substringAfterLast('/')}", fontSize = 12.sp, color = sk.muted) }
+                        }
+                    },
+                    trailingIcon = { Switch(e.shared, null, enabled = e.sharedVia == null) },
+                    enabled = e.sharedVia == null,
+                    onClick = { menu = false; setShared(!e.shared) },
+                )
                 if (canModify) {
                     DropdownMenuItem(text = { Text("Rename") }, onClick = { menu = false; rename() })
                     DropdownMenuItem(text = { Text("Move") }, onClick = { menu = false; move() })
