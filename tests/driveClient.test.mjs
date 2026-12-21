@@ -73,3 +73,18 @@ test("drive links round-trip scope and path", () => {
   assert.deepEqual(parseDriveLink(v), { scope: "mine", path: "joy/Trip & Fun" });
   assert.equal(parseDriveLink("bogus"), null);
 });
+
+test("setShared PUTs the path and flag, and surfaces hub errors", async () => {
+  const real = globalThis.fetch;
+  try {
+    let seen;
+    globalThis.fetch = async (url, init) => { seen = { url, init }; return { ok: true, json: async () => ({ path: "joy/a", shared: true }) }; };
+    const { setShared } = await import("../components/drive/driveApi.ts");
+    assert.deepEqual(await setShared("joy/a", true), { path: "joy/a", shared: true });
+    assert.equal(seen.url, "/api/drive/share");
+    assert.equal(seen.init.method, "PUT");
+    assert.deepEqual(JSON.parse(seen.init.body), { path: "joy/a", shared: true });
+    globalThis.fetch = async () => ({ ok: false, status: 400, json: async () => ({ error: "Nope" }) });
+    await assert.rejects(setShared("joy", true), (e) => e instanceof DriveError && e.status === 400 && e.message === "Nope");
+  } finally { globalThis.fetch = real; }
+});
