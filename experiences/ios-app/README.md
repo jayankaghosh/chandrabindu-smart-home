@@ -115,6 +115,14 @@ Chandrabindu". A switch answers to its full name (room first), its own name, and
 joined words split ("striplight" as "strip light"). The mains plug is never
 offered to Siri or Shortcuts.
 
+Home Drive (shown when the hub has a drive, home Wi-Fi only): My Drive and Shared
+Drive with breadcrumbs, search, a kind filter, sort, and grid or list. Videos and
+music stream in the app, PDFs, photos and text open in place, and Download opens
+the share sheet (Save to Files, or Save to Photos for photos and videos). Upload
+picks photos and videos (sent as the originals) or files, two at a time, with
+progress and cancel in the tray. Rename, move and delete appear only where you
+may change the item.
+
 Home Drive uploads go to the hub's home Wi-Fi address only, in 32 MiB slices. A long
 upload keeps going while the app is open and for a short while after you leave it
 (iOS allows about 30 seconds); if it gets cut off, starting the same upload again
@@ -128,7 +136,7 @@ free account they would expire every 7 days along with the app.
 | Folder | What |
 |--------|------|
 | `Chandrabindu/App` | App entry and version info |
-| `Chandrabindu/Hub` | `HubClient` (REST, SSE, uploads), `ServerStore` (addresses and Keychain sessions) |
+| `Chandrabindu/Hub` | `HubClient` (REST, SSE, uploads), `ServerStore` (addresses and Keychain sessions), `DriveClient` (Home Drive over the LAN) |
 | `Chandrabindu/State` | `AppRouter` (splash, address, sign-in, home), `HomeStore` (rooms, live state, commands), rules, settings, AI models |
 | `Chandrabindu/Model` | Codable mirrors of the hub's types |
 | `Chandrabindu/UI` | SwiftUI screens, one folder per area (`Sleek` holds the shell and theme) |

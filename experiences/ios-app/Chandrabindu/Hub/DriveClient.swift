@@ -1,3 +1,4 @@
+import AVFoundation
 import Foundation
 import UIKit
 
@@ -211,6 +212,42 @@ final class DriveClient: @unchecked Sendable {
     /// A request for a file or thumbnail URL, with the token.
     func authorized(_ u: URL) -> URLRequest? { try? request(u, method: "GET", timeout: 60) }
 
+    /// Download a file (or, with `firstBytes`, its start) to a temp folder of its own, under
+    /// `name`, so viewers can tell its type. Delete the folder when done.
+    func fetch(_ path: String, name: String, download: Bool = false, firstBytes: Int? = nil) async throws -> URL {
+        var req = try request(try url("/api/drive/file", [("path", path), ("download", download ? "1" : nil)]), method: "GET", timeout: 60)
+        if let n = firstBytes { req.setValue("bytes=0-\(n - 1)", forHTTPHeaderField: "Range") }
+        let tmp: URL, response: URLResponse
+        do { (tmp, response) = try await session.download(for: req) }
+        catch { throw DriveClient.mapTransport(error) }
+        defer { try? FileManager.default.removeItem(at: tmp) }
+        guard let http = response as? HTTPURLResponse else { throw DriveError.badReply }
+        if !(200..<300).contains(http.statusCode) { _ = try check((try? Data(contentsOf: tmp)) ?? Data(), http) }
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("drive-view-\(UUID().uuidString)")
+        let safe = name.replacingOccurrences(of: "/", with: "_")
+        let out = dir.appendingPathComponent(safe.isEmpty ? "file" : safe)
+        do {
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            try FileManager.default.moveItem(at: tmp, to: out)
+        } catch { throw DriveError(message: "Couldn't save the file.", status: 0) }
+        return out
+    }
+
+    /// A thumbnail's bytes, or nil (no thumbnail, off the home Wi-Fi, or an error).
+    func thumb(_ path: String) async -> Data? {
+        guard let u = thumbURL(path), let req = authorized(u),
+              let (data, response) = try? await session.data(for: req),
+              (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+        return data
+    }
+
+    /// A streamable asset for video and audio, carrying the Bearer header (seeking uses ranges).
+    func mediaAsset(_ path: String) -> AVURLAsset? {
+        guard let u = fileURL(path) else { return nil }
+        let headers = token().map { ["Authorization": "Bearer \($0)"] } ?? [:]
+        return AVURLAsset(url: u, options: ["AVURLAssetHTTPHeaderFieldsKey": headers])
+    }
+
     func folder(in path: String, name: String) async throws -> String {
         try pathIn(try await run(try request(try url("/api/drive/folder"), method: "POST", body: ["path": path, "name": name])))
     }
@@ -272,11 +309,11 @@ final class DriveClient: @unchecked Sendable {
         return out
     }
 
-    /// Delete slices a killed app left behind. Call once at launch.
+    /// Delete slices, viewer copies and picked photos a killed app left behind. Call once at launch.
     static func sweepSlices() {
         let dir = FileManager.default.temporaryDirectory
         let names = (try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []
-        for n in names where n.hasPrefix("drive-slice-") { try? FileManager.default.removeItem(at: dir.appendingPathComponent(n)) }
+        for n in names where ["drive-slice-", "drive-view-", "drive-pick-"].contains(where: n.hasPrefix) { try? FileManager.default.removeItem(at: dir.appendingPathComponent(n)) }
     }
 
     /// Wait (up to ~10 s) for the LAN address to be known again, e.g. while it is re-probed
@@ -300,8 +337,8 @@ final class DriveClient: @unchecked Sendable {
         struct Started: Decodable { var uploadId: String; var chunkSize: Int64; var offset: Int64? }
         struct Offset: Decodable { var offset: Int64 }
         struct Sent: Decodable { var done: Bool?; var offset: Int64? }
-        running.value += 1
-        defer { running.value -= 1 }
+        running.update { $0 += 1 }
+        defer { running.update { $0 -= 1 } }
 
         func sane(_ o: Int64) throws -> Int64 {
             guard o >= 0, o <= size else { throw DriveError.badReply }
@@ -318,9 +355,10 @@ final class DriveClient: @unchecked Sendable {
         while true {
             steps += 1
             if steps > cap { throw DriveError.badReply }
+            // Outside the retries: after one full wait with no LAN address we are off the home Wi-Fi.
+            try await waitForBase(pause)
             do {
                 if dead.value { throw CancellationError() }
-                try await waitForBase(pause)
                 guard let st = started else {
                     let body = try await run(try request(try url("/api/drive/upload"), method: "POST", body: ["dir": dir, "name": name, "size": size]))
                     guard let st = try? JSONDecoder().decode(Started.self, from: body), st.chunkSize > 0 else { throw DriveError.badReply }

@@ -457,6 +457,13 @@ real time when the gateway is up.
     on home Wi-Fi" link to `<lanUrl>/?drive=<scope>:<path>`; the target is kept
     through sign-in (`driveLink.ts`) and opens the folder once. Native clients
     (Android, iOS, macOS) are coming and not built yet.
+  - **iOS app:** `experiences/ios-app/Chandrabindu/UI/Drive/` (screen, viewer,
+    upload tray) on `Hub/DriveClient.swift`, talking only to the probed LAN
+    address (`HomeStore.lanBase`). Tile shown when `/api/drive/status` says
+    enabled. Video/audio stream through `AVURLAsset` with the Bearer header; PDFs,
+    images and text are fetched to a temp file (PDFKit / QuickLook) and deleted on
+    close. Uploads: PhotosPicker (originals, as files) + Files, two at a time,
+    tray in `HomeStore.driveUploads` so they outlive the screen.
 - **Auto-restore protected controls** (superadmin toggle, default OFF):
   `config.json#autoRestoreProtected` (getter/setter in `lib/config.ts`, toggle
   API `/api/protected/auto-restore` GET/PUT admin-only, UI switch in Settings →

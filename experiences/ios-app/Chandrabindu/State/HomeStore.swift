@@ -33,6 +33,8 @@ final class LockedBox<T>: @unchecked Sendable {
         get { lock.lock(); defer { lock.unlock() }; return stored }
         set { lock.lock(); stored = newValue; lock.unlock() }
     }
+    /// Read-modify-write under the lock (a `value += 1` would race).
+    func update(_ change: (inout T) -> Void) { lock.lock(); change(&stored); lock.unlock() }
 }
 
 /// The house as this app sees it: rooms, live values, favourites and the
@@ -91,6 +93,10 @@ final class HomeStore {
     /// attach, so a DriveClient from a previous hub can never read this hub's address.
     private var lanBox = LockedBox<URL?>(nil)
     private(set) var drive: DriveClient?
+    /// The hub has a drive set up (from /api/drive/status, which answers off the home Wi-Fi too).
+    private(set) var driveEnabled = false
+    /// The Drive upload tray; outlives the Drive screen so uploads carry on behind it.
+    let driveUploads = DriveUploads()
     private var lanTask: Task<Void, Never>?
     private var netMonitor: NWPathMonitor?
     private(set) var onLost: () -> Void = {}
@@ -213,7 +219,9 @@ final class HomeStore {
             async let prot: ProtectedResponse? = isAdmin ? try? client.get("/api/protected", timeout: 30) : nil
             async let groups: SwitchGroupsResponse? = try? client.get("/api/switch-groups")
             async let sched: SchedulesResponse? = try? client.get("/api/schedules")
-            let (f, p, g, sc) = await (favs, prot, groups, sched)
+            async let drv: DriveStatus? = try? client.get("/api/drive/status")
+            let (f, p, g, sc, d) = await (favs, prot, groups, sched, drv)
+            if let d { driveEnabled = d.enabled }
             if let sc { schedules = sc.schedules }
             if let f { favourites = f.favourites }
             if let g { grouped = Set(g.groups.flatMap(\.members).map { $0.deviceId + "::" + $0.code }) }

@@ -173,7 +173,7 @@ struct ScreenHost: View {
     let nav: NavStack
     let rules: RulesStore
     let screensaver: ScreensaverController
-    /// Bumped by a pull on screens that reload themselves (Insights, Usage).
+    /// Bumped by a pull on screens that reload themselves (Insights, Usage, Drive).
     @State private var reloads = 0
 
     var body: some View {
@@ -203,7 +203,7 @@ struct ScreenHost: View {
             return { await store.refreshStatuses(only: ids, fresh: true) }
         case .routines, .automations, .shortcuts, .switchGroups:
             return { await rules.load() }
-        case .usage, .insights:
+        case .usage, .insights, .drive:
             return { reloads += 1 }
         case .schedules:
             return { await store.refreshSchedules() }
@@ -246,6 +246,8 @@ struct ScreenHost: View {
             UsageView(store: store, reloads: reloads)
         case .screensaver:
             ScreensaverSettingsView(controller: screensaver)
+        case .drive:
+            DriveScreen(store: store, reloads: reloads)
         case .insights:
             InsightsView(store: store, reloads: reloads) { nav.push(.settings) }
         default:
