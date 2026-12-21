@@ -120,7 +120,13 @@ async function append(
       } catch (e) {
         if ((e as NodeJS.ErrnoException).code === "EEXIST") throw e;
         // No hard links here (FAT/exFAT/SMB) or another mount: copy, still never overwriting.
-        fs.copyFileSync(part, target, fs.constants.COPYFILE_EXCL);
+        try {
+          fs.copyFileSync(part, target, fs.constants.COPYFILE_EXCL);
+        } catch (c) {
+          // Drop a half-written copy (e.g. disk full), but never a file that was already there.
+          if ((c as NodeJS.ErrnoException).code !== "EEXIST") fs.rmSync(target, { force: true });
+          throw c;
+        }
       }
       fs.unlinkSync(part);
       fs.unlinkSync(metaPath(root, id));

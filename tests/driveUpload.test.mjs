@@ -106,8 +106,9 @@ test("an overlapping append on the same upload is refused", async () => {
   const slow = (async function* () { yield bytes(2); await gate; yield bytes(3, 2); })();
   const first = appendChunk(root, s.uploadId, 0, slow, "joy");
   await new Promise((r) => setTimeout(r, 30));
-  const e = await err(appendChunk(root, s.uploadId, 0, body(bytes(5)), "joy"));
+  const e = await err(appendChunk(root, s.uploadId, 2, body(bytes(3)), "joy"));
   assert.equal(e.status, 409);
+  assert.equal(e.message, "Upload busy");
   release();
   assert.deepEqual(await first, { offset: 5, done: false });
   assert.deepEqual(fs.readFileSync(path.join(root, ".uploads", s.uploadId + ".part")), Buffer.from([...bytes(2), ...bytes(3, 2)]));
