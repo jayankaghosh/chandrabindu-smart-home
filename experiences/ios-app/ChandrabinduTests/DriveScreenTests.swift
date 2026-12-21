@@ -77,6 +77,22 @@ final class DriveScreenTests: XCTestCase {
         XCTAssertFalse(DriveRules.canModify(myTop, username: "admin", isAdmin: true), "a person's top folder is never changed")
     }
 
+    func testCanShare() {
+        let mine = DriveEntry(path: "joy/a.jpg", name: "a.jpg", owner: "joy")
+        let theirs = DriveEntry(path: "mum/a.jpg", name: "a.jpg", owner: "mum")
+        let myTop = DriveEntry(path: "joy", name: "joy", owner: "joy", kind: .folder)
+        let house = DriveEntry(path: "Photos/x.jpg", name: "x.jpg", owner: "house")
+        let houseTop = DriveEntry(path: "Photos", name: "Photos", owner: "house", kind: .folder)
+        XCTAssertTrue(DriveRules.canShare(mine, username: "joy", isAdmin: false))
+        XCTAssertFalse(DriveRules.canShare(theirs, username: "joy", isAdmin: false))
+        XCTAssertFalse(DriveRules.canShare(myTop, username: "joy", isAdmin: false))
+        XCTAssertFalse(DriveRules.canShare(house, username: "joy", isAdmin: false))
+        XCTAssertTrue(DriveRules.canShare(theirs, username: "admin", isAdmin: true))
+        XCTAssertFalse(DriveRules.canShare(myTop, username: "admin", isAdmin: true))
+        XCTAssertFalse(DriveRules.canShare(house, username: "admin", isAdmin: true))
+        XCTAssertFalse(DriveRules.canShare(houseTop, username: "admin", isAdmin: true))
+    }
+
     // MARK: breadcrumb
 
     func testCrumbs() {

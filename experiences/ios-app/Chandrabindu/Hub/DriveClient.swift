@@ -260,6 +260,10 @@ final class DriveClient: @unchecked Sendable {
         try pathIn(try await run(try request(try url("/api/drive/entry"), method: "PATCH", body: ["path": path, "to": to])))
     }
 
+    func setShared(path: String, on: Bool) async throws {
+        _ = try await run(try request(try url("/api/drive/share"), method: "PUT", body: ["path": path, "shared": on]))
+    }
+
     func delete(_ path: String) async throws {
         _ = try await run(try request(try url("/api/drive/entry"), method: "DELETE", body: ["path": path]))
     }
