@@ -237,7 +237,7 @@ The hub only hands out sessions for pairing codes when its pairing secret allows
 it; if it refuses, the TV says so and the password route still works.
 
 **Using it.** A rail on the left (Home, the rooms, Routines, What's on, Offline,
-Schedules, Usage, Settings, All off) and the content on the right. Left from the
+Schedules, Usage, Drive, Settings, All off) and the content on the right. Left from the
 content goes to the rail, Back goes from the content to the rail, then to Home, then
 exits. On a tile:
 
@@ -250,6 +250,23 @@ Protected switches ask first (admins only), the mains switch shows "Always on",
 locked rooms ask for their password, and the app lock and setup gate cover the
 screen, as on the phone. The screensaver is on by default on a TV (Settings,
 Screensaver); any key wakes it without doing anything else.
+
+**Drive.** Shows when the hub has a drive, and works only on the home Wi-Fi, as on
+the phone. Pick My Drive or Shared Drive, then a folder; folders come first, films
+and photos show their thumbnails. Search opens the TV keyboard. Back closes the
+search, then goes up a folder, then to the rail. On the TV the drive is for watching:
+uploads, new folders, renaming, moving and deleting stay on the phone and the web.
+
+- **Films and music** play full screen. **Select** (or Play/Pause) plays and pauses,
+  **left / right** jump 10 seconds, holding them jumps 30 seconds at a time, and
+  **Back** closes the player. Seeking asks the hub for just that part of the file,
+  so a long film doesn't download from the start. mp4, m4v, mov, mkv and webm all play.
+- **Resume.** The TV remembers where each film was left. Open it again and it asks
+  "Resume from 41:20" or "Start over" (only past the first 30 seconds and before the
+  last 5 %). Pressing Home pauses it and keeps the place.
+- **Photos** open full screen; **left / right** go to the previous or next photo in
+  the folder.
+- PDFs, text and other files open on the phone or the web app.
 
 **Left out on TV.** Admin Edit Mode authoring (renaming, room locks, the routine,
 automation, shortcut and group builders, export and import) stays on the phone and
