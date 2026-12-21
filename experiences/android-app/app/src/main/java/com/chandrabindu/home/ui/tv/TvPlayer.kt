@@ -81,6 +81,7 @@ import com.chandrabindu.home.data.DriveNav
 import com.chandrabindu.home.data.HomeRepository
 import com.chandrabindu.home.data.MediaTitles
 import com.chandrabindu.home.data.Resume
+import com.chandrabindu.home.data.Series
 import com.chandrabindu.home.data.Subtitles
 import com.chandrabindu.home.data.TvSeek
 import com.chandrabindu.home.ui.sleek.BtnGhost
@@ -104,17 +105,30 @@ private const val UP_NEXT_SECONDS = 10
 /**
  * Full screen on the TV for anything opened from Drive: a film (with up next from its [row]), a
  * photo (left and right through the row's photos), music, or a document. Back closes it, and
- * [onClose] gets the last entry shown (after up next, the last film played).
+ * [onClose] gets the last entry shown (after up next, the last film played). For an episode of
+ * [series], [row] is the series in watching order, [startAt] skips the resume question for the
+ * first episode, and [onProgress] hears where each episode is (entry, position, length).
  */
 @Composable
-internal fun TvPlayer(repo: HomeRepository, folders: TvFolders, start: DriveEntry, row: List<DriveEntry>, onClose: (DriveEntry) -> Unit) {
+internal fun TvPlayer(
+    repo: HomeRepository,
+    folders: TvFolders,
+    start: DriveEntry,
+    row: List<DriveEntry>,
+    series: Series? = null,
+    startAt: Long? = null,
+    onProgress: (DriveEntry, Long, Long) -> Unit = { _, _, _ -> },
+    onClose: (DriveEntry) -> Unit,
+) {
     var entry by remember { mutableStateOf(start) }
     Dialog(onDismissRequest = { onClose(entry) }, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         // The remote's keys land in this window, not the activity: count them as use, so the screensaver keeps away.
         Box(Modifier.fillMaxSize().background(Color.Black).onPreviewKeyEvent { Idle.touched(); false }) {
             when (entry.kind) {
                 DriveKind.IMAGE -> TvImage(repo, entry, row) { dir -> DriveNav.neighbour(row, entry.path, dir)?.let { entry = it } }
-                DriveKind.VIDEO -> key(entry.path) { TvVideo(repo, folders, entry, MediaTitles.nextInRow(row, entry.path)) { entry = it } }
+                DriveKind.VIDEO -> key(entry.path) {
+                    TvVideo(repo, folders, entry, MediaTitles.nextInRow(row, entry.path), series, startAt.takeIf { entry.path == start.path }, onProgress) { entry = it }
+                }
                 DriveKind.AUDIO -> TvAudio(repo, entry, row)
                 else -> TvDocument(repo, entry)
             }
@@ -222,16 +236,28 @@ private fun textTracks(t: Tracks): List<TextTrack> = t.groups.filter { it.type =
 /** A film: Select plays and pauses, left and right seek, Up chooses subtitles, Back closes. */
 @OptIn(UnstableApi::class)
 @Composable
-private fun TvVideo(repo: HomeRepository, folders: TvFolders, entry: DriveEntry, next: DriveEntry?, onNext: (DriveEntry) -> Unit) {
+private fun TvVideo(
+    repo: HomeRepository,
+    folders: TvFolders,
+    entry: DriveEntry,
+    next: DriveEntry?,
+    series: Series?,
+    startAt: Long?,
+    onProgress: (DriveEntry, Long, Long) -> Unit,
+    onNext: (DriveEntry) -> Unit,
+) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences(Resume.PREFS, Context.MODE_PRIVATE) }
     val subPrefs = remember { context.getSharedPreferences(SUBS_PREFS, Context.MODE_PRIVATE) }
-    val title = remember { MediaTitles.cleanTitle(entry.name) }
+    // An episode reads "Lost  ·  S1 E2  ·  Pilot".
+    fun label(e: DriveEntry) = series?.episodes?.firstOrNull { it.entry.path == e.path }?.let { "${series.title}  ·  ${it.code}  ·  ${it.label}" } ?: MediaTitles.cleanTitle(e.name)
+    val title = remember { label(entry) }
     // Taken once: a Wi-Fi re-check that blanks the address for a moment must not restart the film.
     val url = remember { repo.drive.fileUrl(entry.path) }
-    val saved = remember { Resume.parse(prefs.getString(entry.path, null))?.takeIf { Resume.shouldOffer(it.first, it.second) } }
+    val saved = remember { startAt?.let { it to 0L } ?: Resume.parse(prefs.getString(entry.path, null))?.takeIf { Resume.shouldOffer(it.first, it.second) } }
     val player = rememberDrivePlayer(repo)
-    var asking by remember { mutableStateOf(saved != null) }
+    // Resume on a series screen already chose the place: no question.
+    var asking by remember { mutableStateOf(saved != null && startAt == null) }
     var failed by remember { mutableStateOf(url == null) }
     // The resume question waits for the film to be set up, so its answer can't be lost.
     var ready by remember { mutableStateOf(false) }
@@ -252,6 +278,7 @@ private fun TvVideo(repo: HomeRepository, folders: TvFolders, entry: DriveEntry,
         if (asking || d <= 0) return
         val p = player.currentPosition
         prefs.edit { if (Resume.shouldOffer(p, d)) putString(entry.path, Resume.format(p, d)) else remove(entry.path) }
+        onProgress(entry, p, d)
     }
 
     DisposableEffect(player) {
@@ -313,8 +340,8 @@ private fun TvVideo(repo: HomeRepository, folders: TvFolders, entry: DriveEntry,
         while (true) {
             pos = player.currentPosition
             dur = player.duration.coerceAtLeast(0)
-            // Also every 10 s, in case the TV is switched off at the wall mid-film.
-            if (playing && ++ticks % 20 == 0) save()
+            // Also every 5 s, in case the TV is switched off at the wall mid-film.
+            if (playing && ++ticks % 10 == 0) save()
             delay(500)
         }
     }
@@ -441,8 +468,8 @@ private fun TvVideo(repo: HomeRepository, folders: TvFolders, entry: DriveEntry,
                 Modifier.align(Alignment.BottomEnd).padding(48.dp).clip(RoundedCornerShape(20.dp)).background(Color.Black.copy(alpha = 0.8f)).padding(24.dp).width(420.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text("Up next in $left", color = Tw.slate300, fontSize = 16.sp)
-                Text(MediaTitles.cleanTitle(n.name), color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text("${if (series != null) "Next episode" else "Up next"} in $left", color = Tw.slate300, fontSize = 16.sp)
+                Text(label(n), color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text("Select to play now, Back to stay here", color = Tw.slate400, fontSize = 15.sp)
             }
         }

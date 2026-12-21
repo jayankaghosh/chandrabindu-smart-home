@@ -53,6 +53,8 @@ import com.chandrabindu.home.data.DriveKind
 import com.chandrabindu.home.data.DriveMedia
 import com.chandrabindu.home.data.HomeRepository
 import com.chandrabindu.home.data.MediaTitles
+import com.chandrabindu.home.data.Series
+import com.chandrabindu.home.data.SeriesProgress
 import com.chandrabindu.home.ui.sleek.LocalSleek
 import com.chandrabindu.home.ui.sleek.Lucide
 import com.chandrabindu.home.ui.sleek.RoundedXl
@@ -63,10 +65,14 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 
-/** A row on the Library or Theatre: its label and the entries, newest first. [key] is unique on the screen. */
-internal data class TvRowData(val label: String, val entries: List<DriveEntry>, val key: String = label)
+/** A row on the Library or Theatre: its label and the entries, newest first, or [series] cards instead. [key] is unique on the screen. */
+internal data class TvRowData(val label: String, val entries: List<DriveEntry>, val key: String = label, val series: List<Series> = emptyList()) {
+    /** What [TvRestore.path] matches: a file's path, or a series' id. Files come first in the row. */
+    val paths: List<String> get() = entries.map { it.path } + series.map { it.id }
+    val isEmpty: Boolean get() = entries.isEmpty() && series.isEmpty()
+}
 
-/** The card to focus again once the player closes: the last film played, in the row it was opened from. [n] makes each close new. */
+/** The card to focus again once the player (or a series) closes: the last one opened, in the row it was opened from. [n] makes each close new. */
 internal data class TvRestore(val row: String, val path: String, val n: Int)
 
 /**
@@ -86,6 +92,10 @@ internal class TvFolders(private val repo: HomeRepository, private val scope: Co
         // A flattened listing can hold deeper shared items; only siblings count.
         return get(folder)?.let { l -> MediaTitles.artwork(e.name, l.filter { it.parent == folder }) }
     }
+
+    /** A series' poster and backdrop: poster.png, fanart.jpg and the like in its folder. */
+    suspend fun seriesArt(s: Series): MediaTitles.Artwork? =
+        get(s.folder)?.let { l -> MediaTitles.artwork("", l.filter { it.parent == s.folder }) }
 }
 
 private val Palette = listOf(Tw.brand600, Tw.sky700, Tw.emerald600, Tw.rose600, Tw.amber700, Tw.violet600, Tw.teal500, Tw.fuchsia600)
@@ -183,14 +193,17 @@ internal fun TvRow(
     firstCard: FocusRequester?,
     restore: TvRestore?,
     progress: (DriveEntry) -> Float? = { null },
+    seriesProgress: (Series) -> SeriesProgress? = { null },
     onFocus: (DriveEntry) -> Unit = {},
+    onFocusSeries: (Series) -> Unit = {},
+    onSeries: (Series) -> Unit = {},
     onOpen: (DriveEntry) -> Unit,
 ) {
     val state = rememberLazyListState()
     val again = remember { FocusRequester() }
     val mine = restore?.takeIf { it.row == row.key }
     LaunchedEffect(mine) {
-        val i = mine?.let { r -> row.entries.indexOfFirst { it.path == r.path } } ?: return@LaunchedEffect
+        val i = mine?.let { r -> row.paths.indexOf(r.path) } ?: return@LaunchedEffect
         if (i < 0) return@LaunchedEffect
         if (state.layoutInfo.visibleItemsInfo.none { it.index == i }) state.scrollToItem(i)
         withFrameNanos { }
@@ -203,11 +216,17 @@ internal fun TvRow(
             Modifier.focusRestorer().focusGroup(), state = state,
             horizontalArrangement = Arrangement.spacedBy(18.dp), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
         ) {
-            itemsIndexed(row.entries, key = { _, e -> e.path }) { i, e ->
+            fun focus(i: Int, path: String): Modifier {
                 var m: Modifier = Modifier
                 if (i == 0 && firstCard != null) m = m.focusRequester(firstCard)
-                if (e.path == mine?.path) m = m.focusRequester(again)
-                TvCard(repo, folders, e, cardWidth(e.kind), modifier = m, progress = progress(e), onFocus = { onFocus(e) }) { onOpen(e) }
+                if (path == mine?.path) m = m.focusRequester(again)
+                return m
+            }
+            itemsIndexed(row.entries, key = { _, e -> e.path }) { i, e ->
+                TvCard(repo, folders, e, cardWidth(e.kind), modifier = focus(i, e.path), progress = progress(e), onFocus = { onFocus(e) }) { onOpen(e) }
+            }
+            itemsIndexed(row.series, key = { _, s -> "series/${s.id}" }) { i, s ->
+                SeriesCard(repo, folders, s, focus(row.entries.size + i, s.id), seriesProgress(s), onFocus = { onFocusSeries(s) }) { onSeries(s) }
             }
         }
     }
@@ -218,7 +237,7 @@ internal fun TvRow(
 internal fun RestoreFocus(restore: TvRestore?, rows: List<TvRowData>, column: LazyListState, firstCard: FocusRequester) {
     LaunchedEffect(restore) {
         val r = restore ?: return@LaunchedEffect
-        val at = rows.indexOfFirst { row -> row.key == r.row && row.entries.any { it.path == r.path } }
+        val at = rows.indexOfFirst { row -> row.key == r.row && r.path in row.paths }
         val target = if (at < 0) 0 else at
         if (column.layoutInfo.visibleItemsInfo.none { it.index == target }) column.scrollToItem(target)
         if (at >= 0) return@LaunchedEffect
@@ -235,9 +254,10 @@ internal fun TvLibrary(
     rows: List<TvRowData>,
     firstCard: FocusRequester,
     restore: TvRestore?,
+    onSeries: (Series, TvRowData) -> Unit,
     onOpen: (DriveEntry, TvRowData) -> Unit,
 ) {
-    val shown = rows.filter { it.entries.isNotEmpty() }
+    val shown = rows.filterNot { it.isEmpty }
     if (shown.isEmpty()) {
         Text("Nothing here yet", fontSize = 18.sp, color = LocalSleek.current.muted, modifier = Modifier.padding(vertical = 40.dp))
         return
@@ -246,7 +266,7 @@ internal fun TvLibrary(
     RestoreFocus(restore, shown, column, firstCard)
     LazyColumn(Modifier.fillMaxSize(), state = column, verticalArrangement = Arrangement.spacedBy(20.dp), contentPadding = PaddingValues(bottom = 48.dp)) {
         items(shown, key = { it.key }) { row ->
-            TvRow(repo, folders, row, if (row === shown.first()) firstCard else null, restore) { onOpen(it, row) }
+            TvRow(repo, folders, row, if (row === shown.first()) firstCard else null, restore, onSeries = { onSeries(it, row) }) { onOpen(it, row) }
         }
     }
 }
