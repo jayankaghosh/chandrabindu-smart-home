@@ -61,9 +61,9 @@ export function startUpload(
   return { uploadId, chunkSize, offset: 0 };
 }
 
-export function uploadStatus(root: string, id: string): { offset: number; size: number } | null {
+export function uploadStatus(root: string, id: string, user?: string): { offset: number; size: number } | null {
   const m = readMeta(root, id);
-  if (!m) return null;
+  if (!m || (user !== undefined && m.user !== user)) return null;
   try { return { offset: fs.statSync(partPath(root, id)).size, size: m.size }; } catch { return null; }
 }
 

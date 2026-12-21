@@ -36,8 +36,14 @@ export const fail = (e: unknown): NextResponse => {
 /** Clean a path and require write rights on it (throws 403). */
 export function writable(rel: string, ctx: DriveCtx): string {
   const p = cleanRel(rel);
+  if (p.split("/").some((s) => s.startsWith("."))) throw new DrivePathError("Bad path", 400);
   if (!canWrite(p, ctx.session, ctx.users)) throw new DrivePathError("You can't change that", 403);
   return p;
+}
+
+/** A folder to put things in: like writable(), but admins may also use the drive root (house folders). */
+export function writableDir(rel: string, ctx: DriveCtx): string {
+  return cleanRel(rel) === "" && ctx.session.role === "admin" ? "" : writable(rel, ctx);
 }
 
 /** A path a reader may fetch: cleaned, no hidden segments, a real entry (never a symlink). Returns the absolute path. */

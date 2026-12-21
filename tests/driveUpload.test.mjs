@@ -120,3 +120,10 @@ test("a missing partial is 404", async () => {
   fs.rmSync(path.join(root, ".uploads", s.uploadId + ".part"));
   assert.equal((await err(appendChunk(root, s.uploadId, 0, body(bytes(3)), "joy"))).status, 404);
 });
+
+test("status is only visible to the user who started the upload", () => {
+  const root = mk();
+  const s = startUpload(root, { dir: "joy", name: "a.bin", size: 10, user: "joy" });
+  assert.deepEqual(uploadStatus(root, s.uploadId, "joy"), { offset: 0, size: 10 });
+  assert.equal(uploadStatus(root, s.uploadId, "mia"), null);
+});

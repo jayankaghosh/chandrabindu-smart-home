@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 export async function GET(req: Request, { params }: { params: { id: string } }) {
   const ctx = requireDrive(req);
   if (ctx instanceof NextResponse) return ctx;
-  const st = uploadStatus(ctx.root, params.id);
+  const st = uploadStatus(ctx.root, params.id, ctx.session.username);
   return st ? NextResponse.json(st) : NextResponse.json({ error: "Unknown upload" }, { status: 404 });
 }
 
