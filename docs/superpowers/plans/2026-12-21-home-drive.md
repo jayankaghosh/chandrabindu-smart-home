@@ -257,6 +257,27 @@ All Android paths are under `experiences/android-app/app/src/main/java/com/chand
 - [ ] **Step 3: TV check:** the TV-layout debug switch on the emulator (`settings put global chandrabindu_tv 1`) with D-pad keys via `adb shell input keyevent`: browse, play an mp4, seek, back out, re-open → resume offered. Screenshots.
 - [ ] **Step 4: Commit** - "Android TV: Drive with a remote-driven player and resume".
 
+### Task 10a: Hub media listing, backdrops and cover art
+
+**Files:**
+- Modify: `lib/driveIndex.ts` (`searchEntries`: an empty query with a `kind` returns every entry of that kind in scope, newest first; `limit` up to 1000), `app/api/drive/search/route.ts` (pass `limit`, capped at 1000), `app/api/drive/thumb/route.ts` (`size=backdrop` → 1280 px wide, a video frame from about 10 % in, falling back to 1 s for short clips; audio files return their embedded cover art when they have one; the cache key includes the size).
+- Test: `tests/driveIndex.test.mjs` (empty query + kind → all of that kind, newest first; empty query without kind → []).
+
+- [ ] **Step 1:** Write the failing tests, run (FAIL), implement, run (PASS); `npm test`, `npx tsc --noEmit`.
+- [ ] **Step 2: Commit** - "Drive: list by type, backdrops and cover art".
+
+### Task 10b: Android TV Library and Theatre
+
+**Files:**
+- Replace the folder grid in `ui/tv/TvDrive.kt` with a mode switch (Library | Theatre) at the top; keep `TvPlayer.kt` (player, resume, remote keys) and `data/DrivePlayback.kt`.
+- Create: `ui/tv/TvLibrary.kt` (lazy rows by type: Videos, Music, Photos, Documents, Other, from `search?q=&kind=<k>&scope=shared&limit=…`), `ui/tv/TvTheatre.kt` (backdrop hero from `thumb?size=backdrop` of the focused video with title and Play/Resume; rows "Continue watching" (resume prefs), "Recently added", then one per top-level folder), `ui/tv/TvAudio.kt` (cover art, play/pause, seek, next track), `ui/tv/TvDocument.kt` (PDF page by page via PdfRenderer, text scrolling; up/down), `data/MediaTitles.kt` (`cleanTitle("The.Movie.2019.1080p.mkv") == "The Movie (2019)"`, rows grouping, next-in-row).
+- Player overlay: title, progress bar and times on any key, hidden after 4 s; at the end offer the next video in the row.
+- Test: `MediaTitlesTest.kt` (clean titles, grouping by top folder, next-in-row, continue-watching order).
+
+- [ ] **Step 1:** Failing `MediaTitlesTest`, implement, pass.
+- [ ] **Step 2:** Implement the screens; `./gradlew assembleDebug testDebugUnitTest lintDebug`.
+- [ ] **Step 3: Commit** - "Android TV: Library and Theatre modes".
+
 ### Task 11: iOS data layer
 
 **Files:**

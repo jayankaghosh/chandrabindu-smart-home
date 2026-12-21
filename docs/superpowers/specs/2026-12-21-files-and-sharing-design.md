@@ -113,11 +113,27 @@ anyone promoted to admin), matching `guard({admin:true})` elsewhere (my call).
   saves to Files (or Downloads on Mac).
 - Android phone: Media3 / ExoPlayer for video and audio, `PdfRenderer` for PDF, an image
   viewer. Download goes to the system Downloads folder.
-- **Android TV (a main use case):** a "Drive" item in the rail. Browse My Drive and Shared
-  Drive with the remote, a poster grid for videos and images, and a full-screen ExoPlayer
-  driven by the remote (play/pause, seek, resume where you left off, per file, kept on
-  the TV). Search with the on-screen keyboard or voice where the TV offers it. No upload
-  on the TV.
+- **Android TV (a main use case):** a "Drive" item in the rail, read and watch only (no
+  upload, rename, move or delete). No folder browsing; two modes chosen at the top:
+  - **Library:** rows by type (Videos, Music, Photos, Documents, Other) across the whole
+    house drive, newest first, each row scrolling sideways.
+  - **Theatre:** videos only, streaming-app style. A large backdrop (a frame from the
+    focused video) with its title and Play or Resume fills the top and changes as focus
+    moves. Rows below: "Continue watching" (from the TV's resume positions), "Recently
+    added", then one row per top-level folder (each person's uploads, house folders such
+    as Movies). Titles are cleaned from file names ("The.Movie.2019.1080p.mkv" shows as
+    "The Movie (2019)").
+  - Opening: video plays full screen with an overlay (title, progress bar and times) that
+    appears on a key press and fades after a few seconds; left/right seek 10 s, hold for
+    30 s; centre play/pause; resume per file kept on the TV; at the end the next video in
+    the same row is offered. Photos full screen, left/right through the row. Music on a
+    player screen with cover art (embedded art if the file has it), play/pause, seek, next
+    track. Documents in a page viewer (PDF page by page, text scrolling), up/down to move.
+  - Posters and backdrops are frames from the videos themselves (the user's choice: no
+    online film database, nothing leaves the house). They need ffmpeg on the hub; without
+    it a card shows a coloured tile with the title. The look is the house's own, in the
+    style of a streaming app, not a copy of any real service.
+  - Search with the on-screen keyboard or voice where the TV offers it.
 - Video formats a client can't play still offer Download, with a line that says so.
 
 ### Uploading (per client)
