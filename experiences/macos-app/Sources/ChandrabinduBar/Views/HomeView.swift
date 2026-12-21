@@ -18,6 +18,7 @@ struct HomeView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 14) {
                         if state.query.isEmpty {
+                            DriveRow()
                             FavouritesSection()
                             RoutinesSection()
                             RoomsSection()
@@ -121,6 +122,36 @@ struct IconButton: View {
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
         .help(help)
+    }
+}
+
+/// Drive opens in the full app window, and only over the LAN address.
+private struct DriveRow: View {
+    @EnvironmentObject var state: AppState
+
+    var body: some View {
+        if state.driveEnabled {
+            Button { state.driveTapped() } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "externaldrive.fill").foregroundStyle(brand)
+                    Text("Drive").font(.system(size: 12.5, weight: .medium))
+                    Spacer()
+                    if state.driveChecked && state.driveLan == nil {
+                        Text("Only available on the home Wi-Fi").font(.system(size: 10.5)).foregroundStyle(.secondary)
+                    } else if !state.driveChecked {
+                        ProgressView().controlSize(.mini)
+                    } else {
+                        Image(systemName: "chevron.right").font(.system(size: 10)).foregroundStyle(.tertiary)
+                    }
+                }
+                .padding(.horizontal, 10)
+                .frame(height: 34)
+                .background(RoundedRectangle(cornerRadius: 9).fill(Color.primary.opacity(0.06)))
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(state.driveLan == nil)
+        }
     }
 }
 

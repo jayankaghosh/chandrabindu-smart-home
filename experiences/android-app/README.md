@@ -70,7 +70,7 @@ everything the Sleek view has:
 - **Home**: greeting and house name, sun/moon theme toggle (defaults to the system,
   remembered), settings, log out, the "N on" pill, Cloud sync (admins in Edit Mode),
   and the section tiles: Favourites, Rooms, Goodnight, Routines, Automations,
-  Shortcuts, Switch Groups, Schedules ("N pending"), Usage, Screensaver, Insights, Assistant.
+  Shortcuts, Switch Groups, Schedules ("N pending"), Usage, Drive (only when the hub has a drive set up), Screensaver, Insights, Assistant.
 - **What's on**: tap the "N on" pill for everything that makes up the count, by room:
   each switch or running fan (with its speed) and its panel, with Turn off, and Turn all
   off behind a confirm when two or more can go. Rows leave as things go off. Password-locked
@@ -108,6 +108,14 @@ everything the Sleek view has:
   every few seconds while open. Locked rooms ask for their password.
 - **Routines, Automations, Shortcuts, Switch Groups**: run, view and enable/disable.
   Shortcuts show "Conditions not met" when their IF fails.
+- **Drive**: the hub's Home Drive, on the home Wi-Fi only ("Only available on the home Wi-Fi"
+  elsewhere; the app checks the hub's home address every time the screen opens). My Drive
+  and Shared Drive, breadcrumb, search, kind filter, sort, grid or list. Tap a file to
+  preview it: video and audio with seeking (Media3), images with pinch zoom, PDFs page by
+  page, text. Item menu: open, download (system downloader), rename, move, delete, for
+  your own files (admins: everything). Upload photos, videos or any files; the tray shows
+  per-file progress with cancel, and a foreground service (data sync) with a progress
+  notification keeps uploads going with the app in the background.
 - **Goodnight**: the room-by-room bedtime dial (re-reads each room from the panels,
   one-tap Turn off, "what changed since your last check").
 - **Usage**: pick the last 1 day, 7 days, 30 days or your own dates, and it draws the
@@ -229,7 +237,7 @@ The hub only hands out sessions for pairing codes when its pairing secret allows
 it; if it refuses, the TV says so and the password route still works.
 
 **Using it.** A rail on the left (Home, the rooms, Routines, What's on, Offline,
-Schedules, Usage, Settings, All off) and the content on the right. Left from the
+Schedules, Usage, Drive, Settings, All off) and the content on the right. Left from the
 content goes to the rail, Back goes from the content to the rail, then to Home, then
 exits. On a tile:
 
@@ -242,6 +250,61 @@ Protected switches ask first (admins only), the mains switch shows "Always on",
 locked rooms ask for their password, and the app lock and setup gate cover the
 screen, as on the phone. The screensaver is on by default on a TV (Settings,
 Screensaver); any key wakes it without doing anything else.
+
+**Drive.** Shows when the hub has a drive, and works only on the home Wi-Fi, as on
+the phone. It covers the whole house drive, newest first, in two modes picked at the
+top (the TV remembers the last one):
+
+- **Theatre** is for films: a large picture of the focused video with its title and
+  Play (or Resume), then rows for Continue watching, Recently added and one per
+  top-level folder (each person's uploads, house folders such as Movies). Titles are
+  tidied from file names, so "The.Movie.2019.1080p.mkv" shows as "The Movie (2019)".
+- **Library** has a row per type: Videos, Music, Photos, Documents and Other.
+
+Pictures are frames from the videos and cover art from the songs, made by the hub
+(they need ffmpeg there; without it a card is a coloured tile with the title).
+
+- **Posters.** Put a picture called poster.png (or folder or cover; .png, .jpg, .jpeg or
+  .webp) in a film's folder and the film's card shows it. A fanart.png (or backdrop or
+  background) is the large picture behind the title; without one the poster is used,
+  then a frame from the film. When a folder holds several films, poster.png serves them
+  all, and "Movie-poster.jpg" or "Movie-fanart.jpg" (named after the film's file) gives
+  one film its own. These pictures don't show in the Photos row or search.
+
+Search opens the TV keyboard and looks through every type. Back closes the search,
+then goes up to the Library | Theatre switch, then to the rail. On the TV the drive is for watching: uploads, new folders, renaming, moving and
+deleting stay on the phone and the web.
+
+- **Films** play full screen. **Select** (or Play/Pause) plays and pauses, **left /
+  right** jump 10 seconds, holding them jumps 30 seconds at a time, and **Back**
+  closes the player. Any key shows the title, a progress bar and the times for 4
+  seconds. Seeking asks the hub for just that part of the file, so a long film
+  doesn't download from the start. mp4, m4v, mov, mkv and webm usually play; which
+  video and audio codecs work depends on the TV model.
+- **Up next.** At the end of a film the next one in the same row starts after 10
+  seconds; Select starts it now, Back stays put.
+- **Subtitles.** **Up** opens the subtitle picker: Off, the tracks inside the file, and
+  subtitle files in its folder. To add one, put a .srt, .vtt, .ass or .ssa file in the
+  film's folder; UTF-8 is best. If the film is the only video in that folder, any name
+  works. With several films in one folder, name it after the film ("Movie.srt",
+  "Movie.en.srt") or give it the same title and year ("Mulholland.Drive.2001...srt").
+  The language comes from the name ("en", "eng", "English", "EngHi" for English for
+  the hard of hearing) and shows in the picker as "English (SDH)" and the like. The
+  choice carries over to the next film that has that language. Subtitle files don't
+  show in the rows or search.
+- **Resume.** The TV remembers where each film was left. Open it again and it asks
+  "Resume from 41:20" or "Start over" (only past the first 30 seconds and before the
+  last 5 %). Pressing Home pauses it and keeps the place.
+- **Music** plays on its own screen with the cover art (or a tile), the time and a
+  progress bar. **Select** plays and pauses, **left / right** seek, **up / down** go
+  to the previous or next song in the Music row, and it plays on through the row.
+  Leaving the screen stops it.
+- **Photos** open full screen; **left / right** go to the previous or next photo in
+  the row.
+- **Documents**: a PDF shows page by page and a text file as one scrolling page (the
+  first 64 KB of a long one).
+  **Up / down** scroll, moving on to the next or previous page at either end, and
+  **left / right** turn pages. Other files open on the phone or the web app.
 
 **Left out on TV.** Admin Edit Mode authoring (renaming, room locks, the routine,
 automation, shortcut and group builders, export and import) stays on the phone and
@@ -289,6 +352,7 @@ controls and widget, and you sign in again.
 | `data/RealtimeSession.kt` | The assistant's voice: OpenAI Realtime over a WebSocket, mic capture and playback |
 | `data/Schedules.kt`, `data/Wattage.kt`, `data/Quality.kt` | One-time schedules (what can be scheduled, relative times), switch wattage and cost, mains voltage problems |
 | `data/Power.kt`, `data/Energy.kt` | Mains state (half-second grace on top of the gateway's 5 s), power cut alerts, plug readings, usage ranges, the tariff |
+| `DriveUploadService.kt` | The foreground service (data sync) behind Drive uploads; the queue itself is `data/DriveUploads.kt` |
 | `PowerWatchService.kt` | The optional "Watch for power cuts" foreground service |
 | `data/Extras.kt`, `Glanceables.kt` | Launcher shortcuts and alert notifications (what to show, when) |
 | `controls/HomeControlsService.kt` | Device controls provider |

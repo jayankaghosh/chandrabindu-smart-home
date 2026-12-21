@@ -1,4 +1,5 @@
 import Foundation
+import Network
 import Observation
 
 /// A protected control with its last known state (GET /api/protected).
@@ -21,6 +22,19 @@ private struct RoomsPayload: Decodable {
     var mains: MainsRef?
     var me: Me?
     struct Me: Decodable { var username: String; var role: String }
+}
+
+/// A value shared with code that runs off the main actor.
+final class LockedBox<T>: @unchecked Sendable {
+    private let lock = NSLock()
+    private var stored: T
+    init(_ value: T) { stored = value }
+    var value: T {
+        get { lock.lock(); defer { lock.unlock() }; return stored }
+        set { lock.lock(); stored = newValue; lock.unlock() }
+    }
+    /// Read-modify-write under the lock (a `value += 1` would race).
+    func update(_ change: (inout T) -> Void) { lock.lock(); change(&stored); lock.unlock() }
 }
 
 /// The house as this app sees it: rooms, live values, favourites and the
@@ -72,6 +86,19 @@ final class HomeStore {
     }
 
     private(set) var client: HubClient?
+    /// The hub's home Wi-Fi address once it has answered as our hub; nil off the home
+    /// Wi-Fi. Home Drive talks only to this, and the token goes there only after the check.
+    private(set) var lanBase: URL? { didSet { lanBox.value = lanBase } }
+    /// The same value for DriveClient, which reads it off the main actor. A new box per
+    /// attach, so a DriveClient from a previous hub can never read this hub's address.
+    private var lanBox = LockedBox<URL?>(nil)
+    private(set) var drive: DriveClient?
+    /// The hub has a drive set up (from /api/drive/status, which answers off the home Wi-Fi too).
+    private(set) var driveEnabled = false
+    /// The Drive upload tray; outlives the Drive screen so uploads carry on behind it.
+    let driveUploads = DriveUploads()
+    private var lanTask: Task<Void, Never>?
+    private var netMonitor: NWPathMonitor?
     private(set) var onLost: () -> Void = {}
     private(set) var onUnauthorized: () -> Void = {}
     private let streamsLive: Bool
@@ -101,17 +128,29 @@ final class HomeStore {
         self.hubId = hubId
         self.onLost = onLost
         self.onUnauthorized = onUnauthorized
+        let box = LockedBox<URL?>(nil)
+        lanBox = box
+        drive = DriveClient(base: { box.value }, token: { client.token })
+        refreshLan()
+        if streamsLive { startLanMonitor() }
         if streamsLive { startEvents() }
     }
 
     func detach() {
         pause()
+        drive?.invalidate()
+        drive = nil
         client = nil
+        driveEnabled = false
+        driveUploads.cancelAll()
+        DriveThumbs.cache.removeAllObjects()
     }
 
     /// The hub is gone for now: stop streaming and polling (each request carries the token)
     /// but keep the house on screen behind the address screen.
     func pause() {
+        lanTask?.cancel(); lanTask = nil; lanBase = nil
+        netMonitor?.cancel(); netMonitor = nil
         eventsTask?.cancel(); pollTask?.cancel()
         eventsTask = nil; pollTask = nil
         live = false
@@ -123,6 +162,43 @@ final class HomeStore {
     func stillOurHub() async -> Bool {
         guard let client, case .hub(let meta) = await client.probe() else { return false }
         return meta.hubId == hubId
+    }
+
+    // MARK: - Home Wi-Fi address
+
+    /// Re-check the LAN address: on a network change, after attaching, and whenever Drive
+    /// opens. The old address is dropped first, so a token never goes to a previous hub's.
+    func refreshLan() {
+        lanTask?.cancel()
+        lanBase = nil
+        guard let client, let hubId else { return }
+        let config = client.probeConfiguration
+        lanTask = Task { [weak self] in
+            guard case .hub(let meta) = await client.probe(), meta.hubId == hubId, !Task.isCancelled else { return }
+            let ok = await Lan.probe(lanUrl: meta.lanUrl, hubId: hubId, configuration: config)
+            guard !Task.isCancelled, let self, self.client === client else { return }
+            self.lanBase = Lan.pick(lanUrl: meta.lanUrl, probeOk: ok)
+        }
+    }
+
+    /// Drive opened: re-check the address, unless an upload is running (it waits for the
+    /// network-change probe instead of losing its address under it).
+    func driveOpened() {
+        if drive?.isUploading != true { refreshLan() }
+    }
+
+    private func startLanMonitor() {
+        guard netMonitor == nil else { return }
+        let monitor = NWPathMonitor()
+        monitor.pathUpdateHandler = { [weak self] path in
+            guard path.status == .satisfied else { return }
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(1500)) // let DHCP settle
+                self?.refreshLan()
+            }
+        }
+        monitor.start(queue: .global(qos: .utility))
+        netMonitor = monitor
     }
 
     // MARK: - Loading
@@ -146,7 +222,9 @@ final class HomeStore {
             async let prot: ProtectedResponse? = isAdmin ? try? client.get("/api/protected", timeout: 30) : nil
             async let groups: SwitchGroupsResponse? = try? client.get("/api/switch-groups")
             async let sched: SchedulesResponse? = try? client.get("/api/schedules")
-            let (f, p, g, sc) = await (favs, prot, groups, sched)
+            async let drv: DriveStatus? = try? client.get("/api/drive/status")
+            let (f, p, g, sc, d) = await (favs, prot, groups, sched, drv)
+            if let d { driveEnabled = d.enabled }
             if let sc { schedules = sc.schedules }
             if let f { favourites = f.favourites }
             if let g { grouped = Set(g.groups.flatMap(\.members).map { $0.deviceId + "::" + $0.code }) }

@@ -137,6 +137,7 @@ to the browser), `app/api/gateway/route.ts` + `app/api/gateway/reinit/route.ts`
 | `suntimes.json` / `automationFired.json` | Cached daily sun times / per-trigger fired dates | `lib/sunTimes.ts`, `lib/automationScheduler.ts` |
 | `history/YYYY-MM-DD.jsonl` | Boolean on/off transitions `{deviceId,code,value,at}` for the Usage report | **gateway** `device-gateway/src/history.js` |
 | `screensaver/<id>.<ext>` | Admin-uploaded screensaver images | `/api/screensaver/images` |
+| `drive-thumbs/` | Cached Home Drive thumbnails (only made when ffmpeg is installed). The drive's files themselves are NOT here: they live under `DRIVE_ROOT` (external disk, not backed up) | `/api/drive/thumb` |
 | `homekit/` | Apple Home bridge identity (`identity.json`: setup code, MAC-style id) + HAP pairing data (`persist/`). Included in backups so a restored hub stays paired | gateway `src/homekit.js` |
 | `routines.json` | Routines (named lists of actions) | web UI, `lib/store.ts` |
 | `favourites/<username>.json` | Per-user starred controls (`{deviceId, code}[]`) | `lib/favourites.ts` |
@@ -423,6 +424,46 @@ real time when the gateway is up.
     from `bridge.setupURI()`) + 8-digit code in Settings; Reset pairing removes it
     from every Home and makes a new code. HAP port `HOMEKIT_PORT` (default 51826)
     plus mDNS (5353/udp) must be reachable on the hub's LAN.
+- **Home Drive** (`lib/drive.ts`, `drivePaths.ts`, `driveIndex.ts`, `driveUpload.ts`,
+  `driveApi.ts`, `httpRange.ts`, `/api/drive/*`, `components/drive/`): a file drive
+  on an external disk plugged into the hub, **home network only**. Off unless
+  `DRIVE_ROOT` is set; `/api/drive/status` reports `enabled` (env set) and
+  `connected` (the folder has something visible, so an unmounted disk reads as
+  not connected).
+  - **Home-only guard** (`lib/lanNet.ts`, `lib/lanGuard.ts`, `homeOnly()`): every
+    drive route except `/api/drive/status` (signed in only, so a client away from
+    home can see why it is blocked) requires the request's `X-Real-IP` (set by nginx) to be inside a
+    LAN subnet (the hub's own IPv4 interfaces, or `LAN_SUBNETS`). Loopback and
+    100.64.0.0/10 (Tailscale) are never home. In dev (`NODE_ENV` not production) a
+    missing header counts as home. Off the LAN the route answers 403
+    `{error:"lanOnly", lanUrl}`; `GET /api/net` (public) returns `{home, lanUrl}`
+    and `/api/metadata` carries `lanUrl` too. `lanUrl` = `HUB_LAN_URL`, else
+    `http://<first LAN IPv4>`. The guard trusts nginx, so the Next server must
+    listen on 127.0.0.1 only (see §13).
+  - **Scopes:** *My Drive* and *Shared Drive*. The owner of a path is its first
+    segment if that is a username, else "house". Admins edit everything and are
+    the only ones who can create top-level house folders; the drive root and
+    each user's top-level folder are structural for everyone, admins included: they
+    cannot be renamed, moved or deleted (`isStructural`).
+  - **Uploads:** chunked and resumable (32 MiB pieces, `lib/driveUpload.ts`), never
+    overwrite (a clash gets a new name). Partials live in `DRIVE_ROOT/.uploads` and
+    are dropped after 24h idle. Downloads and video/audio stream with HTTP Range
+    (`lib/httpRange.ts`). Thumbnails come from ffmpeg and are skipped when it is
+    not installed.
+  - **Log actions:** `DRIVE_UPLOAD`, `DRIVE_FOLDER`, `DRIVE_RENAME`, `DRIVE_MOVE`,
+    `DRIVE_DELETE`.
+  - **UI:** Sleek "Drive" tile + screen (`DriveBrowser`), Nebula dock panel. Off the
+    LAN both show "Only available on the home Wi-Fi" (`LanOnly.tsx`) with an "Open
+    on home Wi-Fi" link to `<lanUrl>/?drive=<scope>:<path>`; the target is kept
+    through sign-in (`driveLink.ts`) and opens the folder once. The native apps
+    (Android phone and TV, iOS, macOS) have their own Drive surfaces, below.
+  - **iOS app:** `experiences/ios-app/Chandrabindu/UI/Drive/` (screen, viewer,
+    upload tray) on `Hub/DriveClient.swift`, talking only to the probed LAN
+    address (`HomeStore.lanBase`). Tile shown when `/api/drive/status` says
+    enabled. Video/audio stream through `AVURLAsset` with the Bearer header; PDFs,
+    images and text are fetched to a temp file (PDFKit / QuickLook) and deleted on
+    close. Uploads: PhotosPicker (originals, as files) + Files, two at a time,
+    tray in `HomeStore.driveUploads` so they outlive the screen.
 - **Auto-restore protected controls** (superadmin toggle, default OFF):
   `config.json#autoRestoreProtected` (getter/setter in `lib/config.ts`, toggle
   API `/api/protected/auto-restore` GET/PUT admin-only, UI switch in Settings →
@@ -606,7 +647,7 @@ the status item shows the number of switches on, **⌃⌥H** (Carbon hotkey, no
 Accessibility permission) opens the panel with search focused (Return toggles
 the highlighted control or runs a routine), favourites and routines are one
 click, rooms expand inline with a one-click room-off, master all-off/on needs a
-confirm click. Anything heavier opens the full web app in a `WKWebView` window,
+confirm click. A **Drive** row (shown when `/api/drive/status` says enabled) opens `<lanUrl>/?drive=mine:` in that same window: `lanUrl` and `hubId` come from `/api/metadata`, the LAN address is probed with no token and a 2 s timeout and used only if the hubId matches (cleared on every re-probe, sign-out and hub change), the token cookie is set for the LAN host, and off the home Wi-Fi the row says "Only available on the home Wi-Fi". Anything heavier opens the full web app in a `WKWebView` window,
 signed in by handing the panel's token over as the `shc_session` cookie.
 
 - Auth: `POST /api/auth/login` returns `token` for native clients; it is sent as
@@ -674,6 +715,9 @@ cookie jar are encrypted with an Android Keystore AES-GCM wrapper
 | `GATEWAY_PORT` / `GATEWAY_HOST` | gateway | Default 4000 / 127.0.0.1 |
 | `HOMEKIT_PORT` | gateway | Apple Home bridge (HAP) port, default 51826, bound on the LAN |
 | `HEARTBEAT_SECRET` | app | Optional heartbeat auth |
+| `DRIVE_ROOT` | app | Folder of the Home Drive (the mounted external disk). **Unset = Drive off.** |
+| `HUB_LAN_URL` | app | Optional. Address of the hub on the home Wi-Fi shown in "Open on home Wi-Fi" links; else `http://<first LAN IPv4>` |
+| `LAN_SUBNETS` | app | Optional comma-separated CIDR list that counts as home (e.g. `192.168.68.0/24`); else the hub's own interface subnets |
 | OpenAI Realtime key/model/voice | app | Voice mode — set in Settings → Voice, stored in `config.json#openaiRealtime` (no env var) |
 | `TELEGRAM_BOT_TOKEN`, … | bot | See `telegram-bot/README.md` |
 
@@ -690,6 +734,13 @@ npm run build                   # production build — must be EXIT 0
 - `device-gateway/`: `npm start` (run as a service on the hub; set `GATEWAY_URL`
   in the app's env to use it).
 - `telegram-bot/`: `npm start`.
+- On the hub the app runs `next start -H 127.0.0.1` (pm2 args `start -- -H 127.0.0.1`),
+  reachable only through nginx. The Drive home check trusts nginx's `X-Real-IP`,
+  so nothing may reach :3000 directly, and nginx must overwrite the header in the
+  location that proxies to the app (`proxy_set_header X-Real-IP $remote_addr;`,
+  already set on the hub, keep it). Check: from outside the home network (e.g. over
+  Tailscale), `curl -H 'X-Real-IP: 192.168.1.5' <hub>/api/drive/list` must return
+  403 `lanOnly`.
 - `.claude/launch.json` has `autoPort: true` — the dev preview auto-picks a free
   port (the user runs another project, `qsr_commerce`, on 3000; **do not kill it**).
 

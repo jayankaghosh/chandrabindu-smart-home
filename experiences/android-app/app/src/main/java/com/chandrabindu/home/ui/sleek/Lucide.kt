@@ -800,4 +800,141 @@ object Lucide {
     val Square: ImageVector by lazy {
         icon("square", "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2Z")
     }
+
+    val Folder: ImageVector by lazy {
+        icon(
+            "folder",
+            "M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z",
+        )
+    }
+
+    val File: ImageVector by lazy {
+        icon(
+            "file",
+            "M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z",
+            "M14 2v4a2 2 0 0 0 2 2h4",
+        )
+    }
+
+    val FileText: ImageVector by lazy {
+        icon(
+            "file-text",
+            "M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z",
+            "M14 2v4a2 2 0 0 0 2 2h4",
+            "M10 9H8",
+            "M16 13H8",
+            "M16 17H8",
+        )
+    }
+
+    val Film: ImageVector by lazy {
+        icon(
+            "film",
+            "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2Z",
+            "M7 3v18",
+            "M3 7.5h4",
+            "M3 12h18",
+            "M3 16.5h4",
+            "M17 3v18",
+            "M17 7.5h4",
+            "M17 16.5h4",
+        )
+    }
+
+    val Music: ImageVector by lazy {
+        icon(
+            "music",
+            "M9 18V5l12-2v13",
+            "M3 18a3 3 0 1 0 6 0a3 3 0 1 0 -6 0",
+            "M15 16a3 3 0 1 0 6 0a3 3 0 1 0 -6 0",
+        )
+    }
+
+    val HardDrive: ImageVector by lazy {
+        icon(
+            "hard-drive",
+            "M22 12L2 12",
+            "M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z",
+            "M6 16L6.01 16",
+            "M10 16L10.01 16",
+        )
+    }
+
+    val FolderPlus: ImageVector by lazy {
+        icon(
+            "folder-plus",
+            "M12 10v6",
+            "M9 13h6",
+            "M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z",
+        )
+    }
+
+    val List: ImageVector by lazy {
+        icon(
+            "list",
+            "M8 6L21 6",
+            "M8 12L21 12",
+            "M8 18L21 18",
+            "M3 6L3.01 6",
+            "M3 12L3.01 12",
+            "M3 18L3.01 18",
+        )
+    }
+
+    val Search: ImageVector by lazy {
+        icon(
+            "search",
+            "M3 11a8 8 0 1 0 16 0a8 8 0 1 0 -16 0",
+            "m21 21-4.3-4.3",
+        )
+    }
+
+    val EllipsisVertical: ImageVector by lazy {
+        icon(
+            "ellipsis-vertical",
+            "M11 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0",
+            "M11 5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0",
+            "M11 19a1 1 0 1 0 2 0a1 1 0 1 0 -2 0",
+        )
+    }
+
+    val FolderInput: ImageVector by lazy {
+        icon(
+            "folder-input",
+            "M2 9V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-1",
+            "M2 13h10",
+            "m9 16 3-3-3-3",
+        )
+    }
+
+    val ArrowDownAZ: ImageVector by lazy {
+        icon(
+            "arrow-down-a-z",
+            "m3 16 4 4 4-4",
+            "M7 20V4",
+            "M20 8h-5",
+            "M15 10V6.5a2.5 2.5 0 0 1 5 0V10",
+            "M15 14h5l-5 6h5",
+        )
+    }
+
+    val ArrowUpAZ: ImageVector by lazy {
+        icon(
+            "arrow-up-a-z",
+            "m3 8 4-4 4 4",
+            "M7 4v16",
+            "M20 8h-5",
+            "M15 10V6.5a2.5 2.5 0 0 1 5 0V10",
+            "M15 14h5l-5 6h5",
+        )
+    }
+
+    val CircleAlert: ImageVector by lazy {
+        icon(
+            "circle-alert",
+            "M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0",
+            "M12 8L12 12",
+            "M12 16L12.01 16",
+        )
+    }
 }

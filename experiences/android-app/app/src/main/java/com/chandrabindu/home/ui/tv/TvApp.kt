@@ -116,6 +116,11 @@ fun TvApp(repo: HomeRepository, api: SleekApi, s: HomeState, theme: ThemeStore) 
     var enterContent by remember { mutableStateOf(1) }
     val rules = remember { RulesStore(repo) }
     LaunchedEffect(s.session?.token) { rules.load() }
+    // Drive shows only when the hub has one set up, as on the phone.
+    var driveEnabled by remember { mutableStateOf(false) }
+    LaunchedEffect(s.session?.token) {
+        driveEnabled = runCatching { repo.client.get("/api/drive/status").optBoolean("enabled") }.getOrDefault(false)
+    }
     PollSchedules(repo)
 
     LaunchedEffect(view, enterContent) {
@@ -174,6 +179,7 @@ fun TvApp(repo: HomeRepository, api: SleekApi, s: HomeState, theme: ThemeStore) 
                 RailItem(Lucide.WifiOff, "Offline", false, badge = if (offlineCount > 0) "$offlineCount" else null) { offline = true }
                 RailItem(Lucide.AlarmClock, "Schedules", view == "schedules", Modifier.focusRequester(railItem("schedules")), badge = s.schedules.size.takeIf { it > 0 }?.toString()) { open("schedules") }
                 RailItem(Lucide.BarChart3, "Usage", view == "usage", Modifier.focusRequester(railItem("usage"))) { open("usage") }
+                if (driveEnabled || view == "drive") RailItem(Lucide.HardDrive, "Drive", view == "drive", Modifier.focusRequester(railItem("drive"))) { open("drive") }
                 RailItem(Lucide.Settings, "Settings", view == "settings", Modifier.focusRequester(railItem("settings"))) { open("settings") }
                 Spacer(Modifier.height(8.dp))
                 RailItem(Lucide.PowerOff, "All off", false) { allOff = true }
@@ -182,7 +188,8 @@ fun TvApp(repo: HomeRepository, api: SleekApi, s: HomeState, theme: ThemeStore) 
             Column(
                 Modifier.weight(1f).fillMaxHeight()
                     .focusRequester(content).focusRestorer().focusGroup()
-                    .verticalScroll(key(view) { rememberScrollState() }),
+                    // Drive scrolls its own lazy rows, which can't sit inside a scrolling column.
+                    .then(if (view == "drive") Modifier else Modifier.verticalScroll(key(view) { rememberScrollState() })),
             ) {
                 MainsBanner(repo, s)
                 when {
@@ -191,9 +198,10 @@ fun TvApp(repo: HomeRepository, api: SleekApi, s: HomeState, theme: ThemeStore) 
                     view == "routines" -> { TvTitle("Routines"); SleekRoutinesScreen(repo, s, rules) }
                     view == "schedules" -> { TvTitle("Schedules"); SleekSchedulesScreen(repo, s) }
                     view == "usage" -> { TvTitle("Usage"); SleekUsage(api) }
+                    view == "drive" -> Box(Modifier.weight(1f)) { TvDrive(repo, contentFocused = !railFocused) }
                     view == "settings" -> { TvTitle("Settings"); SleekSettings(repo, s, theme) { open(HOME) } }
                 }
-                Spacer(Modifier.height(48.dp))
+                if (view != "drive") Spacer(Modifier.height(48.dp))
             }
         }
 

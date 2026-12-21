@@ -50,6 +50,7 @@ enum class Section(val title: String, val subtitle: String, val from: Color, val
     SWITCH_GROUPS("Switch Groups", "Keep switches in sync", Tw.indigo500, Tw.blue500),
     SCHEDULES("Schedules", "Turn things on or off later", Tw.sky400, Tw.blue500),
     USAGE("Usage", "Power, cost and switch time", Tw.rose400, Tw.red500),
+    DRIVE("Drive", "Photos, videos and files at home", Tw.sky500, Tw.blue500),
     SCREENSAVER("Screensaver", "Clock & photos when idle", Tw.slate500, Tw.slate400),
     INSIGHTS("Insights", "Your home at a glance", Tw.sky400, Tw.cyan500),
     ASSISTANT("Assistant", "Type or talk to your home", Tw.violet500, Tw.purple600),
@@ -65,6 +66,7 @@ enum class Section(val title: String, val subtitle: String, val from: Color, val
             SWITCH_GROUPS -> Lucide.Link2
             SCHEDULES -> Lucide.AlarmClock
             USAGE -> Lucide.BarChart3
+            DRIVE -> Lucide.HardDrive
             INSIGHTS -> Lucide.Sparkles
             GOODNIGHT -> Lucide.Moon
             SCREENSAVER -> Lucide.Monitor
@@ -131,7 +133,7 @@ fun <T> TwoColumnGrid(items: List<T>, gap: Int, cell: @Composable (T, Modifier) 
 }
 
 @Composable
-fun SleekHomeScreen(repo: HomeRepository, s: HomeState, extra: @Composable () -> Unit = {}, open: (Section) -> Unit) {
+fun SleekHomeScreen(repo: HomeRepository, s: HomeState, driveEnabled: Boolean = false, extra: @Composable () -> Unit = {}, open: (Section) -> Unit) {
     val sk = LocalSleek.current
     var whatsOn by remember { mutableStateOf(false) }
     // Over the rooms only (nav.ts houseStats): the mains plug's outage is the top bar's job.
@@ -155,7 +157,7 @@ fun SleekHomeScreen(repo: HomeRepository, s: HomeState, extra: @Composable () ->
             Spacer(Modifier.weight(1f))
             extra()
         }
-        TwoColumnGrid(Section.entries, 16) { sec, m ->
+        TwoColumnGrid(Section.entries.filter { it != Section.DRIVE || driveEnabled }, 16) { sec, m ->
             val pending = s.schedules.size
             val sub = if (sec == Section.SCHEDULES && pending > 0) "$pending pending" else sec.subtitle
             NavTile(sec.icon, sec.title, sub, sec.from, sec.to, modifier = m) { open(sec) }

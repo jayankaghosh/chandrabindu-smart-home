@@ -292,6 +292,7 @@ class HomeControlsService : ControlsProviderService() {
  * Minimal java.util.concurrent.Flow publisher: buffers until requested,
  * signals serially, and cancels the producer job when the subscriber leaves.
  */
+@RequiresApi(Build.VERSION_CODES.R)
 private class ControlPublisher(
     private val onCancel: () -> Unit = {},
     private val start: (emit: (Control) -> Unit, complete: () -> Unit) -> Job,

@@ -90,6 +90,45 @@ You can skip the cloud entirely and add everything via the manual form.
 
 ---
 
+## Home Drive (optional)
+
+A file drive on an external disk plugged into the hub, available on the home
+Wi-Fi only. It is off until `DRIVE_ROOT` is set.
+
+1. Plug the disk into the hub and find its UUID: `sudo blkid`.
+2. Mount it by UUID in `/etc/fstab` (use `nofail` so a missing disk never blocks boot; ext4 is recommended, exFAT and
+   NTFS also work):
+
+   ```
+   UUID=<uuid>  /mnt/drive  ext4  defaults,nofail  0  2
+   ```
+
+   then `sudo mkdir -p /mnt/drive && sudo mount -a`.
+3. Make it owned by the user the app runs as: `sudo chown -R <app-user>: /mnt/drive`.
+4. Add `DRIVE_ROOT=/mnt/drive` to the app's `.env` and restart the app.
+5. Optional, for video thumbnails: `sudo apt install ffmpeg`.
+
+Optional env: `HUB_LAN_URL` (the hub's address on the home Wi-Fi, used by "Open on
+home Wi-Fi" links; defaults to the first LAN IPv4) and `LAN_SUBNETS` (comma-separated
+CIDRs that count as home, e.g. `192.168.68.0/24`).
+
+**Security step.** The home check trusts the `X-Real-IP` header that nginx sets, so
+the Next server must listen on 127.0.0.1 only, or anyone who can reach port 3000
+could fake it. First watch for a few minutes that nothing connects to :3000 from
+outside: `ss -tnp state established '( sport = :3000 )'` should list only
+127.0.0.1 peers. Then start the app with `-H 127.0.0.1` (pm2: args
+`start -- -H 127.0.0.1`) and restart it.
+
+nginx must also overwrite the header in the location that proxies to the app:
+`proxy_set_header X-Real-IP $remote_addr;` (the hub already has this, keep it).
+Check from outside the home network (e.g. over Tailscale): a request with a forged
+header, `curl -H 'X-Real-IP: 192.168.1.5' <hub>/api/drive/list`, must get 403 `lanOnly`.
+
+Uploads are resumable, never overwrite existing files, and partial uploads
+older than 24 hours are removed.
+
+---
+
 ## Troubleshooting
 
 - **Device shows "Searching network…":** the app couldn't hear the device's

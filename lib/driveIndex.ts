@@ -1,0 +1,122 @@
+import fs from "node:fs";
+import path from "node:path";
+import { kindOf, ownerOf } from "./drivePaths.ts";
+import type { DriveKind } from "./drivePaths.ts";
+
+export type DriveEntry = {
+  path: string; name: string; parent: string; owner: string; kind: DriveKind; size: number; mtime: number;
+};
+
+export function walk(root: string, users: string[]): DriveEntry[] {
+  const out: DriveEntry[] = [];
+  const visit = (rel: string) => {
+    let names: string[];
+    try { names = fs.readdirSync(path.join(root, rel)); } catch { return; }
+    for (const name of names) {
+      if (name.startsWith(".")) continue; // dotfiles and .uploads
+      const p = rel ? `${rel}/${name}` : name;
+      let st: fs.Stats;
+      try { st = fs.lstatSync(path.join(root, p)); } catch { continue; }
+      if (st.isSymbolicLink()) continue;
+      const isDir = st.isDirectory();
+      out.push({
+        path: p, name, parent: rel, owner: ownerOf(p, users), kind: kindOf(name, isDir),
+        size: isDir ? 0 : st.size, mtime: st.mtimeMs,
+      });
+      if (isDir) visit(p);
+    }
+  };
+  visit("");
+  return out;
+}
+
+export const fold = (s: string): string => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+
+export const scopeRoot = (scope: "mine" | "shared", user: string): string => (scope === "mine" ? user : "");
+
+export function searchEntries(
+  all: DriveEntry[],
+  q: string,
+  opts: { scope: "mine" | "shared"; user: string; kind?: DriveKind; limit?: number },
+): DriveEntry[] {
+  const words = fold(q).split(/\s+/).filter(Boolean);
+  if (!words.length && !opts.kind) return [];
+  const base = scopeRoot(opts.scope, opts.user);
+  const scored: { e: DriveEntry; score: number }[] = [];
+  for (const e of all) {
+    if (base && e.path !== base && !e.path.startsWith(base + "/")) continue;
+    if (opts.kind && e.kind !== opts.kind) continue;
+    const p = fold(e.path);
+    if (!words.every((w) => p.includes(w))) continue;
+    const n = fold(e.name);
+    const inName = words.filter((w) => n.includes(w)).length;
+    scored.push({ e, score: inName === words.length ? 2 : inName ? 1 : 0 });
+  }
+  scored.sort((a, b) => b.score - a.score || b.e.mtime - a.e.mtime);
+  return scored.slice(0, opts.limit ?? 200).map((s) => s.e);
+}
+
+export function listEntries(
+  all: DriveEntry[],
+  parent: string,
+  opts: { kind?: DriveKind; sort: "name" | "date" | "size" | "type"; order: "asc" | "desc" },
+): DriveEntry[] {
+  const dir = (e: DriveEntry) => (e.kind === "folder" ? 0 : 1);
+  const byName = (a: DriveEntry, b: DriveEntry) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" });
+  const key = {
+    name: byName,
+    date: (a: DriveEntry, b: DriveEntry) => a.mtime - b.mtime,
+    size: (a: DriveEntry, b: DriveEntry) => a.size - b.size,
+    type: (a: DriveEntry, b: DriveEntry) => a.kind.localeCompare(b.kind) || byName(a, b),
+  }[opts.sort];
+  const sign = opts.order === "desc" ? -1 : 1;
+  return all
+    .filter((e) => e.parent === parent && (!opts.kind || e.kind === opts.kind))
+    .sort((a, b) => dir(a) - dir(b) || sign * key(a, b));
+}
+
+const MAX_AGE_MS = 10 * 60 * 1000;
+type Cache = { root: string; at: number; entries: DriveEntry[] } | null;
+// On globalThis so every route bundle in the server process shares one index.
+const g = globalThis as unknown as { __shcDriveIndex?: { c: Cache } };
+const box = (g.__shcDriveIndex ??= { c: null });
+
+export function getIndex(root: string, users: string[]): DriveEntry[] {
+  if (!box.c || box.c.root !== root || Date.now() - box.c.at > MAX_AGE_MS) {
+    box.c = { root, at: Date.now(), entries: walk(root, users) };
+  }
+  return box.c.entries;
+}
+
+export function invalidate(): void {
+  box.c = null;
+}
+
+export function upsert(e: DriveEntry): void {
+  if (!box.c) return;
+  const i = box.c.entries.findIndex((x) => x.path === e.path);
+  if (i >= 0) box.c.entries[i] = e;
+  else box.c.entries.push(e);
+}
+
+/** The index entry for `rel` as it is on disk now. */
+export const toEntry = (root: string, rel: string, users: string[]): DriveEntry => {
+  const st = fs.statSync(path.join(root, rel));
+  const name = path.posix.basename(rel);
+  return {
+    path: rel, name, parent: path.posix.dirname(rel) === "." ? "" : path.posix.dirname(rel),
+    owner: ownerOf(rel, users), kind: kindOf(name, st.isDirectory()), size: st.isDirectory() ? 0 : st.size, mtime: st.mtimeMs,
+  };
+};
+
+/** Upsert `rel` and every folder above it (they may have just been created), instead of a full re-walk. */
+export function upsertPath(root: string, rel: string, users: string[]): void {
+  if (!box.c) return;
+  const segs = rel.split("/");
+  for (let i = 1; i <= segs.length; i++) upsert(toEntry(root, segs.slice(0, i).join("/"), users));
+}
+
+export function removePrefix(p: string): void {
+  if (!box.c) return;
+  box.c.entries = box.c.entries.filter((x) => x.path !== p && !x.path.startsWith(p + "/"));
+}

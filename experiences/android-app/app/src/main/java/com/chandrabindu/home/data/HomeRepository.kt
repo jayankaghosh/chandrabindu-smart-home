@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
@@ -49,6 +50,24 @@ class HomeRepository(context: Context) {
     val current: HomeState get() = _state.value
 
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    // Home Drive only answers on the home Wi-Fi: the hub's LAN address once it has answered as our hub, else null.
+    private val _lanBase = MutableStateFlow<String?>(null)
+    val lanBase: StateFlow<String?> = _lanBase.asStateFlow()
+    private val driveHttp = okhttp3.OkHttpClient.Builder().connectTimeout(5, java.util.concurrent.TimeUnit.SECONDS).readTimeout(60, java.util.concurrent.TimeUnit.SECONDS).build()
+    val drive = DriveApi(driveHttp, { lanBase.value }, { client.token }, { withTimeoutOrNull(10_000) { lanBase.first { it != null } } })
+    private var lanJob: Job? = null
+
+    /** Re-check the LAN address: on network change, after a hub check, and whenever Drive opens. */
+    fun refreshLan() {
+        lanJob?.cancel()
+        _lanBase.value = null // never send a token to an address we haven't just verified
+        lanJob = scope.launch {
+            val hubId = current.hubId
+            val lan = (client.probe() as? Probe.Hub)?.takeIf { it.meta.hubId == hubId }?.meta?.lanUrl
+            _lanBase.value = lan?.let { HubClient.normalize(it) }?.let { Lan.pick(it, Lan.probe(driveHttp, it, hubId)) }
+        }
+    }
 
     private val watchers = mutableSetOf<String>()
     private var eventSource: EventSource? = null
@@ -206,6 +225,7 @@ class HomeRepository(context: Context) {
         reconnectJob?.cancel()
         reconnectJob = scope.launch {
             delay(1_500) // let DHCP settle
+            refreshLan()
             val s = current
             when {
                 s.phase != Phase.READY || (isWatched && !s.live && !noLiveStream) -> checkAndLoad()
@@ -270,6 +290,7 @@ class HomeRepository(context: Context) {
         }
         client.token = session?.token
         _state.update { it.copy(session = session, hubId = meta.hubId) }
+        refreshLan()
         when {
             !meta.onboarded -> return _state.update { it.copy(phase = Phase.ONBOARDING) }
             session == null -> return _state.update { it.copy(phase = Phase.NEEDS_LOGIN) }
@@ -615,6 +636,8 @@ class HomeRepository(context: Context) {
     suspend fun reload() = main { runCatching { loadAll() } }
 
     fun signOut() {
+        lanJob?.cancel()
+        _lanBase.value = null
         val token = client.token
         if (token != null) scope.launch { runCatching { client.send("/api/auth/logout") } }
         clearSession()
@@ -630,6 +653,8 @@ class HomeRepository(context: Context) {
     }
 
     private fun clearSession() {
+        // Never let a queued upload go out later with the next person's token.
+        DriveUploads.cancelAll()
         stopEvents()
         pollJob?.cancel()
         noLiveStream = false
@@ -642,6 +667,8 @@ class HomeRepository(context: Context) {
 
     /** Forget the house on screen (another hub, or signed out); stored sessions stay. */
     private fun resetHouse() {
+        lanJob?.cancel()
+        _lanBase.value = null
         prefs.clearCache()
         _state.update {
             it.copy(

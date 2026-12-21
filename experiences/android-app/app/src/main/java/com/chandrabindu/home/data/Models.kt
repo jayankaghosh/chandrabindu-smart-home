@@ -129,7 +129,7 @@ object Parse {
     fun meta(o: JSONObject): HubMeta? {
         val name = o.optString("name")
         if (name != HubClient.EXPECTED_NAME) return null
-        return HubMeta(name, o.optString("hubId").ifEmpty { null }, if (o.has("onboarded")) o.optBoolean("onboarded", true) else true)
+        return HubMeta(name, o.optString("hubId").ifEmpty { null }, if (o.has("onboarded")) o.optBoolean("onboarded", true) else true, o.optString("lanUrl").ifEmpty { null })
     }
 
     private fun JSONObject.optStringOrNull(key: String): String? =

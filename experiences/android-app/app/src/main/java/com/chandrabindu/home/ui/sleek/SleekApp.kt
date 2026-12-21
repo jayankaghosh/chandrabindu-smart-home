@@ -71,6 +71,7 @@ sealed class Screen(val key: String) {
     data object SwitchGroups : Screen("switchGroups")
     data object Schedules : Screen("schedules")
     data object Usage : Screen("usage")
+    data object Drive : Screen("drive")
     data object Insights : Screen("insights")
     data object Settings : Screen("settings")
     data object Screensaver : Screen("screensaver")
@@ -78,7 +79,7 @@ sealed class Screen(val key: String) {
     companion object {
         fun of(key: String): Screen? = when {
             key.startsWith("room:") -> Room(key.removePrefix("room:"))
-            else -> listOf(Home, Favourites, Rooms, Routines, Automations, Shortcuts, SwitchGroups, Schedules, Usage, Insights, Settings, Screensaver)
+            else -> listOf(Home, Favourites, Rooms, Routines, Automations, Shortcuts, SwitchGroups, Schedules, Usage, Drive, Insights, Settings, Screensaver)
                 .firstOrNull { it.key == key }
         }
 
@@ -91,6 +92,7 @@ sealed class Screen(val key: String) {
             Section.SWITCH_GROUPS -> SwitchGroups
             Section.SCHEDULES -> Schedules
             Section.USAGE -> Usage
+            Section.DRIVE -> Drive
             Section.INSIGHTS -> Insights
             Section.SCREENSAVER -> Screensaver
             // Overlays, opened by SleekApp.
@@ -160,6 +162,13 @@ fun SleekApp(repo: HomeRepository, api: SleekApi, s: HomeState, theme: ThemeStor
         askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
 
+    // The Drive tile shows only when the hub has a drive set up (asked over the hub address, so it works away from home too).
+    var driveEnabled by remember { mutableStateOf(false) }
+    LaunchedEffect(s.session?.token, s.phase) {
+        if (s.phase != Phase.READY) return@LaunchedEffect
+        driveEnabled = runCatching { repo.client.get("/api/drive/status").optBoolean("enabled") }.getOrDefault(false)
+    }
+
     val screen = Screen.of(stack.last()) ?: Screen.Home
     // Tile badges and the home count need the list everywhere, not just on its screen.
     PollSchedules(repo)
@@ -199,6 +208,7 @@ fun SleekApp(repo: HomeRepository, api: SleekApi, s: HomeState, theme: ThemeStor
         Screen.SwitchGroups -> "Switch Groups"
         Screen.Schedules -> "Schedules"
         Screen.Usage -> "Usage"
+        Screen.Drive -> "Drive"
         Screen.Insights -> "Insights"
         Screen.Settings -> "Settings"
         Screen.Screensaver -> "Screensaver"
@@ -240,7 +250,7 @@ fun SleekApp(repo: HomeRepository, api: SleekApi, s: HomeState, theme: ThemeStor
                 ) {
                     val request = { p: PendingProtected -> pendingProtected = p }
                     when (sc) {
-                        Screen.Home -> SleekHomeScreen(repo, s, extra = { if (s.editing) CloudSyncButton(repo) }) {
+                        Screen.Home -> SleekHomeScreen(repo, s, driveEnabled, extra = { if (s.editing) CloudSyncButton(repo) }) {
                             when (it) {
                                 Section.GOODNIGHT -> goodnight = true
                                 Section.ASSISTANT -> assistant = true
@@ -261,6 +271,7 @@ fun SleekApp(repo: HomeRepository, api: SleekApi, s: HomeState, theme: ThemeStor
                         Screen.SwitchGroups -> SleekSwitchGroupsScreen(repo, s, rules)
                         Screen.Schedules -> SleekSchedulesScreen(repo, s)
                         Screen.Usage -> SleekUsage(api)
+                        Screen.Drive -> SleekDrive(repo, s)
                         Screen.Insights -> SleekInsights(api, s) { go(Screen.Settings) }
                         Screen.Settings -> SleekSettings(repo, s, theme) { home() }
                         Screen.Screensaver -> SleekScreensaverScreen(repo, s)

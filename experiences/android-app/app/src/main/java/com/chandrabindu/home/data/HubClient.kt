@@ -29,7 +29,7 @@ sealed class HubException(message: String) : Exception(message) {
 enum class Reachability { OK, UNREACHABLE, NOT_HUB }
 
 /** What /api/metadata says. Old hubs have no hubId (sessions then key by address) and no onboarded flag. */
-data class HubMeta(val name: String, val hubId: String?, val onboarded: Boolean)
+data class HubMeta(val name: String, val hubId: String?, val onboarded: Boolean, val lanUrl: String? = null)
 
 /** Did our own hub (same id) answer? Anything else counts as the hub being gone. */
 fun sameHub(probe: Probe, hubId: String?) = probe is Probe.Hub && probe.meta.hubId == hubId
