@@ -47,7 +47,7 @@ case "${1:-}" in
     echo "✓ Running in $SIM"
     ;;
   --device)
-    DEVICE="${DEVICE_ID:-$(xcrun devicectl list devices 2>/dev/null | awk '/physical/ && /available/ {for (i=1;i<=NF;i++) if ($i ~ /^[0-9A-F]{8}-[0-9A-F]{16}$/) print $i}' | head -1)}"
+    DEVICE="${DEVICE_ID:-$(xcrun devicectl list devices 2>/dev/null | awk '/physical/ && / (available|connected) / {for (i=1;i<=NF;i++) if ($i ~ /^[0-9A-F]{8}-[0-9A-F]{16}$/) print $i}' | head -1)}"
     [[ -n "$DEVICE" ]] || { echo "✗ No paired iPhone available. Unlock it and keep it on this Wi-Fi (or plug it in)."; exit 1; }
     run build -project "$PROJECT" -scheme "$SCHEME" -configuration Release -destination "generic/platform=iOS" -derivedDataPath "$DERIVED" -allowProvisioningUpdates
     APP="$DERIVED/Build/Products/Release-iphoneos/Chandrabindu.app"
