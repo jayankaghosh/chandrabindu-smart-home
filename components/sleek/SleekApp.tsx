@@ -27,6 +27,7 @@ import SleekUsage from "./SleekUsage";
 import SleekScreensaverSettings from "./SleekScreensaverSettings";
 import SleekVoice from "./SleekVoice";
 import SleekLearn from "./SleekLearn";
+import DriveBrowser from "../drive/DriveBrowser";
 import ProtectedAlert from "../ProtectedAlert";
 import LockedOverlay from "../LockedOverlay";
 import PowerQualityBanner from "../PowerQualityBanner";
@@ -285,6 +286,7 @@ export default function SleekApp({ role, username }: { role: "admin" | "user"; u
               {screen.k === "screensaver" && <SleekScreensaverSettings isAdmin={isAdmin} />}
               {screen.k === "voice" && <SleekVoice />}
               {screen.k === "learn" && isAdmin && <SleekLearn />}
+              {screen.k === "drive" && <DriveBrowser username={username} isAdmin={isAdmin} />}
               {screen.k === "insights" && <Insights isAdmin={isAdmin} />}
             </motion.div>
           </AnimatePresence>

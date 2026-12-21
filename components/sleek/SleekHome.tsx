@@ -1,14 +1,15 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { Star, LayoutGrid, Play, Zap, Sparkles, Lightbulb, WifiOff, Mic, Link2, BarChart3, Monitor, Command, Moon, AlarmClock, GraduationCap } from "lucide-react";
+import { Star, LayoutGrid, Play, Zap, Sparkles, Lightbulb, WifiOff, Mic, Link2, BarChart3, Monitor, Command, Moon, AlarmClock, GraduationCap, HardDrive } from "lucide-react";
 import NavTile from "./NavTile";
 import { gridContainer } from "./motion";
 import { useSchedules } from "../schedules";
+import { useDriveEnabled } from "../drive/useDriveEnabled";
 
-export type Section = "favourites" | "rooms" | "goodnight" | "routines" | "automations" | "shortcuts" | "switchGroups" | "schedules" | "usage" | "screensaver" | "insights" | "voice" | "learn";
+export type Section = "favourites" | "rooms" | "goodnight" | "routines" | "automations" | "shortcuts" | "switchGroups" | "schedules" | "usage" | "screensaver" | "insights" | "voice" | "learn" | "drive";
 
-const SECTIONS: { key: Section; title: string; subtitle: string; icon: any; accent: string; adminOnly?: boolean }[] = [
+const SECTIONS: { key: Section; title: string; subtitle: string; icon: any; accent: string; adminOnly?: boolean; driveOnly?: boolean }[] = [
   { key: "favourites", title: "Favourites", subtitle: "Your starred switches", icon: Star, accent: "from-amber-400 to-orange-500" },
   { key: "rooms", title: "Rooms", subtitle: "Browse by room", icon: LayoutGrid, accent: "from-brand-500 to-brand-400" },
   { key: "goodnight", title: "Goodnight", subtitle: "A calm walk round the house", icon: Moon, accent: "from-indigo-600 to-slate-700" },
@@ -22,6 +23,7 @@ const SECTIONS: { key: Section; title: string; subtitle: string; icon: any; acce
   { key: "insights", title: "Insights", subtitle: "Your home at a glance", icon: Sparkles, accent: "from-sky-400 to-cyan-500" },
   { key: "voice", title: "Voice", subtitle: "Talk to your home", icon: Mic, accent: "from-violet-500 to-purple-600" },
   { key: "learn", title: "Teach", subtitle: "Teach the assistant", icon: GraduationCap, accent: "from-amber-400 to-orange-500", adminOnly: true },
+  { key: "drive", title: "Drive", subtitle: "Files on the hub", icon: HardDrive, accent: "from-cyan-500 to-blue-600", driveOnly: true },
 ];
 
 export default function SleekHome({
@@ -40,6 +42,7 @@ export default function SleekHome({
   onShowOffline: () => void;
 }) {
   const pending = useSchedules().length;
+  const driveOn = useDriveEnabled();
   return (
     <div>
       {/* Glanceable status strip */}
@@ -70,7 +73,7 @@ export default function SleekHome({
         animate="show"
         className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5"
       >
-        {SECTIONS.filter((s) => isAdmin || !s.adminOnly).map((s) => (
+        {SECTIONS.filter((s) => (isAdmin || !s.adminOnly) && (driveOn || !s.driveOnly)).map((s) => (
           <NavTile
             key={s.key}
             icon={s.icon}

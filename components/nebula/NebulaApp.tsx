@@ -20,6 +20,8 @@ import SleekScreensaver from "../sleek/SleekScreensaver";
 import SleekScreensaverSettings from "../sleek/SleekScreensaverSettings";
 import SleekVoice from "../sleek/SleekVoice";
 import SleekLearn from "../sleek/SleekLearn";
+import DriveBrowser from "../drive/DriveBrowser";
+import { useDriveEnabled } from "../drive/useDriveEnabled";
 import SleekRoutines from "../sleek/SleekRoutines";
 import SleekAutomations from "../sleek/SleekAutomations";
 import SleekShortcuts from "../sleek/SleekShortcuts";
@@ -44,7 +46,7 @@ import { FavouritesPanel, GroupsPanel } from "./panels/ControlPanels";
 import { SOUND_EVENT, emitWarp, setSoundOn, sfx, soundOn } from "./fx";
 
 const VIEW_KEY = "nebula-view";
-const PANELS: PanelKind[] = ["favourites", "routines", "automations", "shortcuts", "switchGroups", "schedules", "usage", "insights", "voice", "screensaver", "learn"];
+const PANELS: PanelKind[] = ["favourites", "routines", "automations", "shortcuts", "switchGroups", "schedules", "usage", "insights", "voice", "screensaver", "learn", "drive"];
 /** Panels whose authoring (admin, Edit Mode) reuses the shared editors. */
 const MANAGED: PanelKind[] = ["routines", "automations", "shortcuts", "switchGroups"];
 
@@ -68,8 +70,9 @@ function loadView(): View {
 // in the dock and opens as holographic panels over the scene, and the command
 // bar (Cmd/Ctrl+K) drives anything by typing. Same data, APIs and safety rules
 // as the other themes; the safety overlays are the shared ones.
-export default function NebulaApp({ role }: { role: "admin" | "user"; username: string }) {
+export default function NebulaApp({ role, username }: { role: "admin" | "user"; username: string }) {
   const isAdmin = role === "admin";
+  const driveOn = useDriveEnabled();
   const router = useRouter();
   const data = useHomeData();
   const { rooms, statusByDevice, favourites } = data;
@@ -258,6 +261,8 @@ export default function NebulaApp({ role }: { role: "admin" | "user"; username: 
         return <SleekScreensaverSettings isAdmin={isAdmin} />;
       case "learn":
         return isAdmin ? <SleekLearn /> : null;
+      case "drive":
+        return <DriveBrowser username={username} isAdmin={isAdmin} />;
     }
   }
 
@@ -361,7 +366,7 @@ export default function NebulaApp({ role }: { role: "admin" | "user"; username: 
           )}
         </AnimatePresence>
 
-        <Dock active={view.panel} onPick={openPanel} counts={{ schedules: scheduleCount }} isAdmin={isAdmin} />
+        <Dock active={view.panel} onPick={openPanel} counts={{ schedules: scheduleCount }} isAdmin={isAdmin} driveOn={driveOn} />
         <NebulaMasterControl onDone={data.reload} />
         {mainsInfo && (
           <div className="fixed inset-x-0 top-[76px] z-30 flex justify-center px-4">
