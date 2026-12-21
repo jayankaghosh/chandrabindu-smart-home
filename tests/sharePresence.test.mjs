@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { SharePresence } from "../lib/sharePresence.ts";
+import { shareRelay } from "../lib/shareRelay.ts";
 
 function setup() {
   let t = 1000;
@@ -161,4 +162,27 @@ test("relay mode and bye", () => {
   p.signal(r.peerId, { to: a.peerId, type: "bye", data: {} }, null);
   assert.deepEqual(signals("a").at(-1), { from: r.peerId, type: "bye", data: {} });
   assert.equal(p.pairOf(a.peerId), null);
+});
+
+test("relay: received frees the file, junk cancel ids are ignored, re-pairing relays again", async () => {
+  const { p, join } = setup();
+  const r = join("r", "receive", "Rin");
+  const a = join("a", "send", "Ann");
+  const pairUp = () => {
+    p.signal(a.peerId, { to: r.peerId, type: "request" }, null);
+    p.signal(r.peerId, { to: a.peerId, type: "accept" }, null);
+    p.signal(a.peerId, { to: r.peerId, type: "relay", data: {} }, null);
+  };
+  const key = `${a.peerId}>${r.peerId}`;
+  const relay = shareRelay();
+  pairUp();
+  assert.deepEqual(await relay.put(key, "file00000001", 0, new Uint8Array([1])), { ok: true });
+  p.signal(r.peerId, { to: a.peerId, type: "ctl", data: { t: "received", id: "file00000001" } }, null);
+  assert.equal(relay["files"].has(`${key}|file00000001`), false);
+  p.signal(a.peerId, { to: r.peerId, type: "ctl", data: { t: "cancel", id: "y".repeat(60000) } }, null);
+  assert.equal(relay["cancelled"].get(key)?.has("y".repeat(60000)) ?? false, false);
+  p.signal(r.peerId, { to: a.peerId, type: "bye", data: {} }, null);
+  pairUp();
+  assert.deepEqual(await relay.put(key, "file00000002", 0, new Uint8Array([2])), { ok: true });
+  p.signal(r.peerId, { to: a.peerId, type: "bye", data: {} }, null);
 });
