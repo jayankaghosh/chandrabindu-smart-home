@@ -9,6 +9,10 @@
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Finds and sends files to devices on your home Wi-Fi.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Saves photos and videos you receive with Nearby Share.</string>
 	<key>UILaunchScreen</key>
 	<dict>
 		<key>UIColorName</key>
