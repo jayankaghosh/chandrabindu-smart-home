@@ -60,10 +60,11 @@ class HomeRepository(context: Context) {
     /** Re-check the LAN address: on network change, after a hub check, and whenever Drive opens. */
     fun refreshLan() {
         lanJob?.cancel()
+        _lanBase.value = null // never send a token to an address we haven't just verified
         lanJob = scope.launch {
             val hubId = current.hubId
             val lan = (client.probe() as? Probe.Hub)?.takeIf { it.meta.hubId == hubId }?.meta?.lanUrl
-            _lanBase.value = lan?.let { Lan.pick(it, Lan.probe(driveHttp, it, hubId)) }
+            _lanBase.value = lan?.let { HubClient.normalize(it) }?.let { Lan.pick(it, Lan.probe(driveHttp, it, hubId)) }
         }
     }
 
@@ -634,6 +635,8 @@ class HomeRepository(context: Context) {
     suspend fun reload() = main { runCatching { loadAll() } }
 
     fun signOut() {
+        lanJob?.cancel()
+        _lanBase.value = null
         val token = client.token
         if (token != null) scope.launch { runCatching { client.send("/api/auth/logout") } }
         clearSession()
@@ -661,6 +664,8 @@ class HomeRepository(context: Context) {
 
     /** Forget the house on screen (another hub, or signed out); stored sessions stay. */
     private fun resetHouse() {
+        lanJob?.cancel()
+        _lanBase.value = null
         prefs.clearCache()
         _state.update {
             it.copy(

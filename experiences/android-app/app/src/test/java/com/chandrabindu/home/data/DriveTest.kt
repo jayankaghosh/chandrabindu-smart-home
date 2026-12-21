@@ -1,7 +1,12 @@
 package com.chandrabindu.home.data
 
 import kotlinx.coroutines.runBlocking
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
+import java.io.ByteArrayInputStream
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -43,4 +48,69 @@ class DriveTest {
         val api = DriveApi(OkHttpClient(), { "http://192.168.68.68" }, { null })
         assertEquals("http://192.168.68.68/api/drive/file?path=joy%2Fa%20b.mkv&download=1", api.fileUrl("joy/a b.mkv", true))
     }
+}
+
+class DriveUploadTest {
+    private val json = "application/json".toMediaType()
+
+    /** A fake hub: each request is answered by [answer], and recorded as "METHOD path?query". */
+    private fun api(log: MutableList<String>, answer: (String) -> Pair<Int, String>): DriveApi {
+        val http = OkHttpClient.Builder().addInterceptor { chain ->
+            val r = chain.request()
+            val key = "${r.method} ${r.url.encodedPath}" + (r.url.encodedQuery?.let { "?$it" } ?: "")
+            log += key
+            val (code, body) = answer(key)
+            Response.Builder().request(r).protocol(Protocol.HTTP_1_1).code(code).message("x").body(body.toResponseBody(json)).build()
+        }.build()
+        return DriveApi(http, { "http://hub.test" }, { "t" })
+    }
+
+    private val start = """{"uploadId":"u1","chunkSize":10,"offset":0}"""
+    private fun send(api: DriveApi) = runBlocking { api.uploadSlices("a.bin", 20, "joy", { ByteArrayInputStream(ByteArray(20)) }, {}, pause = {}) }
+
+    @Test fun a409ResumesFromTheHubsOffset() {
+        val log = mutableListOf<String>()
+        var puts = 0
+        send(api(log) { k ->
+            when {
+                k == "POST /api/drive/upload" -> 200 to start
+                k == "PUT /api/drive/upload/u1?offset=0" && puts++ == 0 -> 409 to """{"error":"busy","offset":0}"""
+                k == "GET /api/drive/upload/u1" -> 200 to """{"offset":10}"""
+                k == "PUT /api/drive/upload/u1?offset=0" -> 200 to """{"offset":10,"done":false}"""
+                k == "PUT /api/drive/upload/u1?offset=10" -> 200 to """{"done":true}"""
+                else -> 500 to "{}"
+            }
+        })
+        assertEquals(listOf("POST /api/drive/upload", "PUT /api/drive/upload/u1?offset=0", "GET /api/drive/upload/u1", "PUT /api/drive/upload/u1?offset=10"), log)
+    }
+
+    @Test fun aForbiddenChunkIsNotRetried() {
+        val log = mutableListOf<String>()
+        val e = runCatching {
+            send(api(log) { k -> if (k.startsWith("POST")) 200 to start else 403 to """{"error":"You can't change that"}""" })
+        }.exceptionOrNull() as DriveException
+        assertEquals(403, e.status)
+        assertEquals(2, log.size)
+    }
+
+    @Test fun a404OnTheStatusReadAfterAFailureIsUnconfirmed() {
+        val log = mutableListOf<String>()
+        val e = runCatching {
+            send(api(log) { k ->
+                when {
+                    k.startsWith("POST") -> 200 to start
+                    k.startsWith("PUT") -> 503 to """{"error":"down"}"""
+                    else -> 404 to """{"error":"Unknown upload"}"""
+                }
+            })
+        }.exceptionOrNull() as DriveException
+        assertEquals(DRIVE_UNCONFIRMED, e.message)
+    }
+
+    @Test fun lanOnlyComesFromTheErrorCodeEvenWithoutAUrl() {
+        val e = runCatching { runBlocking { api(mutableListOf()) { 403 to """{"error":"lanOnly","lanUrl":null}""" }.status() } }.exceptionOrNull() as DriveException
+        assertTrue(e.lanOnly)
+    }
+
+    @Test fun aLeadingDotIsNotAnExtension() = assertEquals(DriveKind.OTHER, kindOf(".mkv", false))
 }

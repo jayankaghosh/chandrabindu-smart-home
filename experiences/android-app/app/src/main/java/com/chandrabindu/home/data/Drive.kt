@@ -25,8 +25,7 @@ data class DriveStatus(val enabled: Boolean, val connected: Boolean, val lanUrl:
 data class DriveList(val entries: List<DriveEntry>, val path: String, val canWrite: Boolean)
 
 /** status 0 = no answer from the hub. [lanUrl] is set only for a 403 "lanOnly". */
-class DriveException(message: String, val status: Int, val lanUrl: String? = null, val offset: Long? = null) : Exception(message) {
-    val lanOnly get() = status == 403 && lanUrl != null
+class DriveException(message: String, val status: Int, val lanUrl: String? = null, val offset: Long? = null, val lanOnly: Boolean = false) : Exception(message) {
     val notConnected get() = status == 503
 }
 
@@ -41,7 +40,8 @@ private val KINDS = mapOf(
 /** Same table as the hub's lib/drivePaths.ts. */
 fun kindOf(name: String, isDir: Boolean): DriveKind {
     if (isDir) return DriveKind.FOLDER
-    val ext = name.substringAfterLast('.', "").lowercase()
+    // Like extname: a leading dot alone is not an extension.
+    val ext = name.lastIndexOf('.').takeIf { it > 0 }?.let { name.substring(it + 1).lowercase() } ?: ""
     return KINDS.entries.firstOrNull { ext in it.value }?.key ?: DriveKind.OTHER
 }
 
@@ -69,8 +69,9 @@ class DriveApi(
     private val token: () -> String?,
 ) {
     private fun url(path: String, vararg q: Pair<String, String?>): okhttp3.HttpUrl {
-        val base = baseUrl() ?: throw DriveException("Connect to your home Wi-Fi to use the drive.", 403, lanUrl = "")
-        return base.toHttpUrl().newBuilder().encodedPath(path).apply { q.forEach { (k, v) -> if (v != null) addQueryParameter(k, v) } }.build()
+        val base = baseUrl() ?: throw DriveException("Connect to your home Wi-Fi to use the drive.", 403, lanOnly = true)
+        val root = try { base.toHttpUrl() } catch (_: IllegalArgumentException) { throw DriveException("Can't reach your home hub.", 0) }
+        return root.newBuilder().encodedPath(path).apply { q.forEach { (k, v) -> if (v != null) addQueryParameter(k, v) } }.build()
     }
 
     private fun req(u: okhttp3.HttpUrl) = Request.Builder().url(u).header("Accept", "application/json").apply { token()?.let { header("Authorization", "Bearer $it") } }
@@ -84,8 +85,11 @@ class DriveApi(
         }
         val o = try { JSONObject(res.text.ifBlank { "{}" }) } catch (_: Exception) { JSONObject() }
         if (res.code in 200..299) return o
-        val lan = if (res.code == 403 && o.optString("error") == "lanOnly") o.optString("lanUrl") else null
-        throw DriveException(o.optString("error").ifEmpty { "Something went wrong" }, res.code, lan, if (o.has("offset")) o.optLong("offset") else null)
+        val lanOnly = res.code == 403 && o.optString("error") == "lanOnly"
+        throw DriveException(
+            o.optString("error").ifEmpty { "Something went wrong" }, res.code,
+            if (lanOnly) o.optString("lanUrl").ifEmpty { null } else null, if (o.has("offset")) o.optLong("offset") else null, lanOnly,
+        )
     }
 
     private fun json(o: JSONObject) = o.toString().toRequestBody(JSON)
@@ -102,9 +106,9 @@ class DriveApi(
 
     /** Null off the home Wi-Fi. Fetch with the Bearer token (the hub has no signed links). */
     fun fileUrl(path: String, download: Boolean = false): String? =
-        baseUrl()?.let { url("/api/drive/file", "path" to path, "download" to if (download) "1" else null).toString() }
+        runCatching { url("/api/drive/file", "path" to path, "download" to if (download) "1" else null).toString() }.getOrNull()
 
-    fun thumbUrl(path: String): String? = baseUrl()?.let { url("/api/drive/thumb", "path" to path).toString() }
+    fun thumbUrl(path: String): String? = runCatching { url("/api/drive/thumb", "path" to path).toString() }.getOrNull()
 
     suspend fun folder(path: String, name: String): String =
         run(req(url("/api/drive/folder")), json(JSONObject().put("path", path).put("name", name)), "POST").getString("path")
@@ -153,8 +157,8 @@ class DriveApi(
      */
     suspend fun upload(resolver: ContentResolver, uri: Uri, dir: String, onProgress: (Long) -> Unit) {
         val (name, size) = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use { c ->
-            if (c.moveToFirst()) c.getString(0) to c.getLong(1) else null
-        } ?: throw DriveException("Can't read that file.", 0)
+            if (c.moveToFirst() && !c.isNull(1)) c.getString(0).orEmpty() to c.getLong(1) else null
+        }?.takeIf { it.first.isNotBlank() && it.second >= 0 } ?: throw DriveException("Can't read that file.", 0)
         uploadSlices(name, size, dir, { resolver.openInputStream(uri) ?: throw IOException("Can't open file") }, onProgress)
     }
 
