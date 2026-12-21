@@ -728,6 +728,11 @@ the app:
   intentionally not in the Android app (web only). The gear opens the app's own
   settings (hub address, theme, tile bindings, account). Keep it visually in
   step with `components/sleek/` when the web UI changes.
+- **TV layout** (`ui/tv/`, Fire TV / Android TV, `data/Tv.kt`): after sign-in a launcher
+  asks Home Control or Drive (`TvSides`; Drive only when `/api/drive/status` is enabled,
+  asked every launch). Home Control = rail + content (`TvHomeControl`), Drive = full-screen
+  `TvDrive` (Library / Theatre); each has one switch to the other, Back from a side's top
+  level returns to the launcher.
 `data/HomeRepository.kt` holds all state; live updates are reference-counted
 (app, controls panel, open tiles) and stop 15s after nothing is visible. Token +
 cookie jar are encrypted with an Android Keystore AES-GCM wrapper
