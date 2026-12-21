@@ -66,11 +66,14 @@ object DriveMedia {
             range?.let { header("Range", it) }
         }.build()
 
-    /** The image at [url] downsampled to at most [maxSide] pixels, or null if it can't be had. */
-    suspend fun bitmap(url: String?, token: String?, maxSide: Int): Bitmap? {
+    /**
+     * The image at [url] downsampled to at most [maxSide] pixels, or null if it can't be had.
+     * [cache] false keeps it out of the shared cache (the TV holds only what's on screen).
+     */
+    suspend fun bitmap(url: String?, token: String?, maxSide: Int, cache: Boolean = true): Bitmap? {
         if (url == null) return null
         val key = "$maxSide|$url"
-        cache.get(key)?.let { return it }
+        if (cache) this.cache.get(key)?.let { return it }
         return try {
             val bytes = http.newCall(req(url, token)).await { r -> if (r.isSuccessful) r.body.bytes() else null } ?: return null
             withContext(Dispatchers.Default) {
@@ -79,7 +82,7 @@ object DriveMedia {
                 var sample = 1
                 while (maxOf(o.outWidth, o.outHeight) / (sample * 2) >= maxSide) sample *= 2
                 BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
-            }?.also { cache.put(key, it) }
+            }?.also { if (cache) this.cache.put(key, it) }
         } catch (e: IOException) {
             null
         }

@@ -1,20 +1,23 @@
 package com.chandrabindu.home.data
 
-/** Where a film was left, kept per drive path as "position:duration" in milliseconds. */
+/** Where a film was left, kept per drive path as "position:duration:watchedAt" in milliseconds. */
 object Resume {
     const val PREFS = "drive-resume"
 
     /** Worth asking about: 30 seconds in or more, and short of the last 5 %. */
     fun shouldOffer(posMs: Long, durMs: Long) = durMs > 0 && posMs >= 30_000 && posMs < durMs * 0.95
 
-    fun format(posMs: Long, durMs: Long) = "$posMs:$durMs"
+    fun format(posMs: Long, durMs: Long, at: Long = System.currentTimeMillis()) = "$posMs:$durMs:$at"
 
     fun parse(s: String?): Pair<Long, Long>? {
-        val parts = s?.split(':')?.takeIf { it.size == 2 } ?: return null
+        val parts = s?.split(':')?.takeIf { it.size in 2..3 } ?: return null
         val pos = parts[0].toLongOrNull() ?: return null
         val dur = parts[1].toLongOrNull() ?: return null
         return pos to dur
     }
+
+    /** When it was last watched (0 for places saved before this was kept). */
+    fun watchedAt(s: String): Long = s.split(':').getOrNull(2)?.toLongOrNull() ?: 0
 
     /** 41:20, or 1:02:03 past the hour. */
     fun clock(ms: Long): String {

@@ -109,14 +109,17 @@ class DriveApi(
     suspend fun list(scope: String, path: String, kind: String? = null, sort: String = "name", order: String = "asc"): DriveList =
         DriveParse.list(run(req(url("/api/drive/list", "scope" to scope, "path" to path.ifEmpty { null }, "kind" to kind?.takeIf { it != "all" }, "sort" to sort, "order" to order))))
 
-    suspend fun search(q: String, scope: String, kind: String? = null): List<DriveEntry> =
-        DriveParse.entries(run(req(url("/api/drive/search", "scope" to scope, "q" to q, "kind" to kind?.takeIf { it != "all" }))))
+    /** An empty [q] lists every entry (of [kind]), newest first; the hub caps [limit] at 1000. */
+    suspend fun search(q: String, scope: String, kind: String? = null, limit: Int? = null): List<DriveEntry> =
+        DriveParse.entries(run(req(url("/api/drive/search", "scope" to scope, "q" to q, "kind" to kind?.takeIf { it != "all" }, "limit" to limit?.toString()))))
 
     /** Null off the home Wi-Fi. Fetch with the Bearer token (the hub has no signed links). */
     fun fileUrl(path: String, download: Boolean = false): String? =
         runCatching { url("/api/drive/file", "path" to path, "download" to if (download) "1" else null).toString() }.getOrNull()
 
-    fun thumbUrl(path: String): String? = runCatching { url("/api/drive/thumb", "path" to path).toString() }.getOrNull()
+    /** 320 px, or a 1280 px frame for a backdrop. Cover art for music; 404 when there's none (or no ffmpeg on the hub). */
+    fun thumbUrl(path: String, backdrop: Boolean = false): String? =
+        runCatching { url("/api/drive/thumb", "path" to path, "size" to if (backdrop) "backdrop" else null).toString() }.getOrNull()
 
     suspend fun folder(path: String, name: String): String =
         run(req(url("/api/drive/folder")), json(JSONObject().put("path", path).put("name", name)), "POST").getString("path")

@@ -252,21 +252,46 @@ screen, as on the phone. The screensaver is on by default on a TV (Settings,
 Screensaver); any key wakes it without doing anything else.
 
 **Drive.** Shows when the hub has a drive, and works only on the home Wi-Fi, as on
-the phone. Pick My Drive or Shared Drive, then a folder; folders come first, films
-and photos show their thumbnails. Search opens the TV keyboard. Back closes the
-search, then goes up a folder, then to the rail. On the TV the drive is for watching:
-uploads, new folders, renaming, moving and deleting stay on the phone and the web.
+the phone. It covers the whole house drive, newest first, in two modes picked at the
+top (the TV remembers the last one):
 
-- **Films and music** play full screen. **Select** (or Play/Pause) plays and pauses,
-  **left / right** jump 10 seconds, holding them jumps 30 seconds at a time, and
-  **Back** closes the player. Seeking asks the hub for just that part of the file,
-  so a long film doesn't download from the start. mp4, m4v, mov, mkv and webm all play.
+- **Theatre** is for films: a large picture of the focused video with its title and
+  Play (or Resume), then rows for Continue watching, Recently added and one per
+  top-level folder (each person's uploads, house folders such as Movies). Titles are
+  tidied from file names, so "The.Movie.2019.1080p.mkv" shows as "The Movie (2019)".
+- **Library** has a row per type: Videos, Music, Photos, Documents and Other.
+
+Pictures are frames from the videos and cover art from the songs, made by the hub
+(they need ffmpeg there; without it a card is a coloured tile with the title). Search
+opens the TV keyboard and looks through every type; Back closes it, then goes to the
+rail. On the TV the drive is for watching: uploads, new folders, renaming, moving and
+deleting stay on the phone and the web.
+
+- **Films** play full screen. **Select** (or Play/Pause) plays and pauses, **left /
+  right** jump 10 seconds, holding them jumps 30 seconds at a time, and **Back**
+  closes the player. Any key shows the title, a progress bar and the times for 4
+  seconds. Seeking asks the hub for just that part of the file, so a long film
+  doesn't download from the start. mp4, m4v, mov, mkv and webm usually play; which
+  video and audio codecs work depends on the TV model.
+- **Up next.** At the end of a film the next one in the same row starts after 10
+  seconds; Select starts it now, Back stays put.
+- **Subtitles.** **Up** opens the subtitle picker: Off, the tracks inside the file, and
+  subtitle files beside it. To add one, put a .srt, .vtt, .ass or .ssa file in the same
+  folder with the same name, optionally with a language tag ("Movie.mkv" with
+  "Movie.srt" or "Movie.en.srt"); UTF-8 is best. The choice carries over to the next
+  film that has that language. Subtitle files don't show in the rows or search.
 - **Resume.** The TV remembers where each film was left. Open it again and it asks
   "Resume from 41:20" or "Start over" (only past the first 30 seconds and before the
   last 5 %). Pressing Home pauses it and keeps the place.
+- **Music** plays on its own screen with the cover art (or a tile), the time and a
+  progress bar. **Select** plays and pauses, **left / right** seek, **up / down** go
+  to the previous or next song in the Music row, and it plays on through the row.
+  Leaving the screen stops it.
 - **Photos** open full screen; **left / right** go to the previous or next photo in
-  the folder.
-- PDFs, text and other files open on the phone or the web app.
+  the row.
+- **Documents**: a PDF shows page by page and a text file as one scrolling page.
+  **Up / down** scroll, moving on to the next or previous page at either end, and
+  **left / right** turn pages. Other files open on the phone or the web app.
 
 **Left out on TV.** Admin Edit Mode authoring (renaming, room locks, the routine,
 automation, shortcut and group builders, export and import) stays on the phone and

@@ -188,7 +188,8 @@ fun TvApp(repo: HomeRepository, api: SleekApi, s: HomeState, theme: ThemeStore) 
             Column(
                 Modifier.weight(1f).fillMaxHeight()
                     .focusRequester(content).focusRestorer().focusGroup()
-                    .verticalScroll(key(view) { rememberScrollState() }),
+                    // Drive scrolls its own lazy rows, which can't sit inside a scrolling column.
+                    .then(if (view == "drive") Modifier else Modifier.verticalScroll(key(view) { rememberScrollState() })),
             ) {
                 MainsBanner(repo, s)
                 when {
@@ -197,10 +198,10 @@ fun TvApp(repo: HomeRepository, api: SleekApi, s: HomeState, theme: ThemeStore) 
                     view == "routines" -> { TvTitle("Routines"); SleekRoutinesScreen(repo, s, rules) }
                     view == "schedules" -> { TvTitle("Schedules"); SleekSchedulesScreen(repo, s) }
                     view == "usage" -> { TvTitle("Usage"); SleekUsage(api) }
-                    view == "drive" -> { TvTitle("Drive"); TvDrive(repo, contentFocused = !railFocused) }
+                    view == "drive" -> Box(Modifier.weight(1f)) { TvDrive(repo, contentFocused = !railFocused) }
                     view == "settings" -> { TvTitle("Settings"); SleekSettings(repo, s, theme) { open(HOME) } }
                 }
-                Spacer(Modifier.height(48.dp))
+                if (view != "drive") Spacer(Modifier.height(48.dp))
             }
         }
 

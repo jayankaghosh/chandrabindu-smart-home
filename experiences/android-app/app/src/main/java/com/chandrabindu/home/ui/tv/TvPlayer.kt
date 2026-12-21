@@ -12,16 +12,19 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ClosedCaption
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -42,9 +45,11 @@ import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -52,22 +57,32 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.edit
+import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.TrackSelectionOverride
+import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.PlayerView
+import androidx.media3.ui.SubtitleView
 import com.chandrabindu.home.data.DriveEntry
+import com.chandrabindu.home.data.DriveException
 import com.chandrabindu.home.data.DriveKind
 import com.chandrabindu.home.data.DriveMedia
 import com.chandrabindu.home.data.DriveNav
 import com.chandrabindu.home.data.HomeRepository
+import com.chandrabindu.home.data.MediaTitles
 import com.chandrabindu.home.data.Resume
+import com.chandrabindu.home.data.Subtitles
 import com.chandrabindu.home.data.TvSeek
 import com.chandrabindu.home.ui.sleek.BtnGhost
 import com.chandrabindu.home.ui.sleek.BtnIcon
@@ -78,37 +93,37 @@ import com.chandrabindu.home.ui.sleek.Lucide
 import com.chandrabindu.home.ui.sleek.SIcon
 import com.chandrabindu.home.ui.sleek.Spinner
 import com.chandrabindu.home.ui.sleek.Tw
+import com.chandrabindu.home.ui.sleek.pressable
 import com.chandrabindu.home.ui.sleek.tvInitialFocus
 import kotlinx.coroutines.delay
+import java.util.Locale
+
+private const val SUBS_PREFS = "drive-subs"
+private const val UP_NEXT_SECONDS = 10
 
 /**
- * Full screen on the TV: a film or song with the remote (Select plays and pauses, left and right
- * seek, Back closes), or a photo with left and right for the folder's other photos.
+ * Full screen on the TV for anything opened from Drive: a film (with up next from its [row]), a
+ * photo (left and right through the row's photos), music, or a document. Back closes it.
  */
 @Composable
-fun TvPlayer(repo: HomeRepository, start: DriveEntry, folder: List<DriveEntry>, onClose: () -> Unit) {
+fun TvPlayer(repo: HomeRepository, start: DriveEntry, row: List<DriveEntry>, onClose: () -> Unit) {
     var entry by remember { mutableStateOf(start) }
-    // The remote's keys land in this window, not the activity, so keep the app's screensaver away while it's open.
-    LaunchedEffect(Unit) {
-        while (true) {
-            Idle.touched()
-            delay(5_000)
-        }
-    }
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        Box(Modifier.fillMaxSize().background(Color.Black)) {
-            if (entry.kind == DriveKind.IMAGE) {
-                TvImage(repo, entry, folder) { dir -> DriveNav.neighbour(folder, entry.path, dir)?.let { entry = it } }
-            } else {
-                TvMedia(repo, entry)
+        // The remote's keys land in this window, not the activity: count them as use, so the screensaver keeps away.
+        Box(Modifier.fillMaxSize().background(Color.Black).onPreviewKeyEvent { Idle.touched(); false }) {
+            when (entry.kind) {
+                DriveKind.IMAGE -> TvImage(repo, entry, row) { dir -> DriveNav.neighbour(row, entry.path, dir)?.let { entry = it } }
+                DriveKind.VIDEO -> key(entry.path) { TvVideo(repo, entry, MediaTitles.nextInRow(row, entry.path)) { entry = it } }
+                DriveKind.AUDIO -> TvAudio(repo, entry, row)
+                else -> TvDocument(repo, entry)
             }
         }
     }
 }
 
-/** Focus for the remote's keys once the screen has composed. */
+/** Focus for the remote's keys once the screen has composed, and again whenever [ready] turns true. */
 @Composable
-private fun rememberKeyFocus(ready: Boolean = true): FocusRequester {
+internal fun rememberKeyFocus(ready: Boolean = true): FocusRequester {
     val fr = remember { FocusRequester() }
     LaunchedEffect(ready) {
         if (!ready) return@LaunchedEffect
@@ -118,20 +133,52 @@ private fun rememberKeyFocus(ready: Boolean = true): FocusRequester {
     return fr
 }
 
-private fun KeyEvent.repeat() = nativeKeyEvent.repeatCount
+internal fun KeyEvent.repeat() = nativeKeyEvent.repeatCount
+
+/** Select on a remote, Enter on a keyboard, A on a game pad. */
+internal fun KeyEvent.isSelect() = key == Key.DirectionCenter || key == Key.Enter || key == Key.NumPadEnter || key == Key.ButtonA
 
 @Composable
-private fun Note(text: String, modifier: Modifier = Modifier) = Text(text, color = Tw.slate400, fontSize = 20.sp, modifier = modifier)
+internal fun Note(text: String, modifier: Modifier = Modifier) = Text(text, color = Tw.slate400, fontSize = 20.sp, modifier = modifier)
+
+/** Keeps the app's screensaver away while something is actually playing. */
+@Composable
+internal fun IdleWhilePlaying(playing: Boolean) {
+    LaunchedEffect(playing) {
+        while (playing) {
+            Idle.touched()
+            delay(5_000)
+        }
+    }
+}
+
+/** An ExoPlayer that sends the Bearer token with every request (seeks ask for a byte range), released on leave. */
+@OptIn(UnstableApi::class)
+@Composable
+internal fun rememberDrivePlayer(repo: HomeRepository): ExoPlayer {
+    val context = LocalContext.current
+    val player = remember {
+        val http = DefaultHttpDataSource.Factory().setDefaultRequestProperties(repo.client.token?.let { mapOf("Authorization" to "Bearer $it") } ?: emptyMap())
+        ExoPlayer.Builder(context)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(http))
+            .setAudioAttributes(AudioAttributes.DEFAULT, true)
+            .build()
+    }
+    // Declared before the callers' own effects, so it is disposed after them (they save first).
+    DisposableEffect(player) { onDispose { player.release() } }
+    return player
+}
 
 @Composable
-private fun TvImage(repo: HomeRepository, entry: DriveEntry, folder: List<DriveEntry>, step: (Int) -> Unit) {
+private fun TvImage(repo: HomeRepository, entry: DriveEntry, row: List<DriveEntry>, step: (Int) -> Unit) {
     val token = repo.client.token
     var failed by remember(entry.path) { mutableStateOf(false) }
     val bmp by produceState<Bitmap?>(null, entry.path) {
-        value = DriveMedia.bitmap(repo.drive.fileUrl(entry.path), token, 1920)
+        value = null
+        value = DriveMedia.bitmap(repo.drive.fileUrl(entry.path), token, 1920, cache = false)
         if (value == null) failed = true
     }
-    val images = remember(folder) { folder.filter { it.kind == DriveKind.IMAGE } }
+    val images = remember(row) { row.filter { it.kind == DriveKind.IMAGE } }
     val fr = rememberKeyFocus()
     Box(
         Modifier.fillMaxSize().focusRequester(fr).focusable().onKeyEvent { e ->
@@ -159,27 +206,43 @@ private fun TvImage(repo: HomeRepository, entry: DriveEntry, folder: List<DriveE
     }
 }
 
+/** A text track the picker can offer. */
+private data class TextTrack(val group: Tracks.Group, val index: Int, val label: String, val lang: String?, val selected: Boolean)
+
+private fun textTracks(t: Tracks): List<TextTrack> = t.groups.filter { it.type == C.TRACK_TYPE_TEXT }.flatMap { g ->
+    (0 until g.length).filter { g.isTrackSupported(it) }.map { i ->
+        val f = g.getTrackFormat(i)
+        val lang = f.language?.takeIf { it != C.LANGUAGE_UNDETERMINED }
+        val label = f.label ?: lang?.let { Locale.forLanguageTag(it).getDisplayLanguage(Locale.ENGLISH).ifEmpty { it } } ?: "Subtitles"
+        TextTrack(g, i, label, lang, g.isTrackSelected(i))
+    }
+}
+
+/** A film: Select plays and pauses, left and right seek, Up chooses subtitles, Back closes. */
 @OptIn(UnstableApi::class)
 @Composable
-private fun TvMedia(repo: HomeRepository, entry: DriveEntry) {
+private fun TvVideo(repo: HomeRepository, entry: DriveEntry, next: DriveEntry?, onNext: (DriveEntry) -> Unit) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences(Resume.PREFS, Context.MODE_PRIVATE) }
+    val subPrefs = remember { context.getSharedPreferences(SUBS_PREFS, Context.MODE_PRIVATE) }
+    val title = remember { MediaTitles.cleanTitle(entry.name) }
     // Taken once: a Wi-Fi re-check that blanks the address for a moment must not restart the film.
     val url = remember { repo.drive.fileUrl(entry.path) }
     val saved = remember { Resume.parse(prefs.getString(entry.path, null))?.takeIf { Resume.shouldOffer(it.first, it.second) } }
+    val player = rememberDrivePlayer(repo)
     var asking by remember { mutableStateOf(saved != null) }
     var failed by remember { mutableStateOf(url == null) }
     var playing by remember { mutableStateOf(false) }
     var buffering by remember { mutableStateOf(true) }
+    var ended by remember { mutableStateOf(false) }
     var pos by remember { mutableLongStateOf(0L) }
     var dur by remember { mutableLongStateOf(0L) }
     var poke by remember { mutableIntStateOf(0) }
     var showBar by remember { mutableStateOf(true) }
-    val player = remember {
-        // Every request carries the Bearer token; seeks ask the hub for a byte range, never the whole file.
-        val http = DefaultHttpDataSource.Factory().setDefaultRequestProperties(repo.client.token?.let { mapOf("Authorization" to "Bearer $it") } ?: emptyMap())
-        ExoPlayer.Builder(context).setMediaSourceFactory(DefaultMediaSourceFactory(http)).build()
-    }
+    var tracks by remember { mutableStateOf(emptyList<TextTrack>()) }
+    var picking by remember { mutableStateOf(false) }
+    var upNext by remember { mutableStateOf<DriveEntry?>(null) }
+    var left by remember { mutableIntStateOf(UP_NEXT_SECONDS) }
 
     // Kept while the question is open, and only once the length is known, so a failed or unanswered open never wipes it.
     fun save() {
@@ -198,19 +261,43 @@ private fun TvMedia(repo: HomeRepository, entry: DriveEntry) {
             }
             override fun onPlaybackStateChanged(state: Int) {
                 buffering = state == Player.STATE_BUFFERING
-                if (state == Player.STATE_ENDED) save()
+                ended = state == Player.STATE_ENDED
+                if (ended) {
+                    save()
+                    upNext = next
+                }
             }
+            override fun onTracksChanged(t: Tracks) { tracks = textTracks(t) }
         }
         player.addListener(l)
         onDispose {
             save()
             player.removeListener(l)
-            player.release()
         }
     }
     LaunchedEffect(Unit) {
         if (url == null) return@LaunchedEffect
-        player.setMediaItem(MediaItem.fromUri(url))
+        // Subtitle files beside the film ("Movie.srt", "Movie.en.srt"), fetched with the same token.
+        val sidecars = try {
+            Subtitles.sidecars(entry.name, repo.drive.list("shared", entry.path.substringBeforeLast('/', "")).entries)
+        } catch (_: DriveException) {
+            emptyList()
+        }
+        val item = MediaItem.Builder().setUri(url).setSubtitleConfigurations(
+            sidecars.mapNotNull { s ->
+                repo.drive.fileUrl(s.path)?.let { u -> MediaItem.SubtitleConfiguration.Builder(u.toUri()).setMimeType(s.mime).setLanguage(s.lang).setLabel(s.label).build() }
+            },
+        ).build()
+        // The last choice carries over: off, a language, or "on" for a track with none.
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().apply {
+            when (val choice = subPrefs.getString("choice", null)) {
+                null -> {}
+                "off" -> setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+                "on" -> setSelectUndeterminedTextLanguage(true)
+                else -> setPreferredTextLanguage(choice)
+            }
+        }.build()
+        player.setMediaItem(item)
         player.prepare()
         player.playWhenReady = !asking
     }
@@ -219,6 +306,7 @@ private fun TvMedia(repo: HomeRepository, entry: DriveEntry) {
         player.pause()
         save()
     }
+    IdleWhilePlaying(playing)
     LaunchedEffect(Unit) {
         var ticks = 0
         while (true) {
@@ -231,8 +319,16 @@ private fun TvMedia(repo: HomeRepository, entry: DriveEntry) {
     }
     LaunchedEffect(poke) {
         showBar = true
-        delay(3_000)
+        delay(4_000)
         showBar = false
+    }
+    LaunchedEffect(upNext) {
+        val n = upNext ?: return@LaunchedEffect
+        for (s in UP_NEXT_SECONDS downTo 1) {
+            left = s
+            delay(1_000)
+        }
+        onNext(n)
     }
 
     fun toggle() {
@@ -247,20 +343,43 @@ private fun TvMedia(repo: HomeRepository, entry: DriveEntry) {
         val step = TvSeek.step(repeat)
         if (step > 0) player.seekTo(TvSeek.target(player.currentPosition, player.duration.coerceAtLeast(0), dir * step))
     }
+    fun choose(t: TextTrack?) {
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().apply {
+            if (t == null) {
+                clearOverridesOfType(C.TRACK_TYPE_TEXT)
+                setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+            } else {
+                setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+                setOverrideForType(TrackSelectionOverride(t.group.mediaTrackGroup, t.index))
+            }
+        }.build()
+        subPrefs.edit { putString("choice", if (t == null) "off" else t.lang ?: "on") }
+        picking = false
+    }
 
-    val fr = rememberKeyFocus(ready = !asking)
+    val fr = rememberKeyFocus(ready = !asking && !picking)
     Box(
         Modifier.fillMaxSize().then(
             if (asking) Modifier
             else Modifier.focusRequester(fr).focusable().onKeyEvent { e ->
-                if (e.type != KeyEventType.KeyDown || failed) return@onKeyEvent false
-                val handled = when (e.key) {
-                    Key.DirectionCenter, Key.Enter, Key.NumPadEnter, Key.MediaPlayPause, Key.Spacebar -> { if (e.repeat() == 0) toggle(); true }
-                    Key.MediaPlay -> { player.play(); true }
-                    Key.MediaPause -> { player.pause(); true }
-                    Key.DirectionLeft, Key.MediaRewind -> { seek(-1, e.repeat()); true }
-                    Key.DirectionRight, Key.MediaFastForward -> { seek(1, e.repeat()); true }
-                    Key.DirectionUp, Key.DirectionDown -> true
+                // Back closes the picker or cancels up next instead of the player; both halves are taken so the window never sees it.
+                if (e.key == Key.Back && (picking || upNext != null)) {
+                    if (e.type == KeyEventType.KeyUp) { picking = false; upNext = null }
+                    return@onKeyEvent true
+                }
+                if (e.type != KeyEventType.KeyDown || failed || picking) return@onKeyEvent false
+                upNext?.let { n ->
+                    if (e.isSelect()) { onNext(n); return@onKeyEvent true }
+                    upNext = null
+                }
+                val handled = when {
+                    e.isSelect() || e.key == Key.MediaPlayPause || e.key == Key.Spacebar -> { if (e.repeat() == 0) toggle(); true }
+                    e.key == Key.MediaPlay -> { player.play(); true }
+                    e.key == Key.MediaPause -> { player.pause(); true }
+                    e.key == Key.DirectionLeft || e.key == Key.MediaRewind -> { seek(-1, e.repeat()); true }
+                    e.key == Key.DirectionRight || e.key == Key.MediaFastForward -> { seek(1, e.repeat()); true }
+                    e.key == Key.DirectionUp -> { if (e.repeat() == 0) picking = true; true }
+                    e.key == Key.DirectionDown -> true
                     else -> false
                 }
                 if (handled) poke++
@@ -270,22 +389,29 @@ private fun TvMedia(repo: HomeRepository, entry: DriveEntry) {
         contentAlignment = Alignment.Center,
     ) {
         AndroidView(
-            factory = { c -> PlayerView(c).apply { this.player = player; useController = false; isFocusable = false } },
+            factory = { c ->
+                PlayerView(c).apply {
+                    this.player = player
+                    useController = false
+                    isFocusable = false
+                    // Captions to read from the sofa: larger, outlined, on a soft dark box.
+                    subtitleView?.apply {
+                        setStyle(CaptionStyleCompat(android.graphics.Color.WHITE, 0x99000000.toInt(), android.graphics.Color.TRANSPARENT, CaptionStyleCompat.EDGE_TYPE_OUTLINE, android.graphics.Color.BLACK, null))
+                        setFractionalTextSize(SubtitleView.DEFAULT_TEXT_SIZE_FRACTION * 1.3f)
+                        setApplyEmbeddedFontSizes(false)
+                    }
+                }
+            },
             update = { it.keepScreenOn = playing },
+            onRelease = { it.player = null },
             modifier = Modifier.fillMaxSize(),
         )
-        if (entry.kind == DriveKind.AUDIO) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                SIcon(Lucide.Music, 96.dp, Tw.slate400)
-                Text(entry.name, color = Color.White, fontSize = 24.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            }
-        }
         when {
             failed -> Note("Couldn't play this file")
             buffering && !asking -> Spinner(40.dp, Tw.slate300)
         }
 
-        if (!failed && !asking && (showBar || !playing)) {
+        if (!failed && !asking && (showBar || !playing) && upNext == null) {
             Column(
                 Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                     .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.85f))))
@@ -294,21 +420,38 @@ private fun TvMedia(repo: HomeRepository, entry: DriveEntry) {
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     SIcon(if (playing) Icons.Filled.Pause else Lucide.Play, 28.dp, Color.White)
-                    Text(entry.name, color = Color.White, fontSize = 22.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    Text(title, color = Color.White, fontSize = 22.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                     Text(if (dur > 0) "${Resume.clock(pos)} / ${Resume.clock(dur)}" else Resume.clock(pos), color = Tw.slate300, fontSize = 18.sp)
                 }
-                Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.25f))) {
-                    if (dur > 0) Box(Modifier.fillMaxWidth((pos.toFloat() / dur).coerceIn(0f, 1f)).height(6.dp).background(Tw.sky500))
+                ProgressLine(if (dur > 0) pos.toFloat() / dur else 0f)
+                if (tracks.isNotEmpty()) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SIcon(Icons.Filled.ClosedCaption, 20.dp, Tw.slate300)
+                        Text("Up: subtitles (${tracks.firstOrNull { it.selected }?.label ?: "off"})", color = Tw.slate300, fontSize = 16.sp)
+                    }
                 }
+            }
+        }
+
+        if (picking) SubtitlePicker(tracks, Modifier.align(Alignment.CenterEnd)) { choose(it) }
+
+        upNext?.let { n ->
+            Column(
+                Modifier.align(Alignment.BottomEnd).padding(48.dp).clip(RoundedCornerShape(20.dp)).background(Color.Black.copy(alpha = 0.8f)).padding(24.dp).width(420.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text("Up next in $left", color = Tw.slate300, fontSize = 16.sp)
+                Text(MediaTitles.cleanTitle(n.name), color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text("Select to play now, Back to stay here", color = Tw.slate400, fontSize = 15.sp)
             }
         }
 
         if (asking && saved != null) {
             Column(
-                Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(20.dp)).background(Color.Black.copy(alpha = 0.8f)).padding(32.dp),
+                Modifier.clip(RoundedCornerShape(20.dp)).background(Color.Black.copy(alpha = 0.8f)).padding(32.dp),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
-                Text(entry.name, color = Color.White, fontSize = 22.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(title, color = Color.White, fontSize = 22.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     BtnPrimary(Modifier.tvInitialFocus(), onClick = {
                         player.seekTo(saved.first)
@@ -322,5 +465,34 @@ private fun TvMedia(repo: HomeRepository, entry: DriveEntry) {
                 }
             }
         }
+    }
+}
+
+/** Off, then every text track (files beside the film and ones inside it). Focus starts on the current choice. */
+@Composable
+private fun SubtitlePicker(tracks: List<TextTrack>, modifier: Modifier, onChoose: (TextTrack?) -> Unit) {
+    val current = tracks.indexOfFirst { it.selected }
+    Column(
+        modifier.padding(48.dp).width(360.dp).clip(RoundedCornerShape(20.dp)).background(Color.Black.copy(alpha = 0.85f)).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text("Subtitles", color = Tw.slate300, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(8.dp))
+        PickerRow("Off", current < 0, Modifier.then(if (current < 0) Modifier.tvInitialFocus() else Modifier)) { onChoose(null) }
+        tracks.forEachIndexed { i, t ->
+            PickerRow(t.label, t.selected, if (i == current) Modifier.tvInitialFocus() else Modifier) { onChoose(t) }
+        }
+        if (tracks.isEmpty()) Text("This film has no subtitles. Put a .srt file with the same name beside it.", color = Tw.slate400, fontSize = 15.sp, modifier = Modifier.padding(8.dp))
+    }
+}
+
+@Composable
+private fun PickerRow(label: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    Row(
+        modifier.fillMaxWidth().pressable(onClick = onClick).clip(RoundedCornerShape(12.dp))
+            .background(if (selected) Color.White.copy(alpha = 0.12f) else Color.Transparent).padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        SIcon(Lucide.Check, 18.dp, if (selected) Color.White else Color.Transparent)
+        Text(label, color = Color.White, fontSize = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
