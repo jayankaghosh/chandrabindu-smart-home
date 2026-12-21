@@ -557,8 +557,13 @@ real time when the gateway is up.
     then copied to Downloads via MediaStore, app Downloads folder on Android 8/9),
     `ShareService.kt` (dataSync foreground service while connected),
     `ui/sleek/SleekShare.kt`. Leaving the screen leaves Nearby Share unless files are going.
-  - **iOS app:** `stasel/WebRTC` (the app's first third-party package), a background
-    task, saves to Files or Photos.
+  - **iOS app:** `stasel/WebRTC` 159.0.0 (the app's first third-party package, a
+    Swift package pinned in `Package.resolved`), `Hub/ShareClient.swift` +
+    `State/ShareProtocol.swift` + `State/ShareSession.swift` (`RtcTransport`,
+    `RelayTransport`) + `UI/Share/ShareScreen.swift`; talks only to `lanBase`;
+    writes to `tmp/share/<id>.part`, then Save to Files (move) or Save to Photos
+    (add-only); a background task, and when it runs out unfinished files fail with
+    "iPhone stopped the transfer in the background" and the partner gets `close`.
   - **macOS app:** opens `<lanUrl>/share` in its web window.
 - **Auto-restore protected controls** (superadmin toggle, default OFF):
   `config.json#autoRestoreProtected` (getter/setter in `lib/config.ts`, toggle

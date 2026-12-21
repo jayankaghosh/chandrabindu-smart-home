@@ -22,6 +22,7 @@ struct HomeSection: Identifiable {
         HomeSection(id: "screensaver", title: "Screensaver", subtitle: "Clock & photos when idle", symbol: "display", accent: [Tw.slate500, Tw.slate400], screen: .screensaver),
         // Shown only when the hub has a drive (driveOnly in SleekHome.tsx).
         HomeSection(id: "drive", title: "Drive", subtitle: "Files on the hub", symbol: "externaldrive.fill", accent: [Tw.cyan500, Tw.blue600], screen: .drive),
+        HomeSection(id: "share", title: "Nearby Share", subtitle: "Send files to a device", symbol: "dot.radiowaves.left.and.right", accent: [Tw.teal500, Tw.emerald500], screen: .share),
         HomeSection(id: "insights", title: "Insights", subtitle: "Your home at a glance", symbol: "sparkles", accent: [Tw.sky400, Tw.cyan500], screen: .insights),
         // Opens the assistant, where you can type or talk (screen nil: it's a sheet, like Goodnight's overlay).
         HomeSection(id: "assistant", title: "Assistant", subtitle: "Type or talk to your home", symbol: "mic.fill", accent: [Tw.violet500, Tw.purple600], screen: nil),

@@ -248,6 +248,8 @@ struct ScreenHost: View {
             ScreensaverSettingsView(controller: screensaver)
         case .drive:
             DriveScreen(store: store, reloads: reloads)
+        case .share:
+            ShareScreen(store: store)
         case .insights:
             InsightsView(store: store, reloads: reloads) { nav.push(.settings) }
         default:
