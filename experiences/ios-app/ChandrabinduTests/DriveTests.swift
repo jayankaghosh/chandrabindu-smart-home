@@ -234,13 +234,30 @@ final class DriveTests: XCTestCase {
         XCTAssertEqual(StubProtocol.seen.filter { $0.httpMethod == "PUT" }.count, 1)
     }
 
+    func testFetchSavesUnderTheNameWithTheTokenAndRange() async throws {
+        StubProtocol.replies["/api/drive/file"] = .init(status: 206, body: "hello")
+        let url = try await client().fetch("joy/notes.md", name: "notes.md", firstBytes: 1 << 20)
+        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+        XCTAssertEqual(url.lastPathComponent, "notes.md")
+        XCTAssertEqual(try String(contentsOf: url, encoding: .utf8), "hello")
+        XCTAssertEqual(StubProtocol.seen.last?.value(forHTTPHeaderField: "Authorization"), "Bearer tok")
+        XCTAssertEqual(StubProtocol.seen.last?.value(forHTTPHeaderField: "Range"), "bytes=0-1048575")
+
+        StubProtocol.replies["/api/drive/file"] = .init(status: 403, body: #"{"error":"lanOnly"}"#)
+        do { _ = try await client().fetch("joy/notes.md", name: "notes.md"); XCTFail("expected throw") }
+        catch let e as DriveError { XCTAssertTrue(e.lanOnly) }
+    }
+
     func testNeverGettingALanAddressEndsAsLanOnly() async {
         let c = DriveClient(configuration: StubProtocol.configuration, sender: SessionSender(session: URLSession(configuration: StubProtocol.configuration)),
                             base: { nil }, token: { "tok" })
-        do { try await c.uploadSlices(name: "f", size: 4, dir: "joy", slice: { _, l in try self.tmpSlice(l) }, onProgress: { _ in }, pause: { _ in }); XCTFail("expected throw") }
+        let pauses = LockedBox(0)
+        do { try await c.uploadSlices(name: "f", size: 4, dir: "joy", slice: { _, l in try self.tmpSlice(l) }, onProgress: { _ in }, pause: { _ in pauses.update { $0 += 1 } }); XCTFail("expected throw") }
         catch let e as DriveError { XCTAssertTrue(e.lanOnly) }
         catch { XCTFail("\(error)") }
         XCTAssertTrue(StubProtocol.seen.isEmpty)
+        XCTAssertEqual(pauses.value, 40, "one full wait (~10 s), not a wait per retry")
+        XCTAssertFalse(c.isUploading)
     }
 
     func testBadHubRepliesAreRejected() async {
