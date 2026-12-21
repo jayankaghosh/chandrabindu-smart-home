@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { startUpload, uploadStatus, appendChunk, cleanStale, CHUNK_SIZE } from "../lib/driveUpload.ts";
+import { hooks, startUpload, uploadStatus, appendChunk, cleanStale, CHUNK_SIZE } from "../lib/driveUpload.ts";
 
 const mk = () => fs.mkdtempSync(path.join(os.tmpdir(), "drv-up-"));
 const bytes = (n, seed = 0) => Uint8Array.from({ length: n }, (_, i) => (i + seed) % 251);
@@ -81,4 +81,41 @@ test("cleanStale removes idle partials only", async () => {
   assert.equal(cleanStale(root, m + 25 * 3600e3), 1);
   assert.deepEqual(fs.readdirSync(path.join(root, ".uploads")), []);
   assert.equal(uploadStatus(root, s.uploadId), null);
+});
+
+test("finalises by copy when hard links are not supported", async () => {
+  const root = mk();
+  const orig = hooks.link;
+  hooks.link = () => { throw Object.assign(new Error("nope"), { code: "EPERM" }); };
+  try {
+    for (let i = 0; i < 2; i++) {
+      const s = startUpload(root, { dir: "joy", name: "a.bin", size: 3, user: "joy" });
+      await appendChunk(root, s.uploadId, 0, body(bytes(3, i)), "joy");
+    }
+  } finally { hooks.link = orig; }
+  assert.deepEqual(fs.readdirSync(path.join(root, "joy")).sort(), ["a (2).bin", "a.bin"]);
+  assert.deepEqual(fs.readFileSync(path.join(root, "joy", "a (2).bin")), Buffer.from(bytes(3, 1)));
+  assert.deepEqual(fs.readdirSync(path.join(root, ".uploads")), []);
+});
+
+test("an overlapping append on the same upload is refused", async () => {
+  const root = mk();
+  const s = startUpload(root, { dir: "", name: "a.bin", size: 10, user: "joy", chunkSize: 5 });
+  let release;
+  const gate = new Promise((r) => (release = r));
+  const slow = (async function* () { yield bytes(2); await gate; yield bytes(3, 2); })();
+  const first = appendChunk(root, s.uploadId, 0, slow, "joy");
+  await new Promise((r) => setTimeout(r, 30));
+  const e = await err(appendChunk(root, s.uploadId, 0, body(bytes(5)), "joy"));
+  assert.equal(e.status, 409);
+  release();
+  assert.deepEqual(await first, { offset: 5, done: false });
+  assert.deepEqual(fs.readFileSync(path.join(root, ".uploads", s.uploadId + ".part")), Buffer.from([...bytes(2), ...bytes(3, 2)]));
+});
+
+test("a missing partial is 404", async () => {
+  const root = mk();
+  const s = startUpload(root, { dir: "", name: "a.bin", size: 3, user: "joy" });
+  fs.rmSync(path.join(root, ".uploads", s.uploadId + ".part"));
+  assert.equal((await err(appendChunk(root, s.uploadId, 0, body(bytes(3)), "joy"))).status, 404);
 });

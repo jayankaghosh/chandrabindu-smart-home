@@ -6,7 +6,7 @@ import { cleanRel, resolveInRoot, uniqueName, DrivePathError } from "./drivePath
 export const CHUNK_SIZE = 32 * 1024 * 1024;
 
 export class UploadError extends Error {
-  status: 400 | 403 | 404 | 409 | 413;
+  status: 400 | 403 | 404 | 409 | 413 | 500;
   offset?: number;
   constructor(message: string, status: UploadError["status"], offset?: number) {
     super(message);
@@ -16,6 +16,12 @@ export class UploadError extends Error {
 }
 
 type Meta = { user: string; dir: string; name: string; size: number; chunkSize: number; created: number };
+
+/** Test seam: swap `link` to simulate a filesystem without hard links. */
+export const hooks = { link: fs.linkSync as (a: string, b: string) => void };
+
+/** Uploads with an append in flight; a second overlapping append would corrupt the file. */
+const active = new Set<string>();
 
 const ID = /^[0-9a-f-]{36}$/;
 const updir = (root: string) => path.join(root, ".uploads");
@@ -70,9 +76,21 @@ export async function appendChunk(
   if (!m) throw new UploadError("Unknown upload", 404);
   if (m.user !== user) throw new UploadError("Not your upload", 403);
   const part = partPath(root, id);
-  const start = fs.statSync(part).size;
-  if (offset !== start) throw new UploadError("Offset mismatch", 409, start);
+  let start: number;
+  try { start = fs.statSync(part).size; } catch { throw new UploadError("Unknown upload", 404); }
+  if (offset !== start || active.has(id)) throw new UploadError(active.has(id) ? "Upload busy" : "Offset mismatch", 409, start);
+  active.add(id);
+  try {
+    return await append(root, id, m, part, start, body);
+  } finally {
+    active.delete(id);
+  }
+}
 
+async function append(
+  root: string, id: string, m: Meta, part: string, start: number,
+  body: ReadableStream<Uint8Array> | AsyncIterable<Uint8Array>,
+): Promise<{ offset: number; done: false } | { done: true; path: string; size: number }> {
   let at = start;
   const fh = await fs.promises.open(part, "a");
   try {
@@ -93,10 +111,17 @@ export async function appendChunk(
   // concurrent finish into the same folder just retries with the next free name.
   const dir = resolveInRoot(root, m.dir, false);
   fs.mkdirSync(dir, { recursive: true });
-  for (;;) {
+  for (let tries = 0; tries < 100; tries++) {
     const name = uniqueName(dir, m.name);
+    const target = path.join(dir, name);
     try {
-      fs.linkSync(part, path.join(dir, name));
+      try {
+        hooks.link(part, target);
+      } catch (e) {
+        if ((e as NodeJS.ErrnoException).code === "EEXIST") throw e;
+        // No hard links here (FAT/exFAT/SMB) or another mount: copy, still never overwriting.
+        fs.copyFileSync(part, target, fs.constants.COPYFILE_EXCL);
+      }
       fs.unlinkSync(part);
       fs.unlinkSync(metaPath(root, id));
       return { done: true, path: [m.dir, name].filter(Boolean).join("/"), size: m.size };
@@ -104,6 +129,7 @@ export async function appendChunk(
       if ((e as NodeJS.ErrnoException).code !== "EEXIST") throw e;
     }
   }
+  throw new UploadError("Could not pick a free name", 500);
 }
 
 /** Remove uploads untouched for `maxIdleMs`; returns how many. */
