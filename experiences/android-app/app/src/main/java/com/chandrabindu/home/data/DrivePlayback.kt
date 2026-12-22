@@ -7,6 +7,12 @@ object Resume {
     /** Worth asking about: 30 seconds in or more, and short of the last 5 %. */
     fun shouldOffer(posMs: Long, durMs: Long) = durMs > 0 && posMs >= 30_000 && posMs < durMs * 0.95
 
+    /**
+     * Whether a place is worth saving. A film that [refuses] jumps starts from the beginning however it was resumed,
+     * so the place it was [resumedMs] at stays until the film passes it.
+     */
+    fun counts(posMs: Long, resumedMs: Long, refuses: Boolean) = !refuses || posMs >= resumedMs
+
     fun format(posMs: Long, durMs: Long, at: Long = System.currentTimeMillis()) = "$posMs:$durMs:$at"
 
     fun parse(s: String?): Pair<Long, Long>? {
@@ -44,6 +50,26 @@ object TvSeek {
     fun target(posMs: Long, durMs: Long, deltaMs: Long): Long {
         val t = (posMs + deltaMs).coerceAtLeast(0)
         return if (durMs > 0) t.coerceAtMost(durMs) else t
+    }
+
+    /**
+     * True for a film with no seek index, which the player would restart from the beginning.
+     * While it is still loading the player calls every film not seekable, so that says nothing yet.
+     */
+    fun refuses(loaded: Boolean, seekable: Boolean) = loaded && !seekable
+}
+
+/** What the film's box does with a Back key. Android 13 and newer never send it one: the back handler hears instead. */
+enum class TvBack {
+    LEAVE, TAKE, CLOSE_PICKER;
+
+    companion object {
+        /** With the picker open both halves are taken: one let through would only move the focus out of the picker. */
+        fun key(picking: Boolean, up: Boolean, canceled: Boolean) = when {
+            !picking -> LEAVE
+            up && !canceled -> CLOSE_PICKER
+            else -> TAKE
+        }
     }
 }
 

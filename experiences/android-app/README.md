@@ -331,8 +331,9 @@ deleting stay on the phone and the web.
   right** jump 10 seconds, and **Back** closes the player. **Hold left or right**
   (or rewind / fast-forward) to scan: the film pauses and a marker runs along the
   bar at 2x, 3x, then 4x. Let go and it stops; a tap moves it 10 seconds. Select
-  plays from there, Back returns to where the film was. Any key shows the title, a progress bar and the times for 4
-  seconds. Seeking asks the hub for just that part of the file, so a long film
+  plays from there, Back returns to where the film was. A file with no seek index
+  can't be jumped in: it plays on and says so. Any key shows the title, a progress
+  bar and the times for 4 seconds. Seeking asks the hub for just that part of the file, so a long film
   doesn't download from the start. mp4, m4v, mov, mkv and webm usually play; which
   video and audio codecs work depends on the TV model.
 - **Up next.** At the end of a film the next one in the same row starts after 10

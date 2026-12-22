@@ -73,6 +73,7 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.Timeline
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
@@ -91,6 +92,7 @@ import com.chandrabindu.home.data.MediaTitles
 import com.chandrabindu.home.data.Resume
 import com.chandrabindu.home.data.Series
 import com.chandrabindu.home.data.Subtitles
+import com.chandrabindu.home.data.TvBack
 import com.chandrabindu.home.data.TvScan
 import com.chandrabindu.home.data.TvSeek
 import com.chandrabindu.home.ui.sleek.BtnGhost
@@ -283,6 +285,9 @@ private fun TvVideo(
     val scan = remember { TvScan() }
     var mark by remember { mutableStateOf<TvScan.View?>(null) }
     var holding by remember { mutableStateOf(false) }
+    var noJump by remember { mutableStateOf(false) }
+    // Where the film was asked to resume from; 0 once it starts over.
+    var resumed by remember { mutableLongStateOf(saved?.first ?: 0L) }
     fun showScan() {
         mark = scan.view()
         holding = scan.holding
@@ -292,11 +297,19 @@ private fun TvVideo(
         showScan()
     }
 
+    fun refusesJumps(): Boolean {
+        val t = player.currentTimeline
+        if (t.isEmpty) return false
+        val w = t.getWindow(player.currentMediaItemIndex, Timeline.Window())
+        return TvSeek.refuses(loaded = !w.isPlaceholder, seekable = w.isSeekable)
+    }
+
     // Kept while the question is open, and only once the length is known, so a failed or unanswered open never wipes it.
     fun save() {
         val d = player.duration
         if (asking || d <= 0) return
         val p = player.currentPosition
+        if (!Resume.counts(p, resumed, refusesJumps())) return
         prefs.edit { if (Resume.shouldOffer(p, d)) putString(entry.path, Resume.format(p, d)) else remove(entry.path) }
         onProgress(entry, p, d)
     }
@@ -371,8 +384,10 @@ private fun TvVideo(
             delay(500)
         }
     }
-    LaunchedEffect(holding) {
-        while (holding) {
+    // The value as drawn, not the live one: a release and a new press between two frames must not end the timer.
+    val timing = holding
+    LaunchedEffect(timing) {
+        while (timing) {
             delay(TvScan.TICK_MS)
             val begins = scan.tick(SystemClock.uptimeMillis()) {
                 TvScan.Film(player.currentPosition, player.duration.coerceAtLeast(0), player.playWhenReady && player.playbackState != Player.STATE_ENDED)
@@ -393,6 +408,7 @@ private fun TvVideo(
         showBar = true
         delay(4_000)
         showBar = false
+        noJump = false
     }
     LaunchedEffect(upNext) {
         val n = upNext ?: return@LaunchedEffect
@@ -406,12 +422,15 @@ private fun TvVideo(
     fun toggle() {
         if (player.playbackState == Player.STATE_ENDED) {
             player.seekTo(0)
+            resumed = 0
             player.play()
         } else {
             player.playWhenReady = !player.playWhenReady
         }
     }
     fun jumpTo(ms: Long) {
+        noJump = refusesJumps()
+        if (noJump) return
         player.seekTo(ms)
         pos = ms
     }
@@ -445,8 +464,13 @@ private fun TvVideo(
         Modifier.fillMaxSize().then(
             if (asking) Modifier
             else Modifier.focusRequester(fr).focusable().onKeyEvent { e ->
-                // Back is the BackHandler's alone: cancelling up next here too would let it close the player as well.
-                if (e.key == Key.Back || failed || picking) return@onKeyEvent false
+                if (e.key == Key.Back) {
+                    // Otherwise Back is the BackHandler's alone: cancelling up next here too would let it close the player as well.
+                    val back = TvBack.key(picking, e.type == KeyEventType.KeyUp, e.nativeKeyEvent.isCanceled)
+                    if (back == TvBack.CLOSE_PICKER) picking = false
+                    return@onKeyEvent back != TvBack.LEAVE
+                }
+                if (failed || picking) return@onKeyEvent false
                 val dir = when (e.key) {
                     Key.DirectionLeft, Key.MediaRewind -> -1
                     Key.DirectionRight, Key.MediaFastForward -> 1
@@ -526,15 +550,18 @@ private fun TvVideo(
                 if (m == null) ProgressLine(along(pos))
                 else ProgressLine(
                     along(m.fromMs),
-                    Modifier.drawWithContent {
+                    // The bar is 4 dp while scanning, as on Vega; the padding keeps the rows above it still.
+                    Modifier.padding(vertical = 1.dp).drawWithContent {
                         drawContent()
                         val w = 6.dp.toPx()
                         val h = 16.dp.toPx()
                         drawRoundRect(Color.White, Offset(size.width * along(m.markerMs) - w / 2, (size.height - h) / 2), Size(w, h), CornerRadius(w / 2))
                     },
-                    fill = Tw.sky500.copy(alpha = 0.4f),
+                    height = 4.dp,
+                    fill = Color.White.copy(alpha = 0.4f),
                 )
                 if (m != null) Text("Select to play from here, Back to return", color = Tw.slate300, fontSize = 16.sp)
+                else if (noJump) Text("Can't jump in this video", color = Tw.slate300, fontSize = 16.sp)
                 else if (tracks.isNotEmpty()) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         SIcon(Icons.Filled.ClosedCaption, 20.dp, Tw.slate300)
@@ -570,6 +597,7 @@ private fun TvVideo(
                     }) { BtnIcon(Lucide.Play, 20.dp); BtnText("Resume from ${Resume.clock(saved.first)}", 18) }
                     BtnGhost(onClick = {
                         player.seekTo(0)
+                        resumed = 0
                         asking = false
                         player.play()
                     }) { BtnText("Start over", 18) }

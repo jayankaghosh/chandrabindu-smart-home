@@ -161,7 +161,8 @@ class TvScanTest {
         s.down(RIGHT, 1, 0, 0)
         s.run(0, 500)
         s.tick(60_000, film())
-        assertTrue(s.view()!!.markerMs < 680_000)
+        // 200 ms at 4x, however late the tick.
+        assertEquals(657_600L, s.view()!!.markerMs)
     }
 
     @Test fun endsOnceSayingWhereToGoAndWhetherTheFilmWasPlaying() {
