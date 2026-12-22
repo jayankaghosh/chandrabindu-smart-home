@@ -139,7 +139,7 @@ to the browser), `app/api/gateway/route.ts` + `app/api/gateway/reinit/route.ts`
 | `screensaver/<id>.<ext>` | Admin-uploaded screensaver images | `/api/screensaver/images` |
 | `driveShares.json` | `{shared: string[]}`: Home Drive paths (inside people's own folders) made visible to the whole house; a shared folder shares everything under it. Backed up | `/api/drive/share`, rename/move/delete in `/api/drive/entry` (`lib/driveShares.ts`) |
 | `drive-thumbs/` | Cached Home Drive thumbnails (only made when ffmpeg is installed). The drive's files themselves are NOT here: they live under `DRIVE_ROOT` (external disk, not backed up) | `/api/drive/thumb` |
-| `drive-mp4heads/` | Generated MP4 headers for MKV films, named by path + size + modified time (an empty file = "can't be shown as MP4"). Capped at 1 GB, least recently used dropped first; safe to delete, not backed up | `lib/mkvHeads.ts` |
+| `drive-mp4heads/` | Generated MP4 headers for MKV films, named by path + size + modified time (an empty file = "can't be shown as MP4"). Capped at 5 GB, least recently used dropped first; safe to delete, not backed up | `lib/mkvHeads.ts` |
 | `homekit/` | Apple Home bridge identity (`identity.json`: setup code, MAC-style id) + HAP pairing data (`persist/`). Included in backups so a restored hub stays paired | gateway `src/homekit.js` |
 | `routines.json` | Routines (named lists of actions) | web UI, `lib/store.ts` |
 | `favourites/<username>.json` | Per-user starred controls (`{deviceId, code}[]`) | `lib/favourites.ts` |
@@ -494,6 +494,10 @@ real time when the gateway is up.
     generated MP4 header followed by the untouched MKV bytes (409 without a ready
     header, never the plain file). H.264/HEVC with AAC only; anything else, damaged
     files and Dolby Vision are null. Raise `VERSION` in `mkvHeads.ts` when the header changes.
+    The hub's disk needs a minute or more per film, longer than a player waits, so
+    `startPreparingFilms()` (from `app/layout.tsx`) scans new films ahead every 10 min, newest
+    first, at half speed, and gives way to a film someone is waiting for. It stops while the
+    cache is full or `data/`'s disk has under 2 GB free, and tries a film that fails once per restart.
   - **Log actions:** `DRIVE_UPLOAD`, `DRIVE_FOLDER`, `DRIVE_RENAME`, `DRIVE_MOVE`,
     `DRIVE_DELETE`, `DRIVE_SHARE`, `DRIVE_UNSHARE`.
   - **UI:** Sleek "Drive" tile + screen (`DriveBrowser`), Nebula dock panel. Off the
