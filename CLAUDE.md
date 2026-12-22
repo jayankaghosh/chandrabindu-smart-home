@@ -172,7 +172,12 @@ off-device. `config.json` holds password hashes and the session-signing secret.
   per-session in the `shc_unlocks` cookie.
 - **Pairing (`lib/pairing.ts`):** a signed-in user mints a 6-digit code
   (`POST /api/pairing/code`); an external client exchanges it for a session
-  token (`POST /api/pairing/token`). Single-use, 5-min TTL. This is how the
+  token (`POST /api/pairing/token`). Single-use, 5-min TTL. **Paired sessions always
+  have standard access**, even for an admin account: the JWT carries `paired: true` and
+  `readJwt` then returns role `user` (the account's own role is ignored), and
+  `requireDrive` refuses anything but reads. `guard({ account: true })` also keeps them
+  off password, authenticator setup (it ends in a full sign-in) and new pairing codes. Tokens paired before this rule have no
+  mark and keep the account's role until they are paired again. This is how the
   Telegram bot (and future TV/POS clients) authenticate **without ever seeing a
   password**.
 

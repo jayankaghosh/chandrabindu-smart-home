@@ -4,7 +4,7 @@
 //
 // A signed-in user mints a code in the web app (POST /api/pairing/code); they
 // enter that code on the device, which exchanges it for a normal session token
-// (POST /api/pairing/token). Codes are single-use and expire after a few minutes.
+// (POST /api/pairing/token) with standard access only. Codes are single-use and expire after a few minutes.
 //
 // Stored in data/pairing.json (gitignored, like the rest of data/). Synchronous
 // fs to match lib/config.ts — the file is tiny and read rarely.
@@ -12,7 +12,6 @@
 import crypto from "crypto";
 import fs from "fs";
 import path from "path";
-import type { Role } from "./config";
 
 const DATA_DIR = path.join(process.cwd(), "data");
 const PAIRING_PATH = path.join(DATA_DIR, "pairing.json");
@@ -24,7 +23,6 @@ interface PairingCode {
   /** 6-digit code, as a string (preserves any leading zeros). */
   code: string;
   username: string;
-  role: Role;
   expiresAt: number;
 }
 
@@ -58,10 +56,7 @@ function prune(codes: PairingCode[], now: number): PairingCode[] {
  * Mint a fresh single-use code for an identity. Any earlier unused code for the
  * same user is dropped, so the latest code is the only valid one.
  */
-export function createPairingCode(
-  username: string,
-  role: Role,
-): { code: string; expiresAt: number } {
+export function createPairingCode(username: string): { code: string; expiresAt: number } {
   const now = Date.now();
   const codes = prune(read().codes, now).filter(
     (c) => c.username.toLowerCase() !== username.toLowerCase(),
@@ -69,7 +64,7 @@ export function createPairingCode(
   // 6 digits, zero-padded. randomInt is uniform and crypto-grade.
   const code = String(crypto.randomInt(0, 1_000_000)).padStart(6, "0");
   const expiresAt = now + PAIRING_TTL_MS;
-  codes.push({ code, username, role, expiresAt });
+  codes.push({ code, username, expiresAt });
   write({ codes });
   return { code, expiresAt };
 }
@@ -78,9 +73,7 @@ export function createPairingCode(
  * Verify + consume a code (single use). Returns the bound identity, or null if
  * the code is unknown/expired. A correct code is removed so it can't be reused.
  */
-export function consumePairingCode(
-  input: string,
-): { username: string; role: Role } | null {
+export function consumePairingCode(input: string): { username: string } | null {
   const now = Date.now();
   const code = String(input ?? "").trim();
   const codes = prune(read().codes, now);
@@ -93,5 +86,5 @@ export function consumePairingCode(
   const match = codes[idx];
   codes.splice(idx, 1);
   write({ codes });
-  return { username: match.username, role: match.role };
+  return { username: match.username };
 }

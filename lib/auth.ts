@@ -30,6 +30,8 @@ export interface Session {
   username: string;
   role: Role;
   issuedAt: number;
+  /** Signed in with a pairing code: always standard access, whatever the account's role. */
+  paired?: boolean;
 }
 
 /**
@@ -89,6 +91,7 @@ function timingEqual(a: string, b: string): boolean {
 export function createSessionToken(identity: {
   username: string;
   role: Role;
+  paired?: boolean;
 }): string {
   // Bind the token to the account's current credential fingerprint so a
   // password change or deletion invalidates it (see readSessionToken).
@@ -98,6 +101,7 @@ export function createSessionToken(identity: {
     JSON.stringify({
       sub: identity.username,
       role: identity.role,
+      ...(identity.paired ? { paired: true } : {}),
       cs,
       iat: now,
       exp: now + SESSION_MAX_AGE, // 1 year
@@ -145,7 +149,7 @@ function readJwt(header: string, payload: string, sig: string): Session | null {
   }
   if (!timingEqual(sig, expected)) return null;
 
-  let parsed: { sub?: unknown; role?: unknown; cs?: unknown; iat?: unknown; exp?: unknown };
+  let parsed: { sub?: unknown; role?: unknown; cs?: unknown; iat?: unknown; exp?: unknown; paired?: unknown };
   try {
     parsed = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
   } catch {
@@ -159,13 +163,20 @@ function readJwt(header: string, payload: string, sig: string): Session | null {
   if (!username) return null;
   // Invalidate sessions whose credential has since changed or been deleted:
   // the embedded stamp must still match the account's current one. The role
-  // comes from the account as it is now, so a role change applies at once.
+  // comes from the account as it is now, so a role change applies at once,
+  // except on a paired device, which never gets more than standard access.
   const stamp = typeof parsed.cs === "string" ? parsed.cs : "";
   const current = currentIdentity(username);
   if (!current || current.stamp !== stamp) return null;
 
   const iat = Number(parsed.iat);
-  return { username: current.username, role: current.role, issuedAt: Number.isFinite(iat) ? iat * 1000 : Date.now() };
+  const paired = parsed.paired === true;
+  return {
+    username: current.username,
+    role: paired ? "user" : current.role,
+    issuedAt: Number.isFinite(iat) ? iat * 1000 : Date.now(),
+    ...(paired ? { paired } : {}),
+  };
 }
 
 // Legacy `base64url(payload).hex(hmac)` tokens (payload `{u,r,t,cs}`), still
@@ -233,8 +244,10 @@ export function isAdminSession(): boolean {
  * return when denied:
  *   - 401 when there's no valid session (client should send to /login)
  *   - 403 when a standard user hits an admin-only (write) route
+ *   - 403 when a paired device hits an `account` route (password, authenticator,
+ *     pairing codes): those end in a full sign-in, or link more devices
  */
-export function guard(opts?: { admin?: boolean }): NextResponse | null {
+export function guard(opts?: { admin?: boolean; account?: boolean }): NextResponse | null {
   const session = getSession();
   if (!session) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -242,6 +255,12 @@ export function guard(opts?: { admin?: boolean }): NextResponse | null {
   if (opts?.admin && session.role !== "admin") {
     return NextResponse.json(
       { error: "Only an admin user can do that." },
+      { status: 403 },
+    );
+  }
+  if (opts?.account && session.paired) {
+    return NextResponse.json(
+      { error: "Do that on your phone or the web app, signed in with your password." },
       { status: 403 },
     );
   }

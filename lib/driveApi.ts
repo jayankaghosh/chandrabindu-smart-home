@@ -19,11 +19,16 @@ export const driveUsers = (): string[] => [SUPERADMIN_USERNAME, ...listUsers().m
 export function requireDrive(req: Request): DriveCtx | NextResponse {
   const denied = guard() ?? homeOnly(req);
   if (denied) return denied;
+  const session = getSession()!;
+  // A paired device (a TV) only reads the drive, even its own account's folder.
+  if (session.paired && req.method !== "GET" && req.method !== "HEAD") {
+    return NextResponse.json({ error: "This device can only view the drive" }, { status: 403 });
+  }
   const st = driveStatus();
   const root = driveRoot();
   if (!st.enabled || !root) return NextResponse.json({ error: "The drive is turned off" }, { status: 404 });
   if (!st.connected) return NextResponse.json({ error: "The drive isn't connected" }, { status: 503 });
-  return { session: getSession()!, root, users: driveUsers() };
+  return { session, root, users: driveUsers() };
 }
 
 export const fail = (e: unknown): NextResponse => {
