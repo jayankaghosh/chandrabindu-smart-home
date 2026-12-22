@@ -146,9 +146,9 @@ internal fun TitleTile(title: String, kind: DriveKind, modifier: Modifier = Modi
 
 /** A thin progress line, as under a part-watched card or in the players. */
 @Composable
-internal fun ProgressLine(fraction: Float, modifier: Modifier = Modifier, height: Dp = 6.dp) {
+internal fun ProgressLine(fraction: Float, modifier: Modifier = Modifier, height: Dp = 6.dp, fill: Color = Tw.sky500) {
     Box(modifier.fillMaxWidth().height(height).clip(CircleShape).background(Color.White.copy(alpha = 0.25f))) {
-        Box(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).height(height).background(Tw.sky500))
+        Box(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).height(height).background(fill))
     }
 }
 

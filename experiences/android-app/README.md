@@ -328,8 +328,10 @@ choice. On the TV the drive is for watching: uploads, new folders, renaming, mov
 deleting stay on the phone and the web.
 
 - **Films** play full screen. **Select** (or Play/Pause) plays and pauses, **left /
-  right** jump 10 seconds, holding them jumps 30 seconds at a time, and **Back**
-  closes the player. Any key shows the title, a progress bar and the times for 4
+  right** jump 10 seconds, and **Back** closes the player. **Hold left or right**
+  (or rewind / fast-forward) to scan: the film pauses and a marker runs along the
+  bar at 2x, 3x, then 4x. Let go and it stops; a tap moves it 10 seconds. Select
+  plays from there, Back returns to where the film was. Any key shows the title, a progress bar and the times for 4
   seconds. Seeking asks the hub for just that part of the file, so a long film
   doesn't download from the start. mp4, m4v, mov, mkv and webm usually play; which
   video and audio codecs work depends on the TV model.
