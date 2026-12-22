@@ -75,7 +75,8 @@ export default function DevicePairing() {
         <code className="rounded bg-slate-200/60 px-1 py-0.5 text-xs dark:bg-white/10">
           /pair &lt;code&gt;
         </code>
-        ). The code is single-use and expires shortly.
+        ). The code is single-use and expires shortly. The device gets standard access, even
+        from an admin account: it can control the house but not change its setup.
       </p>
 
       {code ? (

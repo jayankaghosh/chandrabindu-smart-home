@@ -22,7 +22,7 @@ export const dynamic = "force-dynamic";
 // the admin (the superadmin password) and for standard users (their own entry).
 // setPassword/setUserPassword preserve the session secret, so you stay signed in.
 export async function POST(req: Request) {
-  const denied = guard();
+  const denied = guard({ account: true });
   if (denied) return denied;
   const session = getSession()!;
 

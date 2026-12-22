@@ -74,16 +74,18 @@ export async function POST(req: Request) {
     );
   }
 
-  const token = createSessionToken(identity);
+  // Standard access only, even for an admin's code: a paired device can't manage the house.
+  const role = "user";
+  const token = createSessionToken({ username: identity.username, role, paired: true });
   logAction("DEVICE_PAIRED", {
     username: identity.username,
-    role: identity.role,
+    role,
     client: client || "unknown",
   });
   return NextResponse.json({
     ok: true,
     token,
     username: identity.username,
-    role: identity.role,
+    role,
   });
 }
