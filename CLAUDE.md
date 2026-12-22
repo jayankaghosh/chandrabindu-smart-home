@@ -139,6 +139,7 @@ to the browser), `app/api/gateway/route.ts` + `app/api/gateway/reinit/route.ts`
 | `screensaver/<id>.<ext>` | Admin-uploaded screensaver images | `/api/screensaver/images` |
 | `driveShares.json` | `{shared: string[]}`: Home Drive paths (inside people's own folders) made visible to the whole house; a shared folder shares everything under it. Backed up | `/api/drive/share`, rename/move/delete in `/api/drive/entry` (`lib/driveShares.ts`) |
 | `drive-thumbs/` | Cached Home Drive thumbnails (only made when ffmpeg is installed). The drive's files themselves are NOT here: they live under `DRIVE_ROOT` (external disk, not backed up) | `/api/drive/thumb` |
+| `drive-mp4heads/` | Generated MP4 headers for MKV films, named by path + size + modified time (an empty file = "can't be shown as MP4"). Capped at 1 GB, least recently used dropped first; safe to delete, not backed up | `lib/mkvHeads.ts` |
 | `homekit/` | Apple Home bridge identity (`identity.json`: setup code, MAC-style id) + HAP pairing data (`persist/`). Included in backups so a restored hub stays paired | gateway `src/homekit.js` |
 | `routines.json` | Routines (named lists of actions) | web UI, `lib/store.ts` |
 | `favourites/<username>.json` | Per-user starred controls (`{deviceId, code}[]`) | `lib/favourites.ts` |
@@ -486,6 +487,13 @@ real time when the gateway is up.
     are dropped after 24h idle. Downloads and video/audio stream with HTTP Range
     (`lib/httpRange.ts`). Thumbnails come from ffmpeg and are skipped when it is
     not installed.
+  - **MKV as MP4** (`lib/mkvMp4.ts`, `lib/mkvHeads.ts`): Amazon's TV player can't
+    jump in an MKV over HTTP but can in an MP4. `GET /api/drive/playable?path=`
+    scans the film (one scan at a time, shared, waits up to 20 s) and answers
+    `{as:"mp4"}` or `{as:null}`; then `/api/drive/file?path=&as=mp4` serves a
+    generated MP4 header followed by the untouched MKV bytes (409 without a ready
+    header, never the plain file). H.264/HEVC with AAC only; anything else, damaged
+    files and Dolby Vision are null. Raise `VERSION` in `mkvHeads.ts` when the header changes.
   - **Log actions:** `DRIVE_UPLOAD`, `DRIVE_FOLDER`, `DRIVE_RENAME`, `DRIVE_MOVE`,
     `DRIVE_DELETE`, `DRIVE_SHARE`, `DRIVE_UNSHARE`.
   - **UI:** Sleek "Drive" tile + screen (`DriveBrowser`), Nebula dock panel. Off the

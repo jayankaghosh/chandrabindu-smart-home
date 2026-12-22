@@ -1,0 +1,214 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { registerHooks } from "node:module";
+import { film, readMp4 } from "./mkvFixture.mjs";
+
+// Route files use the app's "@/" alias, extensionless imports and next/headers, which plain node can't resolve.
+const repo = path.resolve(import.meta.dirname, "..");
+globalThis.playableTest = { token: "" };
+const fakeHeaders = `data:text/javascript,${encodeURIComponent(
+  "export const cookies=()=>({get:()=>undefined});export const headers=()=>new Headers({authorization:'Bearer '+globalThis.playableTest.token});",
+)}`;
+registerHooks({
+  resolve(spec, ctx, next) {
+    if (spec === "next/headers") return { url: fakeHeaders, shortCircuit: true };
+    if (spec === "next/server") return next("next/server.js", ctx);
+    const base = spec.startsWith("@/") ? path.join(repo, spec.slice(2))
+      : spec.startsWith(".") && ctx.parentURL?.startsWith("file:") ? path.resolve(path.dirname(new URL(ctx.parentURL).pathname), spec) : null;
+    if (base && !path.extname(base) && fs.existsSync(base + ".ts")) return next("file://" + base + ".ts", ctx);
+    if (spec.startsWith("@/")) return next("file://" + base, ctx);
+    return next(spec, ctx);
+  },
+});
+
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), "playable-"));
+process.chdir(dir);
+const drive = path.join(dir, "drive");
+fs.mkdirSync(path.join(drive, "ravi"), { recursive: true });
+fs.mkdirSync(path.join(drive, "Films"));
+process.env.DRIVE_ROOT = drive;
+process.env.LAN_SUBNETS = "192.168.1.0/24";
+
+const config = await import("../lib/config.ts");
+config.setPassword("owner-pass");
+config.addUser("ravi", "ravi-pass");
+config.addUser("mina", "mina-pass");
+const auth = await import("../lib/auth.ts");
+const { GET: playable } = await import("../app/api/drive/playable/route.ts");
+const { GET: file } = await import("../app/api/drive/file/route.ts");
+const heads = await import("../lib/mkvHeads.ts");
+
+const as = (username, role = "user") => { globalThis.playableTest.token = username ? auth.createSessionToken({ username, role }) : ""; };
+const req = (route, q, headers = {}) =>
+  new Request(`http://192.168.1.2/api/drive/${route}?${new URLSearchParams(q)}`, { headers: { "x-real-ip": "192.168.1.9", ...headers } });
+const ask = async (p) => { const r = await playable(req("playable", { path: p })); return { status: r.status, body: await r.json() }; };
+const get = (p, headers) => file(req("file", { path: p, as: "mp4" }, headers));
+const put = (rel, bytes) => fs.writeFileSync(path.join(drive, rel), bytes);
+const cache = path.join(dir, "data", "drive-mp4heads");
+const tick = () => new Promise((r) => setTimeout(r, 5));
+const bytesOf = async (r) => Buffer.from(await r.arrayBuffer());
+
+test("ask, then play: the header, then the untouched file", async () => {
+  as("ravi");
+  const f = film();
+  put("Films/a.mkv", f.bytes);
+  const early = await get("Films/a.mkv");
+  assert.equal(early.status, 409, "never the original bytes");
+  assert.deepEqual(await ask("Films/a.mkv"), { status: 200, body: { as: "mp4" } });
+  const r = await get("Films/a.mkv");
+  const all = await bytesOf(r);
+  assert.equal(r.status, 200);
+  assert.equal(r.headers.get("content-type"), "video/mp4");
+  assert.equal(r.headers.get("accept-ranges"), "bytes");
+  assert.equal(Number(r.headers.get("content-length")), all.length);
+  assert.ok(readMp4(all).mdat.equals(f.bytes));
+
+  const n = all.length, edge = n - f.bytes.length;
+  const ranges = [[0, 0], [0, n - 1], [edge - 1, edge], [edge - 5, edge + 5], [0, edge - 1], [edge, edge], [edge, n - 1], [n - 1, n - 1]];
+  for (const [a, b] of ranges) {
+    const x = await get("Films/a.mkv", { range: `bytes=${a}-${b}` });
+    assert.equal(x.status, 206);
+    assert.equal(x.headers.get("content-range"), `bytes ${a}-${b}/${n}`);
+    assert.equal(x.headers.get("content-length"), String(b - a + 1));
+    assert.ok((await bytesOf(x)).equals(all.subarray(a, b + 1)), `${a}-${b}`);
+  }
+  assert.ok((await bytesOf(await get("Films/a.mkv", { range: "bytes=-10" }))).equals(all.subarray(n - 10)));
+  const over = await get("Films/a.mkv", { range: `bytes=${n}-` });
+  assert.equal(over.status, 416);
+  assert.equal(over.headers.get("content-range"), `bytes */${n}`);
+});
+
+test("a player that hangs up mid-film stops the read cleanly", async () => {
+  as("ravi");
+  const big = film({ n: 5000 });
+  put("Films/long.mkv", big.bytes);
+  assert.equal((await ask("Films/long.mkv")).body.as, "mp4");
+  const errors = [];
+  const caught = (e) => errors.push(e);
+  process.on("uncaughtException", caught);
+  for (let i = 0; i < 20; i++) {
+    const r = (await get("Films/long.mkv")).body.getReader();
+    for (let k = 0; k < i % 6; k++) await r.read();
+    const pending = r.read();
+    await r.cancel();
+    await pending;
+  }
+  await tick();
+  process.off("uncaughtException", caught);
+  assert.deepEqual(errors, []);
+});
+
+test("without `as` the file is served as it always was", async () => {
+  as("ravi");
+  const r = await file(req("file", { path: "Films/a.mkv" }));
+  assert.equal(r.headers.get("content-type"), "video/x-matroska");
+  assert.ok((await bytesOf(r)).equals(fs.readFileSync(path.join(drive, "Films/a.mkv"))));
+});
+
+test("files that can't be shown that way: null, and 409", async () => {
+  as("ravi");
+  put("Films/b.mp4", "x");
+  put("Films/bad.mkv", "not a film");
+  put("Films/empty.mkv", "");
+  for (const p of ["Films/b.mp4", "Films/bad.mkv", "Films/empty.mkv"]) {
+    for (let i = 0; i < 2; i++) assert.deepEqual(await ask(p), { status: 200, body: { as: null } }, p);
+    assert.equal((await get(p)).status, 409, p);
+  }
+});
+
+test("both routes keep the file route's checks", async () => {
+  put("ravi/home.mkv", film().bytes);
+  fs.symlinkSync(path.join(drive, "Films/a.mkv"), path.join(drive, "Films/link.mkv"));
+  const both = async (p) => [(await ask(p)).status, (await get(p)).status];
+  as("ravi");
+  assert.deepEqual(await both("ravi/home.mkv"), [200, 200]);
+  assert.deepEqual(await both("Films/link.mkv"), [404, 404], "symlink");
+  assert.deepEqual(await both("Films/none.mkv"), [404, 404]);
+  assert.deepEqual(await both("Films"), [400, 400], "folder");
+  assert.deepEqual(await both("../x.mkv"), [400, 400]);
+  assert.equal((await playable(req("playable", { path: "Films/a.mkv" }, { "x-real-ip": "8.8.8.8" }))).status, 403, "away from home");
+  assert.equal((await get("Films/a.mkv", { "x-real-ip": "8.8.8.8" })).status, 403);
+  as("mina");
+  assert.deepEqual(await both("ravi/home.mkv"), [404, 404], "someone else's folder");
+  as("");
+  assert.deepEqual(await both("Films/a.mkv"), [401, 401]);
+});
+
+test("a changed file never gets the old header, and the old one is cleared", async () => {
+  as("ravi");
+  put("Films/c.mkv", film().bytes);
+  const before = fs.readdirSync(cache).length;
+  await ask("Films/c.mkv");
+  assert.equal(fs.readdirSync(cache).length, before + 1);
+  const next = film({ n: 30 });
+  put("Films/c.mkv", next.bytes);
+  assert.equal((await get("Films/c.mkv")).status, 409);
+  assert.equal((await ask("Films/c.mkv")).body.as, "mp4");
+  assert.ok(readMp4(await bytesOf(await get("Films/c.mkv"))).mdat.equals(next.bytes));
+  assert.equal(fs.readdirSync(cache).length, before + 1);
+  // Same size, new time.
+  fs.utimesSync(path.join(drive, "Films/c.mkv"), new Date(), new Date(Date.now() + 5000));
+  assert.equal((await get("Films/c.mkv")).status, 409);
+});
+
+test("the cache stays under its cap, dropping the least recently used and any half-written file", () => {
+  const d = fs.mkdtempSync(path.join(dir, "cap-"));
+  ["old", "mid", "new"].forEach((n, i) => {
+    fs.writeFileSync(path.join(d, n), Buffer.alloc(100));
+    fs.utimesSync(path.join(d, n), 1000 + i, 1000 + i);
+  });
+  fs.writeFileSync(path.join(d, "x.tmp"), "half");
+  heads.prune(d, 250);
+  assert.deepEqual(fs.readdirSync(d).sort(), ["mid", "new"]);
+});
+
+test("requests for one film share a scan", async () => {
+  let runs = 0, done;
+  const work = () => { runs++; return new Promise((r) => (done = r)); };
+  const a = heads.headJob("same", work), b = heads.headJob("same", work);
+  await tick();
+  done();
+  assert.deepEqual(await Promise.all([a, b]), [true, true]);
+  assert.equal(runs, 1);
+});
+
+test("one scan at a time, and a film someone is waiting for goes first", async () => {
+  const order = [], finish = {};
+  const work = (k) => () => { order.push(k); return new Promise((r) => (finish[k] = r)); };
+  const a = heads.headJob("a", work("a"));
+  const gone = new AbortController();
+  const b = heads.headJob("b", work("b"), { signal: gone.signal });
+  const c = heads.headJob("c", work("c"));
+  gone.abort();
+  assert.equal(await b, false);
+  assert.deepEqual(order, ["a"]);
+  finish.a();
+  await a;
+  await tick();
+  assert.deepEqual(order, ["a", "c"]);
+  finish.c();
+  await c;
+  await tick();
+  assert.deepEqual(order, ["a", "c", "b"], "the abandoned one still gets done");
+  finish.b();
+  await tick();
+});
+
+test("waiting stops at the limit while the scan carries on", async () => {
+  assert.equal(heads.HEAD_WAIT_MS, 20_000);
+  let finish, finished = false;
+  const work = () => new Promise((r) => (finish = r)).then(() => { finished = true; });
+  assert.equal(await heads.headJob("slow", work, { waitMs: 10 }), false);
+  const again = heads.headJob("slow", work);
+  finish();
+  assert.equal(await again, true);
+  assert.ok(finished);
+});
+
+test("a failed scan answers and lets the next one run", async () => {
+  assert.equal(await heads.headJob("boom", async () => { throw new Error("disk"); }), true);
+  assert.equal(await heads.headJob("after", async () => {}), true);
+});
