@@ -222,7 +222,7 @@ private fun SeasonChip(n: Int, active: Boolean, modifier: Modifier, onSelect: ()
         modifier.onFocusChanged { if (it.isFocused && !active) onSelect() }.pressable(onClick = onSelect)
             .clip(RoundedXl).background(if (active) Color.White else Color.White.copy(alpha = 0.1f)).padding(horizontal = 18.dp, vertical = 9.dp),
     ) {
-        Text("Season $n", color = if (active) Tw.slate900 else Tw.slate200, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+        Text(Series.seasonLabel(n), color = if (active) Tw.slate900 else Tw.slate200, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 

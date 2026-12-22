@@ -305,7 +305,7 @@ top (the TV remembers the last one):
     (S01E02, s1e2 or 1x02) make a series. Under "Season 1" style subfolders the series is
     the folder above them, named after it; loose in one folder, each show name before the
     episode number is its own series (Lost.S01E01 and Office.S01E01 make two). Specials
-    (season 0) come after the numbered seasons.
+    (season 0) come after the numbered seasons and read "Specials" and "Special 3".
 
   A series being watched shows in Continue watching, with the episode Resume plays.
 

@@ -145,6 +145,14 @@ class SeriesTest {
         assertEquals("joy/Shows/Lost", SeriesFinder.detect(lost, emptyList())[0].id)
     }
 
+    @Test fun seasonZeroIsCalledSpecials() {
+        fun ep(season: Int) = Episode(season, 3, null, lost[0])
+        assertEquals(listOf("Specials", "Season 1", "Season 10"), listOf(0, 1, 10).map { Series.seasonLabel(it) })
+        assertEquals(listOf("Special 3", "S1 E3"), listOf(ep(0).code, ep(1).code))
+        val s = Series("f", "Lost", listOf(ep(0)))
+        assertEquals("Resume Special 3, 1:00", s.playLabel(SeriesProgress(lost[0].path, 60_000, 600_000, 0)))
+    }
+
     @Test fun specialsComeAfterTheNumberedSeasons() {
         val l = listOf("joy/Lost/Specials/Lost.S00E01.mkv", "joy/Lost/Season 1/Lost.S01E01.mkv", "joy/Lost/Season 1/Lost.S01E02.mkv").map { v(it) }
         val s = SeriesFinder.detect(l, emptyList())[0]
