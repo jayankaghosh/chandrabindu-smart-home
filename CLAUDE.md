@@ -490,16 +490,15 @@ real time when the gateway is up.
     not installed.
   - **MKV as MP4** (`lib/mkvMp4.ts`, `lib/mkvHeads.ts`): Amazon's TV player can't
     jump in an MKV over HTTP but can in an MP4. `GET /api/drive/playable?path=`
-    scans the film (one scan at a time, shared, waits up to 20 s) and answers
+    looks for a header made earlier (it never scans, see below) and answers
     `{as:"mp4"}` or `{as:null}`; then `/api/drive/file?path=&as=mp4` serves a
     generated MP4 header followed by the untouched MKV bytes (409 without a ready
     header, never the plain file). H.264/HEVC with AAC only; anything else, damaged
     files and Dolby Vision are null. Raise `VERSION` in `mkvHeads.ts` when the header changes.
-    The hub's disk needs a minute or more per film, longer than a player waits, so
-    `startPreparingFilms()` (from `app/layout.tsx`) scans new films ahead every 10 min, newest
-    first, at half speed, and gives way to a film someone is waiting for. A film someone opened
-    keeps its turn after they leave, at full speed and before the ones nobody asked for. It stops while the
-    cache is full or `data/`'s disk has under 2 GB free, and tries a film that fails once per restart.
+    **Making headers is off:** it reads every film in full, and the hub's disk is failing (read
+    errors, then a freeze on 2026-12-22). Nothing calls `startPreparingFilms()` or `canShowAsMp4()`
+    in `lib/mkvHeads.ts`; films without a header play but can't jump on the Vega TV. Don't turn it
+    back on before the disk is replaced.
   - **Log actions:** `DRIVE_UPLOAD`, `DRIVE_FOLDER`, `DRIVE_RENAME`, `DRIVE_MOVE`,
     `DRIVE_DELETE`, `DRIVE_SHARE`, `DRIVE_UNSHARE`.
   - **UI:** Sleek "Drive" tile + screen (`DriveBrowser`), Nebula dock panel. Off the

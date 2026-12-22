@@ -44,12 +44,31 @@ const heads = await import("../lib/mkvHeads.ts");
 const as = (username, role = "user") => { globalThis.playableTest.token = username ? auth.createSessionToken({ username, role }) : ""; };
 const req = (route, q, headers = {}) =>
   new Request(`http://192.168.1.2/api/drive/${route}?${new URLSearchParams(q)}`, { headers: { "x-real-ip": "192.168.1.9", ...headers } });
-const ask = async (p) => { const r = await playable(req("playable", { path: p })); return { status: r.status, body: await r.json() }; };
+const askOnly = async (p) => { const r = await playable(req("playable", { path: p })); return { status: r.status, body: await r.json() }; };
 const get = (p, headers) => file(req("file", { path: p, as: "mp4" }, headers));
 const put = (rel, bytes) => fs.writeFileSync(path.join(drive, rel), bytes);
 const cache = path.join(dir, "data", "drive-mp4heads");
 const tick = () => new Promise((r) => setTimeout(r, 5));
 const bytesOf = async (r) => Buffer.from(await r.arrayBuffer());
+
+// The hub no longer scans by itself, so tests that need a header scan first.
+const ask = async (p) => {
+  const abs = path.join(fs.realpathSync(drive), p);
+  if (/\.mkv$/.test(p) && fs.existsSync(abs)) await heads.canShowAsMp4(abs, fs.statSync(abs));
+  return askOnly(p);
+};
+
+test("asking about a film never scans it", async () => {
+  put("Films/unread.mkv", film().bytes);
+  const abs = path.join(fs.realpathSync(drive), "Films/unread.mkv");
+  as("ravi");
+  assert.deepEqual(await askOnly("Films/unread.mkv"), { status: 200, body: { as: null } });
+  await new Promise((r) => setTimeout(r, 50));
+  assert.equal(heads.storedHead(abs, fs.statSync(abs)), null);
+  for (const f of ["app/layout.tsx", "app/api/drive/playable/route.ts"]) {
+    assert.doesNotMatch(fs.readFileSync(new URL(`../${f}`, import.meta.url), "utf8"), /startPreparingFilms|canShowAsMp4/, f);
+  }
+});
 
 test("ask, then play: the header, then the untouched file", async () => {
   as("ravi");
