@@ -1,0 +1,55 @@
+schema-version = 1
+
+[package]
+title = "Chandrabindu"
+version = "1.0.0"
+# Floor so local builds pass vpt validate; pass an increasing --build-number for every Appstore upload.
+build-number = 1
+id = "com.chandrabindu.tv"
+
+[os.version]
+min = "2.0"
+target = "2.0"
+
+[needs]
+[wants]
+[[wants.module]]
+id = "/com.amazon.kepler.net.net_manager@INetManager"
+
+# The video player fails with error code 3 if any one of these is missing.
+[[wants.service]]
+id = "com.amazon.mediametrics.service"
+
+[[wants.service]]
+id = "com.amazon.audio.control"
+
+[[wants.service]]
+id = "com.amazon.audio.stream"
+
+[[wants.service]]
+id = "com.amazon.audio.system"
+
+[[wants.service]]
+id = "com.amazon.media.playersession.service"
+
+[[wants.service]]
+id = "com.amazon.mediabuffer.service"
+
+[[wants.service]]
+id = "com.amazon.mediatransform.service"
+
+# Without this the on-screen keyboard never opens for a text field.
+[[wants.service]]
+id = "com.amazon.inputmethod.service"
+
+[components]
+[[components.interactive]]
+id = "com.chandrabindu.tv.main"
+runtime-module = "/com.amazon.kepler.runtime.react_native_kepler_4@IReactNativeKepler_0"
+launch-type = "singleton"
+categories = ["com.amazon.category.main"]
+
+# Without this the player silently blocks plain HTTP. "*" because the hub's LAN IP can change
+# and this list is fixed at build time.
+[network-traffic-policy.cleartext]
+allowed-domains = ["*"]

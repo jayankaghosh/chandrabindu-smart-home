@@ -1,0 +1,38 @@
+{
+  "preset": "react-native",
+  "testRegex": "/test/.*\\.test\\.ts$",
+  "moduleFileExtensions": [
+    "ts",
+    "tsx",
+    "js",
+    "jsx",
+    "json",
+    "node"
+  ],
+  "moduleNameMapper": {
+    "^@amazon-devices/react-native-kepler$": "<rootDir>/test/__mocks__/react-native-kepler.js",
+    "^~/(.*)$": "<rootDir>/src/$1",
+    "^@/(.*)$": "<rootDir>/../../$1"
+  },
+  "modulePaths": [
+    "<rootDir>/src"
+  ],
+  "roots": [
+    "<rootDir>/src/",
+    "<rootDir>/test/",
+    "<rootDir>/node_modules/",
+    "<rootDir>/../../lib",
+    "<rootDir>/../../components/sleek"
+  ],
+  "transformIgnorePatterns": [
+    "node_modules/(?!(react-native|@react-native|@amazon-devices/react-native-kepler|@amazon-devices)/)"
+  ],
+  "collectCoverage": false,
+  "collectCoverageFrom": [
+    "src/**/*",
+    "!**/index.{ts,js,tsx}",
+    "!**/types.ts",
+    "!src/**/*.d.ts"
+  ],
+  "coverageDirectory": ".tmp/coverage"
+}

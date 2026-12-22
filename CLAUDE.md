@@ -36,6 +36,7 @@ single-hub, single-house deployment.
 | `mobile-app/` | Thin Expo/React-Native Android WebView wrapper around the hub | Expo 51 |
 | `experiences/macos-app/` | Native macOS menu bar client (quick control panel + full web app window) | Swift / SwiftUI + AppKit |
 | `experiences/android-app/` | Native Android client: Device Controls, Quick Settings tiles, home-screen widget + in-app panel | Kotlin / Compose (APK) |
+| `experiences/vega-app/` | Native Vega OS Fire TV client: launcher, Drive player and Home Control for the remote | React Native for Vega (vpkg) |
 
 The web app is the source of truth. The gateway, bot, and mobile app are all
 **optional** satellites that talk to it (or, for the gateway, that the app talks
@@ -841,6 +842,81 @@ the app:
 cookie jar are encrypted with an Android Keystore AES-GCM wrapper
 (`data/Storage.kt`). Cleartext HTTP to the LAN is allowed via
 `res/xml/network_security_config.xml`.
+
+---
+
+## 11e. Vega TV app (`experiences/vega-app/`)
+
+For Fire TV sticks on Vega OS (Fire TV Stick 4K Select), which can't run the Android APK. React Native
+for Vega: RN 0.83.0, React 19.2.0, `react-native-kepler` ~4.0.0, w3cmedia 2.3.4-rn-83, Vega's
+AsyncStorage, TypeScript, jest; no other runtime dependency. Package `com.chandrabindu.tv`.
+`scripts/build-vega.sh --test | --sim | --device <ip>`; the stick's package is
+`build/armv7-release/chandrabindu_armv7.vpkg`. Installing, signing in, the remote's keys and
+`series.json` are in its README.
+
+**The Vega app and the Android TV app get the same features and feel.** A change to one goes into the
+other; most files here name the Kotlin file they were ported from.
+
+- **Layout:** `src/api` (hub client, SSE, storage), `src/session` (address, pairing code, password and
+  authenticator), `src/shell` (launcher), `src/home` (Home Control, overlays, screensaver), `src/drive`,
+  `src/tv/keys.ts` (remote keys, idle time, the wake gate), `src/ui`.
+- **Shared code:** `src/shared.ts` is the only door to the web app: `lib/onCount.ts`,
+  `lib/scheduleRules.ts`, `components/sleek/labels.ts` and types from `lib/types.ts`. **A change there
+  reaches the TV**, so run its tests too.
+- **`manifest.toml`:** seven player services must all be listed (one missing = player error 3), plus
+  `com.amazon.inputmethod.service`, or text fields never open the keyboard. `cleartext`
+  `allowed-domains = ["*"]` because the hub's address can change and the list is fixed at build time;
+  without it the player blocks plain HTTP without an error.
+- **Access:** a TV paired with a code always has standard access, whoever made the code (the hub's rule).
+  Admin parts (protected switches, Unlock, the protected-off alert) need a password sign-in. The token is
+  sent as `Authorization: Bearer`; the player gets it through `setSrcWithCustomHeaders`.
+- **Live state:** `/api/events` is read from an `XMLHttpRequest` (`src/api/sse.ts`), because `fetch`
+  buffers a stream on Vega. 60 s of silence reopens it. A 204 (no gateway) means polling every 20 s and
+  asking for the stream again once a minute; when it is back the house is read again.
+- **Whose address is it:** after a stream break or any time in the background, `/api/metadata` (no token) must
+  answer with the same `hubId` before an API call or the stream sends the token again (`doubtHub` in
+  `src/api/hub.ts`). No answer = an unreachable hub, still signed in. Another hub = that hub's own sign-in.
+  Films, songs and pictures don't wait for this check. Vega stops an app's timers in the background and may
+  run them all on return, before the app hears it is back, so never count on a timer firing while away.
+- **Drive** talks only to `lanUrl`, and only after the hub there answers with the same `hubId`.
+  Theatre's Recently added mixes films and series (30, a series as new as its newest episode). Season 0
+  is "Specials", sorted last, `Special N` in titles.
+- **Player** (`src/drive/VideoPlayer.tsx`):
+  - The video is drawn **behind** the app, so everything above it must be transparent while it plays.
+  - An unsupported codec gives **no error event** (4K HEVC and AC3 stop at about 0.5 s). `playability.ts`
+    warns from the file name and stops a film whose picture hasn't moved for 10 s.
+  - The remote's Play/Pause key is handled by the system's media session. Don't toggle on it in JS too.
+  - A jump can be refused silently. The place guard notices, the bar shows a note and a place the
+    film didn't reach is never saved.
+- **MKV in MP4 form.** Amazon's player sends an **end time with every seek**, and its MKV reader refuses
+  such a seek over HTTP; its MP4 reader accepts it. So the hub can serve an MKV as a generated MP4 header
+  plus the untouched film. For `.mkv` the app asks `/api/drive/playable?path=` (up next asks early) and on
+  `{as:"mp4"}` opens `/api/drive/file?path=&as=mp4`. A no, a 404 from an older hub or 2.5 s without an
+  answer opens the original, which plays but can't jump. A jump or resume it refuses asks again while the
+  film plays on: a yes reopens it as MP4 where the jump was heading (after a pause or scan ends), a no shows
+  "Can't jump in this video", no answer shows "Can't jump yet. The hub is still preparing this film."
+  Replaying asks too. If the MP4 form fails before the film got going, the original takes over at the place
+  reached (or an error shows when the player refuses that jump), never from the start again. The hub
+  prepares films ahead, so only one it hasn't got to yet can't jump at first.
+- **Hold rules** (`src/drive/scan.ts`): a held key repeats "down" about every 40 ms, so nothing may count
+  downs to measure a hold. Only the first down and the up count, and a 50 ms timer measures in between. Up
+  before 500 ms = a 10 s jump. Longer = scan: the film pauses and the marker runs at 2x, 3x (after 2 s) and
+  4x (after 5 s), scaled to the film's length, stopping 3 s short of the end. Nothing jumps until Select;
+  Back returns, a tap moves the marker 10 s.
+- **Memory:** the TV closes an app in the background when memory is low. Use the hub's resized copies
+  (`/api/drive/thumb`, `size=backdrop` for the large picture) with the original file only as a fallback, keep
+  lists windowed, and never hold more than two pictures in the screensaver.
+- **Screensaver** (`src/home/Screensaver.tsx`): idle time and photos come from `/api/screensaver`, on/off
+  is per TV. It holds the focus while up, and the wake gate swallows the whole key press that wakes it. The
+  system keyboard's keys never reach the app, so **use `Field` for every text input**: its changes count as
+  use. A screen that must not be covered calls `useKeepAwake`. A list whose rows can leave uses
+  `useKeepFocus`, so waking lands on a real row.
+- **Storage keys:** `server`, `servers`, `session:hub:<hubId>` (each hub has its own session),
+  `theme`, `screensaver-on`, `drive-mode`, `drive-subs`, `drive-resume:<hubId>|<user>|<path>`,
+  `tv-series:<hubId>|<user>|<series id>` (the folder, or `folder|name` for loose episodes). Reinstalling
+  clears them all.
+- **Tests:** jest in `test/`. Try All off, unlocking, schedules and protected switches only against a sandbox
+  hub, never the house. On the virtual device pass `-d`/`-s` to every `vega` command.
 
 ---
 
