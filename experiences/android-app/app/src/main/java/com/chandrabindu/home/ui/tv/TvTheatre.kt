@@ -200,8 +200,8 @@ internal fun TheatreBackdrop(repo: HomeRepository, folders: TvFolders, card: Dri
             lastPicture = picture?.let { it.scale(160, (160 * it.height / it.width).coerceAtLeast(1)) }
             lastTile = tile
             shown.snapTo(0f)
-            picture = null
         }
+        picture = null
         val token = repo.client.token
         val (art, film) = when (card) {
             is DriveCard.File -> folders.art(card.entry) to card.entry

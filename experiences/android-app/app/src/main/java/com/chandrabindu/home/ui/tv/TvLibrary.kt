@@ -45,6 +45,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -252,9 +253,15 @@ internal fun TvRow(
     }
 }
 
-/** How tall a [TvRow] of videos is: two lines of text (24 sp each), the card and the gaps between and around them. */
+/**
+ * A [TvRow]'s label (20 sp) and card title (16 sp), one 24 sp line each. Larger system text grows a line
+ * with its font, and big sizes less than small ones, so each is worked out from its font size.
+ */
+internal fun Density.rowTextHeight(): Dp = 20.sp.toDp() * 1.2f + 16.sp.toDp() * 1.5f
+
+/** How tall a [TvRow] of videos is: its text, a card, 10 dp under the label, 8 dp above and below the cards and 8 dp over the card's title. */
 @Composable
-internal fun videoRowHeight(): Dp = with(LocalDensity.current) { 48.sp.toDp() } + cardWidth(DriveKind.VIDEO) * 9 / 16 + 34.dp
+internal fun videoRowHeight(): Dp = LocalDensity.current.rowTextHeight() + cardWidth(DriveKind.VIDEO) * 9 / 16 + 34.dp
 
 /** After the player closes: bring the row holding the card into view (its row focuses it), or the first card if it has gone. */
 @Composable
