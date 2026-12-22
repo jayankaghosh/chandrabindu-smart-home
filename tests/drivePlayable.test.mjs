@@ -320,3 +320,40 @@ test("the cache keeps its can't-be-shown markers when it is pruned", () => {
   heads.prune(d, 3);
   assert.deepEqual(fs.readdirSync(d), ["marker"]);
 });
+
+test("films that can't be read don't stop the rest being prepared", async (t) => {
+  t.mock.method(console, "error", () => {});
+  const good = oldFilm("Season/good.mkv", 190);
+  const bad = Array.from({ length: 6 }, (_, i) => oldFilm(`Season/bad${i}.mkv`, 200 + i * 10));
+  for (const b of bad) { const d = new Date(Date.now() - 1_800_000); fs.utimesSync(b, d, d); }
+  const open = fs.promises.open;
+  t.mock.method(fs.promises, "open", (p, ...a) => (bad.includes(p) ? Promise.reject(new Error("EACCES")) : open(p, ...a)));
+  await heads.prepareFilms(drive);
+  assert.equal(heads.storedHead(good, fs.statSync(good)), null, "a round stops after 5 in a row");
+  await heads.prepareFilms(drive);
+  assert.ok(heads.storedHead(good, fs.statSync(good)).size);
+});
+
+test("a film whose details never settle is not read over and over", async (t) => {
+  t.mock.method(console, "error", () => {});
+  const abs = oldFilm("Odd/odd.mkv", 270);
+  const open = fs.promises.open;
+  let tries = 0;
+  t.mock.method(fs.promises, "open", async (p, ...a) => {
+    const fh = await open(p, ...a);
+    if (p === abs) { if (++tries > 20) throw new Error("spinning"); fh.stat = async () => ({ size: 1, mtimeMs: 1 }); }
+    return fh;
+  });
+  await heads.prepareFilms(drive);
+  assert.equal(tries, 1);
+});
+
+test("nothing is prepared when the hub's own disk is nearly full", async (t) => {
+  const abs = oldFilm("Space/a.mkv", 280);
+  const m = t.mock.method(fs, "statfsSync", () => ({ bavail: 100, bsize: 4096 }));
+  await heads.prepareFilms(drive);
+  assert.equal(heads.storedHead(abs, fs.statSync(abs)), null);
+  m.mock.restore();
+  await heads.prepareFilms(drive);
+  assert.ok(heads.storedHead(abs, fs.statSync(abs)).size);
+});

@@ -46,17 +46,22 @@ async function writeHead(abs: string, st: fs.Stats, wrap = (fh: FileHandle) => f
   const fh = await fs.promises.open(abs);
   let head: Buffer | null;
   try {
-    if (!same(await fh.stat())) return;
+    if (!same(await fh.stat())) throw new Error("Changed before it was read");
     head = await mp4Head(wrap(fh), st.size);
-    if (!same(await fh.stat())) return; // changed while it was read
+    if (!same(await fh.stat())) throw new Error("Changed while it was read");
   } finally {
     await fh.close();
   }
   const dir = cacheDir();
   const out = headFile(abs, st);
   await fs.promises.mkdir(dir, { recursive: true });
-  await fs.promises.writeFile(`${out}.tmp`, head ?? "");
-  await fs.promises.rename(`${out}.tmp`, out);
+  try {
+    await fs.promises.writeFile(`${out}.tmp`, head ?? "");
+    await fs.promises.rename(`${out}.tmp`, out);
+  } catch (e) {
+    fs.rmSync(`${out}.tmp`, { force: true }); // a full disk needs the space back
+    throw e;
+  }
   for (const n of fs.readdirSync(dir)) if (n.startsWith(sha(abs)) && n !== path.basename(out)) fs.rmSync(path.join(dir, n), { force: true });
   prune(dir, CACHE_CAP);
 }
@@ -85,10 +90,9 @@ async function next(): Promise<void> {
     }
   }
   st.busy = false;
-  if (!again) {
-    st.jobs.delete(key);
-    job.finish();
-  }
+  st.jobs.delete(key);
+  if (again) st.jobs.set(key, job); // to the back: it stopped for someone else
+  else job.finish();
   void next();
 }
 
@@ -137,6 +141,7 @@ export async function canShowAsMp4(abs: string, st: fs.Stats, signal?: AbortSign
 }
 
 const MAX_FAILED = 5;
+const MIN_FREE = 2 * 1024 ** 3;
 const ROOM = 20 * 1024 ** 2; // the largest header
 const SETTLED_MS = 10 * 60_000; // a file changed more recently may still be downloading
 
@@ -173,18 +178,23 @@ async function newestUnprepared(root: string): Promise<{ abs: string; now: fs.St
   return best;
 }
 
-const cacheSize = (): number => {
+/** Room for one more header, in the cache and on the hub's own disk, which holds the app's settings too. */
+function hasRoom(cap: number): boolean {
   const dir = cacheDir();
-  return fs.existsSync(dir) ? fs.readdirSync(dir).reduce((n, f) => n + fs.statSync(path.join(dir, f)).size, 0) : 0;
-};
+  fs.mkdirSync(dir, { recursive: true });
+  const disk = fs.statfsSync(dir);
+  return disk.bavail * disk.bsize > MIN_FREE
+    && fs.readdirSync(dir).reduce((n, f) => n + fs.statSync(path.join(dir, f)).size, ROOM) < cap;
+}
 
 /**
  * Scans every MKV on the drive that has no header yet, newest first: a slow disk takes longer than a player waits.
- * Stops for good after a few failures (a full or failing disk) and while the cache is full, so it never reads the drive in circles.
+ * Each file that fails is tried once until a restart. The round ends after 5 failures in a row (a failing disk) or without room.
  */
 export async function prepareFilms(root: string, onDone?: (rel: string) => void, cap = CACHE_CAP): Promise<void> {
   const real = fs.realpathSync(root);
-  while (st.failed.size < MAX_FAILED && cacheSize() + ROOM < cap) {
+  let failures = 0;
+  while (failures < MAX_FAILED && hasRoom(cap)) {
     const film = await newestUnprepared(real);
     if (!film) return;
     const { abs, now } = film;
@@ -192,6 +202,7 @@ export async function prepareFilms(root: string, onDone?: (rel: string) => void,
     const job = jobFor(key, () => writeHead(abs, now, politely(key)));
     void next();
     await job.done;
+    failures = st.failed.has(key) ? failures + 1 : 0;
     onDone?.(path.relative(real, abs));
   }
 }
