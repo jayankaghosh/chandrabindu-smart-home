@@ -497,7 +497,8 @@ real time when the gateway is up.
     files and Dolby Vision are null. Raise `VERSION` in `mkvHeads.ts` when the header changes.
     The hub's disk needs a minute or more per film, longer than a player waits, so
     `startPreparingFilms()` (from `app/layout.tsx`) scans new films ahead every 10 min, newest
-    first, at half speed, and gives way to a film someone is waiting for. It stops while the
+    first, at half speed, and gives way to a film someone is waiting for. A film someone opened
+    keeps its turn after they leave, at full speed and before the ones nobody asked for. It stops while the
     cache is full or `data/`'s disk has under 2 GB free, and tries a film that fails once per restart.
   - **Log actions:** `DRIVE_UPLOAD`, `DRIVE_FOLDER`, `DRIVE_RENAME`, `DRIVE_MOVE`,
     `DRIVE_DELETE`, `DRIVE_SHARE`, `DRIVE_UNSHARE`.

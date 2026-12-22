@@ -66,7 +66,7 @@ async function writeHead(abs: string, st: fs.Stats, wrap = (fh: FileHandle) => f
   prune(dir, CACHE_CAP);
 }
 
-type Job = { work: () => Promise<void>; waiters: number; done: Promise<void>; finish: () => void };
+type Job = { work: () => Promise<void>; waiters: number; asked?: boolean; done: Promise<void>; finish: () => void };
 // On globalThis so every route bundle in the server process shares one queue.
 const g = globalThis as unknown as { __shcMkvHeads?: { jobs: Map<string, Job>; busy: boolean; failed: Set<string> } };
 const st = (g.__shcMkvHeads ??= { jobs: new Map(), busy: false, failed: new Set() });
@@ -77,13 +77,13 @@ const gaveWay = () => Object.assign(new Error("Gave way"), { name: "GaveWay" });
 async function next(): Promise<void> {
   if (st.busy || !st.jobs.size) return;
   const all = [...st.jobs];
-  const [key, job] = all.find(([, j]) => j.waiters > 0) ?? all[0];
+  const [key, job] = all.find(([, j]) => j.waiters > 0) ?? all.find(([, j]) => j.asked) ?? all[0];
   st.busy = true;
   let again = false;
   try {
     await job.work();
   } catch (e) {
-    if ((e as Error)?.name === "GaveWay") again = job.waiters > 0; // someone asked for it just as it stopped
+    if ((e as Error)?.name === "GaveWay") again = !!job.asked; // or a film someone opened would wait for all the others
     else {
       st.failed.add(key);
       console.error("MKV header scan failed", e);
@@ -115,6 +115,7 @@ export async function headJob(
 ): Promise<boolean> {
   const job = jobFor(key, work);
   job.waiters++;
+  job.asked = true;
   void next();
   let timer: ReturnType<typeof setTimeout> | undefined;
   let leave = () => {};
@@ -145,14 +146,15 @@ const MIN_FREE = 2 * 1024 ** 3;
 const ROOM = 20 * 1024 ** 2; // the largest header
 const SETTLED_MS = 10 * 60_000; // a file changed more recently may still be downloading
 
-/** While nobody waits for this film, its scan leaves the disk free half the time and stops for a film someone wants. */
+/** A film nobody asked for is scanned at half speed. Every scan stops for one someone waits for now, and that one also for any asked for earlier. */
 const politely = (key: string) => (fh: FileHandle) => ({
   async read(b: Buffer, offset: number, length: number, position: number) {
     const from = performance.now();
     const r = await fh.read(b, offset, length, position);
-    if (!st.jobs.get(key)?.waiters) {
-      if ([...st.jobs.values()].some((j) => j.waiters)) throw gaveWay();
-      await new Promise((ok) => setTimeout(ok, performance.now() - from));
+    const me = st.jobs.get(key);
+    if (!me?.waiters) {
+      if ([...st.jobs.values()].some((j) => j.waiters || (j.asked && !me?.asked))) throw gaveWay();
+      if (!me?.asked) await new Promise((ok) => setTimeout(ok, performance.now() - from));
     }
     return r;
   },
