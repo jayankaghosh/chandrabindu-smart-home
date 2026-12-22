@@ -2,7 +2,7 @@ import fs from "node:fs";
 import { NextResponse } from "next/server";
 import { fail, readableBy, requireDrive } from "@/lib/driveApi";
 import { DrivePathError, mimeOf } from "@/lib/drivePaths";
-import { canShowAsMp4 } from "@/lib/mkvHeads";
+import { canShowAsMp4, startPreparingFilms } from "@/lib/mkvHeads";
 
 export const dynamic = "force-dynamic";
 
@@ -10,6 +10,7 @@ export const dynamic = "force-dynamic";
 export async function GET(req: Request) {
   const ctx = requireDrive(req);
   if (ctx instanceof NextResponse) return ctx;
+  startPreparingFilms(); // after a restart nobody may open the web app, which starts it too
   try {
     const { rel, abs } = readableBy(ctx, new URL(req.url).searchParams.get("path") ?? "");
     const st = fs.statSync(abs);

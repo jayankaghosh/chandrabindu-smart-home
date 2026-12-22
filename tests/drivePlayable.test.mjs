@@ -231,7 +231,7 @@ test("films are prepared ahead: finished MKVs only, newest first, each once", as
   assert.equal(done.filter((r) => r === "New/old.mkv").length, 1);
 });
 
-test("preparing ahead gives way to a film someone is waiting for, and marks nothing", async () => {
+test("preparing ahead gives way to a film someone is waiting for, then carries on", async () => {
   fs.mkdirSync(path.join(drive, "Way"));
   put("Way/ahead.mkv", film({ n: 90 }).bytes);
   put("Way/wanted.mkv", film({ n: 100 }).bytes);
@@ -245,9 +245,78 @@ test("preparing ahead gives way to a film someone is waiting for, and marks noth
     if (p === abs) { fs.promises.open = read; asked = ask("Way/wanted.mkv"); await tick(); }
     return read(p, ...a);
   };
-  await heads.prepareFilms(drive);
+  const turns = [];
+  await heads.prepareFilms(drive, (rel) => turns.push([rel, !!heads.storedHead(abs, fs.statSync(abs))]));
   assert.deepEqual((await asked).body, { as: "mp4" });
-  assert.equal(heads.storedHead(abs, fs.statSync(abs)), null, "left for the next round");
+  assert.deepEqual(turns, [["Way/ahead.mkv", false], ["Way/ahead.mkv", true]], "stopped, then done again");
+  assert.ok(heads.storedHead(abs, fs.statSync(abs)).size);
+});
+
+const oldFilm = (rel, n) => {
+  fs.mkdirSync(path.dirname(path.join(drive, rel)), { recursive: true });
+  put(rel, film({ n }).bytes);
+  const d = new Date(Date.now() - 3_600_000);
+  fs.utimesSync(path.join(drive, rel), d, d);
+  return path.join(fs.realpathSync(drive), rel);
+};
+
+test("a film that can't be read is tried once, and the others are still prepared", async (t) => {
+  t.mock.method(console, "error", () => {});
+  const bad = oldFilm("Bad/bad.mkv", 110), good = oldFilm("Bad/good.mkv", 120);
+  const open = fs.promises.open;
+  let tries = 0;
+  t.mock.method(fs.promises, "open", (p, ...a) => (p === bad ? (tries++, Promise.reject(new Error("EIO"))) : open(p, ...a)));
+  for (let i = 0; i < 3; i++) await heads.prepareFilms(drive);
+  assert.equal(tries, 1);
+  assert.ok(heads.storedHead(good, fs.statSync(good)).size);
+});
+
+test("a full cache stops preparing instead of dropping headers to make others", async () => {
+  const abs = oldFilm("Full/a.mkv", 130);
+  const before = fs.readdirSync(cache).sort();
+  await heads.prepareFilms(drive, undefined, 1);
+  assert.deepEqual(fs.readdirSync(cache).sort(), before);
   await heads.prepareFilms(drive);
   assert.ok(heads.storedHead(abs, fs.statSync(abs)).size);
+});
+
+test("a film that arrives while others are prepared is next", async () => {
+  oldFilm("Late/a.mkv", 140); oldFilm("Late/b.mkv", 150);
+  const done = [];
+  await heads.prepareFilms(drive, (rel) => {
+    if (!done.length) {
+      oldFilm("Late/new.mkv", 160);
+      const d = new Date(Date.now() - 20 * 60_000);
+      fs.utimesSync(path.join(drive, "Late/new.mkv"), d, d);
+    }
+    done.push(rel);
+  });
+  assert.equal(done.length, 3);
+  assert.equal(done[1], "Late/new.mkv");
+});
+
+test("a film opened and left gives way to the next one", async () => {
+  const left = oldFilm("Left/left.mkv", 170);
+  oldFilm("Left/next.mkv", 180);
+  as("ravi");
+  const gone = new AbortController();
+  const open = fs.promises.open;
+  let asked;
+  fs.promises.open = async (p, ...a) => {
+    if (p === left) { fs.promises.open = open; gone.abort(); await tick(); asked = ask("Left/next.mkv"); await tick(); }
+    return open(p, ...a);
+  };
+  assert.equal(await heads.canShowAsMp4(left, fs.statSync(left), gone.signal), false);
+  await tick(); await tick(); await tick();
+  assert.deepEqual((await asked).body, { as: "mp4" });
+  assert.equal(heads.storedHead(left, fs.statSync(left)), null);
+});
+
+test("the cache keeps its can't-be-shown markers when it is pruned", () => {
+  const d = fs.mkdtempSync(path.join(dir, "marks-"));
+  fs.writeFileSync(path.join(d, "marker"), "");
+  fs.utimesSync(path.join(d, "marker"), 1, 1);
+  fs.writeFileSync(path.join(d, "big"), "xxxx");
+  heads.prune(d, 3);
+  assert.deepEqual(fs.readdirSync(d), ["marker"]);
 });
