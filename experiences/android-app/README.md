@@ -272,8 +272,10 @@ Screensaver); any key wakes it without doing anything else.
 a drive, and works only on the home Wi-Fi, as on the phone. It covers the whole house drive, newest first, in two modes picked at the
 top (the TV remembers the last one):
 
-- **Theatre** is for films: a large picture of the focused video with its title and
-  Play (or Resume), then rows for Continue watching, Recently added and one per
+- **Theatre** is for films and series: the focused one's picture fills the screen and
+  fades to black (dark in the light theme too), with its title and Play, Resume or
+  Episodes, then one row at a time: Continue watching, Recently added (films and
+  series together, a series dated by its newest episode), Series and one per
   top-level folder (each person's uploads, house folders such as Movies). Titles are
   tidied from file names, so "The.Movie.2019.1080p.mkv" shows as "The Movie (2019)".
 - **Library** has a row per type: Videos, Series, Music, Photos, Documents and Other.

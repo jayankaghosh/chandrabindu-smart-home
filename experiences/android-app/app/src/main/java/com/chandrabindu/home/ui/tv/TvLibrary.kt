@@ -41,12 +41,14 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.chandrabindu.home.data.DriveCard
 import com.chandrabindu.home.data.DriveEntry
 import com.chandrabindu.home.data.DriveException
 import com.chandrabindu.home.data.DriveKind
@@ -65,11 +67,28 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 
-/** A row on the Library or Theatre: its label and the entries, newest first, or [series] cards instead. [key] is unique on the screen. */
-internal data class TvRowData(val label: String, val entries: List<DriveEntry>, val key: String = label, val series: List<Series> = emptyList()) {
-    /** What [TvRestore.path] matches: a file's path, or a series' id. Files come first in the row. */
-    val paths: List<String> get() = entries.map { it.path } + series.map { it.id }
-    val isEmpty: Boolean get() = entries.isEmpty() && series.isEmpty()
+/** A row on the Library or Theatre: its label and its cards in order. [key] is unique on the screen. */
+internal data class TvRowData(val label: String, val key: String, val cards: List<DriveCard>) {
+    /** Files first, then series. */
+    constructor(label: String, entries: List<DriveEntry>, key: String = label, series: List<Series> = emptyList()) :
+        this(label, key, entries.map { DriveCard.File(it) } + series.map { DriveCard.Show(it) })
+
+    /** The row's files alone: what the player moves through. */
+    val entries: List<DriveEntry> get() = cards.mapNotNull { (it as? DriveCard.File)?.entry }
+
+    /** What [TvRestore.path] matches, in card order. */
+    val paths: List<String> get() = cards.map { it.id }
+    val isEmpty: Boolean get() = cards.isEmpty()
+}
+
+/** The card Theatre is showing, in the row it was reached from. */
+internal data class TvPick(val row: TvRowData, val card: DriveCard)
+
+/** The card [at] (a row's key and a card's id) as the rows are now, or the first card if it has gone. */
+internal fun pickIn(rows: List<TvRowData>, at: Pair<String, String>?): TvPick {
+    val row = rows.firstOrNull { it.key == at?.first }
+    val card = row?.cards?.firstOrNull { it.id == at?.second } ?: return TvPick(rows.first(), rows.first().cards.first())
+    return TvPick(row, card)
 }
 
 /** The card to focus again once the player (or a series) closes: the last one opened, in the row it was opened from. [n] makes each close new. */
@@ -184,6 +203,7 @@ internal fun cardWidth(kind: DriveKind): Dp = if (kind == DriveKind.AUDIO) 150.d
 /**
  * A labelled row of cards scrolling sideways; only the cards on screen are composed. Up and down
  * come back to the card last focused here; [restore] focuses a card again after the player.
+ * [edge] is the space at the sides when the row runs to the edges of the screen.
  */
 @Composable
 internal fun TvRow(
@@ -194,8 +214,8 @@ internal fun TvRow(
     restore: TvRestore?,
     progress: (DriveEntry) -> Float? = { null },
     seriesProgress: (Series) -> SeriesProgress? = { null },
-    onFocus: (DriveEntry) -> Unit = {},
-    onFocusSeries: (Series) -> Unit = {},
+    edge: Dp = 0.dp,
+    onFocus: (DriveCard) -> Unit = {},
     onSeries: (Series) -> Unit = {},
     onOpen: (DriveEntry) -> Unit,
 ) {
@@ -210,11 +230,11 @@ internal fun TvRow(
         runCatching { again.requestFocus() }
     }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(row.label, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = LocalSleek.current.title)
+        Text(row.label, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = LocalSleek.current.title, modifier = Modifier.padding(horizontal = edge))
         // Room either side for the focus growth and ring.
         LazyRow(
             Modifier.focusRestorer().focusGroup(), state = state,
-            horizontalArrangement = Arrangement.spacedBy(18.dp), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(18.dp), contentPadding = PaddingValues(horizontal = edge + 8.dp, vertical = 8.dp),
         ) {
             fun focus(i: Int, path: String): Modifier {
                 var m: Modifier = Modifier
@@ -222,15 +242,19 @@ internal fun TvRow(
                 if (path == mine?.path) m = m.focusRequester(again)
                 return m
             }
-            itemsIndexed(row.entries, key = { _, e -> e.path }) { i, e ->
-                TvCard(repo, folders, e, cardWidth(e.kind), modifier = focus(i, e.path), progress = progress(e), onFocus = { onFocus(e) }) { onOpen(e) }
-            }
-            itemsIndexed(row.series, key = { _, s -> "series/${s.id}" }) { i, s ->
-                SeriesCard(repo, folders, s, focus(row.entries.size + i, s.id), seriesProgress(s), onFocus = { onFocusSeries(s) }) { onSeries(s) }
+            itemsIndexed(row.cards, key = { _, c -> if (c is DriveCard.Show) "series/${c.id}" else c.id }) { i, c ->
+                when (c) {
+                    is DriveCard.File -> TvCard(repo, folders, c.entry, cardWidth(c.entry.kind), focus(i, c.id), progress(c.entry), { onFocus(c) }) { onOpen(c.entry) }
+                    is DriveCard.Show -> SeriesCard(repo, folders, c.series, focus(i, c.id), seriesProgress(c.series), { onFocus(c) }) { onSeries(c.series) }
+                }
             }
         }
     }
 }
+
+/** How tall a [TvRow] of videos is: two lines of text (24 sp each), the card and the gaps between and around them. */
+@Composable
+internal fun videoRowHeight(): Dp = with(LocalDensity.current) { 48.sp.toDp() } + cardWidth(DriveKind.VIDEO) * 9 / 16 + 34.dp
 
 /** After the player closes: bring the row holding the card into view (its row focuses it), or the first card if it has gone. */
 @Composable

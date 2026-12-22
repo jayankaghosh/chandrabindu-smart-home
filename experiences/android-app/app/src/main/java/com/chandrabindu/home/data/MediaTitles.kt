@@ -1,5 +1,19 @@
 package com.chandrabindu.home.data
 
+/** One card in a TV row: a file, or a whole series. */
+sealed interface DriveCard {
+    /** A file's path or a series' id: what focus is given back by. */
+    val id: String
+
+    data class File(val entry: DriveEntry) : DriveCard {
+        override val id get() = entry.path
+    }
+
+    data class Show(val series: Series) : DriveCard {
+        override val id get() = series.id
+    }
+}
+
 /** Titles and rows for the TV's Library and Theatre. */
 object MediaTitles {
     private val YEAR = Regex("(19|20)\\d\\d")
@@ -62,6 +76,11 @@ object MediaTitles {
     /** One row per top-level folder, folders by name, each keeping the given order. */
     fun byTopFolder(entries: List<DriveEntry>): List<Pair<String, List<DriveEntry>>> =
         entries.groupBy { topFolder(it.path) }.filterKeys { it != null }.map { it.key!! to it.value }.sortedBy { it.first.lowercase() }
+
+    /** Films and series mixed, newest first, [limit] in all. A series is one card, as new as its newest episode. */
+    fun recentlyAdded(films: List<DriveEntry>, series: List<Series>, limit: Int): List<DriveCard> =
+        (films.map { DriveCard.File(it) to it.mtime } + series.map { s -> DriveCard.Show(s) to s.episodes.maxOf { it.entry.mtime } })
+            .sortedByDescending { it.second }.take(limit).map { it.first }
 
     /** The next entry of the same kind after [path] in [row], or null at the end. */
     fun nextInRow(row: List<DriveEntry>, path: String): DriveEntry? {

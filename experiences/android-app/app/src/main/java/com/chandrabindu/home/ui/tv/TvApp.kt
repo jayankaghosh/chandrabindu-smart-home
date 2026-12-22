@@ -97,6 +97,10 @@ private object TvLaunch {
 
 private const val HOME = "home"
 
+/** Overscan: TVs may crop the outer few percent of the picture. */
+internal val SafeX = 48.dp
+internal val SafeY = 27.dp
+
 /**
  * The signed-in app on a TV. It opens on a launcher with two sides, Home Control and Drive; each
  * side has one switch to the other, and Back from a side's top level returns to the launcher.
@@ -131,8 +135,9 @@ fun TvApp(repo: HomeRepository, api: SleekApi, s: HomeState, theme: ThemeStore) 
     val offlineCount = OfflineList.of(s).sumOf { it.devices.size }
 
     Box(Modifier.fillMaxSize()) {
-        // Overscan: TVs may crop the outer few percent of the picture.
-        Box(Modifier.fillMaxSize().then(if (modalOpen) Modifier.blur(10.dp) else Modifier).padding(horizontal = 48.dp, vertical = 27.dp)) {
+        // Drive keeps to the safe area itself: Theatre's backdrop runs to the edges of the screen.
+        val safe = if (side == TvSides.Side.DRIVE) Modifier else Modifier.padding(horizontal = SafeX, vertical = SafeY)
+        Box(Modifier.fillMaxSize().then(if (modalOpen) Modifier.blur(10.dp) else Modifier).then(safe)) {
             when (side) {
                 null -> TvLauncher(s, driveEnabled, lastSide) { go(it) }
                 TvSides.Side.HOME -> TvHomeControl(
