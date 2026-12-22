@@ -1,7 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { startAutomationScheduler } from "@/lib/automationScheduler";
-import { startPreparingFilms } from "@/lib/mkvHeads";
 import { startScheduleRunner } from "@/lib/schedules";
 
 // RootLayout is a server component (Node runtime), so this is a safe place to
@@ -10,7 +9,6 @@ import { startScheduleRunner } from "@/lib/schedules";
 if (typeof window === "undefined") {
   startAutomationScheduler();
   startScheduleRunner();
-  startPreparingFilms();
 }
 
 export const metadata: Metadata = {
