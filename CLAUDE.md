@@ -494,6 +494,9 @@ real time when the gateway is up.
     generated MP4 header followed by the untouched MKV bytes (409 without a ready
     header, never the plain file). H.264/HEVC with AAC only; anything else, damaged
     files and Dolby Vision are null. Raise `VERSION` in `mkvHeads.ts` when the header changes.
+    The hub's disk needs a minute or more per film, longer than a player waits, so
+    `startPreparingFilms()` (from `app/layout.tsx`) scans new films ahead every 10 min, newest
+    first, at half speed, and gives way to a film someone is waiting for.
   - **Log actions:** `DRIVE_UPLOAD`, `DRIVE_FOLDER`, `DRIVE_RENAME`, `DRIVE_MOVE`,
     `DRIVE_DELETE`, `DRIVE_SHARE`, `DRIVE_UNSHARE`.
   - **UI:** Sleek "Drive" tile + screen (`DriveBrowser`), Nebula dock panel. Off the

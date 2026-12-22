@@ -212,3 +212,42 @@ test("a failed scan answers and lets the next one run", async () => {
   assert.equal(await heads.headJob("boom", async () => { throw new Error("disk"); }), true);
   assert.equal(await heads.headJob("after", async () => {}), true);
 });
+
+test("films are prepared ahead: finished MKVs only, newest first, each once", async () => {
+  const at = (rel, minutesAgo) => { const d = new Date(Date.now() - minutesAgo * 60_000); fs.utimesSync(path.join(drive, rel), d, d); };
+  fs.mkdirSync(path.join(drive, "New"));
+  put("New/old.mkv", film().bytes); at("New/old.mkv", 60);
+  put("New/recent.mkv", film({ n: 60 }).bytes); at("New/recent.mkv", 20);
+  put("New/downloading.mkv", film({ n: 70 }).bytes); at("New/downloading.mkv", 1);
+  put("New/.hidden.mkv", film({ n: 80 }).bytes); at("New/.hidden.mkv", 60);
+  put("New/song.mp4", film().bytes); at("New/song.mp4", 60);
+  const stored = (rel) => { const abs = path.join(fs.realpathSync(drive), rel); return heads.storedHead(abs, fs.statSync(abs)); };
+  const done = [];
+  await heads.prepareFilms(drive, (rel) => done.push(rel));
+  assert.deepEqual(done.filter((r) => r.startsWith("New/")), ["New/recent.mkv", "New/old.mkv"]);
+  assert.ok(stored("New/old.mkv").size && stored("New/recent.mkv").size);
+  assert.equal(stored("New/downloading.mkv"), null);
+  await heads.prepareFilms(drive, (rel) => done.push(rel));
+  assert.equal(done.filter((r) => r === "New/old.mkv").length, 1);
+});
+
+test("preparing ahead gives way to a film someone is waiting for, and marks nothing", async () => {
+  fs.mkdirSync(path.join(drive, "Way"));
+  put("Way/ahead.mkv", film({ n: 90 }).bytes);
+  put("Way/wanted.mkv", film({ n: 100 }).bytes);
+  const old = new Date(Date.now() - 3_600_000);
+  fs.utimesSync(path.join(drive, "Way/ahead.mkv"), old, old);
+  const abs = path.join(fs.realpathSync(drive), "Way/ahead.mkv");
+  as("ravi");
+  let asked;
+  const read = fs.promises.open;
+  fs.promises.open = async (p, ...a) => {
+    if (p === abs) { fs.promises.open = read; asked = ask("Way/wanted.mkv"); await tick(); }
+    return read(p, ...a);
+  };
+  await heads.prepareFilms(drive);
+  assert.deepEqual((await asked).body, { as: "mp4" });
+  assert.equal(heads.storedHead(abs, fs.statSync(abs)), null, "left for the next round");
+  await heads.prepareFilms(drive);
+  assert.ok(heads.storedHead(abs, fs.statSync(abs)).size);
+});

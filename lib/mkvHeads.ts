@@ -4,7 +4,10 @@
  */
 import crypto from "node:crypto";
 import fs from "node:fs";
+import type { FileHandle } from "node:fs/promises";
 import path from "node:path";
+import { driveRoot } from "./drive.ts";
+import { walk } from "./driveIndex.ts";
 import { mp4Head } from "./mkvMp4.ts";
 
 export const HEAD_WAIT_MS = 20_000;
@@ -38,14 +41,14 @@ export function prune(dir: string, cap: number): void {
   for (const f of all) if (f.at < 0 || (total += f.size) > cap) fs.rmSync(f.file, { force: true });
 }
 
-async function writeHead(abs: string, st: fs.Stats): Promise<void> {
+async function writeHead(abs: string, st: fs.Stats, wrap = (fh: FileHandle) => fh): Promise<void> {
   if (storedHead(abs, st)) return;
   const same = (s: fs.Stats) => s.size === st.size && s.mtimeMs === st.mtimeMs;
   const fh = await fs.promises.open(abs);
   let head: Buffer | null;
   try {
     if (!same(await fh.stat())) return;
-    head = await mp4Head(fh, st.size);
+    head = await mp4Head(wrap(fh), st.size);
     if (!same(await fh.stat())) return; // changed while it was read
   } finally {
     await fh.close();
@@ -64,6 +67,8 @@ type Job = { work: () => Promise<void>; waiters: number; done: Promise<void>; fi
 const g = globalThis as unknown as { __shcMkvHeads?: { jobs: Map<string, Job>; busy: boolean } };
 const st = (g.__shcMkvHeads ??= { jobs: new Map(), busy: false });
 
+class GaveWay extends Error {}
+
 async function next(): Promise<void> {
   if (st.busy || !st.jobs.size) return;
   const all = [...st.jobs];
@@ -72,12 +77,22 @@ async function next(): Promise<void> {
   try {
     await job.work();
   } catch (e) {
-    console.error("MKV header scan failed", e);
+    if (!(e instanceof GaveWay)) console.error("MKV header scan failed", e);
   }
   st.busy = false;
   st.jobs.delete(key);
   job.finish();
   void next();
+}
+
+function jobFor(key: string, work: () => Promise<void>): Job {
+  let job = st.jobs.get(key);
+  if (!job) {
+    let finish = () => {};
+    const done = new Promise<void>((r) => (finish = r));
+    st.jobs.set(key, (job = { work, waiters: 0, done, finish }));
+  }
+  return job;
 }
 
 /**
@@ -87,12 +102,7 @@ async function next(): Promise<void> {
 export async function headJob(
   key: string, work: () => Promise<void>, { signal, waitMs = HEAD_WAIT_MS }: { signal?: AbortSignal; waitMs?: number } = {},
 ): Promise<boolean> {
-  let job = st.jobs.get(key);
-  if (!job) {
-    let finish = () => {};
-    const done = new Promise<void>((r) => (finish = r));
-    st.jobs.set(key, (job = { work, waiters: 0, done, finish }));
-  }
+  const job = jobFor(key, work);
   job.waiters++;
   void next();
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -116,6 +126,55 @@ export async function headJob(
 export async function canShowAsMp4(abs: string, st: fs.Stats, signal?: AbortSignal): Promise<boolean> {
   if (!storedHead(abs, st)) await headJob(headFile(abs, st), () => writeHead(abs, st), { signal });
   return !!storedHead(abs, st)?.size;
+}
+
+const SETTLED_MS = 10 * 60_000; // a file changed more recently may still be downloading
+
+/** While nobody waits for this film, its scan leaves the disk free half the time and stops for a film someone wants. */
+const politely = (key: string) => (fh: FileHandle) => ({
+  async read(b: Buffer, offset: number, length: number, position: number) {
+    const from = performance.now();
+    const r = await fh.read(b, offset, length, position);
+    if (!st.jobs.get(key)?.waiters) {
+      if ([...st.jobs.values()].some((j) => j.waiters)) throw new GaveWay();
+      await new Promise((ok) => setTimeout(ok, performance.now() - from));
+    }
+    return r;
+  },
+}) as unknown as FileHandle;
+
+/** Scans every MKV on the drive that has no header yet, newest first: a slow disk takes longer than a player waits. */
+export async function prepareFilms(root: string, onDone?: (rel: string) => void): Promise<void> {
+  const real = fs.realpathSync(root);
+  const films = walk(real, []).filter((e) => /\.mkv$/i.test(e.name) && e.kind !== "folder" && Date.now() - e.mtime > SETTLED_MS);
+  for (const e of films.sort((a, b) => b.mtime - a.mtime)) {
+    const abs = path.join(real, e.path);
+    let now: fs.Stats;
+    try { now = fs.statSync(abs); } catch { continue; } // gone since the walk
+    const key = headFile(abs, now);
+    if (fs.existsSync(key)) continue;
+    const job = jobFor(key, () => writeHead(abs, now, politely(key)));
+    void next();
+    await job.done;
+    onDone?.(e.path);
+  }
+}
+
+/** Keeps films prepared, looking for new ones every 10 minutes. Safe to call again. */
+export function startPreparingFilms(): void {
+  const once = globalThis as unknown as { __shcMkvPrepare?: boolean };
+  if (once.__shcMkvPrepare) return;
+  once.__shcMkvPrepare = true;
+  const round = async () => {
+    const root = driveRoot();
+    try {
+      if (root && fs.existsSync(root)) await prepareFilms(root);
+    } catch (e) {
+      console.error("Preparing films failed", e);
+    }
+    setTimeout(round, 10 * 60_000).unref();
+  };
+  setTimeout(round, 60_000).unref(); // not at once: a build also loads this
 }
 
 /** Bytes `start` to `end` of header + file, as a response body. */
