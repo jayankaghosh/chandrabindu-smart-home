@@ -6,8 +6,8 @@ import org.json.JSONObject
 data class Episode(val season: Int, val number: Int, val title: String?, val entry: DriveEntry) {
     val label: String get() = title ?: "Episode $number"
 
-    /** "S1 E2". */
-    val code: String get() = "S$season E$number"
+    /** "S1 E2", or "Special 2" in season 0. */
+    val code: String get() = if (season == 0) "Special $number" else "S$season E$number"
 }
 
 /**
@@ -28,6 +28,11 @@ data class Series(val folder: String, val title: String, val episodes: List<Epis
     /** The series screen's main button: "Resume S1 E2, 12:31", "Play S1 E3" from its start, or "Play". */
     fun playLabel(p: SeriesProgress?): String =
         resume(p)?.let { (ep, at) -> if (at > 0) "Resume ${ep.code}, ${Resume.clock(at)}" else "Play ${ep.code}" } ?: "Play"
+
+    companion object {
+        /** Season 0 holds the specials. */
+        fun seasonLabel(season: Int) = if (season == 0) "Specials" else "Season $season"
+    }
 }
 
 /** Where a series was left on this TV: the last episode's path and position, kept per hub, user and series folder. */

@@ -11,8 +11,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -36,6 +38,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.edit
+import com.chandrabindu.home.data.DriveCard
 import com.chandrabindu.home.data.DriveEntry
 import com.chandrabindu.home.data.DriveException
 import com.chandrabindu.home.data.DriveKind
@@ -50,6 +53,7 @@ import com.chandrabindu.home.ui.sleek.BtnGhost
 import com.chandrabindu.home.ui.sleek.BtnIcon
 import com.chandrabindu.home.ui.sleek.BtnText
 import com.chandrabindu.home.ui.sleek.CenterNote
+import com.chandrabindu.home.ui.sleek.DarkSleek
 import com.chandrabindu.home.ui.sleek.ErrorNote
 import com.chandrabindu.home.ui.sleek.GlassField
 import com.chandrabindu.home.ui.sleek.Loading
@@ -102,7 +106,6 @@ private suspend fun findSeries(repo: HomeRepository, videos: List<DriveEntry>): 
  */
 @Composable
 fun TvDrive(repo: HomeRepository, toHome: () -> Unit, onExit: () -> Unit) {
-    val sk = LocalSleek.current
     val keyboard = LocalSoftwareKeyboardController.current
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("tv-drive", Context.MODE_PRIVATE) }
@@ -129,6 +132,10 @@ fun TvDrive(repo: HomeRepository, toHome: () -> Unit, onExit: () -> Unit) {
     val modeSwitch = remember { FocusRequester() }
     val scope = rememberCoroutineScope()
     val folders = remember { TvFolders(repo, scope) }
+    // Theatre is on show, not Library or a search's results. It fades to black, so it is dark in either theme.
+    val theatre = mode == "theatre" && dq.isEmpty()
+    val sk = if (theatre) DarkSleek else LocalSleek.current
+    var hero by remember { mutableStateOf<DriveCard?>(null) }
 
     LaunchedEffect(Unit) {
         repo.refreshLan()
@@ -211,62 +218,66 @@ fun TvDrive(repo: HomeRepository, toHome: () -> Unit, onExit: () -> Unit) {
         }
     }
 
-    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        // Always composed, so focus has somewhere to land while the rows load.
-        Row(Modifier.onFocusChanged { topFocused = it.hasFocus }, horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Drive", fontSize = 32.sp, fontWeight = FontWeight.SemiBold, color = sk.title)
-            Segments(
-                listOf("library" to "Library", "theatre" to "Theatre"), mode,
-                Modifier.width(300.dp).focusRequester(modeSwitch).focusRestorer().focusGroup(),
-            ) {
-                mode = it
-                restore = null
-                prefs.edit { putString("mode", it) }
-                q = ""; dq = ""
-            }
-            if (searching) {
-                GlassField(
-                    q, { q = it }, "Search the drive", Modifier.weight(1f).focusRequester(searchField), imeAction = ImeAction.Go,
-                    onDone = {
-                        keyboard?.hide()
-                        searching = false
-                        dq = q.trim()
-                    },
-                )
-            } else {
-                BtnGhost(onClick = { searching = true }) {
-                    BtnIcon(Lucide.Search, 20.dp)
-                    BtnText(if (dq.isEmpty()) "Search" else "“$dq”", 18)
+    CompositionLocalProvider(LocalSleek provides sk, LocalContentColor provides sk.text) {
+        if (theatre) TheatreBackdrop(repo, folders, hero)
+        Column(Modifier.fillMaxSize().padding(vertical = SafeY), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+            // Always composed, so focus has somewhere to land while the rows load.
+            Row(Modifier.padding(horizontal = SafeX).onFocusChanged { topFocused = it.hasFocus }, horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Drive", fontSize = 32.sp, fontWeight = FontWeight.SemiBold, color = sk.title)
+                Segments(
+                    listOf("library" to "Library", "theatre" to "Theatre"), mode,
+                    Modifier.width(300.dp).focusRequester(modeSwitch).focusRestorer().focusGroup(),
+                ) {
+                    mode = it
+                    restore = null
+                    prefs.edit { putString("mode", it) }
+                    q = ""; dq = ""
                 }
-                Spacer(Modifier.weight(1f))
-            }
-            BtnGhost(onClick = toHome) {
-                BtnIcon(Lucide.House, 20.dp)
-                BtnText("Home Control", 18)
-            }
-        }
-
-        val all = lists
-        Box(Modifier.weight(1f)) {
-            val retry: @Composable () -> Unit = { BtnGhost(onClick = { attempt++ }) { BtnIcon(Lucide.RefreshCw, 18.dp); BtnText("Retry", 18) } }
-            when {
-                lan == null && all == null -> if (!waitedForLan) Loading() else CenterNote(Lucide.WifiOff, "Only available on the home Wi-Fi")
-                all == null && error != null -> Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-                    val e = error
-                    when {
-                        e?.lanOnly == true -> CenterNote(Lucide.WifiOff, "Only available on the home Wi-Fi")
-                        e?.notConnected == true -> CenterNote(Lucide.HardDrive, "The drive isn't connected")
-                        else -> Box(Modifier.padding(vertical = 40.dp)) { ErrorNote(e?.message) }
+                if (searching) {
+                    GlassField(
+                        q, { q = it }, "Search the drive", Modifier.weight(1f).focusRequester(searchField), imeAction = ImeAction.Go,
+                        onDone = {
+                            keyboard?.hide()
+                            searching = false
+                            dq = q.trim()
+                        },
+                    )
+                } else {
+                    BtnGhost(onClick = { searching = true }) {
+                        BtnIcon(Lucide.Search, 20.dp)
+                        BtnText(if (dq.isEmpty()) "Search" else "“$dq”", 18)
                     }
-                    retry()
+                    Spacer(Modifier.weight(1f))
                 }
-                all == null -> Loading()
-                dq.isNotEmpty() -> results?.let { r ->
-                    if (r.isEmpty()) Text("Nothing found", fontSize = 18.sp, color = sk.muted)
-                    else TvLibrary(repo, folders, libraryRows { k -> r.filter { it.kind == k } }, firstCard, restore, ::showSeries, ::openEntry)
-                } ?: searchError?.let { ErrorNote(if (it.lanOnly) "Only available on the home Wi-Fi" else it.message) } ?: Loading()
-                mode == "library" -> TvLibrary(repo, folders, libraryRows(series) { all[it].orEmpty() }, firstCard, restore, ::showSeries, ::openEntry)
-                else -> TvTheatre(repo, folders, SeriesFinder.plain(all[DriveKind.VIDEO].orEmpty(), series), series, watched, firstCard, restore, ::showSeries, ::openEntry)
+                BtnGhost(onClick = toHome) {
+                    BtnIcon(Lucide.House, 20.dp)
+                    BtnText("Home Control", 18)
+                }
+            }
+
+            val all = lists
+            // Theatre's rows run to the screen's edges, so it keeps its own sides clear.
+            Box(Modifier.weight(1f).padding(horizontal = if (theatre) 0.dp else SafeX)) {
+                val retry: @Composable () -> Unit = { BtnGhost(onClick = { attempt++ }) { BtnIcon(Lucide.RefreshCw, 18.dp); BtnText("Retry", 18) } }
+                when {
+                    lan == null && all == null -> if (!waitedForLan) Loading() else CenterNote(Lucide.WifiOff, "Only available on the home Wi-Fi")
+                    all == null && error != null -> Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+                        val e = error
+                        when {
+                            e?.lanOnly == true -> CenterNote(Lucide.WifiOff, "Only available on the home Wi-Fi")
+                            e?.notConnected == true -> CenterNote(Lucide.HardDrive, "The drive isn't connected")
+                            else -> Box(Modifier.padding(vertical = 40.dp)) { ErrorNote(e?.message) }
+                        }
+                        retry()
+                    }
+                    all == null -> Loading()
+                    dq.isNotEmpty() -> results?.let { r ->
+                        if (r.isEmpty()) Text("Nothing found", fontSize = 18.sp, color = sk.muted)
+                        else TvLibrary(repo, folders, libraryRows { k -> r.filter { it.kind == k } }, firstCard, restore, ::showSeries, ::openEntry)
+                    } ?: searchError?.let { ErrorNote(if (it.lanOnly) "Only available on the home Wi-Fi" else it.message) } ?: Loading()
+                    mode == "library" -> TvLibrary(repo, folders, libraryRows(series) { all[it].orEmpty() }, firstCard, restore, ::showSeries, ::openEntry)
+                    else -> TvTheatre(repo, folders, SeriesFinder.plain(all[DriveKind.VIDEO].orEmpty(), series), series, watched, firstCard, restore, { hero = it }, ::showSeries, ::openEntry)
+                }
             }
         }
     }

@@ -47,4 +47,25 @@ class ResumeTest {
         assertNull(DriveNav.neighbour(list, "f/c.png", 1))
         assertNull(DriveNav.neighbour(list, "f/a.jpg", -1))
     }
+
+    @Test fun aFilmThatCannotSeekRefusesAJumpOnlyOnceThatIsKnown() {
+        assertTrue(TvSeek.refuses(loaded = true, seekable = false))
+        assertFalse(TvSeek.refuses(loaded = true, seekable = true))
+        assertFalse(TvSeek.refuses(loaded = false, seekable = false))
+    }
+
+    @Test fun aRefusedResumeKeepsTheSavedPlaceUntilTheFilmPassesIt() {
+        assertFalse(Resume.counts(posMs = 5_000, resumedMs = 600_000, refuses = true))
+        assertTrue(Resume.counts(posMs = 600_000, resumedMs = 600_000, refuses = true))
+        // Started over, or a film that can seek: every place counts.
+        assertTrue(Resume.counts(posMs = 5_000, resumedMs = 0, refuses = true))
+        assertTrue(Resume.counts(posMs = 5_000, resumedMs = 600_000, refuses = false))
+    }
+
+    @Test fun theBoxTakesBothHalvesOfBackWhileThePickerIsOpenAndClosesOnRelease() {
+        assertEquals(TvBack.TAKE, TvBack.key(picking = true, up = false, canceled = false))
+        assertEquals(TvBack.CLOSE_PICKER, TvBack.key(picking = true, up = true, canceled = false))
+        assertEquals(TvBack.TAKE, TvBack.key(picking = true, up = true, canceled = true))
+        for (up in listOf(false, true)) assertEquals(TvBack.LEAVE, TvBack.key(picking = false, up = up, canceled = false))
+    }
 }

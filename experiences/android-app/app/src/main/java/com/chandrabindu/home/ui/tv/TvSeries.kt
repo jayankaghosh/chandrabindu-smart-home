@@ -161,7 +161,7 @@ internal fun TvSeriesScreen(repo: HomeRepository, folders: TvFolders, series: Se
         Box(Modifier.fillMaxSize().background(Tw.slate900).onPreviewKeyEvent { Idle.touched(); false }) {
             Backdrop(repo, folders, series)
             Column(Modifier.fillMaxSize().padding(horizontal = 56.dp, vertical = 40.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Text(series.title, color = Color.White, fontSize = 40.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(series.title, color = Color.White, fontSize = 40.sp, lineHeight = 46.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(seriesInfo(series), color = Tw.slate300, fontSize = 18.sp)
                 BtnPrimary(Modifier.padding(top = 8.dp).focusRequester(top), padding = PaddingValues(horizontal = 22.dp, vertical = 12.dp), onClick = {
                     playing = resume?.let { it.first to it.second } ?: (series.episodes.first() to 0L)
@@ -222,7 +222,7 @@ private fun SeasonChip(n: Int, active: Boolean, modifier: Modifier, onSelect: ()
         modifier.onFocusChanged { if (it.isFocused && !active) onSelect() }.pressable(onClick = onSelect)
             .clip(RoundedXl).background(if (active) Color.White else Color.White.copy(alpha = 0.1f)).padding(horizontal = 18.dp, vertical = 9.dp),
     ) {
-        Text("Season $n", color = if (active) Tw.slate900 else Tw.slate200, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+        Text(Series.seasonLabel(n), color = if (active) Tw.slate900 else Tw.slate200, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 

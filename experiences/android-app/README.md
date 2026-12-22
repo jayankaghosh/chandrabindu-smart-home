@@ -272,8 +272,10 @@ Screensaver); any key wakes it without doing anything else.
 a drive, and works only on the home Wi-Fi, as on the phone. It covers the whole house drive, newest first, in two modes picked at the
 top (the TV remembers the last one):
 
-- **Theatre** is for films: a large picture of the focused video with its title and
-  Play (or Resume), then rows for Continue watching, Recently added and one per
+- **Theatre** is for films and series: the focused one's picture fills the screen and
+  fades to black (dark in the light theme too), with its title and Play, Resume or
+  Episodes, then one row at a time: Continue watching, Recently added (films and
+  series together, a series dated by its newest episode), Series and one per
   top-level folder (each person's uploads, house folders such as Movies). Titles are
   tidied from file names, so "The.Movie.2019.1080p.mkv" shows as "The Movie (2019)".
 - **Library** has a row per type: Videos, Series, Music, Photos, Documents and Other.
@@ -303,7 +305,7 @@ top (the TV remembers the last one):
     (S01E02, s1e2 or 1x02) make a series. Under "Season 1" style subfolders the series is
     the folder above them, named after it; loose in one folder, each show name before the
     episode number is its own series (Lost.S01E01 and Office.S01E01 make two). Specials
-    (season 0) come after the numbered seasons.
+    (season 0) come after the numbered seasons and read "Specials" and "Special 3".
 
   A series being watched shows in Continue watching, with the episode Resume plays.
 
@@ -326,9 +328,12 @@ choice. On the TV the drive is for watching: uploads, new folders, renaming, mov
 deleting stay on the phone and the web.
 
 - **Films** play full screen. **Select** (or Play/Pause) plays and pauses, **left /
-  right** jump 10 seconds, holding them jumps 30 seconds at a time, and **Back**
-  closes the player. Any key shows the title, a progress bar and the times for 4
-  seconds. Seeking asks the hub for just that part of the file, so a long film
+  right** jump 10 seconds, and **Back** closes the player. **Hold left or right**
+  (or rewind / fast-forward) to scan: the film pauses and a marker runs along the
+  bar at 2x, 3x, then 4x. Let go and it stops; a tap moves it 10 seconds. Select
+  plays from there, Back returns to where the film was. A file with no seek index
+  can't be jumped in: it plays on and says so. Any key shows the title, a progress
+  bar and the times for 4 seconds. Seeking asks the hub for just that part of the file, so a long film
   doesn't download from the start. mp4, m4v, mov, mkv and webm usually play; which
   video and audio codecs work depends on the TV model.
 - **Up next.** At the end of a film the next one in the same row starts after 10
