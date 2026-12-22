@@ -309,7 +309,8 @@ test("a film opened and left gives way to the next one", async () => {
   assert.equal(await heads.canShowAsMp4(left, fs.statSync(left), gone.signal), false);
   await tick(); await tick(); await tick();
   assert.deepEqual((await asked).body, { as: "mp4" });
-  assert.equal(heads.storedHead(left, fs.statSync(left)), null);
+  for (let i = 0; i < 50 && !heads.storedHead(left, fs.statSync(left)); i++) await tick();
+  assert.ok(heads.storedHead(left, fs.statSync(left)).size, "then finished");
 });
 
 test("the cache keeps its can't-be-shown markers when it is pruned", () => {
@@ -356,4 +357,33 @@ test("nothing is prepared when the hub's own disk is nearly full", async (t) => 
   m.mock.restore();
   await heads.prepareFilms(drive);
   assert.ok(heads.storedHead(abs, fs.statSync(abs)).size);
+});
+
+test("films people opened are all prepared, before the ones nobody asked for", async () => {
+  const first = oldFilm("Asked/first.mkv", 290), ahead = oldFilm("Asked/ahead.mkv", 310);
+  oldFilm("Asked/second.mkv", 300);
+  const order = [];
+  const open = fs.promises.open;
+  fs.promises.open = async (p, ...a) => { order.push(path.basename(p)); return open(p, ...a); };
+  try {
+    as("ravi");
+    const gone = new AbortController();
+    let second;
+    const real = fs.promises.open;
+    fs.promises.open = async (p, ...a) => {
+      const fh = await real(p, ...a);
+      if (p === first && !second) { gone.abort(); await tick(); second = ask("Asked/second.mkv"); await tick(); }
+      return fh;
+    };
+    assert.equal(await heads.canShowAsMp4(first, fs.statSync(first), gone.signal), false);
+    const sweep = heads.prepareFilms(drive);
+    while (!second) await tick();
+    assert.deepEqual((await second).body, { as: "mp4" });
+    await sweep;
+  } finally {
+    fs.promises.open = open;
+  }
+  assert.ok(heads.storedHead(first, fs.statSync(first)).size);
+  assert.ok(heads.storedHead(ahead, fs.statSync(ahead)).size);
+  assert.deepEqual(order.filter((f) => !f.endsWith(".tmp")).slice(0, 4), ["first.mkv", "second.mkv", "first.mkv", "ahead.mkv"]);
 });
