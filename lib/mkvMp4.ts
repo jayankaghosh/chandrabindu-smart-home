@@ -108,25 +108,24 @@ class Track {
   }
 }
 
-/** The first video track and the first AAC track, by track number. */
+/**
+ * The first video track, and the audio a player starts with: the first one marked default, else the first.
+ * The TV has no audio choice, so another language's AAC track is never put in its place.
+ */
 function pickTracks(b: Buffer): Map<number, Track> {
+  const tracks: Map<number, Buffer>[] = [];
+  for (const [id, d] of children(b)) if (id === 0xae && tracks.push(fields(d)) > 200) no("too many tracks");
+  const audios = tracks.filter((k) => uint(k.get(0x83)) === 2);
+  const audio = audios.find((k) => !k.has(0x88) || uint(k.get(0x88))) ?? audios[0];
+  const video = tracks.find((k) => uint(k.get(0x83)) === 1) ?? no("no track to play");
   const out = new Map<number, Track>();
-  let video = false, audio = false, otherAudio = false;
-  for (const [id, d] of children(b)) {
-    if (id !== 0xae) continue;
-    const k = fields(d);
-    const type = uint(k.get(0x83));
-    if ((type !== 1 || video) && (type !== 2 || audio)) continue;
+  for (const k of audio ? [video, audio] : [video]) {
     const codec = (k.get(0x86) ?? Buffer.alloc(0)).toString("latin1").replace(/\0+$/, "");
-    if (type === 2 && codec !== "A_AAC") { otherAudio = true; continue; }
-    if (type === 1 && codec !== "V_MPEGH/ISO/HEVC" && codec !== "V_MPEG4/ISO/AVC") no("video codec");
+    if (k === audio ? codec !== "A_AAC" : codec !== "V_MPEGH/ISO/HEVC" && codec !== "V_MPEG4/ISO/AVC") no("codec");
     // Compressed or encrypted frames, or a Dolby Vision layer an MP4 would need described.
     if (k.has(0x6d80) || k.has(0x41e4)) no("encoded track");
-    if (type === 1) video = true;
-    else audio = true;
-    out.set(uint(k.get(0xd7)), new Track(type === 1, codec, k));
+    out.set(uint(k.get(0xd7)), new Track(k === video, codec, k));
   }
-  if (!video || (otherAudio && !audio)) no("no track to play");
   return out;
 }
 

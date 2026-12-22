@@ -80,10 +80,15 @@ test("audio stays in file order when a lace runs past the next block's time", as
   });
 });
 
-test("the first AAC track is used when the first audio isn't AAC; no AAC at all is refused", async () => {
-  const f = m.film({ tracks: [m.videoTrack(), m.audioTrack({ no: 3, codec: "A_EAC3" }), m.audioTrack()] });
-  same((await shown(f.bytes))[1].samples, f.audio);
-  assert.equal(await head(m.film({ tracks: [m.videoTrack(), m.audioTrack({ codec: "A_EAC3" })] }).bytes), null);
+test("the audio is the one a player starts with: the first default track, else the first; refused unless it is AAC", async () => {
+  const other = (o) => m.audioTrack({ no: 3, codec: "A_EAC3", ...o });
+  const off = { extra: [m.el("88", 0)] };
+  const film = (...audio) => m.film({ tracks: [m.videoTrack(), ...audio] });
+  // Not marked means default in MKV.
+  for (const f of [film(m.audioTrack(), other()), film(other(off), m.audioTrack()), film(m.audioTrack(off), other(off))])
+    same((await shown(f.bytes))[1].samples, f.audio);
+  for (const f of [film(other()), film(other(), m.audioTrack()), film(m.audioTrack(off), other()), film(other(off), m.audioTrack(off))])
+    assert.equal(await head(f.bytes), null);
 });
 
 test("a film with no audio works", async () => {
