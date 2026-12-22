@@ -1,0 +1,165 @@
+# Chandrabindu for Fire TV (Vega OS)
+
+The house and its drive on a Fire TV stick that runs Vega OS, such as the Fire TV Stick 4K
+Select. Vega sticks can't run Android apps, so this is a separate app, written in React Native
+for Vega, with the same features and feel as the Android TV app. The remote does everything.
+
+Older Fire TV sticks (Fire OS) and Android TV use the Android app: see
+`experiences/android-app/README.md`.
+
+## Set up the computer
+
+1. Install Amazon's Vega SDK in `~/vega`.
+2. Put its tools on the path: `export PATH="$HOME/vega/bin:$PATH"` (`build-vega.sh` does this itself).
+3. With Node 20 or later, run `npm install` in `experiences/vega-app`.
+
+## Developer mode on the stick
+
+Needed once per stick, before the app can be installed. The owner of a (free) Amazon developer
+account has to do the signing in.
+
+1. On the stick open Settings, My Fire TV, About and press Select on the device name 7 times.
+2. Go back to My Fire TV, open Developer options and turn on Developer Mode. The stick shows a code.
+3. On the computer run `vega devmode login`, sign in, then
+   `vega devmode enable-device --code <code>`.
+4. In Developer options set Connection Mode to TCP/IP. A USB connection may be needed the first time.
+5. With the stick and the computer on the same Wi-Fi, check the connection:
+   `vega exec vda connect <stick-ip>:5555`.
+
+## Build, test, install
+
+```bash
+scripts/build-vega.sh --test          # tests and a type check
+scripts/build-vega.sh --sim           # release build, run on the Vega Virtual Device
+scripts/build-vega.sh --device <ip>   # release build, install and open on the stick
+```
+
+A release build makes `build/armv7-release/chandrabindu_armv7.vpkg` for the stick and
+`build/aarch64-release/chandrabindu_aarch64.vpkg` for the virtual device on an Apple silicon Mac.
+Installing over the app clears what it had saved, so expect to sign in again.
+
+## Signing in
+
+Enter the hub's address first (it starts as `http://192.168.68.68`). The TV then asks for a
+6-digit pairing code: on your phone or the web app open Settings, Link a device, Generate pairing
+code, and enter the digits with the remote. A code works once, for 5 minutes, and no password is
+typed on the TV.
+
+**A code gives standard access only**, even when an admin made it: the TV can run the house and
+play from the drive, but can't do what only admins can, such as switching a protected switch or
+unlocking the app. For admin access choose "Use username and password" (the authenticator code
+works too). This needs an up-to-date hub; an older one gives the code the access of whoever made it.
+
+## Using it
+
+Every launch opens on two choices, **Home Control** and **Drive**. Back from the top of either one
+returns here, and Back here leaves the app.
+
+### Home Control
+
+A rail on the left (Drive, Home, the rooms, Routines, What's on, Offline, Schedules, Usage, Settings,
+All off) and the content on the right. Back goes from the content to the rail, then to Home, then to
+the two choices.
+
+| On a tile | |
+|---|---|
+| Select | Switches it; steps a fan to its next speed (off after the last); turns a dimmer on or off |
+| Left / Right | Steps a fan through its speeds or a dimmer in tenths |
+| Hold Select, or Menu | Fan speeds, Schedule…, add or remove the favourite |
+
+Protected switches ask first (admins only), the main power switch can't be turned off, locked rooms ask
+for their password, and the app lock and the setup step cover the screen, as on the phone.
+
+### Drive
+
+Works only on the home Wi-Fi, and only when the hub has a drive. It is for watching: uploading,
+renaming, moving, sharing and deleting stay on the phone and the web app. Two views, picked at the
+top and remembered:
+
+- **Theatre**, for films and series: a large picture with the title and Play or Resume, and one row at a time
+  below it: Continue watching, Recently added, Series, then one per top-level folder. Recently added
+  mixes films and series; a series counts as new when its newest episode is.
+- **Library**: Videos, Series, Music, Photos, Documents and Other.
+
+Titles are tidied from file names ("The.Movie.2019.1080p.mkv" shows as "The Movie (2019)"). A
+`poster.jpg` in a film's folder is its card and a `fanart.jpg` the large picture (`.png`, `.jpeg` and
+`.webp` work too). When a folder holds several films, name them after the film: `Movie-poster.jpg`,
+`Movie-fanart.jpg`.
+
+| In a film | |
+|---|---|
+| Select, or Play/Pause | Plays and pauses |
+| Tap Left / Right | Jumps 10 seconds |
+| Hold Left / Right | Scans: the film pauses and a marker runs along the bar, faster the longer you hold (2x, 3x, 4x) |
+| While scanning | **Select plays from the marker**, **Back returns** to where the film was, a tap moves the marker 10 seconds |
+| Up | Subtitles |
+| Back | Closes the film |
+
+- **Resume.** The TV remembers where each film was left and offers "Resume from 41:20" or "Start
+  over" (past the first 30 seconds and before the last 5%). Home pauses the film and keeps the place.
+- **Up next.** At the end, the next film in the row or the next episode starts after 10 seconds.
+  Select starts it now; Back stays.
+- **Subtitles** come from `.srt` and `.vtt` files in the film's folder. Any name works when it is the only
+  video there; otherwise name it after the film (`Movie.srt`, `Movie.en.srt`) or give it the same title
+  and year. The TV remembers the choice. Tracks inside the film aren't shown.
+- **Music:** Select plays and pauses, Left / Right jump 10 seconds (hold for 30 at a time), Up / Down
+  change song. Home pauses the song and keeps the place.
+- **Photos:** Left / Right. **Text files:** Up / Down (the first 64 KB). PDFs and other files open on
+  the phone or the web app.
+
+### Series
+
+A series is one card. Opening it shows Resume or Play, the seasons and their episodes. An episode
+watched past 95% counts as finished, so Resume moves on to the next. The place is kept on the TV.
+
+A folder becomes a series in one of two ways:
+
+- a **`series.json`** in it, which wins when there is one:
+
+  ```json
+  { "title": "Lost",
+    "seasons": [
+      { "season": 1, "episodes": [
+        { "episode": 1, "file": "Season 1/Lost.S01E01.mkv", "title": "Pilot, Part 1" },
+        { "episode": 2, "file": "Season 1/Lost.S01E02.mkv" } ] },
+      { "season": 0, "episodes": [
+        { "episode": 1, "file": "Specials/Making of.mkv", "title": "The making of" } ] } ] }
+  ```
+
+  `file` is relative to the folder holding `series.json`. `title` is optional for the series and for
+  each episode. **Season 0 is shown as "Specials"**, after the numbered seasons. Files that aren't on
+  the drive are left out, and a file that can't be read (or is over 256 KB) is ignored.
+- otherwise **the file names**: two or more videos with S01E02, s1e2 or 1x02 in the name, loose in a
+  folder or under "Season 1" and "Specials" folders. S00E01 is a special.
+
+### Screensaver
+
+A clock and the house's screensaver photos, after a while with no remote presses. It is on by
+default; turn it off for this TV under Settings. How long it waits, and the photos, are set for the house
+in the web app. Any button wakes the TV and does nothing else. It never comes up over a film (paused
+too), a playing song or while you are typing, and it gives way to the alert that a protected switch is off.
+
+## What plays, and what can jump
+
+| File | Plays | Jumps and Resume |
+|---|---|---|
+| MP4, H.264 | Yes | Yes |
+| MKV, H.264 or HEVC 1080p, with AAC sound | Yes | Yes, once the hub has prepared the film |
+| MKV, AV1 1080p | Yes | No |
+| 4K HEVC | No | |
+| Dolby Digital (AC3, DD+), DTS or TrueHD sound | No | |
+
+When a name suggests a film won't play (4K, DD+, DTS and so on), the TV says so first and lets you try anyway.
+A film that never starts moving is stopped with a message after about 10 seconds. A 1080p copy
+with AAC sound usually plays.
+
+**Jumping in an MKV** needs a hub new enough to have `/api/drive/playable`. It prepares films ahead by
+itself, newest first, which takes a minute or more each. **A film it hasn't prepared yet
+can't jump at first**: it plays, the TV shows "Can't jump yet. The hub is still preparing this film.", and
+Resume starts from the beginning without losing the saved place. Every jump asks the hub again, so once the
+film is ready the next one works. "Can't jump in this video" means it never will.
+
+## Not on the TV
+
+Creating or editing rooms, routines, automations, shortcuts and switch groups; Goodnight, Insights, the
+assistant and voice. Use the phone or the web app.

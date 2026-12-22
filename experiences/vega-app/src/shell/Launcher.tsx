@@ -1,0 +1,72 @@
+// The first screen after sign-in: Home Control or Drive. Back here leaves the app. Port of TvLauncher (TvApp.kt).
+import React from 'react';
+import {Image, StyleSheet, Text, View} from 'react-native';
+import {useBack} from '../tv/keys';
+import {Focusable} from '../ui/Focusable';
+import {Icon, IconName} from '../ui/Icon';
+import {SAFE, Tw, useTheme} from '../ui/theme';
+
+export type Side = 'home' | 'drive';
+
+/** Drive can be picked only once the hub says it's set up; `enabled` is null while that's being asked. */
+export function driveNote(enabled: boolean | null): string {
+  if (enabled === null) return 'Checking the drive';
+  return enabled ? 'Films, music, photos and documents' : "The drive isn't set up on this hub";
+}
+
+type Props = {houseName: string; driveEnabled: boolean | null; lastSide: Side; onPick: (side: Side) => void};
+
+export function Launcher({houseName, driveEnabled, lastSide, onPick}: Props) {
+  const s = useTheme();
+  useBack(() => false, true);
+  return (
+    <View style={[styles.screen, {backgroundColor: s.bg}]}>
+      <View style={styles.head}>
+        <Image source={require('../../assets/icon.png')} style={styles.logo} aria-label="Chandrabindu" />
+        <Text style={[styles.house, {color: s.title}]} numberOfLines={1}>
+          {houseName}
+        </Text>
+      </View>
+      <View style={styles.row}>
+        <Choice icon="house" title="Home Control" note="Rooms, favourites, routines and the rest of the house" enabled preferred={lastSide !== 'drive' || driveEnabled !== true} onPress={() => onPick('home')} />
+        <Choice icon="hard-drive" title="Drive" note={driveNote(driveEnabled)} enabled={driveEnabled === true} preferred={lastSide === 'drive' && driveEnabled === true} onPress={() => onPick('drive')} />
+      </View>
+    </View>
+  );
+}
+
+type ChoiceProps = {icon: IconName; title: string; note: string; enabled: boolean; preferred: boolean; onPress: () => void};
+
+function Choice({icon, title, note, enabled, preferred, onPress}: ChoiceProps) {
+  const s = useTheme();
+  const card = (
+    <View style={[styles.card, {backgroundColor: s.glassBg, borderColor: s.glassBorder}, !enabled && styles.off]}>
+      <Icon name={icon} size={48} color={enabled ? (s.dark ? Tw.white : Tw.brand500) : s.muted} />
+      <View style={styles.grow} />
+      <Text style={[styles.title, {color: s.title}]}>{title}</Text>
+      <Text style={[styles.note, {color: s.muted}]} numberOfLines={2}>
+        {note}
+      </Text>
+    </View>
+  );
+  // A disabled choice isn't focusable, so the remote can't land on it.
+  if (!enabled) return card;
+  return (
+    <Focusable label={title} radius={24} preferred={preferred} onPress={onPress}>
+      {card}
+    </Focusable>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: {flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: SAFE.h, paddingVertical: SAFE.v},
+  head: {flexDirection: 'row', alignItems: 'center', gap: 16, marginBottom: 40},
+  logo: {width: 56, height: 56, borderRadius: 14},
+  house: {fontSize: 34, fontWeight: '600'},
+  row: {flexDirection: 'row', gap: 32},
+  card: {width: 380, height: 260, padding: 32, gap: 12, borderRadius: 24, borderWidth: 1},
+  off: {opacity: 0.5},
+  grow: {flex: 1},
+  title: {fontSize: 32, fontWeight: '600'},
+  note: {fontSize: 17, lineHeight: 24},
+});
