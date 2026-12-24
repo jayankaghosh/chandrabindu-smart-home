@@ -275,11 +275,12 @@ private fun TvVideo(
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences(Resume.PREFS, Context.MODE_PRIVATE) }
     val subPrefs = remember { context.getSharedPreferences(SUBS_PREFS, Context.MODE_PRIVATE) }
-    fun titleOf(e: DriveEntry) = series?.episodes?.firstOrNull { it.entry.path == e.path }?.let { FilmTitle(series.title, it) } ?: FilmTitle(MediaTitles.cleanTitle(e.name))
+    val placeKey = remember { Resume.key(repo.current.hubId, repo.current.session?.username, entry.path) }
+    fun titleOf(e: DriveEntry) = series?.episodes?.firstOrNull { it.entry.path == e.path }?.let { FilmTitle(series.title, it) } ?: FilmTitle(MediaTitles.cleanTitle(e.name), description = e.description)
     val title = remember { titleOf(entry) }
     // Taken once: a Wi-Fi re-check that blanks the address for a moment must not restart the film.
     val url = remember { repo.drive.fileUrl(entry.path) }
-    val saved = remember { startAt?.let { it to 0L } ?: Resume.parse(prefs.getString(entry.path, null))?.takeIf { Resume.shouldOffer(it.first, it.second) } }
+    val saved = remember { startAt?.let { it to 0L } ?: Resume.parse(prefs.getString(placeKey, null))?.takeIf { Resume.shouldOffer(it.first, it.second) } }
     val player = rememberDrivePlayer(repo)
     // Resume on a series screen already chose the place: no question.
     var asking by remember { mutableStateOf(saved != null && startAt == null) }
@@ -344,7 +345,7 @@ private fun TvVideo(
         if (asking || trouble != null || d <= 0) return
         val p = player.currentPosition
         if (!Resume.counts(p, resumed, refusesJumps())) return
-        prefs.edit { if (Resume.keeps(p)) putString(entry.path, Resume.format(p, d)) else remove(entry.path) }
+        prefs.edit { if (Resume.keeps(p)) putString(placeKey, Resume.format(p, d)) else remove(placeKey) }
         onProgress(entry, p, d)
     }
     fun fail(why: Trouble) {

@@ -30,6 +30,7 @@ plain folders and files.
 
    - `file` is relative to the folder holding `series.json`. `title` (series) defaults to the
      folder name; an episode's `title` is optional and shows as "Episode 2" when missing.
+   - Added later: an optional `description` for the series and for each episode.
    - Entries whose file isn't on the drive (or isn't visible to the signed-in person) are
      skipped. Seasons and episodes are sorted by their numbers.
    - A file that can't be read or parsed is ignored and the folder falls back to step 2.

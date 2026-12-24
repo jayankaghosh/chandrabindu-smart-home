@@ -21,6 +21,8 @@ enum class DriveKind { FOLDER, IMAGE, VIDEO, AUDIO, PDF, TEXT, OTHER }
 data class DriveEntry(val path: String, val name: String, val parent: String, val owner: String, val kind: DriveKind, val size: Long, val mtime: Long,
     /** Visible to the whole house: shared itself or by a folder above ([sharedVia] is that folder's path). */
     val shared: Boolean = false, val sharedVia: String? = null,
+    /** From a film.json, on the TV only. */
+    val description: String? = null,
 )
 
 data class DriveStatus(val enabled: Boolean, val connected: Boolean, val lanUrl: String?)

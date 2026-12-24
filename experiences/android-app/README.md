@@ -307,10 +307,15 @@ top (the TV remembers the last one):
     episode number is its own series (Lost.S01E01 and Office.S01E01 make two). Specials
     (season 0) come after the numbered seasons and read "Specials" and "Special 3".
 
-  A series being watched shows in Continue watching, with the episode Resume plays.
+  A series being watched shows in Continue watching, with the episode Resume plays. Films
+  and series are mixed there, the one watched last first.
 
-  The series folder's poster.png and fanart.png work as for films. series.json files
-  don't show in Documents or search.
+  **Descriptions** show under the title in Theatre, on the series screen, in the player's
+  Episodes list and while paused. They come from a film.json in a film's folder and from
+  "description" in series.json: see "Adding films and shows" in the main README.
+
+  The series folder's poster.png and fanart.png work as for films. series.json and film.json
+  files don't show in Documents or search.
 
 Pictures are frames from the videos and cover art from the songs, made by the hub
 (they need ffmpeg there; without it a card is a coloured tile with the title).
@@ -344,7 +349,8 @@ deleting stay on the phone and the web.
     kept on this TV only. Protected switches, the main power switch, button locks, Bluetooth devices and
     rooms with a password never show there.
   - **Speed** (0.75x to 2x) and the sound you chose carry over to the next film.
-  - **Paused** for a few seconds, the film shows what is on, how much is left and what comes next.
+  - **Paused** for a few seconds, the film shows what is on, what it is about, how much is
+    left and what comes next.
 
   A file with no seek index can't be jumped in: it plays on and says so. Jumping asks the hub for just that
   part of the file, so a long film doesn't download from the start. mp4, m4v, mov, mkv and webm usually play;
@@ -362,7 +368,8 @@ deleting stay on the phone and the web.
   the hard of hearing) and shows in the picker as "English (SDH)" and the like. The
   choice carries over to the next film that has that language. Subtitle files don't
   show in the rows or search.
-- **Resume.** The TV remembers where each film was left. Open it again and it asks
+- **Resume.** The TV remembers where each film was left, for each person signed in on it
+  (not shared between TVs). Open it again and it asks
   "Resume from 41:20" or "Start over" (only past the first 30 seconds and before the
   last 5 %). Pressing Home pauses it and keeps the place.
 - **Music** plays on its own screen with the cover art (or a tile), the time and a

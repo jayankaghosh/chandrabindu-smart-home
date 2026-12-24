@@ -84,7 +84,7 @@ private val DriveCard.title get() = when (this) {
 
 /**
  * Theatre: videos only. The title of the focused video or series and its Play, Resume or Episodes, over
- * [TheatreBackdrop], then one row at a time: Continue watching (films and series in progress), Recently added
+ * [TheatreBackdrop], then one row at a time: Continue watching (films and series, last watched first), Recently added
  * (both, by date), Series, and one per top-level folder. [videos] leaves out the episodes of [series].
  * [watched] changes when a player closes, so the resume places are read again. [onHero] gets the card to show behind it all.
  */
@@ -105,7 +105,7 @@ internal fun TvTheatre(
     if (videos.isEmpty() && series.isEmpty()) return CenterNote(Lucide.Film, "No videos yet", "Videos added to the drive show here.")
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences(Resume.PREFS, Context.MODE_PRIVATE) }
-    val saved = remember(watched) { prefs.all }
+    val saved = remember(watched) { Resume.of(prefs.all, repo.current.hubId, repo.current.session?.username) }
     val seriesPrefs = remember { context.getSharedPreferences(SeriesProgress.PREFS, Context.MODE_PRIVATE) }
     val started = remember(watched, series) {
         SeriesProgress.inProgress(seriesPrefs.all, repo.current.hubId, repo.current.session?.username, series).toMap()
@@ -113,13 +113,12 @@ internal fun TvTheatre(
     // Folder rows get their own keys: a folder called "Recently added" must not clash with that row.
     val rows = remember(videos, series, saved, started) {
         listOf(
-            // Series being watched sit after the films there, and open the series screen.
-            TvRowData("Continue watching", MediaTitles.continueWatching(saved, videos), "continue", started.keys.toList()),
+            TvRowData("Continue watching", "continue", MediaTitles.continueWatching(saved, videos, started.toList())),
             TvRowData("Recently added", "recent", MediaTitles.recentlyAdded(videos, series, RECENT)),
             TvRowData("Series", emptyList(), "series", series),
         ).filterNot { it.isEmpty } + MediaTitles.byTopFolder(videos).map { TvRowData(it.first, it.second, "folder/${it.first}") }
     }
-    fun progress(e: DriveEntry): Float? = Resume.parse(saved[e.path] as? String)?.let { (p, d) -> if (Resume.shouldOffer(p, d)) p.toFloat() / d else null }
+    fun progress(e: DriveEntry): Float? = Resume.parse(saved[e.path])?.let { (p, d) -> if (Resume.shouldOffer(p, d)) p.toFloat() / d else null }
 
     // Kept as a row's key and a card's id, so Play on the hero always starts from the rows as they are now.
     var focused by remember { mutableStateOf<Pair<String, String>?>(null) }
@@ -140,13 +139,13 @@ internal fun TvTheatre(
         Box(Modifier.weight(1f).padding(horizontal = SafeX)) {
             when (val c = hero.card) {
                 is DriveCard.File -> {
-                    val resumeAt = progress(c.entry)?.let { Resume.parse(saved[c.id] as? String)?.first }
+                    val resumeAt = progress(c.entry)?.let { Resume.parse(saved[c.id])?.first }
                     Hero(
-                        c.title, listOfNotNull(MediaTitles.topFolder(c.id), fmtSize(c.entry.size)).joinToString("  ·  "),
+                        c.title, listOfNotNull(MediaTitles.topFolder(c.id), fmtSize(c.entry.size)).joinToString("  ·  "), c.entry.description,
                         Lucide.Play, if (resumeAt != null) "Resume from ${Resume.clock(resumeAt)}" else "Play",
                     ) { onOpen(c.entry, hero.row) }
                 }
-                is DriveCard.Show -> Hero(c.title, seriesInfo(c.series), Lucide.List, "Episodes") { onSeries(c.series, hero.row) }
+                is DriveCard.Show -> Hero(c.title, seriesInfo(c.series), c.series.description, Lucide.List, "Episodes") { onSeries(c.series, hero.row) }
             }
         }
         // As tall as one row, and each row fills it: whichever row has focus is whole, always in the same place.
@@ -169,10 +168,12 @@ internal fun TvTheatre(
 }
 
 @Composable
-private fun Hero(title: String, info: String, icon: ImageVector, action: String, onPlay: () -> Unit) {
-    Column(Modifier.widthIn(max = 560.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(title, color = Color.White, fontSize = 34.sp, lineHeight = 40.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+private fun Hero(title: String, info: String, about: String?, icon: ImageVector, action: String, onPlay: () -> Unit) {
+    Column(Modifier.widthIn(max = 620.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(title, color = Color.White, fontSize = 34.sp, lineHeight = 40.sp, fontWeight = FontWeight.Bold, maxLines = if (about != null) 1 else 2, overflow = TextOverflow.Ellipsis)
         Text(info, color = Tw.slate300, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        // With it the title keeps to one line: three lines of this and the row below both fit. With larger text this gives way, not the button.
+        about?.let { Text(it, color = Tw.slate200, fontSize = 16.sp, lineHeight = 21.sp, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false)) }
         BtnPrimary(Modifier.padding(top = 4.dp), padding = PaddingValues(horizontal = 22.dp, vertical = 12.dp), onClick = onPlay) {
             BtnIcon(icon, 20.dp)
             BtnText(action, 18)

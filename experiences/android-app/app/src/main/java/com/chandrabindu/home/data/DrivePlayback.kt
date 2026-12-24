@@ -2,9 +2,24 @@ package com.chandrabindu.home.data
 
 import java.util.Locale
 
-/** Where a film was left, kept per drive path as "position:duration:watchedAt" in milliseconds. */
+/** Where a film was left, kept on this TV per hub, user and drive path as "position:duration:watchedAt" in milliseconds. */
 object Resume {
-    const val PREFS = "drive-resume"
+    const val PREFS = "tv-films"
+
+    /** Before places were kept per person: by path alone. */
+    const val OLD_PREFS = "drive-resume"
+
+    fun key(hubId: String?, username: String?, path: String) = SeriesProgress.key(hubId, username, path)
+
+    /** One person's places by path. [all] is the prefs. */
+    fun of(all: Map<String, *>, hubId: String?, username: String?): Map<String, String> {
+        val mine = key(hubId, username, "")
+        return all.mapNotNull { (k, v) -> if (k.startsWith(mine) && v is String) k.removePrefix(mine) to v else null }.toMap()
+    }
+
+    /** What to add to the prefs ([now]) from the [old] ones: they go to whoever opens the Drive first after the update. */
+    fun adopted(old: Map<String, *>, now: Map<String, *>, hubId: String?, username: String?): Map<String, String> =
+        old.mapNotNull { (path, v) -> (v as? String)?.let { key(hubId, username, path) to it } }.filter { it.first !in now }.toMap()
 
     /** Worth asking about: 30 seconds in or more, and short of the last 5 %. */
     fun shouldOffer(posMs: Long, durMs: Long) = durMs > 0 && posMs >= 30_000 && posMs < durMs * 0.95

@@ -51,11 +51,17 @@ test('theatre rows: continue watching, recently added, series, then one per top 
     ['folder/Movies', 'Movies'],
   ]);
   const ids = (r: Row) => r.cards.map(cardId);
-  // Newest first; B is nearly done and One finished its only episode, so neither is offered.
-  expect(ids(rows[0])).toEqual(['mia/C.mp4', 'Movies/A.mp4', 'TV/Lost']);
+  // Last watched first, films and series together; B is nearly done and One finished its only episode, so neither is offered.
+  expect(ids(rows[0])).toEqual(['mia/C.mp4', 'TV/Lost', 'Movies/A.mp4']);
   expect(ids(rows[1])).toEqual(['Movies/A.mp4', 'Movies/B.mp4', 'mia/C.mp4', 'Root.mp4', 'TV/Lost', 'TV/One']);
   expect(ids(rows[2])).toEqual(['TV/Lost', 'TV/One']);
   expect(ids(rows[4])).toEqual(['Movies/A.mp4', 'Movies/B.mp4']);
+});
+
+test('a series watched last comes first in Continue watching, before every film', () => {
+  const saved = {'Movies/A.mp4': '60000:100000:5'};
+  const started = {'TV/Lost': `400:1000:9:${lost.episodes[0].entry.path}`};
+  expect(theatreRows([v('Movies/A.mp4')], [lost], saved, started)[0].cards.map(cardId)).toEqual(['TV/Lost', 'Movies/A.mp4']);
 });
 
 test('theatre rows: only the first 30 are recent, and empty rows are left out', () => {

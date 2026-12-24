@@ -1,6 +1,6 @@
 // Titles, artwork and rows for Library and Theatre. Port of MediaTitles.kt.
 export type DriveKind = 'folder' | 'image' | 'video' | 'audio' | 'pdf' | 'text' | 'other';
-export interface DriveEntry {path: string; name: string; parent: string; kind: DriveKind; size: number; mtime: number}
+export interface DriveEntry {path: string; name: string; parent: string; kind: DriveKind; size: number; mtime: number; /** From a film.json. */ description?: string}
 
 const YEAR = /^(19|20)\d\d$/;
 const RES = /^\d{3,4}p$/;

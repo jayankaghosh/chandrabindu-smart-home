@@ -82,12 +82,20 @@ class MediaTitlesTest {
             "c.mkv" to "1000:600000:500", // too near the start to offer
             "gone.mkv" to "60000:600000:900",
         )
-        assertEquals(listOf("b.mkv", "a.mkv"), MediaTitles.continueWatching(saved, videos).map { it.path })
+        assertEquals(listOf("b.mkv", "a.mkv"), MediaTitles.continueWatching(saved, videos, emptyList()).map { it.id })
     }
 
     @Test fun olderSavedPositionsWithoutATimeComeLast() {
         val videos = listOf(e("a.mkv"), e("b.mkv"))
         val saved = mapOf("a.mkv" to "60000:600000", "b.mkv" to "60000:600000:5")
-        assertEquals(listOf("b.mkv", "a.mkv"), MediaTitles.continueWatching(saved, videos).map { it.path })
+        assertEquals(listOf("b.mkv", "a.mkv"), MediaTitles.continueWatching(saved, videos, emptyList()).map { it.id })
+    }
+
+    @Test fun filmsAndSeriesContinueInTheOrderTheyWereWatched() {
+        val lost = Series("tv/Lost", "Lost", listOf(Episode(1, 1, null, e("tv/Lost/1.mkv"))))
+        val saved = mapOf("a.mkv" to "60000:600000:100", "b.mkv" to "60000:600000:300")
+        fun row(at: Long) = MediaTitles.continueWatching(saved, listOf(e("a.mkv"), e("b.mkv")), listOf(lost to SeriesProgress("tv/Lost/1.mkv", 60_000, 600_000, at))).map { it.id }
+        assertEquals(listOf("tv/Lost", "b.mkv", "a.mkv"), row(500))
+        assertEquals(listOf("b.mkv", "tv/Lost", "a.mkv"), row(200))
     }
 }

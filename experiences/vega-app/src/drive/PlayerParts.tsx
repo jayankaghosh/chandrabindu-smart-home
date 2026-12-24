@@ -174,12 +174,17 @@ export function Controls(p: ControlsProps) {
         )}
       </View>
       {p.resting && (
-        <View style={styles.rest}>
+        <View style={[styles.rest, !!title.description && styles.restTold]}>
           <Text style={styles.restSoft}>You're watching</Text>
-          <Text style={styles.restName} numberOfLines={2}>
+          <Text style={[styles.restName, !!title.description && styles.restNameTold]} numberOfLines={2}>
             {title.name}
           </Text>
-          {title.episode && <Text style={styles.restLine} numberOfLines={2}>{`${title.episode.long}: ${title.episode.label}`}</Text>}
+          {title.episode && <Text style={styles.restLine} numberOfLines={title.description ? 1 : 2}>{`${title.episode.long}: ${title.episode.label}`}</Text>}
+          {title.description ? (
+            <Text style={styles.restAbout} numberOfLines={4}>
+              {title.description}
+            </Text>
+          ) : null}
           <Text style={styles.restFoot} numberOfLines={1}>
             {[durMs > 0 && `${Math.ceil(left / 60000)} min left`, p.nextLabel && `Next: ${p.nextLabel}`].filter(Boolean).join('  ·  ')}
           </Text>
@@ -322,6 +327,10 @@ const styles = StyleSheet.create({
   restSoft: {color: Tw.slate300, fontSize: 22},
   restName: {color: Tw.white, fontSize: 56, lineHeight: 60, fontWeight: '800', marginTop: 6, marginBottom: 10},
   restLine: {color: Tw.white, fontSize: 22, lineHeight: 30},
+  // Higher and smaller, so four lines on the film end above the bar.
+  restTold: {top: 92},
+  restNameTold: {fontSize: 44, lineHeight: 50},
+  restAbout: {color: Tw.slate200, fontSize: 18, lineHeight: 24, marginTop: 10},
   restFoot: {color: Tw.slate300, fontSize: 18, marginTop: 14},
   foot: {position: 'absolute', left: SAFE.h, right: SAFE.h, bottom: SAFE.v},
   times: {flexDirection: 'row', justifyContent: 'space-between', marginBottom: 12},

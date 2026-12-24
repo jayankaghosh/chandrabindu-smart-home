@@ -21,7 +21,19 @@ const episodes: any[] = [1, 2].flatMap(season =>
 const series: any = {folder: 'TV/Lost', id: 'TV/Lost', title: 'A title long enough to need a second line on the TV', episodes};
 const session: any = {address: 'http://h', lanBase: 'http://h', token: 't', hubId: 'h1', username: 'mia', role: 'user'};
 
-test('the header and season chips keep their height, and two episodes fit under a two-line title', async () => {
+const told: any = {...series, description: 'On an island.', episodes: episodes.map(e => ({...e, description: `About ${e.season}x${e.number}.`}))};
+
+test('the series and its episodes are described', async () => {
+  const view = render(React.createElement(SeriesScreen, {series: told, session, onClose: () => {}}));
+  await act(async () => {});
+  expect(view.getByText('On an island.')).toBeTruthy();
+  expect(view.getByText('About 1x1.')).toBeTruthy();
+});
+
+test.each([
+  ['a two-line title', series, 2, 0],
+  ['a description', told, 1, 2],
+])('the header and season chips keep their height, and two episodes fit under %s', async (_name, series, titleLines, aboutLines) => {
   const view = render(React.createElement(SeriesScreen, {series, session, onClose: () => {}}));
   await act(async () => {});
   const flat = (x: any): any => StyleSheet.flatten(x) ?? {};
@@ -33,17 +45,18 @@ test('the header and season chips keep their height, and two episodes fit under 
 
   // The sums, with text lines at a generous 1.3 x the font size.
   const line = (size: number) => Math.ceil(size * 1.3);
+  expect(view.getByText(series.title).props.numberOfLines).toBe(titleLines);
   const title = flat(view.getByText(series.title).props.style);
   const box = view.UNSAFE_getAllByType(View).map(v => flat(v.props.style)).find(s => s.paddingTop);
   const row = list.props.getItemLayout!(episodes, 1);
   const listPad = flat(list.props.contentContainerStyle).paddingVertical;
   const chipRow = flat(chips.props.style), chipPad = flat(chips.props.contentContainerStyle).paddingVertical;
   const header =
-    2 * line(title.fontSize) +
-    line(18) + // info
-    (8 + line(18) + 20) + // main button and its margin
+    titleLines * line(title.fontSize) +
+    (aboutLines ? aboutLines * flat(view.getByText(series.description).props.style).lineHeight + box.gap : 0) +
+    (line(18) + 20) + // main button, with the info beside it
     (chipRow.marginTop + 2 * chipPad + line(17) + 18) +
-    4 * box.gap;
+    3 * box.gap;
   const left = 540 - box.paddingTop - box.paddingBottom - header;
   expect(left).toBeGreaterThanOrEqual(listPad + 2 * row.length);
 });

@@ -54,6 +54,18 @@ test('one whole row fits under the top bar and a two-line title, and every row i
   expect(topBar + hero + page).toBeLessThanOrEqual(540 - 27);
 });
 
+test('the focused film or series is described, and three lines of it still leave the row whole', async () => {
+  const about = {...plain[1], mtime: 20, description: 'A quiet film.'};
+  const {view} = await theatre({drive: {plain: [about], series: [{...lost, description: 'On an island.'}]}, restore: {row: 'series', path: 'TV/Lost'}});
+  const text = flat(view.getByText('On an island.').props.style);
+  const title = view.getAllByText('Lost')[0];
+  expect(title.props.numberOfLines).toBe(1);
+  const line = (size: number) => Math.ceil(size * 1.3);
+  const hero = flat(title.props.style).lineHeight + 10 + line(17) + 10 + 3 * text.lineHeight + 10 + 4 + line(18) + 20;
+  expect(27 + 48 + 18 + hero + 208).toBeLessThanOrEqual(540 - 27);
+  expect((await theatre({drive: {plain: [about], series: []}})).view.getByText('A quiet film.')).toBeTruthy();
+});
+
 test('the title and backdrop follow focus after 300 ms, for a series in Recently added too', async () => {
   jest.useFakeTimers();
   const {view, onHero, onOpenSeries} = await theatre();

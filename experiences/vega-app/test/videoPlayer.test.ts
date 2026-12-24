@@ -907,6 +907,27 @@ describe('the buttons', () => {
     expect(view.queryByText("You're watching")).toBeNull();
   });
 
+  it('paused for a while also tells what the episode is about, and so does the list for the one in focus', async () => {
+    eps.forEach((e: any) => (e.description = `About part ${e.number}.`));
+    try {
+      const {view} = await show(1);
+      await tap('select');
+      await pass(4);
+      expect(view.getByText('About part 2.')).toBeTruthy();
+      await tap('select');
+      expect(view.queryByText('About part 2.')).toBeNull();
+      await tap('down');
+      await press(view, 'Episodes');
+      await pass(0);
+      expect(view.getByText('About part 2.')).toBeTruthy();
+      fireEvent(view.getByLabelText('4. Part 4'), 'focus', {});
+      expect(view.getByText('About part 4.')).toBeTruthy();
+      expect(view.queryByText('About part 2.')).toBeNull();
+    } finally {
+      eps.forEach((e: any) => delete e.description);
+    }
+  });
+
   const finish = async () => {
     act(() => MockPlayer.last.finish());
     await pass(12);

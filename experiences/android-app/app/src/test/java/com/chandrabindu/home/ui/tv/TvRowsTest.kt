@@ -24,9 +24,6 @@ class TvRowsTest {
         assertEquals(listOf(a, b), recent.entries)
     }
 
-    @Test fun filesComeBeforeSeriesWhenGivenApart() =
-        assertEquals(listOf("a.mkv", "tv/Lost"), TvRowData("Continue watching", listOf(a), "continue", listOf(lost)).paths)
-
     @Test fun thePickFollowsTheCardInItsOwnRow() {
         val rows = listOf(recent, shows)
         assertEquals(TvPick(recent, DriveCard.Show(lost)), pickIn(rows, "recent" to "tv/Lost"))

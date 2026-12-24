@@ -1,8 +1,8 @@
 // The whole house drive for Library and Theatre, loaded once per Drive session from lanBase. Port of TvDrive.kt's loading.
 import {useCallback, useEffect, useState} from 'react';
 import {errorText, fileUrl, HubError, request, requestText} from '../api/hub';
-import {detectSeries, isSeriesFile, parseSeriesJson, plainVideos, Series, SERIES_MAX_BYTES} from './series';
-import {continueWatching, inProgress} from './resume';
+import {detectSeries, isFilmFile, isInfoFile, isSeriesFile, parseFilmJson, parseSeriesJson, plainVideos, Series, SERIES_MAX_BYTES} from './series';
+import {continueWatching, inProgress, parseResume} from './resume';
 import {byTopFolder, DriveEntry, DriveKind, isArtwork, isSubtitleFile} from './titles';
 
 const KINDS: DriveKind[] = ['video', 'audio', 'image', 'pdf', 'text', 'other'];
@@ -71,7 +71,7 @@ export function libraryRows(by: (k: DriveKind) => DriveEntry[], series: Series[]
     {key: 'Series', label: 'Series', cards: seriesCards(series)},
     row('Music', by('audio')),
     row('Photos', by('image').filter(e => !isArtwork(e.name))),
-    row('Documents', [...by('pdf'), ...by('text')].filter(e => !isSeriesFile(e.name)).sort((a, b) => b.mtime - a.mtime)),
+    row('Documents', [...by('pdf'), ...by('text')].filter(e => !isInfoFile(e.name)).sort((a, b) => b.mtime - a.mtime)),
     row('Other', by('other').filter(e => !isSubtitleFile(e.name))),
   ].filter(r => r.cards.length);
 }
@@ -88,13 +88,23 @@ export function recentlyAdded(films: DriveEntry[], series: Series[], limit: numb
     .map(x => x.card);
 }
 
+/** Films with a place to offer and series in progress together, the one watched last first. */
+function continueRow(videos: DriveEntry[], series: Series[], films: Record<string, string>, started: Record<string, string>): DriveCard[] {
+  return [
+    ...continueWatching(films, videos).map(entry => ({card: {entry} as DriveCard, at: parseResume(films[entry.path])!.at})),
+    ...inProgress(started, series).map(x => ({card: seriesCards([x.series])[0], at: x.progress.at})),
+  ]
+    .sort((a, b) => b.at - a.at)
+    .map(x => x.card);
+}
+
 /**
- * Theatre's rows from the plain videos (no episodes): Continue watching (films with a place to offer, newest first, then
- * series in progress), Recently added (both, by date), Series, then one per top-level folder. `films` is keyed by path, `started` by series id.
+ * Theatre's rows from the plain videos (no episodes): Continue watching (films and series,
+ * last watched first), Recently added (both, by date), Series, then one per top-level folder. `films` is keyed by path, `started` by series id.
  */
 export function theatreRows(videos: DriveEntry[], series: Series[], films: Record<string, string>, started: Record<string, string>): Row[] {
   return [
-    {key: 'continue', label: 'Continue watching', cards: [...fileCards(continueWatching(films, videos)), ...seriesCards(inProgress(started, series).map(x => x.series))]},
+    {key: 'continue', label: 'Continue watching', cards: continueRow(videos, series, films, started)},
     {key: 'recent', label: 'Recently added', cards: recentlyAdded(videos, series, RECENT)},
     {key: 'series', label: 'Series', cards: seriesCards(series)},
     // Their own keys: a folder called "Recently added" must not clash with that row.
@@ -109,18 +119,22 @@ const search = (lanBase: string, token: string, q: string, kind: DriveKind | nul
     {token},
   ).then(r => r.entries ?? []);
 
-/** Every series.json on the drive, then episode-named files. A failed lookup just means no series.json ones. */
-async function findSeries(lanBase: string, token: string, videos: DriveEntry[]): Promise<Series[]> {
-  const files = (await search(lanBase, token, 'series.json', 'text', 200).catch(() => [])).filter(f => isSeriesFile(f.name));
-  const byPath = new Map(videos.map(v => [v.path, v]));
-  const fromJson = await Promise.all(
+/** Every file of one name on the drive, parsed. A failed lookup or read just means there are none. */
+async function readInfo<T>(lanBase: string, token: string, name: string, is: (name: string) => boolean, parse: (text: string | null, path: string) => T): Promise<T[]> {
+  const files = (await search(lanBase, token, name, 'text', 200).catch(() => [])).filter(f => is(f.name));
+  return Promise.all(
     files.map(f =>
       requestText(fileUrl(lanBase, f.path), {token, range: `bytes=0-${SERIES_MAX_BYTES - 1}`})
         .catch(() => null)
-        .then(text => parseSeriesJson(text, f.path, byPath)),
+        .then(text => parse(text, f.path)),
     ),
   );
-  return detectSeries(videos, fromJson.filter((s): s is Series => s !== null));
+}
+
+/** Entries from a search, as the ones already loaded: those have their descriptions. */
+export function described(found: DriveEntry[], loaded: DriveEntry[]): DriveEntry[] {
+  const byPath = new Map(loaded.map(e => [e.path, e]));
+  return found.map(e => byPath.get(e.path) ?? e);
 }
 
 export async function loadDrive(lanBase: string, token: string): Promise<Loaded> {
@@ -128,14 +142,21 @@ export async function loadDrive(lanBase: string, token: string): Promise<Loaded>
   const byKind = {folder: []} as unknown as Record<DriveKind, DriveEntry[]>;
   KINDS.forEach((k, i) => (byKind[k] = lists[i]));
   // Found before the rows show, so the cards don't jump about once they are on screen.
-  const series = await findSeries(lanBase, token, byKind.video);
+  const byPath = new Map(byKind.video.map(v => [v.path, v]));
+  const [films, fromJson] = await Promise.all([
+    readInfo(lanBase, token, 'film.json', isFilmFile, parseFilmJson),
+    readInfo(lanBase, token, 'series.json', isSeriesFile, (text, path) => parseSeriesJson(text, path, byPath)),
+  ]);
+  const about = new Map(films.flatMap(f => [...f]));
+  byKind.video = byKind.video.map(v => (about.has(v.path) ? {...v, description: about.get(v.path)} : v));
+  const series = detectSeries(byKind.video, fromJson.filter((s): s is Series => s !== null));
   return {byKind, series, plain: plainVideos(byKind.video, series)};
 }
 
-/** One search across the drive, without folders, subtitle files, artwork and series.json. */
+/** One search across the drive, without folders, subtitle files, artwork, series.json and film.json. */
 export async function searchDrive(lanBase: string, token: string, q: string): Promise<DriveEntry[]> {
   return (await search(lanBase, token, q, null, SEARCH_LIMIT)).filter(
-    e => e.kind !== 'folder' && !isSubtitleFile(e.name) && !isArtwork(e.name) && !isSeriesFile(e.name),
+    e => e.kind !== 'folder' && !isSubtitleFile(e.name) && !isArtwork(e.name) && !isInfoFile(e.name),
   );
 }
 
@@ -172,8 +193,8 @@ export function useDrive(lanBase: string | null, token: string, refreshLan: () =
     setAttempt(a => a + 1);
   }, [refreshLan]);
   const find = useCallback(
-    (q: string) => (lanBase ? searchDrive(lanBase, token, q) : Promise.reject(new HubError('server', 'lanOnly', 403))),
-    [lanBase, token],
+    (q: string) => (lanBase ? searchDrive(lanBase, token, q).then(r => described(r, data?.byKind.video ?? [])) : Promise.reject(new HubError('server', 'lanOnly', 403))),
+    [lanBase, token, data],
   );
 
   const gate = lanGate(lanBase, !!data, waitedOut);

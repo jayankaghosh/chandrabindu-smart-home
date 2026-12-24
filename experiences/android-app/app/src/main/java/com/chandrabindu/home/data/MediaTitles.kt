@@ -89,11 +89,13 @@ object MediaTitles {
         return row.drop(i + 1).firstOrNull { it.kind == row[i].kind }
     }
 
-    /** Videos with a saved place worth offering, the most recently watched first. Gone files drop out. */
-    fun continueWatching(saved: Map<String, *>, videos: List<DriveEntry>): List<DriveEntry> =
-        videos.mapNotNull { v ->
-            val s = saved[v.path] as? String ?: return@mapNotNull null
+    /** Films with a place worth offering ([saved] by path) and series in progress together, the one watched last first. Gone files drop out. */
+    fun continueWatching(saved: Map<String, String>, videos: List<DriveEntry>, started: List<Pair<Series, SeriesProgress>>): List<DriveCard> {
+        val films = videos.mapNotNull { v ->
+            val s = saved[v.path] ?: return@mapNotNull null
             val (pos, dur) = Resume.parse(s) ?: return@mapNotNull null
-            if (Resume.shouldOffer(pos, dur)) v to Resume.watchedAt(s) else null
-        }.sortedByDescending { it.second }.map { it.first }
+            if (Resume.shouldOffer(pos, dur)) DriveCard.File(v) to Resume.watchedAt(s) else null
+        }
+        return (films + started.map { (s, p) -> DriveCard.Show(s) to p.at }).sortedByDescending { it.second }.map { it.first }
+    }
 }

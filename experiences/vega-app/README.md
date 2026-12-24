@@ -78,7 +78,8 @@ top and remembered:
 
 - **Theatre**, for films and series: a large picture with the title and Play or Resume, and one row at a time
   below it: Continue watching, Recently added, Series, then one per top-level folder. Recently added
-  mixes films and series; a series counts as new when its newest episode is.
+  mixes films and series; a series counts as new when its newest episode is. Continue watching has the one
+  watched last first. The large title also says what the film or series is about.
 - **Library**: Videos, Series, Music, Photos, Documents and Other.
 
 Titles are tidied from file names ("The.Movie.2019.1080p.mkv" shows as "The Movie (2019)"). A
@@ -101,7 +102,8 @@ Titles are tidied from file names ("The.Movie.2019.1080p.mkv" shows as "The Movi
   kept on this TV only. Protected switches, the main power switch, button locks, Bluetooth devices and
   rooms with a password never show there.
 - **Speed** (0.75x to 2x) and the sound you chose carry over to the next film.
-- **Paused** for a few seconds, the film shows what is on, how much is left and what comes next.
+- **Paused** for a few seconds, the film shows what is on, what it is about, how much is
+  left and what comes next.
 - **Resume.** The TV remembers where each film was left and offers "Resume from 41:20" or "Start
   over" (past the first 30 seconds and before the last 5%). Home pauses the film and keeps the place.
 - **Up next.** At the end, the next film in the row or the next episode starts after 10 seconds.
@@ -117,7 +119,13 @@ Titles are tidied from file names ("The.Movie.2019.1080p.mkv" shows as "The Movi
 ### Series
 
 A series is one card. Opening it shows Resume or Play, the seasons and their episodes. An episode
-watched past 95% counts as finished, so Resume moves on to the next. The place is kept on the TV.
+watched past 95% counts as finished, so Resume moves on to the next.
+
+Places, for films and series, are kept on the TV for each person: two people signed in on two TVs (or one
+after the other on the same TV) each have their own. They aren't shared between TVs.
+
+Descriptions come from a `film.json` in a film's folder and from `description` in `series.json`: see "Adding
+films and shows" in the main README.
 
 A folder becomes a series in one of two ways:
 

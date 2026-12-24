@@ -1,4 +1,4 @@
-import {detectSeries, episodeCode, episodeLabel, episodeOf, isSeriesFile, parseSeriesJson, plainVideos, seasonsOf} from '../src/drive/series';
+import {detectSeries, episodeCode, episodeLabel, episodeOf, episodeTitle, isSeriesFile, parseFilmJson, parseSeriesJson, plainVideos, seasonsOf} from '../src/drive/series';
 import {DriveEntry} from '../src/drive/titles';
 
 const v = (path: string): DriveEntry => ({
@@ -118,4 +118,24 @@ describe('detectSeries', () => {
 test('isSeriesFile', () => {
   expect(isSeriesFile('Series.JSON')).toBe(true);
   expect(isSeriesFile('my-series.json')).toBe(false);
+});
+
+describe('descriptions', () => {
+  const v = (path: string): any => ({path, name: path.slice(path.lastIndexOf('/') + 1), parent: '', kind: 'video', size: 1, mtime: 0});
+
+  test('series.json can describe the series and each episode', () => {
+    const json = JSON.stringify({title: 'Lost', description: ' On an island. ', seasons: [{season: 1, episodes: [
+      {episode: 1, file: 'a.mkv', description: 'They crash.'}, {episode: 2, file: 'b.mkv', description: 7}]}]});
+    const s = parseSeriesJson(json, 'Lost/series.json', new Map(['Lost/a.mkv', 'Lost/b.mkv'].map(p => [p, v(p)])))!;
+    expect(s.description).toBe('On an island.');
+    expect(s.episodes.map(e => e.description)).toEqual(['They crash.', null]);
+    expect(episodeTitle(s, s.episodes[0]).description).toBe('They crash.');
+  });
+
+  test('film.json describes films by their file, only inside its own folder', () => {
+    const films = [{file: 'A.mkv', description: 'A film.'}, {file: 'x/B.mkv', description: 'Another.'}, {file: '../C.mkv', description: 'Out'}, {file: '/D.mkv', description: 'Out'}, {file: 'E.mkv'}, null];
+    expect([...parseFilmJson(JSON.stringify({films}), 'Movies/film.json')]).toEqual([['Movies/A.mkv', 'A film.'], ['Movies/x/B.mkv', 'Another.']]);
+    expect([...parseFilmJson(JSON.stringify({films: [films[0]]}), 'film.json')]).toEqual([['A.mkv', 'A film.']]);
+    for (const bad of [null, '{', 'null', '{"films":3}']) expect(parseFilmJson(bad, 'film.json').size).toBe(0);
+  });
 });

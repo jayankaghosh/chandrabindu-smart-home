@@ -39,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
@@ -174,21 +175,22 @@ internal fun BoxScope.SoundPanel(audios: List<TrackPick>, onAudio: (TrackPick) -
 @Composable
 internal fun BoxScope.EpisodesPanel(repo: HomeRepository, series: Series, path: String, posMs: Long, durMs: Long, onPick: (Episode) -> Unit) {
     val context = LocalContext.current
-    val saved = remember { context.getSharedPreferences(Resume.PREFS, Context.MODE_PRIVATE).all }
+    val saved = remember { Resume.of(context.getSharedPreferences(Resume.PREFS, Context.MODE_PRIVATE).all, repo.current.hubId, repo.current.session?.username) }
     val seasons = remember { series.seasons }
     // A season's number, then its episodes.
     val items = remember { seasons.flatMap { n -> (if (seasons.size > 1) listOf(n) else emptyList()) + series.season(n) } }
     val at = remember { items.indexOfFirst { it is Episode && it.entry.path == path } }
     val start = rememberKeyFocus()
+    var focused by remember { mutableStateOf(items.getOrNull(at) as? Episode) }
     SidePanel("Episodes", if (seasons.size > 1) series.title else Series.seasonLabel(seasons.first())) {
-        LazyColumn(Modifier.fillMaxSize(), rememberLazyListState((at - 1).coerceAtLeast(0)), contentPadding = ListPadding) {
+        LazyColumn(Modifier.weight(1f).fillMaxWidth(), rememberLazyListState((at - 1).coerceAtLeast(0)), contentPadding = ListPadding) {
             items(items, key = { if (it is Episode) it.entry.path else "season-$it" }, contentType = { it is Episode }) { item ->
                 if (item !is Episode) return@items Section(Series.seasonLabel(item as Int))
                 val now = item.entry.path == path
-                val (pos, dur) = (if (now) posMs to durMs else Resume.parse(saved[item.entry.path] as? String)) ?: (0L to 0L)
+                val (pos, dur) = (if (now) posMs to durMs else Resume.parse(saved[item.entry.path])) ?: (0L to 0L)
                 val over = !now && Resume.watched(pos, dur)
                 val part = if (over) 1f else if (dur > 0) (pos.toFloat() / dur).coerceIn(0f, 1f) else 0f
-                Box(Modifier.height(78.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.height(78.dp).onFocusChanged { if (it.hasFocus) focused = item }, contentAlignment = Alignment.Center) {
                     PanelItem(
                         "${item.number}. ${item.label}", if (now) Modifier.focusRequester(start) else Modifier,
                         small = if (over) "Watched" else if (part > 0) "${minutes(dur - pos)} min left" else null, now = now,
@@ -201,6 +203,13 @@ internal fun BoxScope.EpisodesPanel(repo: HomeRepository, series: Series, path: 
                     ) { onPick(item) }
                 }
             }
+        }
+        // The episode in focus: always this tall, so the list never moves.
+        if (series.episodes.any { it.description != null }) {
+            Text(
+                focused?.description.orEmpty(), color = Tw.slate300, fontSize = 15.sp, lineHeight = 20.sp, maxLines = 6, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.height(120.dp + 12.dp + SafeY).padding(start = 10.dp, end = 10.dp, top = 12.dp, bottom = SafeY),
+            )
         }
     }
 }
