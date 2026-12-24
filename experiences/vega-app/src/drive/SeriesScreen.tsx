@@ -82,7 +82,7 @@ export function SeriesScreen({series, session, onClose}: Props) {
           username={session.username}
           startAtMs={playing.startAtMs}
           title={episodeTitle(series, first)}
-          series
+          series={series}
           onProgress={(e, pos, dur) => {
             const p = {path: e.path, pos, dur, at: Date.now()};
             set(key, formatSeries(p)).catch(() => {});

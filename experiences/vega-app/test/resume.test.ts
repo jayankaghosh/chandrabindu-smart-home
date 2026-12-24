@@ -30,7 +30,8 @@ test('progressAction', () => {
   expect(progressAction(0, 0, false)).toBe('skip');
   expect(progressAction(40000, 100000, true)).toBe('skip');
   expect(progressAction(40000, 100000, false)).toBe('write');
-  expect(progressAction(98000, 100000, false)).toBe('delete');
+  expect(progressAction(98000, 100000, false)).toBe('write');
+  expect(progressAction(9000, 100000, false)).toBe('delete');
 });
 
 test('series progress string keeps a colon path', () => {

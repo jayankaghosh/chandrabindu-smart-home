@@ -91,13 +91,14 @@ fun TvTileGrid(refs: List<ControlRef>, tile: @Composable (ControlRef, Dp) -> Uni
         // A hair under the exact share, so pixel rounding never wraps the last tile.
         val w = (maxWidth - Gap * (cols - 1)) / cols - 1.dp
         val full = maxWidth
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(Gap), verticalArrangement = Arrangement.spacedBy(Gap)) {
+        // A caption can take two lines: the tiles still line up.
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Gap), verticalArrangement = Arrangement.spacedBy(Gap), itemVerticalAlignment = Alignment.Bottom) {
             for (ref in refs) tile(ref, if (ref.fn.type == "Boolean") w else full)
         }
     }
 }
 
-private fun blockHint(block: Block, ref: ControlRef): String? = when {
+internal fun blockHint(block: Block, ref: ControlRef): String? = when {
     ref.fn.superProtected -> "Always on"
     block == Block.OFFLINE -> "Offline"
     block == Block.ROOM_LOCKED -> "Room locked"
@@ -159,7 +160,7 @@ fun TvControlTile(
 
     Column(modifier.width(width)) {
         caption?.let {
-            Text(it, fontSize = 14.sp, color = sk.muted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 4.dp, bottom = 6.dp))
+            Text(it, fontSize = 14.sp, lineHeight = 18.sp, color = sk.muted, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 4.dp, bottom = 6.dp))
         }
         Box(
             Modifier.fillMaxWidth().height(172.dp).scale(scale).focusRing(focused, 26.dp)
@@ -201,7 +202,7 @@ fun TvControlTile(
                     if (s.isFavourite(ref)) FilledStar(20)
                 }
                 Spacer(Modifier.weight(1f))
-                Text(fn.name, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(fn.name, fontSize = 17.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold, color = fg, maxLines = 3, overflow = TextOverflow.Ellipsis)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     val hint = blockHint(block, ref)
                     Text(

@@ -125,6 +125,37 @@ export async function requestText(url: string, opts?: ReqOpts & {range?: string}
   return (await send(url, opts)).text();
 }
 
+/**
+ * Bytes `at` to `at + n` of a full URL, and the whole file's size. XHR, because `fetch` here can only turn a body into
+ * bytes by way of a file.
+ */
+export async function requestBytes(url: string, token: string, at: number, n: number, signal?: AbortSignal): Promise<{bytes: Uint8Array; size: number}> {
+  const ours = mayGetToken(url);
+  if (ours !== true && !(await ours)) throw new HubError('unreachable', 'unreachable');
+  return new Promise((resolve, reject) => {
+    const x = new XMLHttpRequest();
+    const lost = () => reject(new HubError('unreachable', 'unreachable'));
+    if (signal?.aborted) return lost();
+    signal?.addEventListener('abort', () => x.abort());
+    x.open('GET', url);
+    x.responseType = 'arraybuffer';
+    x.timeout = 20000;
+    x.setRequestHeader('Authorization', `Bearer ${token}`);
+    x.setRequestHeader('Range', `bytes=${at}-${at + n - 1}`);
+    x.onerror = x.ontimeout = x.onabort = lost;
+    x.onload = () => {
+      if (x.status === 401) {
+        unauthorized?.(token);
+        return reject(new HubError('unauthorized', 'unauthorized', 401));
+      }
+      const size = Number(/\/(\d+)$/.exec(x.getResponseHeader('Content-Range') ?? '')?.[1]);
+      if (x.status !== 206 || !(size > 0)) return reject(new HubError('server', 'Something went wrong.', x.status));
+      resolve({bytes: new Uint8Array(x.response as ArrayBuffer), size});
+    };
+    x.send();
+  });
+}
+
 export type HubMeta = {name: string; hubId?: string; onboarded: boolean; lanUrl?: string};
 
 /** Who answers at `base`, token-free: our hub's metadata, something else, or nothing. */
@@ -145,17 +176,11 @@ export async function probe(base: string, timeoutMs = 4000): Promise<HubMeta | n
   return typeof r === 'string' ? null : r;
 }
 
-/** `mp4`: an MKV as an MP4, only once `playableAsMp4` has said yes. */
-export const fileUrl = (lanBase: string, path: string, mp4 = false) =>
-  `${lanBase}/api/drive/file?path=${encodeURIComponent(path)}${mp4 ? '&as=mp4' : ''}`;
+export const fileUrl = (lanBase: string, path: string) => `${lanBase}/api/drive/file?path=${encodeURIComponent(path)}`;
 
-/**
- * Whether the hub has this MKV ready as an MP4. The first time takes minutes, so only a ready one is worth
- * waiting for: the hub goes on preparing it after the request is dropped. An older hub answers 404.
- */
-export const playableAsMp4 = (lanBase: string, path: string, token: string, signal: AbortSignal): Promise<boolean> =>
-  request<{as?: string | null} | null>(lanBase, `/api/drive/playable?path=${encodeURIComponent(path)}`, {token, signal, timeoutMs: 2500})
-    .then(r => r?.as === 'mp4');
+/** A small picture of a film `sec` in. An older hub answers 404. */
+export const frameUrl = (lanBase: string, path: string, sec: number) =>
+  `${lanBase}/api/drive/frame?path=${encodeURIComponent(path)}&t=${sec}`;
 
 export const thumbUrl = (lanBase: string, path: string, backdrop = false) =>
   `${lanBase}/api/drive/thumb?path=${encodeURIComponent(path)}${backdrop ? '&size=backdrop' : ''}`;

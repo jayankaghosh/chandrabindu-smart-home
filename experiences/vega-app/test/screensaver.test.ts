@@ -5,11 +5,12 @@ import {act, fireEvent, render} from '@testing-library/react-native';
 const mockStore: Record<string, string> = {};
 jest.mock(
   '@amazon-devices/react-native-async-storage__async-storage',
-  () => ({getItem: async (k: string) => mockStore[k] ?? null}),
+  () => ({getItem: async (k: string) => mockStore[k] ?? null, setItem: async (k: string, v: string) => void (mockStore[k] = v)}),
   {virtual: true},
 );
 jest.mock('@amazon-devices/react-native-w3cmedia', () => ({}));
 import {clockText, nextPicture, Screensaver} from '../src/home/Screensaver';
+import {setSaverTime} from '../src/home/saverTimes';
 import {DriveScreen} from '../src/drive/DriveScreen';
 import {HouseOverlays} from '../src/home/Overlays';
 import {useKeepFocus} from '../src/home/Sheets';
@@ -104,6 +105,23 @@ test('the switch in Settings turns it off, and on again, with no restart', async
   mockStore['screensaver-on'] = 'true';
   act(() => sendKey('select', 0));
   await pass(10.1);
+  expect(view.getByText(COUNTS)).toBeTruthy();
+});
+
+test("this TV's own times win over the house's, and a change applies with no restart", async () => {
+  mockStore['screensaver-idle'] = '60';
+  const view = render(el());
+  await pass(59);
+  expect(view.queryByText(COUNTS)).toBeNull();
+  await pass(1.2);
+  expect(view.getByText(COUNTS)).toBeTruthy();
+  act(() => sendKey('select', 0));
+  act(() => sendKey('select', 1));
+  await pass(1);
+  act(() => setSaverTime('idle', 120));
+  await pass(110);
+  expect(view.queryByText(COUNTS)).toBeNull();
+  await pass(10);
   expect(view.getByText(COUNTS)).toBeTruthy();
 });
 

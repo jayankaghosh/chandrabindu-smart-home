@@ -964,4 +964,60 @@ object Lucide {
             "M12 18L12.01 18",
         )
     }
+
+    val SkipForward: ImageVector by lazy {
+        icon(
+            "skip-forward",
+            "M5 4L15 12L5 20L5 4Z",
+            "M19 5L19 19",
+        )
+    }
+
+    val Captions: ImageVector by lazy {
+        icon(
+            "captions",
+            "M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10a2 2 0 0 1 2 -2Z",
+            "M7 15h4M15 15h2M7 11h2M13 11h4",
+        )
+    }
+
+    val Gauge: ImageVector by lazy {
+        icon(
+            "gauge",
+            "m12 14 4-4",
+            "M3.34 19a10 10 0 1 1 17.32 0",
+        )
+    }
+
+    val RotateCcw: ImageVector by lazy {
+        icon(
+            "rotate-ccw",
+            "M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8",
+            "M3 3v5h5",
+        )
+    }
+
+    val Rewind: ImageVector by lazy {
+        icon(
+            "rewind",
+            "M11 19L2 12L11 5L11 19Z",
+            "M22 19L13 12L22 5L22 19Z",
+        )
+    }
+
+    val FastForward: ImageVector by lazy {
+        icon(
+            "fast-forward",
+            "M13 19L22 12L13 5L13 19Z",
+            "M2 19L11 12L2 5L2 19Z",
+        )
+    }
+
+    val Pause: ImageVector by lazy {
+        icon(
+            "pause",
+            "M15 4h2a1 1 0 0 1 1 1v14a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1v-14a1 1 0 0 1 1 -1Z",
+            "M7 4h2a1 1 0 0 1 1 1v14a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1v-14a1 1 0 0 1 1 -1Z",
+        )
+    }
 }

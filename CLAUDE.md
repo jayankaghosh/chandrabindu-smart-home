@@ -497,8 +497,10 @@ real time when the gateway is up.
     files and Dolby Vision are null. Raise `VERSION` in `mkvHeads.ts` when the header changes.
     **Making headers is off:** it reads every film in full, and the hub's disk is failing (read
     errors, then a freeze on 2026-12-22). Nothing calls `startPreparingFilms()` or `canShowAsMp4()`
-    in `lib/mkvHeads.ts`; films without a header play but can't jump on the Vega TV. Don't turn it
-    back on before the disk is replaced.
+    in `lib/mkvHeads.ts`, and the Vega app no longer asks for them (it reads MKVs itself, section 11e).
+    Don't turn it back on before the disk is replaced.
+  - **Scan pictures** (`GET /api/drive/frame?path=&t=`): one 320 px JPEG of the keyframe before `t` seconds, for
+    the TV players' scan. Made on request by ffmpeg, never stored, in the thumbnails' two slots.
   - **Log actions:** `DRIVE_UPLOAD`, `DRIVE_FOLDER`, `DRIVE_RENAME`, `DRIVE_MOVE`,
     `DRIVE_DELETE`, `DRIVE_SHARE`, `DRIVE_UNSHARE`.
   - **UI:** Sleek "Drive" tile + screen (`DriveBrowser`), Nebula dock panel. Off the
@@ -837,6 +839,11 @@ the app:
   Play, a season picker and the episode list; the player's up next runs across seasons.
   Progress (last episode + position, 95% = finished) is kept in the TV's `tv-series`
   SharedPreferences keyed by hub id + username + series folder, not synced.
+- **TV player** (`ui/tv/TvPlayer.kt`, `TvPlayerParts.kt`, `TvPlayerPanels.kt`; rules in `data/DrivePlayback.kt`,
+  `TvScan`, `TvLights.kt`): same screens, keys and timings as the Vega player (section 11e). Focus sits on one
+  box over the film; a button row, panel or question takes it and `back()` gives it back one step at a time.
+  A dead decoder is restarted up to three times a minute (`Trouble.mends`), and only once the film should be
+  playing.
 `data/HomeRepository.kt` holds all state; live updates are reference-counted
 (app, controls panel, open tiles) and stop 15s after nothing is visible. Token +
 cookie jar are encrypted with an Android Keystore AES-GCM wrapper
@@ -886,18 +893,18 @@ other; most files here name the Kotlin file they were ported from.
   - An unsupported codec gives **no error event** (4K HEVC and AC3 stop at about 0.5 s). `playability.ts`
     warns from the file name and stops a film whose picture hasn't moved for 10 s.
   - The remote's Play/Pause key is handled by the system's media session. Don't toggle on it in JS too.
-  - A jump can be refused silently. The place guard notices, the bar shows a note and a place the
-    film didn't reach is never saved.
-- **MKV in MP4 form.** Amazon's player sends an **end time with every seek**, and its MKV reader refuses
-  such a seek over HTTP; its MP4 reader accepts it. So the hub can serve an MKV as a generated MP4 header
-  plus the untouched film. For `.mkv` the app asks `/api/drive/playable?path=` (up next asks early) and on
-  `{as:"mp4"}` opens `/api/drive/file?path=&as=mp4`. A no, a 404 from an older hub or 2.5 s without an
-  answer opens the original, which plays but can't jump. A jump or resume it refuses asks again while the
-  film plays on: a yes reopens it as MP4 where the jump was heading (after a pause or scan ends), a no shows
-  "Can't jump in this video", no answer shows "Can't jump yet. The hub is still preparing this film."
-  Replaying asks too. If the MP4 form fails before the film got going, the original takes over at the place
-  reached (or an error shows when the player refuses that jump), never from the start again. The hub
-  prepares films ahead, so only one it hasn't got to yet can't jump at first.
+  - A jump can be refused silently by the plain player. The place guard notices, the bar shows a note and a
+    place the film didn't reach is never saved.
+  - **MKV is fed in pieces** (`src/drive/mkv/`). Amazon's MKV reader refuses every jump over HTTP, so `mkv.ts` reads
+    the file with Range requests, `fmp4.ts` rewraps the frames as fragmented MP4 (never a piece of a single
+    frame: the end of the film would hang) and `feed.ts` keeps about 30 s ahead in a `MediaSource`. A jump is
+    reading on from another keyframe. Inside text subtitles and the choice of sound come from the same reader.
+    What it can't read (AV1, no seek index) goes to the plain player, which plays without jumps.
+  - Once a film has played, a stall or error asks the hub (`knock`) before saying why: never blame the format.
+  - **Player look:** background #0B0B0F, accent #4C94FF, focus ring #38BDF8, safe area 48/27 on 960x540; the same numbers
+    in Compose dp. Buttons always carry words.
+  - **Lights** (`src/home/lights.ts`): this TV's room (`tv-room:<hubId>`, Android `TvRoomPref`), favourites elsewhere,
+    routines. Never protected, super-protected, `child_lock`, Bluetooth or locked-room controls.
 - **Hold rules** (`src/drive/scan.ts`): a held key repeats "down" about every 40 ms, so nothing may count
   downs to measure a hold. Only the first down and the up count, and a 50 ms timer measures in between. Up
   before 500 ms = a 10 s jump. Longer = scan: the film pauses and the marker runs at 2x, 3x (after 2 s) and
@@ -906,13 +913,15 @@ other; most files here name the Kotlin file they were ported from.
 - **Memory:** the TV closes an app in the background when memory is low. Use the hub's resized copies
   (`/api/drive/thumb`, `size=backdrop` for the large picture) with the original file only as a fallback, keep
   lists windowed, and never hold more than two pictures in the screensaver.
-- **Screensaver** (`src/home/Screensaver.tsx`): idle time and photos come from `/api/screensaver`, on/off
-  is per TV. It holds the focus while up, and the wake gate swallows the whole key press that wakes it. The
+- **Screensaver** (`src/home/Screensaver.tsx`): idle time and photos come from `/api/screensaver`; on/off
+  and, once picked in Settings, the TV's own idle and photo times are per TV (`src/home/saverTimes.ts`;
+  Android TV: `ScreensaverPref`). A code-paired TV can't change the house's times. It holds the focus while up, and the wake gate swallows the whole key press that wakes it. The
   system keyboard's keys never reach the app, so **use `Field` for every text input**: its changes count as
   use. A screen that must not be covered calls `useKeepAwake`. A list whose rows can leave uses
   `useKeepFocus`, so waking lands on a real row.
 - **Storage keys:** `server`, `servers`, `session:hub:<hubId>` (each hub has its own session),
-  `theme`, `screensaver-on`, `drive-mode`, `drive-subs`, `drive-resume:<hubId>|<user>|<path>`,
+  `theme`, `screensaver-on`, `screensaver-idle`, `screensaver-photo`, `drive-mode`, `drive-subs`, `drive-cue-size`, `tv-room:<hubId>`,
+  `drive-resume:<hubId>|<user>|<path>`,
   `tv-series:<hubId>|<user>|<series id>` (the folder, or `folder|name` for loose episodes). Reinstalling
   clears them all.
 - **Tests:** jest in `test/`. Try All off, unlocking, schedules and protected switches only against a sandbox

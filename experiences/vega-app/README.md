@@ -89,19 +89,26 @@ Titles are tidied from file names ("The.Movie.2019.1080p.mkv" shows as "The Movi
 | In a film | |
 |---|---|
 | Select, or Play/Pause | Plays and pauses |
-| Tap Left / Right | Jumps 10 seconds |
-| Hold Left / Right | Scans: the film pauses and a marker runs along the bar, faster the longer you hold (2x, 3x, 4x) |
+| Tap Left / Right | Jumps 10 seconds; taps in a row add up |
+| Hold Left / Right | Scans: the film pauses and a marker runs along the bar with a small picture of that moment, faster the longer you hold (2x, 3x, 4x) |
 | While scanning | **Select plays from the marker**, **Back returns** to where the film was, a tap moves the marker 10 seconds |
-| Up | Subtitles |
-| Back | Closes the film |
+| Down | The buttons: Episodes (series), Audio and subtitles, Lights, Speed, Next episode, Start over. Up or Back leaves them |
+| Up | Audio and subtitles |
+| Back | One step at a time: the open panel, the buttons, the controls, then the film |
 
+- **Lights** switches the house without leaving the film: this TV's room, then your favourites from other
+  rooms, then the routines. Pick the room there the first time, or in Settings, **This TV's room**; it is
+  kept on this TV only. Protected switches, the main power switch, button locks, Bluetooth devices and
+  rooms with a password never show there.
+- **Speed** (0.75x to 2x) and the sound you chose carry over to the next film.
+- **Paused** for a few seconds, the film shows what is on, how much is left and what comes next.
 - **Resume.** The TV remembers where each film was left and offers "Resume from 41:20" or "Start
   over" (past the first 30 seconds and before the last 5%). Home pauses the film and keeps the place.
 - **Up next.** At the end, the next film in the row or the next episode starts after 10 seconds.
-  Select starts it now; Back stays.
+  Select starts it now; Back stays. After three in a row with no button pressed it asks if you are still watching.
 - **Subtitles** come from `.srt` and `.vtt` files in the film's folder. Any name works when it is the only
   video there; otherwise name it after the film (`Movie.srt`, `Movie.en.srt`) or give it the same title
-  and year. The TV remembers the choice. Tracks inside the film aren't shown.
+  and year. Text subtitles inside an MKV show too. The TV remembers the choice and the size (small, medium, large).
 - **Music:** Select plays and pauses, Left / Right jump 10 seconds (hold for 30 at a time), Up / Down
   change song. Home pauses the song and keeps the place.
 - **Photos:** Left / Right. **Text files:** Up / Down (the first 64 KB). PDFs and other files open on
@@ -135,8 +142,8 @@ A folder becomes a series in one of two ways:
 ### Screensaver
 
 A clock and the house's screensaver photos, after a while with no remote presses. It is on by
-default; turn it off for this TV under Settings. How long it waits, and the photos, are set for the house
-in the web app. Any button wakes the TV and does nothing else. It never comes up over a film (paused
+default; turn it off for this TV under Settings. The same place sets how long it waits and how
+long each photo stays on this TV; until then it follows the house's times. The photos are set in the web app. Any button wakes the TV and does nothing else. It never comes up over a film (paused
 too), a playing song or while you are typing, and it gives way to the alert that a protected switch is off.
 
 ## What plays, and what can jump
@@ -144,7 +151,7 @@ too), a playing song or while you are typing, and it gives way to the alert that
 | File | Plays | Jumps and Resume |
 |---|---|---|
 | MP4, H.264 | Yes | Yes |
-| MKV, H.264 or HEVC 1080p, with AAC sound | Yes | Yes, once the hub has prepared the film |
+| MKV, H.264 or HEVC 1080p, with AAC sound | Yes | Yes |
 | MKV, AV1 1080p | Yes | No |
 | 4K HEVC | No | |
 | Dolby Digital (AC3, DD+), DTS or TrueHD sound | No | |
@@ -153,11 +160,10 @@ When a name suggests a film won't play (4K, DD+, DTS and so on), the TV says so 
 A film that never starts moving is stopped with a message after about 10 seconds. A 1080p copy
 with AAC sound usually plays.
 
-**Jumping in an MKV** needs a hub new enough to have `/api/drive/playable`. It prepares films ahead by
-itself, newest first, which takes a minute or more each. **A film it hasn't prepared yet
-can't jump at first**: it plays, the TV shows "Can't jump yet. The hub is still preparing this film.", and
-Resume starts from the beginning without losing the saved place. Every jump asks the hub again, so once the
-film is ready the next one works. "Can't jump in this video" means it never will.
+**Jumping in an MKV** works because the app reads the film itself and hands it to the TV's player a few
+seconds at a time; the hub prepares nothing. An MKV without a seek index plays but shows "Can't jump in
+this film". The small pictures while scanning come from the hub (it needs ffmpeg); without them the
+marker works the same.
 
 ## Not on the TV
 

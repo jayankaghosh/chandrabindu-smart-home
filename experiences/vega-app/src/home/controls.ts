@@ -36,6 +36,11 @@ const HINTS: Partial<Record<Block, string>> = {
 export const blockHint = (b: Block): string | null => HINTS[b] ?? null;
 
 export const isListed = (fn: DeviceFunction) => ['Boolean', 'Enum', 'Integer'].includes(fn.type) && !isChildLock(fn);
+/** A one-outlet plug is its switch; everything else shows every listed control. */
+export const tilesOf = (d: UiDevice): DeviceFunction[] => {
+  const plugSwitch = d.plug ? d.functions.find(f => f.type === 'Boolean' && !isChildLock(f)) : undefined;
+  return plugSwitch ? [plugSwitch] : d.functions.filter(isListed);
+};
 /** A control that gets a tile on a favourites list. */
 export const isTileShown = (device: UiDevice, fn: DeviceFunction) => isListed(fn) && lanDevice(device);
 

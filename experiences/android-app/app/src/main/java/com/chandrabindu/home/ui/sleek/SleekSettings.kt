@@ -138,6 +138,7 @@ fun SleekSettings(repo: HomeRepository, s: HomeState, theme: ThemeStore, onSaved
 
         val tv = isTv()
         if (tv && s.session != null) SettingsSection("Screensaver") { TvScreensaverToggle() }
+        if (tv && s.session != null) SettingsSection("This TV's room") { TvRoomPicker(s) }
         if (s.session != null) {
             if (!tv) SettingsSection("Quick Settings tiles") {
                 Text(

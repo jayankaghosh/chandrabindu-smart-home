@@ -1,8 +1,10 @@
 // Subtitle files next to a video, and their cues. Port of Subtitles.kt matching; the app draws the cues itself.
-// shortcut: ass/ssa and in-file subtitle tracks are not shown, add them if the player's textTracks work on the stick
+// shortcut: ass/ssa files are not shown, only the ones inside an MKV (mkv/feed.ts); add them here if people keep such files
+import type {Track} from './mkv/mkv';
 import {DriveEntry} from './titles';
 
-export interface Sidecar {path: string; lang: string | null; label: string}
+/** A subtitle to choose: a file, or with `track` one inside the film. */
+export interface Sidecar {track?: Track; path: string; lang: string | null; label: string}
 export interface Cue {start: number; end: number; text: string}
 
 // shortcut: language names come from a fixed table of common languages, use Intl.DisplayNames if Hermes ships it
@@ -18,6 +20,27 @@ const NAMES = new Map<string, string>();
 for (const [two, three, name, alt] of LANG_TABLE) {
   for (const k of [two, three, name.toLowerCase(), alt]) if (k) LANGS.set(k, two);
   NAMES.set(two, name);
+}
+
+/** "en" or "eng" -> "English"; null for one not in the table. */
+export const languageName = (code: string | null) => NAMES.get(LANGS.get(code?.split('-')[0].toLowerCase() ?? '') ?? '') ?? null;
+
+/** Names for the sounds or subtitles inside a film. Their own titles often say little ("DTS @ 1.5 mbps"), so only a commentary's counts. */
+export function trackLabels(tracks: Track[]): string[] {
+  const names = tracks.map((t, i) => {
+    const lang = languageName(t.lang) ?? `Track ${i + 1}`;
+    return /comment/i.test(t.name) ? `${lang}, commentary` : /sdh/i.test(t.name) ? `${lang} (SDH)` : /forced/i.test(t.name) ? `${lang} (forced)` : lang;
+  });
+  return names.map((n, i) => {
+    const same = names.slice(0, i).filter(x => x === n).length;
+    return same ? `${n} ${same + 1}` : n;
+  });
+}
+
+/** The subtitles inside a film, as choices. */
+export function insideSubs(tracks: Track[]): Sidecar[] {
+  const labels = trackLabels(tracks);
+  return tracks.map((track, i) => ({track, path: `#${track.no}`, lang: LANGS.get(track.lang?.split('-')[0].toLowerCase() ?? '') ?? null, label: labels[i]}));
 }
 
 const YEAR = /^(19|20)\d\d$/;

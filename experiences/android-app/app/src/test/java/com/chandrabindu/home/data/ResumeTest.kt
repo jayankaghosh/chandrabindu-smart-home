@@ -62,10 +62,10 @@ class ResumeTest {
         assertTrue(Resume.counts(posMs = 5_000, resumedMs = 600_000, refuses = false))
     }
 
-    @Test fun theBoxTakesBothHalvesOfBackWhileThePickerIsOpenAndClosesOnRelease() {
-        assertEquals(TvBack.TAKE, TvBack.key(picking = true, up = false, canceled = false))
-        assertEquals(TvBack.CLOSE_PICKER, TvBack.key(picking = true, up = true, canceled = false))
-        assertEquals(TvBack.TAKE, TvBack.key(picking = true, up = true, canceled = true))
-        for (up in listOf(false, true)) assertEquals(TvBack.LEAVE, TvBack.key(picking = false, up = up, canceled = false))
+    @Test fun theBoxTakesBothHalvesOfBackWhileTheFocusIsInsideAndStepsBackOnRelease() {
+        assertEquals(TvBack.TAKE, TvBack.key(inside = true, up = false, canceled = false))
+        assertEquals(TvBack.STEP, TvBack.key(inside = true, up = true, canceled = false))
+        assertEquals(TvBack.TAKE, TvBack.key(inside = true, up = true, canceled = true))
+        for (up in listOf(false, true)) assertEquals(TvBack.LEAVE, TvBack.key(inside = false, up = up, canceled = false))
     }
 }

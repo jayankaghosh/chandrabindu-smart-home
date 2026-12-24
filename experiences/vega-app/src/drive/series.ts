@@ -12,8 +12,12 @@ export const seasonLabel = (season: number) => (season === 0 ? 'Specials' : `Sea
 export const episodeCode = (e: Episode) => (e.season === 0 ? `Special ${e.number}` : `S${e.season} E${e.number}`);
 export const seasonsOf = (s: Series) => [...new Set(s.episodes.map(e => e.season))];
 export const isSeriesFile = (name: string) => name.toLowerCase() === 'series.json';
-/** The player's title: "Lost  ·  S1 E2  ·  Pilot, Part 2". */
-export const episodeTitle = (s: Series, e: Episode) => `${s.title}  ·  ${episodeCode(e)}  ·  ${episodeLabel(e)}`;
+/** What the player shows for a film, and for an episode which one it is. */
+export type FilmTitle = {name: string; episode?: {code: string; /** "Season 1, episode 2" */ long: string; label: string}};
+export const episodeTitle = (s: Series, e: Episode): FilmTitle => ({
+  name: s.title,
+  episode: {code: episodeCode(e), long: e.season === 0 ? `Special ${e.number}` : `Season ${e.season}, episode ${e.number}`, label: episodeLabel(e)},
+});
 
 /** "3 seasons  ·  24 episodes", or just the episodes for one season. */
 export function seriesInfo(s: Series): string {

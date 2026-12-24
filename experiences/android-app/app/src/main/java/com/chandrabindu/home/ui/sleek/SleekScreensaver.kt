@@ -17,6 +17,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -57,6 +59,8 @@ import androidx.compose.ui.unit.sp
 import com.chandrabindu.home.data.Controls
 import com.chandrabindu.home.data.HomeRepository
 import com.chandrabindu.home.data.HomeState
+import com.chandrabindu.home.data.TvLights
+import com.chandrabindu.home.data.TvRoomPref
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -73,6 +77,9 @@ import java.util.Date
 import java.util.Locale
 
 data class ScreensaverConfig(val idleSec: Int = 120, val imageSec: Int = 12, val images: List<String> = emptyList()) {
+    /** A TV's own times win over the house's. */
+    fun with(idle: Int?, photo: Int?) = copy(idleSec = idle ?: idleSec, imageSec = photo ?: imageSec)
+
     companion object {
         fun parse(o: JSONObject) = ScreensaverConfig(
             o.optInt("idleSec", 120), o.optInt("imageSec", 12),
@@ -93,8 +100,23 @@ object Idle {
 object ScreensaverPref {
     private const val KEY = "sleek-screensaver-on"
     val on = MutableStateFlow<Boolean?>(null)
-    fun load(context: Context): Boolean =
-        on.value ?: context.getSharedPreferences("ui", Context.MODE_PRIVATE).getBoolean(KEY, com.chandrabindu.home.data.Tv.isTv(context)).also { on.value = it }
+    /** Seconds picked on this TV; null follows the house. */
+    val idle = MutableStateFlow<Int?>(null)
+    val photo = MutableStateFlow<Int?>(null)
+    private const val IDLE = "sleek-screensaver-idle"
+    private const val PHOTO = "sleek-screensaver-photo"
+    fun load(context: Context): Boolean {
+        val prefs = context.getSharedPreferences("ui", Context.MODE_PRIVATE)
+        idle.value = prefs.getInt(IDLE, 0).takeIf { it > 0 }
+        photo.value = prefs.getInt(PHOTO, 0).takeIf { it > 0 }
+        return on.value ?: prefs.getBoolean(KEY, com.chandrabindu.home.data.Tv.isTv(context)).also { on.value = it }
+    }
+    fun setIdle(context: Context, sec: Int) = save(context, IDLE, idle, sec)
+    fun setPhoto(context: Context, sec: Int) = save(context, PHOTO, photo, sec)
+    private fun save(context: Context, key: String, flow: MutableStateFlow<Int?>, sec: Int) {
+        context.getSharedPreferences("ui", Context.MODE_PRIVATE).edit().putInt(key, sec).apply()
+        flow.value = sec
+    }
     fun set(context: Context, v: Boolean) {
         context.getSharedPreferences("ui", Context.MODE_PRIVATE).edit().putBoolean(KEY, v).apply()
         on.value = v
@@ -116,6 +138,8 @@ fun ScreensaverHost(repo: HomeRepository, s: HomeState) {
     val view = LocalView.current
     remember { ScreensaverPref.load(context) }
     val pref by ScreensaverPref.on.collectAsState()
+    val idle by ScreensaverPref.idle.collectAsState()
+    val photo by ScreensaverPref.photo.collectAsState()
     val enabled = pref == true
     var config by remember { mutableStateOf(ScreensaverConfig()) }
     var active by remember { mutableStateOf(false) }
@@ -133,12 +157,12 @@ fun ScreensaverHost(repo: HomeRepository, s: HomeState) {
             if (sinceLoad >= 300) { sinceLoad = 0; repo.screensaverConfig()?.let { config = it } } // picks up new photos
             delay(1_000)
             sinceLoad++
-            if (!active && System.currentTimeMillis() - Idle.lastTouch.value >= maxOf(10, config.idleSec) * 1_000L) active = true
+            if (!active && System.currentTimeMillis() - Idle.lastTouch.value >= maxOf(10, ScreensaverPref.idle.value ?: config.idleSec) * 1_000L) active = true
         }
     }
     SideEffect { Idle.showing = enabled && active }
     AnimatedVisibility(enabled && active, enter = fadeIn(tween(800)), exit = fadeOut(tween(500))) {
-        ScreensaverOverlay(repo, s, config)
+        ScreensaverOverlay(repo, s, config.with(idle, photo))
     }
 }
 
@@ -148,7 +172,7 @@ private fun ScreensaverOverlay(repo: HomeRepository, s: HomeState, config: Scree
     var index by remember { mutableIntStateOf(0) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) { while (true) { now = System.currentTimeMillis(); delay(1_000) } }
-    LaunchedEffect(config.images) {
+    LaunchedEffect(config.images, config.imageSec) {
         val ids = config.images
         if (ids.isEmpty()) return@LaunchedEffect
         while (true) {
@@ -317,5 +341,43 @@ fun TvScreensaverToggle() {
     val on by ScreensaverPref.on.collectAsState()
     ToggleRow("Screensaver on this TV", on == true, sub = "A clock and the house photos after a while with no remote presses. Any button wakes it.", accent = Tw.emerald500) {
         ScreensaverPref.set(context, it)
+    }
+    if (on != true) return
+    val idle by ScreensaverPref.idle.collectAsState()
+    val photo by ScreensaverPref.photo.collectAsState()
+    TimeRow("Starts after", listOf(60, 120, 300, 600, 900), idle) { ScreensaverPref.setIdle(context, it) }
+    TimeRow("Photo changes every", listOf(10, 30, 60, 120, 300), photo) { ScreensaverPref.setPhoto(context, it) }
+}
+
+/** Which room this TV is in, for the player's Lights. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun TvRoomPicker(s: HomeState) {
+    val context = LocalContext.current
+    var picked by remember(s.hubId) { mutableStateOf(TvRoomPref.get(context, s.hubId)) }
+    Text("Its lights and fans are in the player's Lights, so you can switch them without leaving a film.", fontSize = 13.sp, color = LocalSleek.current.muted)
+    FlowRow(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (r in TvLights.rooms(s)) {
+            val pick = {
+                TvRoomPref.set(context, s.hubId, r.id)
+                picked = r.id
+            }
+            if (r.id == picked) BtnPrimary(onClick = pick) { BtnText(r.name) } else BtnGhost(onClick = pick) { BtnText(r.name) }
+        }
+    }
+}
+
+@Composable
+private fun TimeRow(label: String, choices: List<Int>, picked: Int?, onPick: (Int) -> Unit) {
+    val sk = LocalSleek.current
+    Column(Modifier.padding(top = 10.dp)) {
+        Text(label, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = sk.title)
+        if (picked == null) Text("Follows the house until you pick one.", fontSize = 13.sp, color = sk.muted)
+        Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (sec in choices) {
+                val text = if (sec < 60) "$sec s" else "${sec / 60} min"
+                if (sec == picked) BtnPrimary(onClick = { onPick(sec) }) { BtnText(text) } else BtnGhost(onClick = { onPick(sec) }) { BtnText(text) }
+            }
+        }
     }
 }

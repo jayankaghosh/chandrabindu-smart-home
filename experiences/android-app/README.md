@@ -327,19 +327,34 @@ then goes up to the top bar (Library | Theatre, Search, Home Control), then to t
 choice. On the TV the drive is for watching: uploads, new folders, renaming, moving and
 deleting stay on the phone and the web.
 
-- **Films** play full screen. **Select** (or Play/Pause) plays and pauses, **left /
-  right** jump 10 seconds, and **Back** closes the player. **Hold left or right**
-  (or rewind / fast-forward) to scan: the film pauses and a marker runs along the
-  bar at 2x, 3x, then 4x. Let go and it stops; a tap moves it 10 seconds. Select
-  plays from there, Back returns to where the film was. A file with no seek index
-  can't be jumped in: it plays on and says so. Any key shows the title, a progress
-  bar and the times for 4 seconds. Seeking asks the hub for just that part of the file, so a long film
-  doesn't download from the start. mp4, m4v, mov, mkv and webm usually play; which
-  video and audio codecs work depends on the TV model.
+- **Films** play full screen, with the same player as the Vega TV app:
+
+  | In a film | |
+  |---|---|
+  | Select, or Play/Pause | Plays and pauses |
+  | Tap Left / Right | Jumps 10 seconds; taps in a row add up |
+  | Hold Left / Right | Scans: the film pauses and a marker runs along the bar with a small picture of that moment, faster the longer you hold (2x, 3x, 4x) |
+  | While scanning | **Select plays from the marker**, **Back returns** to where the film was, a tap moves the marker 10 seconds |
+  | Down | The buttons: Episodes (series), Audio and subtitles, Lights, Speed, Next episode, Start over. Up or Back leaves them |
+  | Up | Audio and subtitles |
+  | Back | One step at a time: the open panel, the buttons, the controls, then the film |
+
+  - **Lights** switches the house without leaving the film: this TV's room, then your favourites from other
+    rooms, then the routines. Pick the room there the first time, or in Settings, **This TV's room**; it is
+    kept on this TV only. Protected switches, the main power switch, button locks, Bluetooth devices and
+    rooms with a password never show there.
+  - **Speed** (0.75x to 2x) and the sound you chose carry over to the next film.
+  - **Paused** for a few seconds, the film shows what is on, how much is left and what comes next.
+
+  A file with no seek index can't be jumped in: it plays on and says so. Jumping asks the hub for just that
+  part of the file, so a long film doesn't download from the start. mp4, m4v, mov, mkv and webm usually play;
+  which video and audio codecs work depends on the TV model. If the TV's decoder gives up in the middle of a
+  film, the player starts it again from the same place.
 - **Up next.** At the end of a film the next one in the same row starts after 10
-  seconds; Select starts it now, Back stays put.
-- **Subtitles.** **Up** opens the subtitle picker: Off, the tracks inside the file, and
-  subtitle files in its folder. To add one, put a .srt, .vtt, .ass or .ssa file in the
+  seconds; Select starts it now, Back stays put. After three in a row with no button
+  pressed it asks if you are still watching.
+- **Subtitles.** **Up** opens Audio and subtitles: the sounds in the file, then Off,
+  subtitle files in its folder and the tracks inside the file, then their size. To add one, put a .srt, .vtt, .ass or .ssa file in the
   film's folder; UTF-8 is best. If the film is the only video in that folder, any name
   works. With several films in one folder, name it after the film ("Movie.srt",
   "Movie.en.srt") or give it the same title and year ("Mulholland.Drive.2001...srt").

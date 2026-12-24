@@ -156,7 +156,7 @@ export function HomeControl({house, session, driveEnabled, onDrive, onExit, onCh
   } else if (view === 'usage') {
     content = <UsageView session={session} firstRef={firstRef} />;
   } else {
-    content = <SettingsView session={session} isAdmin={house.isAdmin} onChangeHub={onChangeHub} onSignOut={onSignOut} firstRef={firstRef} />;
+    content = <SettingsView session={session} rooms={rooms} isAdmin={house.isAdmin} onChangeHub={onChangeHub} onSignOut={onSignOut} firstRef={firstRef} />;
   }
 
   return (
@@ -164,7 +164,7 @@ export function HomeControl({house, session, driveEnabled, onDrive, onExit, onCh
       <TVFocusGuideView autoFocus style={styles.rail}>
         <ScrollView contentContainerStyle={styles.railList}>
           <View style={styles.railHead}>
-            <Image source={require('../../assets/icon.png')} style={styles.logo} aria-label="Chandrabindu" />
+            <Image source={require('../../assets/image/icon.png')} style={styles.logo} aria-label="Chandrabindu" />
             <Text style={[styles.railHouse, {color: s.title}]} numberOfLines={2}>
               {house.houseName}
             </Text>

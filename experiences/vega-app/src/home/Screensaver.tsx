@@ -11,6 +11,7 @@ import {useIdle, wakeGate} from '../tv/keys';
 import {cover, firstStop, lastFocused} from '../ui/Focusable';
 import {SAFE, Tw} from '../ui/theme';
 import {houseBlocked} from './controls';
+import {useSaverTimes} from './saverTimes';
 import type {House} from './Tile';
 
 type Config = {idleSec: number; imageSec: number; images: string[]};
@@ -41,7 +42,9 @@ type Props = {house: House; session: Session};
 /** Watches for idleness. The app lock and the setup gate come first: it never covers them. */
 export function Screensaver({house, session}: Props) {
   const {address, token} = session;
-  const [config, setConfig] = useState<Config>({idleSec: 120, imageSec: 12, images: []});
+  const own = useSaverTimes();
+  const [shared, setConfig] = useState<Config>({idleSec: 120, imageSec: 12, images: []});
+  const config = {...shared, idleSec: own.idle ?? shared.idleSec, imageSec: own.photo ?? shared.imageSec};
   const [up, setUp] = useState(false);
   const blocked = houseBlocked(house);
   const want = useIdle(Math.max(10, config.idleSec) * 1000) && !blocked;

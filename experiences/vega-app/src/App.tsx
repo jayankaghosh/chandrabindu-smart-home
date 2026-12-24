@@ -8,6 +8,7 @@ import {DriveScreen} from './drive/DriveScreen';
 import {HomeControl} from './home/HomeControl';
 import {HouseOverlays} from './home/Overlays';
 import {Screensaver} from './home/Screensaver';
+import {HouseContext} from './home/lights';
 import {useHouse} from './home/useHouse';
 import {AddressScreen} from './session/AddressScreen';
 import {SignInScreen} from './session/SignInScreen';
@@ -156,7 +157,12 @@ function SignedIn({hub}: {hub: Hub}) {
   };
 
   let screen: React.ReactNode;
-  if (side === 'drive') screen = <DriveScreen session={session} refreshLan={refreshLan} onHome={() => go('home')} onExit={() => go(null)} />;
+  if (side === 'drive')
+    screen = (
+      <HouseContext.Provider value={house}>
+        <DriveScreen session={session} refreshLan={refreshLan} onHome={() => go('home')} onExit={() => go(null)} />
+      </HouseContext.Provider>
+    );
   else if (side === 'home')
     screen = (
       <HomeControl
