@@ -22,7 +22,7 @@ export function Launcher({houseName, driveEnabled, lastSide, onPick}: Props) {
   return (
     <View style={[styles.screen, {backgroundColor: s.bg}]}>
       <View style={styles.head}>
-        <Image source={require('../../assets/icon.png')} style={styles.logo} aria-label="Chandrabindu" />
+        <Image source={require('../../assets/image/icon.png')} style={styles.logo} aria-label="Chandrabindu" />
         <Text style={[styles.house, {color: s.title}]} numberOfLines={1}>
           {houseName}
         </Text>
