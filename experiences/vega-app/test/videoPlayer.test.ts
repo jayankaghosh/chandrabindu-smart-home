@@ -899,6 +899,12 @@ describe('the lights', () => {
     expect(pickableRooms(house().rooms).map(r => r.id)).not.toContain('off');
   });
 
+  it('offers a plug as its switch alone', () => {
+    const plug = {id: 'p', name: 'Plug', plug: true, functions: [{code: 's', name: 'Heater', type: 'Boolean'}, {code: 't', name: 'Timer', type: 'Integer'}]};
+    const h = {...house(), rooms: [{id: 'den', name: 'Den', devices: [plug]}]};
+    expect(lightsFor(h, 'den').here.map(c => c.fn.code)).toEqual(['s']);
+  });
+
   it('asks for the room once, then switches without leaving the film', async () => {
     const h = house();
     const view = render(
@@ -925,9 +931,14 @@ describe('the lights', () => {
     await pass(1);
     expect(h.send).toHaveBeenLastCalledWith('a', 'f', '0');
     expect(view.getByText('Living Room')).toBeTruthy();
+    // Closing the panel straight after a press still sends it.
+    const sent = h.send.mock.calls.length;
+    await tap('right');
+    expect(h.send).toHaveBeenCalledTimes(sent);
     act(() => void fireEvent(fan, 'blur'));
     await tap('left');
     expect(view.queryByText('Living Room')).toBeNull();
+    expect(h.send).toHaveBeenCalledTimes(sent + 1);
     expect(MockPlayer.last.paused).toBe(false);
   });
 });

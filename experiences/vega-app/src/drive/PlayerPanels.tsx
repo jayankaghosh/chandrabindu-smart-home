@@ -277,6 +277,16 @@ function ControlRow({control, where, preferred, keepsLeft}: {control: ControlRef
     }, STEP_SEND_MS);
     return () => clearTimeout(t);
   }, [draft, send, device.id, fn.code]);
+  // Closing the panel straight after a press still sends it.
+  const waiting = useRef<{value: unknown} | null>(null);
+  waiting.current = draft;
+  useEffect(
+    () => () => {
+      if (waiting.current) send(device.id, fn.code, waiting.current.value);
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
   useRemote(e => {
     if (e.action !== 0 || (e.type !== 'left' && e.type !== 'right') || fn.type === 'Boolean' || block !== 'none') return;
     const next = stepValue(fn, value, e.type === 'right' ? 1 : -1);

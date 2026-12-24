@@ -7,16 +7,10 @@ import {Button} from '../ui/Button';
 import {Focusable} from '../ui/Focusable';
 import {Icon} from '../ui/Icon';
 import {Tw, useTheme} from '../ui/theme';
-import {isChildLock, isListed, lanDevice, roomLocked} from './controls';
+import {isChildLock, isListed, lanDevice, roomLocked, tilesOf} from './controls';
 import {blockFor, ControlRef, TileCtx, TileGrid} from './Tile';
 
 const childLockOf = (d: UiDevice) => d.functions.find(isChildLock);
-
-/** A one-outlet plug is its switch; everything else shows every listed control. */
-const tilesOf = (d: UiDevice): DeviceFunction[] => {
-  const plugSwitch = d.plug ? d.functions.find(f => f.type === 'Boolean' && !isChildLock(f)) : undefined;
-  return plugSwitch ? [plugSwitch] : d.functions.filter(isListed);
-};
 
 type Props = {room: Room; ctx: TileCtx; firstRef: React.Ref<any>; onUnlocked: () => void};
 

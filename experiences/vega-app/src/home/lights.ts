@@ -1,14 +1,14 @@
 // What the player's Lights panel offers: this TV's room, then the person's favourites elsewhere, then the routines.
 import {createContext} from 'react';
 import type {Room} from '../shared';
-import {isTileShown, roomLocked} from './controls';
+import {isTileShown, roomLocked, tilesOf} from './controls';
 import type {ControlRef, House} from './Tile';
 
 /** The house, for screens inside Drive. Null without one. */
 export const HouseContext = createContext<House | null>(null);
 
 /** Never offered over a film: anything protected, the main power switch, button locks, Bluetooth and locked rooms. */
-const offered = ({room, device, fn}: ControlRef) => isTileShown(device, fn) && !fn.protected && !fn.superProtected && !roomLocked(room);
+const offered = ({room, device, fn}: ControlRef) => tilesOf(device).includes(fn) && isTileShown(device, fn) && !fn.protected && !fn.superProtected && !roomLocked(room);
 const controlsIn = (room: Room): ControlRef[] => room.devices.flatMap(device => device.functions.map(fn => ({room, device, fn})));
 
 /** Rooms worth picking for this TV. */
