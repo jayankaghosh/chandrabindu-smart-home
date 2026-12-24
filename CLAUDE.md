@@ -855,7 +855,9 @@ the app:
 - **TV Drive** (both TV apps alike): always dark, for watching only. A menu at the left edge (Search, Home, Films, Series,
   Videos, Photos, Music, Text files, only those with something in them) and one page beside it. Back: page -> Home -> menu ->
   launcher. Home = the focused title over its picture and one row of posters at a time: Continue watching, Recently
-  added, You might like, Worth adding to the drive, Series, one row per genre, More films. **Never show folder names.**
+  added, You might like, Worth adding to the drive, Series, one row per genre, More films. Films and Series are the same
+  screen with their own rows (`pageRows`: Continue watching, Recently added, You might like, All films / All series, genres).
+  The shade over the picture keeps the words readable on a white picture: check any change to it on one. **Never show folder names.**
   Holding Select (or Menu) on a film, series or episode opens Play / Like / Dislike. Search looks through titles, episodes,
   genres, keywords and years on the TV itself. **Films holds only what the library's `films` lists; any
   other video that is no episode goes to Videos** (newest first, under its cleaned file name, found by Search, never on Home,

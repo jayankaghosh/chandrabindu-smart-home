@@ -1,4 +1,4 @@
-// Drive's Home: what the focused film or series is about, over its picture, and one row of cards at a time below:
+// Drive's Home, and Films and Series, which look the same: what the focused film or series is about, over its picture, and one row of cards at a time below:
 // Continue watching, Recently added, what the hub suggests, Series and one per genre. Port of TvTheatre.kt.
 import React, {useCallback, useContext, useEffect, useMemo, useState} from 'react';
 import {Animated, Image, ImageRequireSource, StyleSheet, Text, View} from 'react-native';
@@ -8,13 +8,13 @@ import {Tw, useTheme} from '../ui/theme';
 import {backdrops, DriveAuth, useArt} from './art';
 import {authImageSource} from './authImage';
 import {tileColor} from './Card';
-import {cardId, cardTitle, describe, DriveCard, homeRows, Library, pickIn, Restore, Row, Taste} from './library';
+import {cardId, cardTitle, describe, DriveCard, Library, pageRows, pickIn, Restore, Row, RowsPage, Taste} from './library';
 import {LEFT, NEXT, PAGE, Rows} from './Rows';
 import {usePlaces} from './usePlaces';
 
 const SETTLE_MS = 300;
 // #0B0B0F twice in one picture, 480 x 270, so no steps show. Eased opacity: down the screen 0 to 1 between 22 and 72 %,
-// and from the left 0.92 to 0 between 8 and 74 %.
+// and from the left 0.92 to 0.3 between 40 and 100 %: the words end at 69 % and have to be readable over a white picture.
 const FADE = require('../../assets/theatre-fade.png');
 
 /** A gradient picture stretched over what's under it (there is no gradient view here). */
@@ -109,6 +109,7 @@ export function Backdrop({card, fade = FADE}: {card: DriveCard | null; fade?: Im
 }
 
 type Props = {
+  page: RowsPage;
   library: Library;
   taste: Taste;
   hubId: string;
@@ -121,10 +122,10 @@ type Props = {
   onHold: (card: DriveCard, opener: 'hold' | 'menu') => void;
 };
 
-export function Home({library, taste, hubId, username, restore, onHero, onFocus, onOpen, onHold}: Props) {
+export function Home({page, library, taste, hubId, username, restore, onHero, onFocus, onOpen, onHold}: Props) {
   const s = useTheme();
   const places = usePlaces(hubId, username);
-  const rows = useMemo(() => (places ? homeRows(library, places, taste) : []), [library, places, taste]);
+  const rows = useMemo(() => (places ? pageRows(page, library, places, taste) : []), [page, library, places, taste]);
   const [focused, setFocused] = useState(restore);
   // The words and the picture follow focus only once it settles, so moving along a row fetches nothing.
   const [settled, setSettled] = useState(restore);

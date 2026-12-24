@@ -86,10 +86,11 @@ test('Right in the menu goes back to the card it was opened from', async () => {
   expect(node.requestTVFocus).toHaveBeenCalled();
 });
 
-test('Films is a page of its own, plays the films in order, and closes back onto the film', async () => {
+test('Films is laid out like Home, plays the films in order, and closes back onto the film', async () => {
   const {view, pick, select} = await drive();
   await pick('Films');
-  expect(view.getByText('2 films')).toBeTruthy();
+  expect(view.getByText('All films')).toBeTruthy();
+  expect(view.getByText('Hold Select to like or dislike')).toBeTruthy();
   await select('The Menu');
   expect(mockPlayer.mock.lastCall![0].row.map((x: any) => x.path)).toEqual(['Swan/s.mp4', 'Menu/m.mkv']);
   act(() => mockPlayer.mock.lastCall![0].onClose({path: 'Menu/m.mkv'}));

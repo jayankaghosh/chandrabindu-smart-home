@@ -1,4 +1,4 @@
-import {cardId, describe as say, DriveCard, findCards, genreRows, homeRows, isPersonal, parseLibrary} from '../src/drive/library';
+import {cardId, describe as say, DriveCard, findCards, genreRows, homeRows, isPersonal, pageRows, parseLibrary} from '../src/drive/library';
 import {DriveEntry, DriveKind, titleOf} from '../src/drive/titles';
 
 const e = (path: string, kind: DriveKind = 'video', extra: object = {}): DriveEntry => ({
@@ -79,6 +79,23 @@ test('home: continue watching, recently added, suggestions, series, then genres'
   expect(ids(rows[2].cards)).toEqual(['Lost']);
   expect(rows[3].cards[0]).toMatchObject({wanted: true, entry: {path: 'wanted:Heat (1995)', title: 'Heat', description: 'Tense.'}});
   expect(new Set(rows.map(r => r.key)).size).toBe(rows.length);
+});
+
+test('Films and Series have rows like Home, of their own kind alone', () => {
+  const taste = {ratings: {}, suggested: ['Lost', 'Menu/m.mkv'], wanted: [{title: 'Heat', year: 1995, kind: 'film' as const, why: 'Tense.'}]};
+  const places = {films: {'Menu/m.mkv': '60000:100000:5'}, series: {Lost: '400:1000:9:Lost/S1/1.mkv'}};
+  const films = pageRows('films', lib, places, taste);
+  expect(films.map(r => [r.label, ids(r.cards)])).toEqual([
+    ['Continue watching', ['Menu/m.mkv']],
+    ['Recently added', ['Swan (2010)/s.mp4', 'Menu/m.mkv', 'Loose.2001.mkv']],
+    ['You might like', ['Menu/m.mkv']],
+    ['All films', ['Swan (2010)/s.mp4', 'Loose.2001.mkv', 'Menu/m.mkv']],
+    ['Thriller', ['Swan (2010)/s.mp4', 'Menu/m.mkv']],
+    ['Horror', ['Swan (2010)/s.mp4']],
+  ]);
+  // One series is not listed again under each of its genres.
+  expect(pageRows('series', lib, places, taste).map(r => [r.label, ids(r.cards)])).toEqual([['Continue watching', ['Lost/S1/1.mkv']], ['All series', ['Lost']]]);
+  expect(pageRows('home', lib, places, taste)).toEqual(homeRows(lib, places, taste));
 });
 
 describe('search', () => {

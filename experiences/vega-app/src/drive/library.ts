@@ -134,6 +134,24 @@ export function homeRows(lib: Library, places: Places, taste: Taste): Row[] {
   ].filter(r => r.cards.length);
 }
 
+/** The pages with rows. */
+export type RowsPage = 'home' | 'films' | 'series';
+
+/** Films and Series are laid out like Home, with all of them in one row, in order of title, before the genres. */
+export function pageRows(page: RowsPage, lib: Library, places: Places, taste: Taste): Row[] {
+  if (page === 'home') return homeRows(lib, places, taste);
+  const films = page === 'films';
+  const name = (v: DriveEntry) => titleOf(v).toLowerCase();
+  const all: Row = films
+    ? {key: 'all', label: 'All films', cards: fileCards([...lib.plain].sort((a, b) => (name(a) < name(b) ? -1 : 1)))}
+    : {key: 'all', label: 'All series', cards: seriesCards(lib.series)};
+  const rows = homeRows(films ? {...lib, series: []} : {...lib, plain: []}, places, {...taste, wanted: []});
+  // A row that only holds all of them again is left out.
+  const more = (r: Row) => r.key === 'continue' || (r.key === 'recent' ? all.cards.length > 1 : r.cards.length < all.cards.length && r.key !== 'more');
+  const isGenre = (r: Row) => r.key.startsWith('genre/');
+  return [...rows.filter(r => !isGenre(r) && more(r)), all, ...rows.filter(r => isGenre(r) && more(r))];
+}
+
 const split = (s: string) => s.toLowerCase().replace(/['’]/g, '').split(/[\s._,;:!?()[\]{}&/"-]+/).filter(Boolean);
 const FOUND = 60;
 

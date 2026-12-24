@@ -1,4 +1,4 @@
-// A whole page of one kind of card: films, series, photos, music, text files, and what a search found. Port of TvGrid in TvLibrary.kt.
+// A whole page of one kind of card: videos, photos, music, text files, and what a search found. Port of TvGrid in TvLibrary.kt.
 import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {TVFocusGuideView} from '@amazon-devices/react-native-kepler';
 import {FlatList, StyleSheet, Text, View} from 'react-native';
@@ -12,7 +12,6 @@ const PAD = 12;
 const WORDS = 46;
 
 export type Shape = {columns: number; width: number; height: number; gap: number; /** The title and a line under each card. */ words?: boolean};
-export const POSTERS: Shape = {columns: 6, width: 120, height: 180, gap: 20};
 export const PICTURES: Shape = {columns: 4, width: 188, height: 114, gap: 20};
 /** A frame says nothing about whose video it is, so the name is under it. */
 export const FRAMES: Shape = {...PICTURES, words: true};
@@ -87,13 +86,11 @@ export function Grid({cards, shape, places, start, above = 0, onOpen, onHold, on
   );
 }
 
-type PageProps = Omit<Props, 'above' | 'onFocus' | 'start'> & {title: string; count: string; start: string | null; /** The focused film or series is described at the foot. */ told?: boolean};
+type PageProps = Omit<Props, 'above' | 'onFocus' | 'start'> & {title: string; count: string; start: string | null};
 
 /** A page of the menu: its name, how many there are, and the grid. */
-export function GridPage({title, count, told, ...grid}: PageProps) {
+export function GridPage({title, count, ...grid}: PageProps) {
   const s = useTheme();
-  const [focused, setFocused] = useState(() => grid.cards.find(c => cardId(c) === grid.start) ?? grid.cards[0]);
-  const about = told && focused ? describe(focused, grid.places) : null;
   return (
     <View style={styles.fill}>
       <View style={styles.top}>
@@ -101,23 +98,8 @@ export function GridPage({title, count, told, ...grid}: PageProps) {
         <Text style={[styles.count, {color: s.muted}]}>{count}</Text>
       </View>
       <View style={styles.grid}>
-        <Grid {...grid} start={grid.start ?? cardId(grid.cards[0])} above={told ? 0 : 1} onFocus={setFocused} />
+        <Grid {...grid} start={grid.start ?? cardId(grid.cards[0])} above={1} />
       </View>
-      {about ? (
-        <View style={styles.about}>
-          <View style={styles.name}>
-            <Text style={styles.title} numberOfLines={2}>
-              {about.title}
-            </Text>
-            <Text style={styles.info} numberOfLines={1}>
-              {about.info}
-            </Text>
-          </View>
-          <Text style={styles.text} numberOfLines={3}>
-            {about.about}
-          </Text>
-        </View>
-      ) : null}
     </View>
   );
 }
@@ -130,9 +112,4 @@ const styles = StyleSheet.create({
   grid: {flex: 1, marginLeft: LEFT - PAD},
   list: {paddingTop: PAD, paddingBottom: 48},
   row: {flexDirection: 'row', paddingLeft: PAD},
-  about: {height: 116, marginLeft: LEFT, marginRight: 48, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.14)', paddingTop: 12, flexDirection: 'row', gap: 28},
-  name: {width: 250},
-  title: {color: Tw.white, fontSize: 20, lineHeight: 24, fontWeight: '700'},
-  info: {color: Tw.slate400, fontSize: 15, lineHeight: 22},
-  text: {flex: 1, color: Tw.slate200, fontSize: 17, lineHeight: 23},
 });
