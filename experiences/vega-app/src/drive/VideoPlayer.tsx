@@ -6,7 +6,7 @@
 import React, {useCallback, useContext, useEffect, useRef, useState} from 'react';
 import {ActivityIndicator, AppState, StyleSheet, View} from 'react-native';
 import {KeplerVideoSurfaceView, MediaSource, VideoPlayer as W3CPlayer} from '@amazon-devices/react-native-w3cmedia';
-import {fileUrl, HubError, requestBytes, requestText} from '../api/hub';
+import {fileUrl, HubError, knock, requestBytes, requestText} from '../api/hub';
 import {get, remove, resumeKey, set} from '../api/storage';
 import {HouseContext} from '../home/lights';
 import {createRepeatCounter, useBack, useKeepAwake, useRemote} from '../tv/keys';
@@ -119,6 +119,11 @@ function Film(props: Props & {kept: Kept; onAdvance: (next: Next) => void}) {
   const away = useRef(AppState.currentState !== 'active');
   // The film has really played, so an error isn't the player refusing to open it.
   const played = useRef(false);
+  /** Where a jump in a film read in pieces is going, until it has played on from there. */
+  const target = useRef<number | null>(null);
+  /** The hub is being asked whether it is there, and how often in a row the film has stood still. */
+  const asking = useRef(false);
+  const stalls = useRef(0);
   const watchdog = useRef(createStallWatchdog()).current;
   const repeat = useRef(createRepeatCounter()).current;
   const pausedByUser = useRef(false);
@@ -172,8 +177,11 @@ function Film(props: Props & {kept: Kept; onAdvance: (next: Next) => void}) {
 
   const save = () => {
     const p = player.current;
-    if (!p || !place.current.trusted() || failed.current) return;
-    const posMs = ms(p.currentTime), durMs = ms(p.duration);
+    if (!p || failed.current) return;
+    // A film read in pieces always goes where it is told, so a jump counts before it has played on from there.
+    const to = place.current.trusted() ? ms(p.currentTime) : target.current;
+    if (to === null) return;
+    const posMs = to, durMs = ms(p.duration);
     const action = progressAction(posMs, durMs, false);
     if (action === 'skip') return;
     (action === 'write' ? set(key, formatResume(posMs, durMs, Date.now())) : remove(key)).catch(() => {});
@@ -233,6 +241,23 @@ function Film(props: Props & {kept: Kept; onAdvance: (next: Next) => void}) {
     setPanel(null);
     setPhase(why);
   };
+  /** It stopped moving, or failed. Once it has played its format is fine, so ask the hub before saying why. */
+  const stopped = async (why: 'stalled' | 'error') => {
+    if (!played.current) return fail(why);
+    const p = player.current;
+    if (!p || asking.current) return;
+    asking.current = true;
+    const answer = await knock(lanBase);
+    asking.current = false;
+    if (closed.current || player.current !== p) return;
+    if (answer === 'unreachable') return fail('lost');
+    if (why === 'error') return fail('error');
+    // Paused meanwhile: it is watched again when it plays.
+    if (p.paused) return;
+    // A slow hub gets one more wait.
+    if (++stalls.current < 2) watch(p);
+    else fail('error');
+  };
   const failWith = (e: unknown) => fail(e instanceof HubError && e.kind === 'unreachable' ? 'lost' : 'error');
 
   const close = () => {
@@ -264,6 +289,7 @@ function Film(props: Props & {kept: Kept; onAdvance: (next: Next) => void}) {
       jumped.current = !f && startSec > 0;
       if (jumped.current) place.current.jump(startSec);
       played.current = false;
+      target.current = null;
       setBuffering(true);
       const p = new W3CPlayer();
       await p.initialize();
@@ -315,7 +341,7 @@ function Film(props: Props & {kept: Kept; onAdvance: (next: Next) => void}) {
       });
       on('error', () => {
         // It may still manage the file by itself, without jumps.
-        if (!f || played.current) return fail('error');
+        if (!f || played.current) return stopped('error');
         teardown().then(() => open(true)).catch(onFail);
       });
       player.current = p;
@@ -377,10 +403,14 @@ function Film(props: Props & {kept: Kept; onAdvance: (next: Next) => void}) {
       setReady(feed.current?.readyMs() ?? 0);
       // A jump (or the resume) landed: the picture has to start moving again from here.
       if (place.current.tick(sec, now) && !p.paused) watch(p);
-      if (place.current.trusted()) played.current = true;
+      if (place.current.trusted()) {
+        played.current = true;
+        target.current = null;
+        stalls.current = 0;
+      }
       // A slow network is no format this TV can't play; the feed itself says when the hub is gone.
       if (feed.current?.starved() && !p.paused) watch(p);
-      else if (watchdog.tick(sec, now)) return fail('stalled');
+      else if (watchdog.tick(sec, now)) return void stopped('stalled');
       if (!p.paused && ++ticks % 10 === 0) save();
     }, 500);
     return () => clearInterval(t);
@@ -390,6 +420,7 @@ function Film(props: Props & {kept: Kept; onAdvance: (next: Next) => void}) {
   /** Every jump goes through here. The watchdog and the saved place go by what the player does next. */
   const jumpTo = (p: W3CPlayer, targetMs: number) => {
     const from = p.currentTime;
+    target.current = feed.current ? targetMs : null;
     if (feed.current) feed.current.seek(targetMs);
     else p.currentTime = targetMs / 1000;
     place.current.jump(targetMs / 1000);
@@ -482,7 +513,10 @@ function Film(props: Props & {kept: Kept; onAdvance: (next: Next) => void}) {
       if (!away.current) return;
       dropScan();
       setUpNext(null);
-      if (player.current && !player.current.paused) player.current.pause();
+      if (!player.current || player.current.paused) return;
+      player.current.pause();
+      // Still opening: it waits paused behind the controls, not the opening screen, which takes no keys.
+      setOpened(true);
     });
     return () => sub.remove();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -644,7 +678,10 @@ function Film(props: Props & {kept: Kept; onAdvance: (next: Next) => void}) {
     }
     if (e.type === 'select') {
       if (n === 0) scan.active() ? leaveScan('accept') : toggle();
-    } else if (SEEK_KEYS[e.type]) seekDown(e.type);
+    } else if (SEEK_KEYS[e.type]) {
+      // A repeat belongs to a key that did something else first, such as closing a panel.
+      if (n === 0) seekDown(e.type);
+    }
     else if (e.type === 'up' || e.type === 'down') {
       if (n === 0 && !scan.active() && !scan.holding()) {
         if (e.type === 'up') openPanel('sound');

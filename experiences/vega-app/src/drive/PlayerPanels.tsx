@@ -318,8 +318,11 @@ function ControlRow({control, where, preferred, keepsLeft}: {control: ControlRef
       onPress={() => {
         if (block !== 'none') return;
         const next = primaryValue(fn, value);
-        // A fan's steps wait like the arrow keys' do; a switch goes at once.
-        if (next !== null) fn.type === 'Enum' ? setDraft({value: next}) : send(device.id, fn.code, next);
+        if (next === null) return;
+        // A fan's steps wait like the arrow keys' do; a switch goes at once, in place of a step still waiting.
+        if (fn.type === 'Enum') return setDraft({value: next});
+        setDraft(null);
+        send(device.id, fn.code, next);
       }}
     />
   );

@@ -57,6 +57,7 @@ import androidx.core.content.edit
 import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -312,6 +313,9 @@ private fun TvVideo(
     var upNext by remember { mutableStateOf<DriveEntry?>(null) }
     var still by remember { mutableStateOf<DriveEntry?>(null) }
     var left by remember { mutableIntStateOf(UP_NEXT_SECONDS) }
+    // Select went down on the next film's card.
+    var taking by remember { mutableStateOf(false) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
     val scan = remember { TvScan() }
     var mark by remember { mutableStateOf<TvScan.View?>(null) }
     var holding by remember { mutableStateOf(false) }
@@ -426,7 +430,8 @@ private fun TvVideo(
         // Starts buffering at the saved place, the likely answer; Start over seeks back.
         player.setMediaItem(item, saved?.first ?: 0L)
         player.prepare()
-        player.playWhenReady = !asking
+        // Home may have been pressed during the wait: then it stays paused, not playing behind the launcher.
+        player.playWhenReady = !asking && lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
         ready = true
     }
     // Home on the remote leaves the app running: stop the sound and remember the place.
@@ -492,8 +497,9 @@ private fun TvVideo(
         puff = null
     }
     // The TV needs a moment to start its decoders again; then the film carries on from the same place.
-    LaunchedEffect(mending) {
-        if (!mending) return@LaunchedEffect
+    // A paused film waits for Play: a decoder can fail again and again while nothing moves.
+    LaunchedEffect(mending, wanted) {
+        if (!mending || !wanted) return@LaunchedEffect
         delay(1_000)
         mending = false
         player.prepare()
@@ -605,10 +611,16 @@ private fun TvVideo(
                 poke++
                 return@onKeyEvent true
             }
+            // Opened as the key comes up, so the next film's question gets a press of its own.
+            if (e.type == KeyEventType.KeyUp && e.isSelect() && taking) {
+                taking = false
+                if (!e.nativeKeyEvent.isCanceled) upNext?.let(onPlay)
+                return@onKeyEvent true
+            }
             if (!down) return@onKeyEvent false
-            upNext?.let { n ->
+            if (upNext != null) {
                 if (e.isSelect()) {
-                    if (e.repeat() == 0) onPlay(n)
+                    if (e.repeat() == 0) taking = true
                     return@onKeyEvent true
                 }
                 // Any other key stays on this film and then does its usual job.
@@ -665,7 +677,7 @@ private fun TvVideo(
             modifier = Modifier.fillMaxSize(),
         )
         if (!opened && trouble == null && !(asking && ready)) Opening(repo, entry, title)
-        if (showing && (buffering || mending) && mark == null && !over) Spinner(48.dp, Accent)
+        if (showing && playing && (buffering || mending) && mark == null && !over) Spinner(48.dp, Accent)
 
         if (ui) {
             val buttons = listOfNotNull(

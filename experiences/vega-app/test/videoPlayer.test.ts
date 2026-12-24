@@ -132,6 +132,8 @@ const KEY = 'drive-resume:h1|mia|Films/Film.mkv';
 const entry: any = {path: 'Films/Film.mkv', name: 'Film.mkv', parent: 'Films', kind: 'video', size: 1, mtime: 0};
 const MP4: any = {...entry, path: 'Films/Film.mp4', name: 'Film.mp4'};
 const CANT = "This film can't play on this TV";
+const FAILED_FILM = "Couldn't play this film";
+const LOST = 'The hub stopped answering';
 const NO_JUMP = "Can't jump in this film";
 const place = () => (mockStore[KEY] ? Number(mockStore[KEY].split(':')[0]) / 1000 : null);
 /** One act: timers set by an effect of what happens in it only start after it. */
@@ -307,25 +309,65 @@ describe('a format this TV cannot play still gets the message', () => {
     expect(view.getByText(CANT)).toBeTruthy();
     expect(mockStore[KEY]).toBe('1800000:7200000:1');
   });
-  it('after replaying from the end', async () => {
-    MockPlayer.stallAfter = null;
-    const {view, p} = await open(0, MP4);
-    await pass(60);
-    act(() => p.finish());
-    MockPlayer.stallAfter = 0.56;
-    await tap('select');
-    await pass(12);
-    expect(view.getByText(CANT)).toBeTruthy();
-  });
-  it('after a jump', async () => {
-    MockPlayer.stallAfter = null;
-    const {view} = await open();
+});
+
+describe('a film that has played stops', () => {
+  const stall = async (film = MP4) => {
+    const o = await open(0, film);
     await pass(60);
     MockPlayer.stallAfter = 0.56;
     await tap('right');
-    await pass(12);
-    expect(view.getByText(CANT)).toBeTruthy();
+    return o;
+  };
+  it('with the hub gone: says so, and keeps the place', async () => {
+    const {view} = await stall();
+    (globalThis as any).fetch = jest.fn(async () => {
+      throw new Error('down');
+    });
+    await pass(16);
+    expect(view.getByText(LOST)).toBeTruthy();
+    expect(mockStore['drive-resume:h1|mia|Films/Film.mp4']).toBeTruthy();
   });
+  it('with a slow hub: waits once more, and never blames the format', async () => {
+    const {view} = await stall();
+    await pass(12);
+    expect(view.queryByText(CANT)).toBeNull();
+    expect(view.queryByText(FAILED_FILM)).toBeNull();
+    await pass(12);
+    expect(view.getByText(FAILED_FILM)).toBeTruthy();
+  });
+  it('and starts again by itself: nothing is said', async () => {
+    const {view, p} = await stall();
+    await pass(12);
+    MockPlayer.stallAfter = null;
+    act(() => void (p.currentTime = 80));
+    await pass(30);
+    expect(view.queryByText(FAILED_FILM)).toBeNull();
+    expect(p.paused).toBe(false);
+  });
+  it('with an error and the hub gone: says so', async () => {
+    const {view, p} = await open(0, MP4);
+    await pass(60);
+    (globalThis as any).fetch = jest.fn(async () => {
+      throw new Error('down');
+    });
+    act(() => p.emit('error'));
+    await pass(5);
+    expect(view.getByText(LOST)).toBeTruthy();
+  });
+});
+
+test('Home while a film opens: it waits paused, and Select plays it', async () => {
+  const play = jest.spyOn(MockPlayer.prototype, 'play').mockImplementationOnce(function (this: MockPlayer) {
+    this.paused = false;
+  });
+  const {p} = await open(0, MP4);
+  act(() => appState('background'));
+  act(() => appState('active'));
+  expect(p.paused).toBe(true);
+  play.mockClear();
+  await tap('select');
+  expect(play).toHaveBeenCalled();
 });
 
 test('an accepted jump saves the new place once the film plays there', async () => {
@@ -680,6 +722,35 @@ describe('a film read in pieces', () => {
     expect(place()).toBeCloseTo(p.currentTime, 0);
   });
 
+  it('jumps made while paused are kept on leaving', async () => {
+    mockFeed = feedOf();
+    const {p} = await open();
+    await pass(60);
+    act(() => p.pause());
+    await tap('right');
+    await tap('right');
+    await pass(2);
+    back();
+    back();
+    expect(place()).toBeGreaterThan(79);
+  });
+
+  it('a Left held long enough to repeat closes the panel and leaves the film alone', async () => {
+    const f = (mockFeed = feedOf());
+    const {p} = await open();
+    await pass(60);
+    await tap('up');
+    down('left');
+    await pass(0.4);
+    down('left');
+    await pass(0.1);
+    down('left');
+    await pass(1);
+    up('left');
+    expect(f.seeks).toEqual([]);
+    expect(p.paused).toBe(false);
+  });
+
   it('taps faster than the player lands still add up', async () => {
     const f = (mockFeed = feedOf({seek(ms: number) { this.seeks.push(ms); }}));
     await open();
@@ -903,6 +974,28 @@ describe('the lights', () => {
     const plug = {id: 'p', name: 'Plug', plug: true, functions: [{code: 's', name: 'Heater', type: 'Boolean'}, {code: 't', name: 'Timer', type: 'Integer'}]};
     const h = {...house(), rooms: [{id: 'den', name: 'Den', devices: [plug]}]};
     expect(lightsFor(h, 'den').here.map(c => c.fn.code)).toEqual(['s']);
+  });
+
+  it('Select on a dimmer just stepped sends only its own value', async () => {
+    const dim = {code: 'd', name: 'Dimmer', type: 'Integer', min: 0, max: 1000, step: 100};
+    mockStore['tv-room:h1'] = 'den';
+    const h = {...house(), rooms: [{id: 'den', name: 'Den', devices: [{id: 'x', name: 'P', functions: [dim]}]}], favourites: [], statusByDevice: {x: {reachable: true, values: {d: 500}}}};
+    const view = render(
+      React.createElement(
+        HouseContext.Provider,
+        {value: h},
+        React.createElement(VideoPlayer, {entry: MP4, row: [MP4], lanBase: 'http://lan', token: 't', hubId: 'h1', username: 'mia', startAtMs: 0, title: {name: 'Film'}, onClose: jest.fn()}),
+      ),
+    );
+    await pass(10);
+    await tap('down');
+    await press(view, 'Lights');
+    await pass(1);
+    act(() => void fireEvent(view.getByLabelText(/^Dimmer/), 'focus', {currentTarget: 1}));
+    await tap('right');
+    await act(async () => void fireEvent.press(view.getByLabelText(/^Dimmer/)));
+    await pass(2);
+    expect(h.send.mock.calls).toEqual([['x', 'd', 0]]);
   });
 
   it('asks for the room once, then switches without leaving the film', async () => {
