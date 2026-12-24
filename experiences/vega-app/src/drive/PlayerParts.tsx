@@ -192,7 +192,8 @@ export function Controls(p: ControlsProps) {
               <Text style={styles.timeNow}>{clock(at)}</Text>
               {p.speed !== 1 ? `  ·  ${p.speed}x speed` : ''}
             </Text>
-            <Text style={styles.time}>{durMs > 0 ? `-${clock(left)}` : ''}</Text>
+            {/* The preview's stem would cross it near the end. */}
+            <Text style={styles.time}>{durMs > 0 && !(mark && along(at) > 0.9) ? `-${clock(left)}` : ''}</Text>
           </View>
           <View style={styles.track}>
             <View style={[styles.line, styles.ready, width(p.readyMs)]} />

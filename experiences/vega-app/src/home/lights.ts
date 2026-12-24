@@ -12,7 +12,7 @@ const offered = ({room, device, fn}: ControlRef) => isTileShown(device, fn) && !
 const controlsIn = (room: Room): ControlRef[] => room.devices.flatMap(device => device.functions.map(fn => ({room, device, fn})));
 
 /** Rooms worth picking for this TV. */
-export const pickableRooms = (rooms: Room[]) => rooms.filter(r => r.devices.length > 0);
+export const pickableRooms = (rooms: Room[]) => rooms.filter(r => r.devices.length > 0 && !roomLocked(r));
 
 export function lightsFor(house: Pick<House, 'rooms' | 'favourites'>, roomId: string): {room: Room | null; here: ControlRef[]; favourites: ControlRef[]} {
   const room = pickableRooms(house.rooms).find(r => r.id === roomId) ?? null;

@@ -123,7 +123,7 @@ jest.mock('@amazon-devices/react-native-w3cmedia', () => ({
 
 import {HubError} from '../src/api/hub';
 import {episodeTitle} from '../src/drive/series';
-import {HouseContext, lightsFor} from '../src/home/lights';
+import {HouseContext, lightsFor, pickableRooms} from '../src/home/lights';
 import {VideoPlayer} from '../src/drive/VideoPlayer';
 import {AudioPlayer} from '../src/drive/AudioPlayer';
 import {touchIdle, useIdle} from '../src/tv/keys';
@@ -896,6 +896,7 @@ describe('the lights', () => {
     expect(names(l.here)).toEqual(['Lamp', 'Fan']);
     expect(names(l.favourites)).toEqual(['Night light']);
     expect(names(lightsFor(house(), '').favourites)).toEqual(['Lamp', 'Night light']);
+    expect(pickableRooms(house().rooms).map(r => r.id)).not.toContain('off');
   });
 
   it('asks for the room once, then switches without leaving the film', async () => {
