@@ -1,9 +1,17 @@
 import React from 'react';
+import {AppState} from 'react-native';
 import {act, fireEvent, render} from '@testing-library/react-native';
 
+const mockStore: Record<string, string> = {};
 jest.mock(
   '@amazon-devices/react-native-async-storage__async-storage',
-  () => ({getItem: async () => null, setItem: async () => {}, removeItem: async () => {}, getAllKeys: async () => [], multiGet: async () => []}),
+  () => ({
+    getItem: async (k: string) => mockStore[k] ?? null,
+    setItem: async (k: string, v: string) => void (mockStore[k] = v),
+    removeItem: async () => {},
+    getAllKeys: async () => Object.keys(mockStore),
+    multiGet: async (ks: string[]) => ks.map(k => [k, mockStore[k] ?? null]),
+  }),
   {virtual: true},
 );
 const mockPlayer = jest.fn((_p: any) => null);
@@ -34,6 +42,7 @@ const json = (body: unknown, status = 200) => Promise.resolve({status, json: asy
 const put = jest.fn();
 beforeEach(() => {
   jest.useFakeTimers();
+  for (const k of Object.keys(mockStore)) delete mockStore[k];
   [put, mockPlayer, mockToast].forEach(f => f.mockClear());
   (globalThis as any).fetch = jest.fn((url: string, o: any) => {
     if (url.includes('/taste')) {
@@ -156,4 +165,20 @@ test('holding Select offers Like, which is saved on the hub', async () => {
   expect(put).toHaveBeenCalledWith({id: 'Swan/s.mp4', rating: 1});
   expect(mockToast).toHaveBeenCalledWith('Liked');
   expect(mockPlayer).not.toHaveBeenCalled();
+});
+
+test('coming back to the app shows what was watched on another device meanwhile', async () => {
+  let change: (s: any) => void = () => {};
+  const on = jest.spyOn(AppState, 'addEventListener').mockImplementation((_n, f: any) => ((change = f), {remove: () => {}} as any));
+  let films = {};
+  const plain = (globalThis as any).fetch;
+  (globalThis as any).fetch = jest.fn((url: string, o: any) => (url.endsWith('/places') ? json({films, series: {}}) : plain(url, o)));
+  const {view} = await drive();
+  expect(view.queryByText('Continue watching')).toBeNull();
+  films = {'Swan/s.mp4': '600000:7200000:9'};
+  act(() => change('background'));
+  act(() => change('active'));
+  await act(() => jest.advanceTimersByTimeAsync(400));
+  expect(view.getByText('Continue watching')).toBeTruthy();
+  on.mockRestore();
 });

@@ -124,8 +124,8 @@ not on Home, by its tidied file name ("The.Movie.2019.1080p.mkv" shows as "The M
 A series is one card. Opening it shows Resume or Play, the seasons and their episodes. An episode
 watched past 95% counts as finished, so Resume moves on to the next.
 
-Places, for films and series, are kept on the TV for each person: two people signed in on two TVs (or one
-after the other on the same TV) each have their own. They aren't shared between TVs.
+Places, for films and series, belong to the person: what they started on one TV or in the web app goes on
+here, through the hub. Two people each have their own. The TV keeps a copy, for when the hub doesn't answer.
 
 A folder becomes a series in one of two ways:
 

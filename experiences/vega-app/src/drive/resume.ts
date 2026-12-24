@@ -32,11 +32,11 @@ export function timeLeft(posMs: number, durMs: number): string {
   return `${m >= 60 ? `${Math.floor(m / 60)} h ${m % 60 ? `${m % 60} min ` : ''}` : `${m} min `}left`;
 }
 
-/** What to do with a film's saved place when playback leaves it. A finished one stays, so its episode shows as watched. */
-export function progressAction(posMs: number, durMs: number, asking: boolean): 'write' | 'delete' | 'skip' {
-  if (durMs <= 0 || asking) return 'skip';
-  return posMs >= 30000 ? 'write' : 'delete';
-}
+/**
+ * The place to keep when playback leaves a film; null while its length isn't known. Hardly started counts as the beginning,
+ * and is kept: every other device must hear that the film was started over. A finished one shows as watched.
+ */
+export const placeToKeep = (posMs: number, durMs: number, at: number) => (durMs > 0 ? formatResume(posMs >= 30000 ? posMs : 0, durMs, at) : null);
 
 /** Saved is keyed by drive path. Videos with a place worth offering, most recently watched first. */
 export function continueWatching(saved: Record<string, string>, videos: DriveEntry[]): DriveEntry[] {

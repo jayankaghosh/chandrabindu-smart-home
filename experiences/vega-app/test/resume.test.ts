@@ -1,4 +1,4 @@
-import {timeLeft, clock, continueWatching, formatResume, formatSeries, inProgress, isFinished, parseResume, parseSeries, previousAction, progressAction, seekStep, seekTarget, seriesResume, shouldOffer} from '../src/drive/resume';
+import {timeLeft, clock, continueWatching, formatResume, formatSeries, inProgress, isFinished, parseResume, parseSeries, previousAction, placeToKeep, seekStep, seekTarget, seriesResume, shouldOffer} from '../src/drive/resume';
 import {detectSeries} from '../src/drive/series';
 import {DriveEntry} from '../src/drive/titles';
 
@@ -26,12 +26,12 @@ test('resume strings and clock', () => {
   expect(clock(3723000)).toBe('1:02:03');
 });
 
-test('progressAction', () => {
-  expect(progressAction(0, 0, false)).toBe('skip');
-  expect(progressAction(40000, 100000, true)).toBe('skip');
-  expect(progressAction(40000, 100000, false)).toBe('write');
-  expect(progressAction(98000, 100000, false)).toBe('write');
-  expect(progressAction(9000, 100000, false)).toBe('delete');
+test('placeToKeep', () => {
+  expect(placeToKeep(40000, 0, 7)).toBeNull();
+  expect(placeToKeep(40000, 100000, 7)).toBe('40000:100000:7');
+  expect(placeToKeep(98000, 100000, 7)).toBe('98000:100000:7');
+  // Started over: neither offered nor watched.
+  expect(placeToKeep(9000, 100000, 7)).toBe('0:100000:7');
 });
 
 test('series progress string keeps a colon path', () => {

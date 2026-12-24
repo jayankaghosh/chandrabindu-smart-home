@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, Captions, FastForward, Gauge, Lightbulb, List, Maximize, Minimize, Pause, Play, Rewind, RotateCcw, SkipForward, Volume2, VolumeX, type LucideIcon } from "lucide-react";
 import { openFeed, type Feed } from "@tv/drive/mkv/feed";
 import type { Track } from "@tv/drive/mkv/mkv";
-import { clock, formatResume, parseResume, progressAction, seekTarget, shouldOffer } from "@tv/drive/resume";
+import { clock, parseResume, placeToKeep, seekTarget, shouldOffer } from "@tv/drive/resume";
 import { createScan, SCAN_TICK_MS, TAP_MS, type ScanView } from "@tv/drive/scan";
 import { episodeTitle, type FilmTitle, type Series } from "@tv/drive/series";
 import { cueAt, insideSubs, parseCues, pickSidecar, sidecars, subsChoice, trackLabels, type Cue, type Sidecar } from "@tv/drive/subtitles";
@@ -16,7 +16,7 @@ import drawing from "@tv/../assets/player/house-draw.png";
 import houseLogo from "@tv/../assets/player/house.png";
 import { fileUrl, thumbUrl } from "../drive/driveApi";
 import { moveFocus, type Way } from "./keys";
-import { bytesOf, filmKey, folder, frameUrl, store } from "./media";
+import { bytesOf, filmKey, folder, frameUrl, savePlace, store } from "./media";
 import { EpisodesPanel, LightsPanel, SoundPanel, SpeedPanel, type CueSize } from "./panels";
 import { Button, cx, part, Picture } from "./parts";
 import type { House } from "./Theatre";
@@ -85,7 +85,6 @@ function ScanShot({ path, sec }: { path: string; sec: number }) {
 }
 
 function FilmPlayer({ entry, title, startAtMs, series, username, house, kept, screen, onNext, onProgress, onAdvance, onClose }: Props & { kept: Kept; screen: React.RefObject<HTMLDivElement>; onAdvance: (n: Next) => void }) {
-  const key = filmKey(username, entry.path);
   const video = useRef<HTMLVideoElement>(null);
   const feed = useRef<Feed | null>(null);
   /** Holds the focus while no button has it: the keys are handled here, not on `screen` around it. */
@@ -93,7 +92,7 @@ function FilmPlayer({ entry, title, startAtMs, series, username, house, kept, sc
   const buttons = useRef<HTMLDivElement>(null);
   const bar = useRef<HTMLDivElement>(null);
   const [saved] = useState(() => {
-    const r = startAtMs === null ? parseResume(store.get(key)) : null;
+    const r = startAtMs === null ? parseResume(store.get(filmKey(username, entry.path))) : null;
     return r && shouldOffer(r.pos, r.dur) ? r.pos : 0;
   });
   const [startMs, setStartMs] = useState<number | null>(saved ? null : startAtMs ?? 0);
@@ -138,9 +137,9 @@ function FilmPlayer({ entry, title, startAtMs, series, username, house, kept, sc
     const v = video.current;
     if (!v || !played.current) return;
     const at = ms(v.currentTime), length = ms(v.duration);
-    const action = progressAction(at, length, false);
-    if (action === "skip") return;
-    store.set(key, action === "write" ? formatResume(at, length, Date.now()) : null);
+    const place = placeToKeep(at, length, Date.now());
+    if (!place) return;
+    savePlace(username, "films", entry.path, place);
     onProgress(entry, at, length);
   };
   const latest = useRef({ save, onNext });

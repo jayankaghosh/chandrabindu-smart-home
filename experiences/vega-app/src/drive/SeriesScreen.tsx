@@ -5,7 +5,6 @@ import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {TVFocusGuideView} from '@amazon-devices/react-native-kepler';
 import {FlatList, Image, ScrollView, StyleSheet, Text, View} from 'react-native';
 import {thumbUrl} from '../api/hub';
-import {seriesKey, set} from '../api/storage';
 import {Session} from '../api/types';
 import {useBack} from '../tv/keys';
 import {Focusable, lastFocused} from '../ui/Focusable';
@@ -20,7 +19,7 @@ import {formatResume, formatSeries, isFinished, parseResume, parseSeries, Series
 import {Episode, episodeCode, episodeLabel, episodeTitle, nextEpisode, seasonLabel, seasonsOf, Series, seriesInfo} from './series';
 import {Guide} from './Rows';
 import {LAN_ONLY, Opened, openWith} from './useDrive';
-import {usePlaces} from './usePlaces';
+import {places as shared, usePlaces} from './usePlaces';
 import {VideoPlayer} from './VideoPlayer';
 
 /** An episode and the gap under it. */
@@ -49,8 +48,7 @@ type Props = {
 };
 
 export function SeriesScreen(props: Props) {
-  const {hubId, username} = props.session;
-  const places = usePlaces(hubId, username);
+  const places = usePlaces(props.session);
   return places ? <Loaded {...props} places={places} /> : <View style={styles.screen} />;
 }
 
@@ -140,7 +138,7 @@ function Loaded({series, session, playNow, ratings, onRate, onClose, places}: Pr
           series={series}
           onProgress={(e, pos, dur) => {
             const p = {path: e.path, pos, dur, at: Date.now()};
-            set(seriesKey(session.hubId, session.username, series.id), formatSeries(p)).catch(() => {});
+            shared.save(session, 'series', series.id, formatSeries(p));
             latest.current = p;
             setProgress(p);
             // As the player saves it, so the ticks are right when it closes.

@@ -7,7 +7,8 @@ import React, {useCallback, useContext, useEffect, useRef, useState} from 'react
 import {ActivityIndicator, AppState, StyleSheet, View} from 'react-native';
 import {KeplerVideoSurfaceView, MediaSource, VideoPlayer as W3CPlayer} from '@amazon-devices/react-native-w3cmedia';
 import {fileUrl, HubError, knock, requestBytes, requestText} from '../api/hub';
-import {get, remove, resumeKey, set} from '../api/storage';
+import {get, resumeKey, set} from '../api/storage';
+import {places} from './usePlaces';
 import {HouseContext} from '../home/lights';
 import {createRepeatCounter, useBack, useKeepAwake, useRemote} from '../tv/keys';
 import {dark, ThemeContext} from '../ui/theme';
@@ -16,7 +17,7 @@ import {Track} from './mkv/mkv';
 import {createPlaceGuard, createStallWatchdog, formatRisk} from './playability';
 import {EpisodesPanel, LightsPanel, SoundPanel, SpeedPanel} from './PlayerPanels';
 import {ACCENT, Ask, BarButton, Controls, CUE_SIZES, CueSize, CueText, NextCard, Opening, Puff, PuffView} from './PlayerParts';
-import {clock, formatResume, parseResume, progressAction, seekTarget, shouldOffer} from './resume';
+import {clock, parseResume, placeToKeep, seekTarget, shouldOffer} from './resume';
 import {createScan, SCAN_TICK_MS, ScanView, TAP_MS} from './scan';
 import {episodeTitle, FilmTitle, Series} from './series';
 import {Cue, cueAt, insideSubs, parseCues, pickSidecar, Sidecar, sidecars, subsChoice, trackLabels} from './subtitles';
@@ -161,7 +162,9 @@ function Film(props: Props & {kept: Kept; onAdvance: (next: Next) => void}) {
   // What to ask before the player exists: the format warning, then the resume question.
   useEffect(() => {
     let live = true;
-    get(key)
+    // The page behind may have been open for hours: another device may know better.
+    (startAtMs === null ? places.sync({hubId, username, lanBase, token}) : Promise.resolve())
+      .then(() => get(key))
       .catch(() => null)
       .then(raw => {
         if (!live) return;
@@ -173,7 +176,7 @@ function Film(props: Props & {kept: Kept; onAdvance: (next: Next) => void}) {
     return () => {
       live = false;
     };
-  }, [key, risks, startAtMs]);
+  }, [key, risks, startAtMs, hubId, username, lanBase, token]);
 
   const save = () => {
     const p = player.current;
@@ -182,9 +185,9 @@ function Film(props: Props & {kept: Kept; onAdvance: (next: Next) => void}) {
     const to = place.current.trusted() ? ms(p.currentTime) : target.current;
     if (to === null) return;
     const posMs = to, durMs = ms(p.duration);
-    const action = progressAction(posMs, durMs, false);
-    if (action === 'skip') return;
-    (action === 'write' ? set(key, formatResume(posMs, durMs, Date.now())) : remove(key)).catch(() => {});
+    const value = placeToKeep(posMs, durMs, Date.now());
+    if (!value) return;
+    places.save({hubId, username, lanBase, token}, 'films', entry.path, value);
     latest.current.onProgress?.(entry, posMs, durMs);
   };
 

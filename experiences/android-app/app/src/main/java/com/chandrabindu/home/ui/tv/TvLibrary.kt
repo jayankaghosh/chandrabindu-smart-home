@@ -1,6 +1,5 @@
 package com.chandrabindu.home.ui.tv
 
-import android.content.Context
 import android.graphics.Bitmap
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -34,6 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -66,7 +66,6 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -90,8 +89,6 @@ import com.chandrabindu.home.data.DriveSearch
 import com.chandrabindu.home.data.HomeRepository
 import com.chandrabindu.home.data.MediaTitles
 import com.chandrabindu.home.data.Places
-import com.chandrabindu.home.data.Resume
-import com.chandrabindu.home.data.SeriesProgress
 import com.chandrabindu.home.data.TvKeys
 import com.chandrabindu.home.ui.sleek.LocalSleek
 import com.chandrabindu.home.ui.sleek.Lucide
@@ -116,17 +113,11 @@ private val RowLabel = 28.dp
 
 // region Places, folders and pictures
 
-/** Where this person left the films, episodes and series on this TV. */
-internal fun readPlaces(context: Context, repo: HomeRepository): Places {
-    fun of(prefs: String) = Resume.of(context.getSharedPreferences(prefs, Context.MODE_PRIVATE).all, repo.current.hubId, repo.current.session?.username)
-    return Places(of(Resume.PREFS), of(SeriesProgress.PREFS))
-}
-
-/** Null for a moment: read once shown, so what a player saves as it closes is in. */
+/** Where this person left the films, episodes and series. Null for a moment: read once shown, so what a player saves as it closes is in. */
 @Composable
 internal fun rememberPlaces(repo: HomeRepository): Places? {
-    val context = LocalContext.current
-    val places by produceState<Places?>(null) { value = readPlaces(context, repo) }
+    val lan by repo.lanBase.collectAsState()
+    val places by produceState<Places?>(null, lan) { value = repo.places.sync() }
     return places
 }
 

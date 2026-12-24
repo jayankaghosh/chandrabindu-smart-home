@@ -1,0 +1,46 @@
+// Where each person left the films and series on the drive, shared by every TV and browser they use.
+// Each keeps its own copy and sends it here; the place saved last wins. Kept in data/drivePlaces/<username>.json.
+import fs from "node:fs";
+import path from "node:path";
+
+/** Films (and episodes) by path: "position:length:savedAt" in ms. Series by id: "position:length:savedAt:episode path". */
+export interface Places { films: Record<string, string>; series: Record<string, string> }
+
+const FORMAT = { films: /^\d{1,15}:\d{1,15}(:\d{1,15})?$/, series: /^\d{1,15}:\d{1,15}:\d{1,15}:.{1,1024}$/ };
+const KINDS = ["films", "series"] as const;
+const MOST = 3000;
+
+const fileFor = (user: string) =>
+  path.join(process.cwd(), "data", "drivePlaces", `${user.toLowerCase().replace(/[^a-z0-9._-]/g, "_").slice(0, 64) || "user"}.json`);
+
+const savedAt = (v: string) => Number(v.split(":", 3)[2] ?? 0);
+const valid = (kind: (typeof KINDS)[number], o: unknown): [string, string][] =>
+  Object.entries(o && typeof o === "object" ? o : {}).filter((e): e is [string, string] => !!e[0] && e[0].length <= 1024 && typeof e[1] === "string" && FORMAT[kind].test(e[1]));
+
+/** Takes in one device's places and gives back everyone's latest for this person. */
+export function mergePlaces(user: string, sent: { films?: unknown; series?: unknown }, now = Date.now()): Places {
+  const file = fileFor(user);
+  let d: any = null;
+  try { d = JSON.parse(fs.readFileSync(file, "utf8")); } catch { /* none yet */ }
+  let changed = false;
+  const merged = (kind: (typeof KINDS)[number]) => {
+    const all = new Map(valid(kind, d?.[kind]));
+    for (const [key, v] of valid(kind, sent[kind])) {
+      // A device whose clock runs ahead must not win for ever.
+      const value = savedAt(v) > now ? v.replace(/^(\d+:\d+:)\d+/, `$1${now}`) : v;
+      const had = all.get(key);
+      if (had !== undefined && savedAt(value) <= savedAt(had)) continue;
+      all.set(key, value);
+      changed = true;
+    }
+    const kept = all.size > MOST ? [...all].sort((a, b) => savedAt(b[1]) - savedAt(a[1])).slice(0, MOST) : [...all];
+    return Object.fromEntries(kept);
+  };
+  const places: Places = { films: merged("films"), series: merged("series") };
+  if (changed) {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(`${file}.tmp`, JSON.stringify(places));
+    fs.renameSync(`${file}.tmp`, file);
+  }
+  return places;
+}

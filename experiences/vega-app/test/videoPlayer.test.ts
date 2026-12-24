@@ -1056,3 +1056,19 @@ describe('the lights', () => {
     expect(MockPlayer.last.paused).toBe(false);
   });
 });
+
+test('a film left off later on another device offers that place, and one started over there offers none', async () => {
+  const hub = (at: string) =>
+    ((globalThis as any).fetch = jest.fn(async (url: string) => {
+      const body = url.endsWith('/api/drive/places') ? {films: {[MP4.path]: at}, series: {}} : {entries: []};
+      return {status: 200, json: async () => body, text: async () => JSON.stringify(body)};
+    }));
+  mockStore['drive-resume:h1|mia|Films/Film.mp4'] = '600000:7200000:1';
+  hub('1800000:7200000:2');
+  const one = await open(null, MP4);
+  expect(one.view.getByText('Resume from 30:00')).toBeTruthy();
+  one.view.unmount();
+  hub('0:7200000:3');
+  const two = await open(null, MP4);
+  expect(two.view.queryByText(/^Resume from/)).toBeNull();
+});

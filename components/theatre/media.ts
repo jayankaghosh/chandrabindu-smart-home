@@ -1,7 +1,8 @@
-// Theatre's data: the drive's films, series and other files, likes, and where this person left things in this browser.
+// Theatre's data: the drive's films, series and other files, likes, and where this person left things.
 // What the pages show is worked out by the TV app's own code (@tv/drive), so the web and the TVs always agree.
 import { useCallback, useEffect, useState } from "react";
 import { isPersonal, LIBRARY_FILE, LIBRARY_MAX_BYTES, NO_TASTE, parseLibrary, type DriveCard, type Library, type Places, type Taste } from "@tv/drive/library";
+import { createPlaceSync } from "@tv/drive/placeSync";
 import { artwork, isSubtitleFile, type DriveEntry } from "@tv/drive/titles";
 import { call, DriveError, fileUrl, thumbUrl } from "../drive/driveApi";
 
@@ -71,7 +72,7 @@ export const store = {
 export const filmKey = (user: string, path: string) => `theatre-film:${user}|${path}`;
 export const seriesKey = (user: string, id: string) => `theatre-series:${user}|${id}`;
 
-/** Where this person left the films, episodes and series in this browser. */
+/** Where this person left the films, episodes and series, as this browser knows it. */
 export function readPlaces(user: string): Places {
   const under = (prefix: string) => {
     const out: Record<string, string> = {};
@@ -85,6 +86,16 @@ export function readPlaces(user: string): Places {
   };
   return { films: under(filmKey(user, "")), series: under(seriesKey(user, "")) };
 }
+
+const KEYS = { films: filmKey, series: seriesKey };
+const shared = createPlaceSync({
+  read: (w) => readPlaces(w.username),
+  write: (w, kind, key, value) => store.set(KEYS[kind](w.username, key), value),
+  send: (_w, places) => call<Places>("/api/drive/places", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(places), signal: AbortSignal.timeout(2500) }),
+});
+/** The latest places from every device of theirs. */
+export const syncPlaces = (username: string) => shared.sync({ hubId: "", username });
+export const savePlace = (username: string, kind: keyof Places, key: string, value: string) => shared.save({ hubId: "", username }, kind, key, value);
 
 const folders = new Map<string, Promise<DriveEntry[]>>();
 /** A folder's files, listed once a visit. */

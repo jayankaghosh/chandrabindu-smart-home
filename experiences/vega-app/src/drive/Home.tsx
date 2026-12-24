@@ -11,6 +11,7 @@ import {tileColor} from './Card';
 import {cardId, cardTitle, describe, DriveCard, Library, pageRows, pickIn, Restore, Row, RowsPage, Taste} from './library';
 import {LEFT, NEXT, PAGE, Rows} from './Rows';
 import {usePlaces} from './usePlaces';
+import {Session} from '../api/types';
 
 const SETTLE_MS = 300;
 // #0B0B0F twice in one picture, 480 x 270, so no steps show. Eased opacity: down the screen 0 to 1 between 22 and 72 %,
@@ -112,8 +113,7 @@ type Props = {
   page: RowsPage;
   library: Library;
   taste: Taste;
-  hubId: string;
-  username: string;
+  session: Session;
   restore: Restore | null;
   /** The card focus has settled on: the one to show behind it all. */
   onHero: (card: DriveCard) => void;
@@ -122,9 +122,9 @@ type Props = {
   onHold: (card: DriveCard, opener: 'hold' | 'menu') => void;
 };
 
-export function Home({page, library, taste, hubId, username, restore, onHero, onFocus, onOpen, onHold}: Props) {
+export function Home({page, library, taste, session, restore, onHero, onFocus, onOpen, onHold}: Props) {
   const s = useTheme();
-  const places = usePlaces(hubId, username);
+  const places = usePlaces(session);
   const rows = useMemo(() => (places ? pageRows(page, library, places, taste) : []), [page, library, places, taste]);
   const [focused, setFocused] = useState(restore);
   // The words and the picture follow focus only once it settles, so moving along a row fetches nothing.

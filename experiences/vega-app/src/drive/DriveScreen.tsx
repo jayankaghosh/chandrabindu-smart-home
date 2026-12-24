@@ -1,7 +1,7 @@
 // Home Drive on the TV, full screen and for watching only: a menu at the left edge, and one page at a time beside it.
 // Back goes to Home, then to the menu, then to the launcher. Always dark. Port of TvDrive.kt.
-import React, {useCallback, useMemo, useRef, useState} from 'react';
-import {ActivityIndicator, StyleSheet, Text, View} from 'react-native';
+import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import {ActivityIndicator, AppState, StyleSheet, Text, View} from 'react-native';
 import {Session} from '../api/types';
 import {driveBack} from '../tv/nav';
 import {useBack} from '../tv/keys';
@@ -92,6 +92,22 @@ export function DriveScreen({session, refreshLan, onHome, onExit}: Props) {
     else onExit();
     return true;
   }, !over && !held);
+
+  // Back in the app after a while: something may have been watched on another device meanwhile.
+  const again = useRef(() => {});
+  again.current = () => {
+    if (!ready || !hasRows || over || held || inMenu.current) return;
+    setRestore(at.current);
+    setVisit(v => v + 1);
+  };
+  useEffect(() => {
+    let away = false;
+    const sub = AppState.addEventListener('change', s => {
+      if (s === 'active' && away) again.current();
+      away = s !== 'active';
+    });
+    return () => sub.remove();
+  }, []);
 
   /** `row` is what the players move through, `key` where the card is. */
   const open = (card: DriveCard, row: DriveEntry[], key: string) => {
@@ -202,8 +218,7 @@ export function DriveScreen({session, refreshLan, onHome, onExit}: Props) {
               page={page}
               library={drive.library}
               taste={taste}
-              hubId={hubId}
-              username={username}
+              session={session}
               restore={restore}
               onHero={setHero}
               onFocus={a => {
@@ -215,7 +230,7 @@ export function DriveScreen({session, refreshLan, onHome, onExit}: Props) {
             />
           </>
         ) : (
-          <Listed key={visit} hubId={hubId} username={username}>
+          <Listed key={visit} session={session}>
             {places =>
               page === 'search' ? (
                 <Search q={q} onQ={setQ} drive={drive} places={places} start={restore?.path ?? null} onOpen={(c, cards) => open(c, filesOf(cards), page)} onHold={hold} />
@@ -257,8 +272,8 @@ export function DriveScreen({session, refreshLan, onHome, onExit}: Props) {
 }
 
 /** A page once the saved places are in. */
-function Listed({hubId, username, children}: {hubId: string; username: string; children: (places: NonNullable<ReturnType<typeof usePlaces>>) => React.ReactNode}) {
-  const places = usePlaces(hubId, username);
+function Listed({session, children}: {session: Session; children: (places: NonNullable<ReturnType<typeof usePlaces>>) => React.ReactNode}) {
+  const places = usePlaces(session);
   return places ? children(places) : null;
 }
 

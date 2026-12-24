@@ -49,6 +49,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.edit
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import com.chandrabindu.home.data.DriveAt
 import com.chandrabindu.home.data.DriveCard
 import com.chandrabindu.home.data.DriveEntry
@@ -217,13 +219,29 @@ fun TvDrive(repo: HomeRepository, toHome: () -> Unit, onExit: () -> Unit) {
         }
     }
 
+    // Back in the app after a while: something may have been watched on another device meanwhile.
+    var away by remember { mutableStateOf(false) }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { away = true }
+    LifecycleEventEffect(Lifecycle.Event.ON_START) {
+        if (away && drive != null && page.hasRows && over == null && held == null && !inMenu) {
+            restore = rowAt
+            visit++
+        }
+        away = false
+    }
+
     /** [cards] is what the players move through, [key] where the card is. */
     fun open(card: DriveCard, cards: List<DriveCard>, key: String) {
         val from = DriveAt(key, card.id, card.series?.id)
         when {
             card.wanted -> repo.show("Not on the drive yet")
             repo.lanBase.value == null -> repo.show(LAN_ONLY)
-            card.series != null -> over = Over.Show(card.series, card.episode, from)
+            // The page may have been open for hours: another device may know a better place to go on from.
+            card.entry.kind == DriveKind.VIDEO -> scope.launch {
+                repo.places.sync()
+                over = if (card.series != null) Over.Show(card.series, card.episode, from)
+                else Over.Play(card.entry, DriveLibrary.filesOf(cards).filter { it.kind == DriveKind.VIDEO }, from)
+            }
             else -> over = Over.Play(card.entry, DriveLibrary.filesOf(cards).filter { it.kind == card.entry.kind }, from)
         }
     }

@@ -40,7 +40,7 @@ data class Series(val folder: String, val title: String, val episodes: List<Epis
     }
 }
 
-/** Where a series was left on this TV: the last episode's path and position, kept per hub, user and series folder. */
+/** Where a series was left: the last episode's path and position, kept per hub, user and series folder. */
 data class SeriesProgress(val path: String, val pos: Long, val dur: Long, val at: Long) {
     /** Watched past 95 %: counts as done. */
     val finished: Boolean get() = dur > 0 && pos >= dur * 0.95

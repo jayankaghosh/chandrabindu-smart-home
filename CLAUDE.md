@@ -139,6 +139,7 @@ to the browser), `app/api/gateway/route.ts` + `app/api/gateway/reinit/route.ts`
 | `history/YYYY-MM-DD.jsonl` | Boolean on/off transitions `{deviceId,code,value,at}` for the Usage report | **gateway** `device-gateway/src/history.js` |
 | `screensaver/<id>.<ext>` | Admin-uploaded screensaver images | `/api/screensaver/images` |
 | `driveTaste/<username>.json` | That person's likes and dislikes on the drive and the last suggestions of what to add | `lib/driveTaste.ts` |
+| `drivePlaces/<username>.json` | Where that person left each film, episode and series: `{films, series}` | `lib/drivePlaces.ts` |
 | `driveShares.json` | `{shared: string[]}`: Home Drive paths (inside people's own folders) made visible to the whole house; a shared folder shares everything under it. Backed up | `/api/drive/share`, rename/move/delete in `/api/drive/entry` (`lib/driveShares.ts`) |
 | `drive-thumbs/` | Cached Home Drive thumbnails (only made when ffmpeg is installed). The drive's files themselves are NOT here: they live under `DRIVE_ROOT` (external disk, not backed up) | `/api/drive/thumb` |
 | `drive-mp4heads/` | Generated MP4 headers for MKV films, named by path + size + modified time (an empty file = "can't be shown as MP4"). Capped at 5 GB, least recently used dropped first; safe to delete, not backed up | `lib/mkvHeads.ts` |
@@ -524,6 +525,14 @@ real time when the gateway is up.
     is worked out here from shared genres and keywords, without AI. `wanted` (not on the drive) is one short titles-only
     question to the configured LLM (`feature: "drive"` in AI usage), asked only by `GET ?wait=1` when
     `due`: at least 3 ratings, changed since the last time, at most once a day.
+  - **Places** (`lib/drivePlaces.ts`, `/api/drive/places`, `data/drivePlaces/<username>.json`): one Continue watching per
+    person on both TVs and the web. PUT `{films, series}` sends what a device has and answers with that person's latest
+    from every device: the place saved last wins (its `at` time; a time ahead of the hub's clock counts as now). Allowed for a
+    paired TV; home network only. Films are `pos:dur:at` by path, series `pos:dur:at:episode path` by folder, in ms.
+    Each device also keeps its own copy, for when the hub doesn't answer. It exchanges places when a rows page or series
+    opens, before a film asks to resume, on coming back to the app or tab, and at most every 30 s while playing. A place under 30 s is
+    kept as 0, never removed, so the other devices hear it was started over. Client side: `placeSync.ts` (Vega app and
+    web) and `data/DrivePlaces.kt` (Android TV): change both together.
   - **Log actions:** `DRIVE_UPLOAD`, `DRIVE_FOLDER`, `DRIVE_RENAME`, `DRIVE_MOVE`,
     `DRIVE_DELETE`, `DRIVE_SHARE`, `DRIVE_UNSHARE`.
   - **UI:** Sleek "Drive" tile + screen (`DriveBrowser`), Nebula dock panel. Off the
@@ -549,7 +558,7 @@ real time when the gateway is up.
     as it is. AC3 / DTS sound plays only in browsers that have it.
   - Works with a mouse, touch (hold a card for its menu) or the arrow keys (`keys.ts` `nearest`). Sizes are in `--u`, one
     of the TV's 960 x 540 units; under 720 px the menu goes to the bottom.
-  - Places are kept per browser (`localStorage` `theatre-film:` / `theatre-series:` + username), not synced with the TVs.
+  - Places are shared with the TVs (see Places above); the browser's copy is `localStorage` `theatre-film:` / `theatre-series:` + username.
 - **Nearby Share** (`lib/shareNames.ts`, `shareSdp.ts`, `sharePresence.ts`,
   `shareRelay.ts`, `shareApi.ts`, `/api/share/*`): send files straight between two
   devices in the house over WebRTC data channels, like AirDrop across every app and
@@ -881,7 +890,7 @@ the app:
   the list moves the season along. The player's up next runs across seasons.
   Progress (last episode + position, 95% = finished) is kept in the TV's `tv-series`
   SharedPreferences keyed by hub id + username + series folder, and films' places in `tv-films` keyed by
-  hub id + username + path; neither is synced. The old `drive-resume` (by path only) moves to whoever opens Drive first.
+  hub id + username + path; both are shared through the hub (`data/DrivePlaces.kt`, see Places under Drive). The old `drive-resume` (by path only) moves to whoever opens Drive first.
 - **TV player** (`ui/tv/TvPlayer.kt`, `TvPlayerParts.kt`, `TvPlayerPanels.kt`; rules in `data/DrivePlayback.kt`,
   `TvScan`, `TvLights.kt`): same screens, keys and timings as the Vega player (section 11e). Focus sits on one
   box over the film; a button row, panel or question takes it and `back()` gives it back one step at a time.
@@ -971,7 +980,7 @@ other; most files here name the Kotlin file they were ported from.
   `theme`, `screensaver-on`, `screensaver-idle`, `screensaver-photo`, `drive-subs`, `drive-cue-size`, `tv-room:<hubId>`,
   `drive-resume:<hubId>|<user>|<path>`,
   `tv-series:<hubId>|<user>|<series id>` (the folder, or `folder|name` for loose episodes). Reinstalling
-  clears them all.
+  clears them all; places come back from the hub.
 - **Tests:** jest in `test/`. Try All off, unlocking, schedules and protected switches only against a sandbox
   hub, never the house. On the virtual device pass `-d`/`-s` to every `vega` command.
 

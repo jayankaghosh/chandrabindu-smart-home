@@ -2,7 +2,7 @@ package com.chandrabindu.home.data
 
 import java.util.Locale
 
-/** Where a film was left, kept on this TV per hub, user and drive path as "position:duration:watchedAt" in milliseconds. */
+/** Where a film was left, kept (see [DrivePlaces]) per hub, user and drive path as "position:duration:watchedAt" in milliseconds. */
 object Resume {
     const val PREFS = "tv-films"
 
@@ -26,6 +26,9 @@ object Resume {
 
     /** Worth keeping: a finished film stays too, so its episode shows as watched. */
     fun keeps(posMs: Long) = posMs >= 30_000
+
+    /** What to keep. Hardly started counts as the beginning, and is kept: every other device must hear that the film was started over. */
+    fun toKeep(posMs: Long, durMs: Long, at: Long = System.currentTimeMillis()) = format(if (keeps(posMs)) posMs else 0, durMs, at)
 
     /** Seen to the last 5 %. */
     fun watched(posMs: Long, durMs: Long) = durMs > 0 && keeps(posMs) && !shouldOffer(posMs, durMs)
