@@ -1,0 +1,134 @@
+import React from 'react';
+import {act, fireEvent, render} from '@testing-library/react-native';
+
+jest.mock(
+  '@amazon-devices/react-native-async-storage__async-storage',
+  () => ({getItem: async () => null, setItem: async () => {}, removeItem: async () => {}, getAllKeys: async () => [], multiGet: async () => []}),
+  {virtual: true},
+);
+const mockPlayer = jest.fn((_p: any) => null);
+jest.mock('../src/drive/VideoPlayer', () => ({VideoPlayer: (p: any) => mockPlayer(p)}));
+jest.mock('../src/drive/AudioPlayer', () => ({AudioPlayer: () => null}));
+const mockToast = jest.fn();
+jest.mock('../src/ui/Toast', () => ({useToast: () => mockToast}));
+
+import {typed} from '../src/drive/Search';
+import {DriveScreen} from '../src/drive/DriveScreen';
+import {useRemoteRoot} from '../src/tv/keys';
+
+/** The app's listener for the remote, which every hold needs. */
+const Remote = ({children}: any) => {
+  useRemoteRoot();
+  return children;
+};
+
+const e = (path: string, kind: string) => ({path, name: path.slice(path.lastIndexOf('/') + 1), parent: path.split('/').slice(0, -1).join('/'), kind, size: 1, mtime: 1});
+const LISTS: Record<string, any[]> = {
+  video: [e('Swan/s.mp4', 'video'), e('Menu/m.mkv', 'video'), e('Lost/S01E01.mkv', 'video'), e('Lost/S01E02.mkv', 'video')],
+  audio: [],
+  image: [e('Pics/beach.jpg', 'image')],
+  text: [],
+};
+const LIB = {films: [{file: 'Swan/s.mp4', title: 'Black Swan', genres: ['Thriller'], keywords: ['ballet']}, {file: 'Menu/m.mkv', title: 'The Menu', genres: ['Thriller']}], series: []};
+const json = (body: unknown, status = 200) => Promise.resolve({status, json: async () => body, text: async () => JSON.stringify(body)});
+const put = jest.fn();
+beforeEach(() => {
+  jest.useFakeTimers();
+  [put, mockPlayer, mockToast].forEach(f => f.mockClear());
+  (globalThis as any).fetch = jest.fn((url: string, o: any) => {
+    if (url.includes('/taste')) {
+      if (o?.method === 'PUT') put(JSON.parse(o.body));
+      return json({ratings: o?.method === 'PUT' ? {'Swan/s.mp4': 1} : {}, suggested: [], wanted: []});
+    }
+    if (url.includes('library.json')) return json(LIB, 206);
+    if (url.includes('/file')) return json({}, 404);
+    return json({entries: LISTS[/kind=(\w+)/.exec(url)?.[1] ?? ''] ?? []});
+  });
+});
+afterEach(() => jest.useRealTimers());
+
+const kepler = require('@amazon-devices/react-native-kepler');
+async function drive() {
+  const spies = {onHome: jest.fn(), onExit: jest.fn()};
+  const session: any = {address: 'http://h', lanBase: 'http://h', token: 't', hubId: 'h1', username: 'mia', role: 'user'};
+  const view = render(React.createElement(Remote, null, React.createElement(DriveScreen, {session, refreshLan: () => {}, ...spies})));
+  await act(() => jest.advanceTimersByTimeAsync(400));
+  const pick = async (label: string) => {
+    fireEvent.press(view.getByLabelText(label));
+    await act(() => jest.advanceTimersByTimeAsync(10));
+  };
+  /** A card: Select counts on its release. */
+  const select = async (label: string) => {
+    fireEvent(view.getAllByLabelText(label)[0], 'focus', {});
+    act(() => kepler.sendKey('select', 0));
+    act(() => kepler.sendKey('select', 1));
+    await act(() => jest.advanceTimersByTimeAsync(10));
+  };
+  return {view, pick, select, ...spies};
+}
+
+test('the menu lists only pages with something on them, and no folder name shows on Home', async () => {
+  const {view, onHome, pick} = await drive();
+  for (const l of ['Search', 'Home', 'Films', 'Series', 'Photos', 'Home Control']) expect(view.getByLabelText(l)).toBeTruthy();
+  for (const l of ['Music', 'Text files']) expect(view.queryByLabelText(l)).toBeNull();
+  expect(view.getAllByText('Thriller').length).toBeGreaterThan(0);
+  expect(view.queryByText('Swan')).toBeNull();
+  await pick('Home Control');
+  expect(onHome).toHaveBeenCalled();
+});
+
+test('Right in the menu goes back to the card it was opened from', async () => {
+  const {view} = await drive();
+  const node = {requestTVFocus: jest.fn()};
+  fireEvent(view.getAllByLabelText('The Menu')[0], 'focus', {currentTarget: node});
+  fireEvent(view.getByLabelText('Home'), 'focus', {currentTarget: {}});
+  act(() => kepler.sendKey('right', 0));
+  expect(node.requestTVFocus).toHaveBeenCalled();
+});
+
+test('Films is a page of its own, plays the films in order, and closes back onto the film', async () => {
+  const {view, pick, select} = await drive();
+  await pick('Films');
+  expect(view.getByText('2 films')).toBeTruthy();
+  await select('The Menu');
+  expect(mockPlayer.mock.lastCall![0].row.map((x: any) => x.path)).toEqual(['Swan/s.mp4', 'Menu/m.mkv']);
+  act(() => mockPlayer.mock.lastCall![0].onClose({path: 'Menu/m.mkv'}));
+  await act(() => jest.advanceTimersByTimeAsync(10));
+  const preferred = view.UNSAFE_root.findAll(x => typeof x.type === 'string' && x.props.hasTVPreferredFocus === true);
+  expect(preferred.map(x => x.props['aria-label'] ?? x.props.accessibilityLabel)).toEqual(['The Menu']);
+});
+
+test('search narrows as the letters are picked', async () => {
+  const {view, pick} = await drive();
+  await pick('Search');
+  for (const l of ['b', 'a', 'l', 'l']) await pick(l);
+  expect(view.getByLabelText(/^Black Swan/)).toBeTruthy();
+  expect(view.queryByLabelText(/^The Menu/)).toBeNull();
+  for (const l of ['x', 'x']) await pick(l);
+  expect(view.getByText('Nothing on the drive matches that')).toBeTruthy();
+});
+
+test('the keyboard', () => {
+  expect(['a', 'Space', 'Space', 'b'].reduce(typed, '')).toBe('a b');
+  expect(typed('', 'Space')).toBe('');
+  expect(typed('ab', 'Delete')).toBe('a');
+  expect(typed('ab', 'Clear')).toBe('');
+});
+
+test('holding Select offers Like, which is saved on the hub', async () => {
+  const {view} = await drive();
+  fireEvent(view.getAllByLabelText('Black Swan')[0], 'focus', {});
+  act(() => kepler.sendKey('select', 0));
+  await act(() => jest.advanceTimersByTimeAsync(700));
+  expect(view.getByLabelText('Like')).toBeTruthy();
+  // The hold's own release presses nothing.
+  fireEvent.press(view.getByLabelText('Like'));
+  expect(put).not.toHaveBeenCalled();
+  act(() => kepler.sendKey('select', 1));
+  await act(() => jest.advanceTimersByTimeAsync(300));
+  fireEvent.press(view.getByLabelText('Like'));
+  await act(() => jest.advanceTimersByTimeAsync(100));
+  expect(put).toHaveBeenCalledWith({id: 'Swan/s.mp4', rating: 1});
+  expect(mockToast).toHaveBeenCalledWith('Liked');
+  expect(mockPlayer).not.toHaveBeenCalled();
+});

@@ -1,0 +1,183 @@
+// Library/library.json, the one file that says what the films and series on the drive are, and what the Drive's pages
+// make of it: Home's rows, the genres and the search. Its paths start from the top of the drive (README, "Adding films
+// and shows"). Port of DriveLibrary.kt.
+import {continueWatching, inProgress, parseResume, seriesResume, shouldOffer, timeLeft} from './resume';
+import {detectSeries, Episode, episodeCode, episodeLabel, isInfoFile, plainVideos, Series, seriesInfo, sorted} from './series';
+import {DriveEntry, isArtwork, titleOf} from './titles';
+
+export const LIBRARY_FILE = 'Library/library.json';
+export const LIBRARY_MAX_BYTES = 1024 * 1024;
+
+/** `videos` are all of them, with their details; `plain` the ones that are no episode of `series`. */
+export type Library = {videos: DriveEntry[]; plain: DriveEntry[]; series: Series[]};
+
+const str = (x: unknown): string | undefined => (typeof x === 'string' && x.trim() ? x.trim() : undefined);
+const nat = (x: unknown): number | undefined => (typeof x === 'number' && Number.isInteger(x) && x >= 0 ? x : undefined);
+const list = (x: unknown): any[] => (Array.isArray(x) ? x : []);
+const words = (x: unknown): string[] => list(x).flatMap(w => str(w) ?? []);
+const details = (x: any) => ({
+  year: nat(x.year), description: str(x.description), genres: words(x.genres), keywords: words(x.keywords), poster: str(x.poster), backdrop: str(x.backdrop),
+});
+
+/** What is listed but not among `videos` is left out; without a readable file, series are still found by their file names. */
+export function parseLibrary(text: string | null, videos: DriveEntry[]): Library {
+  let o: any = null;
+  try {
+    o = JSON.parse((text ?? '').replace(/^\uFEFF/, ''));
+  } catch {}
+  const films = new Map(list(o?.films).flatMap(f => (str(f?.file) && str(f.title) ? [[f.file as string, {title: str(f.title), ...details(f)}] as const] : [])));
+  const all = videos.map(v => (films.has(v.path) ? {...v, ...films.get(v.path)} : v));
+  const byPath = new Map(all.map(v => [v.path, v]));
+  const listed = list(o?.series).flatMap((s): Series[] => {
+    const folder = str(s?.folder), title = str(s?.title);
+    if (!folder || !title) return [];
+    const episodes = list(s.seasons).flatMap(n =>
+      list(n?.episodes).flatMap((e): Episode[] => {
+        const season = nat(n.season), number = nat(e?.episode), entry = byPath.get(e?.file);
+        if (season === undefined || number === undefined || !entry) return [];
+        return [{season, number, title: str(e.title) ?? null, description: str(e.description) ?? null, entry}];
+      }),
+    );
+    return episodes.length ? [{folder, id: folder, title, ...details(s), episodes: sorted(episodes)}] : [];
+  });
+  const series = detectSeries(all, listed);
+  return {videos: all, series, plain: plainVideos(all, series)};
+}
+
+/** A photo, song or document of someone's own: not artwork, nor a file that describes the videos. */
+export const isPersonal = (e: DriveEntry) => !e.path.startsWith('Library/') && !isArtwork(e.name) && !isInfoFile(e.name);
+
+/** One card: a file, a whole series (with its first episode as `entry`), one episode of it, or something `wanted` that isn't on the drive. */
+export type DriveCard = {entry: DriveEntry; series?: Series; episode?: Episode; wanted?: boolean};
+/** What a card is known by, for its focus and its rating: a path, or a series' id. */
+export const cardId = (c: DriveCard) => (c.series && !c.episode ? c.series.id : c.entry.path);
+export const cardTitle = (c: DriveCard) => c.series?.title ?? titleOf(c.entry);
+
+/** `key` is unique on the page; the cards are in order. */
+export type Row = {key: string; label: string; cards: DriveCard[]};
+/** The files alone: what the players move through. */
+export const filesOf = (cards: DriveCard[]) => cards.filter(c => !c.series && !c.wanted).map(c => c.entry);
+
+export const fileCards = (entries: DriveEntry[]): DriveCard[] => entries.map(entry => ({entry}));
+export const seriesCards = (series: Series[]): DriveCard[] => series.map(sr => ({entry: sr.episodes[0].entry, series: sr}));
+const episodeCard = (series: Series, episode: Episode): DriveCard => ({entry: episode.entry, series, episode});
+
+/** A card in its row. As the card to focus once a player closes: the last one opened, in the row it came from. */
+export type Restore = {row: string; path: string; /** Its series, for a card that has moved on to another episode. */ series?: string};
+
+/** The card `at` in the rows, or the first card if it has gone. Null without rows. */
+export function pickIn(rows: Row[], at: Restore | null): {card: DriveCard; row: Row} | null {
+  const row = rows.find(r => r.key === at?.row);
+  const card = row?.cards.find(c => cardId(c) === at?.path) ?? row?.cards.find(c => at?.series && c.series?.id === at.series);
+  if (row && card) return {card, row};
+  return rows[0] ? {card: rows[0].cards[0], row: rows[0]} : null;
+}
+
+const RECENT = 30;
+
+/** Films and series mixed, newest first, `limit` in all. A series is one card, as new as its newest episode. */
+export function recentlyAdded(films: DriveEntry[], series: Series[], limit: number): DriveCard[] {
+  const at = (c: DriveCard) => (c.series ? Math.max(...c.series.episodes.map(e => e.entry.mtime)) : c.entry.mtime);
+  return [...fileCards(films), ...seriesCards(series)]
+    .map(card => ({card, at: at(card)}))
+    .sort((a, b) => b.at - a.at)
+    .slice(0, limit)
+    .map(x => x.card);
+}
+
+/** Films with a place to offer, and the episode to carry on with of each series in progress, the one watched last first. */
+function continueRow({plain, series}: Library, places: Places): DriveCard[] {
+  return [
+    ...continueWatching(places.films, plain).map(entry => ({card: {entry} as DriveCard, at: parseResume(places.films[entry.path])!.at})),
+    ...inProgress(places.series, series).map(x => ({card: episodeCard(x.series, seriesResume(x.series, x.progress)!.episode), at: x.progress.at})),
+  ]
+    .sort((a, b) => b.at - a.at)
+    .map(x => x.card);
+}
+
+/** All the thrillers together, all the horrors together: the genre with most in it first. Films without one end up in "More films". */
+export function genreRows(films: DriveEntry[], series: Series[]): Row[] {
+  const rows = new Map<string, Row>();
+  for (const c of [...fileCards(films), ...seriesCards(series)])
+    for (const label of c.series?.genres ?? c.entry.genres ?? []) {
+      const key = `genre/${label.toLowerCase()}`;
+      rows.set(key, {key, label, cards: [...(rows.get(key)?.cards ?? []), c]});
+    }
+  const more: Row = {key: 'more', label: 'More films', cards: fileCards(films.filter(f => !f.genres?.length))};
+  return [...[...rows.values()].sort((a, b) => b.cards.length - a.cards.length || (a.label < b.label ? -1 : 1)), more].filter(r => r.cards.length);
+}
+
+export type Wanted = {title: string; year: number | null; kind: 'film' | 'series'; why: string};
+/** From the hub: this person's likes (1) and dislikes (-1) by card id, and what they suggest. */
+export type Taste = {ratings: Record<string, number>; suggested: string[]; wanted: Wanted[]};
+export const NO_TASTE: Taste = {ratings: {}, suggested: [], wanted: []};
+
+/** The hub knows it by this name too (lib/driveTaste.ts). */
+const wantedCard = (w: Wanted): DriveCard => ({
+  wanted: true,
+  entry: {path: `wanted:${w.title}${w.year ? ` (${w.year})` : ''}`, name: w.title, parent: '', kind: 'video', size: 0, mtime: 0, title: w.title, year: w.year ?? undefined, description: w.why},
+});
+
+export function homeRows(lib: Library, places: Places, taste: Taste): Row[] {
+  const byId = new Map([...fileCards(lib.plain), ...seriesCards(lib.series)].map(c => [cardId(c), c]));
+  return [
+    {key: 'continue', label: 'Continue watching', cards: continueRow(lib, places)},
+    {key: 'recent', label: 'Recently added', cards: recentlyAdded(lib.plain, lib.series, RECENT)},
+    {key: 'suggested', label: 'You might like', cards: taste.suggested.flatMap(id => byId.get(id) ?? [])},
+    {key: 'wanted', label: 'Worth adding to the drive', cards: taste.wanted.map(wantedCard)},
+    {key: 'series', label: 'Series', cards: seriesCards(lib.series)},
+    ...genreRows(lib.plain, lib.series),
+  ].filter(r => r.cards.length);
+}
+
+const split = (s: string) => s.toLowerCase().replace(/['’]/g, '').split(/[\s._,;:!?()[\]{}&/"-]+/).filter(Boolean);
+const FOUND = 60;
+
+/**
+ * Films, series, episodes, songs, photos and text files for what was typed so far. Every word has to start one of a card's
+ * words. Titles come first, then genres, keywords and the year; an episode counts only by its own title.
+ */
+export function findCards(q: string, lib: Library, other: {audio: DriveEntry[]; image: DriveEntry[]; text: DriveEntry[]}): DriveCard[] {
+  const asked = split(q);
+  const films = fileCards(lib.plain), shows = seriesCards(lib.series);
+  if (!asked.length) return [...films, ...shows];
+  const starts = (list: string[], w: string) => list.some(x => x.startsWith(w));
+  const score = (title: string, more: string[], own = title): number => {
+    const t = split(title), m = more.flatMap(split);
+    if (!asked.every(w => starts(t, w) || starts(m, w)) || !asked.some(w => starts(split(own), w) || (own === title && starts(m, w)))) return 0;
+    if (!asked.every(w => starts(t, w))) return 1;
+    return split(own).join(' ').startsWith(asked.join(' ')) ? 3 : 2;
+  };
+  const tags = (x: {genres?: string[]; keywords?: string[]; year?: number}) => [...(x.genres ?? []), ...(x.keywords ?? []), ...(x.year ? [`${x.year}`] : [])];
+  const scored = [
+    ...films.map(c => ({c, n: score(titleOf(c.entry), tags(c.entry))})),
+    ...shows.map(c => ({c, n: score(c.series!.title, tags(c.series!))})),
+    ...lib.series.flatMap(s => s.episodes.filter(e => e.title).map(e => ({c: episodeCard(s, e), n: score(`${s.title} ${e.title}`, [], e.title!)}))),
+    ...fileCards([...other.audio, ...other.image, ...other.text]).map(c => ({c, n: score(titleOf(c.entry), [])})),
+  ];
+  return scored
+    .filter(x => x.n)
+    .sort((a, b) => b.n - a.n)
+    .slice(0, FOUND)
+    .map(x => x.c);
+}
+
+/** The saved places of one person on this TV: films and episodes by path, series by id. */
+export type Places = {films: Record<string, string>; series: Record<string, string>};
+
+/** What a card says about itself: one line about it, a line for under the card, the description, and how far in it was left (0 to 1). */
+export function describe(c: DriveCard, places: Places): {title: string; info: string; under: string; about?: string | null; progress: number | null} {
+  const {entry, series, episode} = c;
+  const r = parseResume(places.films[entry.path]);
+  const at = !c.wanted && (!series || episode) && r && shouldOffer(r.pos, r.dur) ? r : null;
+  const left = at && timeLeft(at.pos, at.dur);
+  const parts = (...p: (string | number | null | undefined)[]) => p.filter(Boolean).join('  ·  ');
+  const title = cardTitle(c), progress = at && at.pos / at.dur;
+  if (series && episode) {
+    const name = `${episodeCode(episode)}, ${episodeLabel(episode)}`;
+    return {title, info: parts(name, left), under: name, about: episode.description ?? series.description, progress};
+  }
+  if (series) return {title, info: parts(series.year, seriesInfo(series), series.genres?.slice(0, 2).join(', ')), under: seriesInfo(series), about: series.description, progress: null};
+  const info = c.wanted ? parts(entry.year, 'Not on the drive yet') : parts(entry.year, entry.genres?.slice(0, 2).join(', '), left);
+  return {title, info, under: left ?? `${entry.year ?? ''}`, about: entry.description, progress};
+}

@@ -1,13 +1,10 @@
-import {detectSeries, episodeCode, episodeLabel, episodeOf, episodeTitle, isSeriesFile, parseFilmJson, parseSeriesJson, plainVideos, seasonsOf} from '../src/drive/series';
+import {detectSeries, episodeCode, episodeLabel, episodeOf, episodeTitle, isSeriesFile, nextEpisode, plainVideos, seriesInfo, Series} from '../src/drive/series';
 import {DriveEntry} from '../src/drive/titles';
 
 const v = (path: string): DriveEntry => ({
   path, name: path.slice(path.lastIndexOf('/') + 1), parent: path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '', kind: 'video', size: 1, mtime: 0,
 });
-const byPath = (l: DriveEntry[]) => new Map(l.map(e => [e.path, e]));
-
 const lost = ['TV/Lost/Season 1/Lost.S01E01.mkv', 'TV/Lost/Season 1/Lost.S01E02.mkv', 'TV/Lost/Season 2/Lost.S02E01.mkv'].map(v);
-const JSON_LOST = '{"title":"Lost","seasons":[{"season":1,"episodes":[{"episode":1,"file":"Season 1/Lost.S01E01.mkv","title":"Pilot"},{"episode":2,"file":"Season 1/Lost.S01E02.mkv"}]}]}';
 
 describe('episodeOf', () => {
   test('finds season and episode', () => {
@@ -22,56 +19,6 @@ describe('episodeOf', () => {
     expect(episodeOf('S01E0123')).toBeNull();
     expect(episodeOf('1920x1080 clip.mp4')).toBeNull();
     expect(episodeOf('Bless1e2.mkv')).toBeNull();
-  });
-});
-
-describe('parseSeriesJson', () => {
-  const path = 'TV/Lost/series.json';
-  test('reads titles, labels and the id', () => {
-    const s = parseSeriesJson(JSON_LOST, path, byPath(lost))!;
-    expect(s.title).toBe('Lost');
-    expect(s.id).toBe('TV/Lost');
-    expect(s.folder).toBe('TV/Lost');
-    expect(s.episodes.map(episodeLabel)).toEqual(['Pilot', 'Episode 2']);
-    expect(episodeCode(s.episodes[1])).toBe('S1 E2');
-    expect(seasonsOf(s)).toEqual([1]);
-  });
-  test('a BOM-prefixed file parses the same', () => {
-    expect(parseSeriesJson('﻿' + JSON_LOST, path, byPath(lost))).toEqual(parseSeriesJson(JSON_LOST, path, byPath(lost)));
-  });
-  test('skips absolute, parent and unknown files; sorts; specials last', () => {
-    const json = JSON.stringify({seasons: [
-      {season: 0, episodes: [{episode: 1, file: 'Season 1/Lost.S01E01.mkv'}]},
-      {season: 2, episodes: [{episode: 1, file: 'Season 2/Lost.S02E01.mkv'}]},
-      {season: 1, episodes: [
-        {episode: 2, file: 'Season 1/Lost.S01E02.mkv'},
-        {episode: 1, file: './Season 1/Lost.S01E01.mkv'},
-        {episode: 3, file: 'Season 1/gone.mkv'},
-        {episode: 4, file: '../x.mkv'},
-        {episode: 5, file: '/abs.mkv'},
-      ]},
-    ]});
-    const s = parseSeriesJson(json, path, byPath(lost))!;
-    expect(s.episodes.map(e => [e.season, e.number])).toEqual([[1, 1], [1, 2], [2, 1], [0, 1]]);
-  });
-  test('null title falls back to the cleaned folder name', () => {
-    const json = '{"title":null,"seasons":[{"season":1,"episodes":[{"episode":1,"file":"Season 1/Lost.S01E01.mkv"}]}]}';
-    expect(parseSeriesJson(json, path, byPath(lost))!.title).toBe('Lost');
-  });
-  test('nothing playable or invalid JSON gives null', () => {
-    expect(parseSeriesJson(null, path, byPath(lost))).toBeNull();
-    expect(parseSeriesJson('{not json', path, byPath(lost))).toBeNull();
-    expect(parseSeriesJson('{"seasons":"nope"}', path, byPath(lost))).toBeNull();
-    expect(parseSeriesJson('{"seasons":[{"season":1,"episodes":[{"episode":1,"file":"none.mkv"}]}]}', path, byPath(lost))).toBeNull();
-  });
-  test('one season of 101 long-named episodes, files relative to the folder', () => {
-    const name = (n: number) => `Chronologically LOST HD - ${String(n).padStart(3, '0')} - Nov 20-21 2004 (Day 60 to 61).mkv`;
-    const vids = Array.from({length: 101}, (_, i) => v(`TV/Chronologically LOST/${name(i + 1)}`));
-    const json = JSON.stringify({title: 'Chronologically LOST', seasons: [{season: 1, episodes: vids.map((_, i) => ({episode: i + 1, file: name(i + 1)}))}]});
-    const s = parseSeriesJson(json, 'TV/Chronologically LOST/series.json', byPath(vids))!;
-    expect(s.episodes).toHaveLength(101);
-    expect(s.episodes[52].entry.name).toBe(name(53));
-    expect(seasonsOf(s)).toEqual([1]);
   });
 });
 
@@ -96,11 +43,10 @@ describe('detectSeries', () => {
   test('a single episode stays plain', () => {
     expect(detectSeries([v('TV/Show.A.S01E01.mkv')], [])).toEqual([]);
   });
-  test('series.json folders are never grouped by name; json first, then sorted by title', () => {
-    const js = parseSeriesJson(JSON_LOST, 'TV/Lost/series.json', byPath(lost))!;
-    const extra = v('TV/Lost/Season 3/Lost.S03E01.mkv');
+  test('listed folders are never grouped by name; listed first, then by title', () => {
+    const listed: Series = {folder: 'TV/Lost', id: 'TV/Lost', title: 'Lost', episodes: lost.slice(0, 2).map((entry, i) => ({season: 1, number: i + 1, title: null, entry}))};
     const other = ['Z/Zed.S01E01.mkv', 'Z/Zed.S01E02.mkv', 'A/Able.S01E01.mkv', 'A/Able.S01E02.mkv'].map(v);
-    const all = detectSeries([...lost, extra, ...other], [js]);
+    const all = detectSeries([...lost, v('TV/Lost/Season 3/Lost.S03E01.mkv'), ...other], [listed]);
     expect(all.map(s => s.title)).toEqual(['Lost', 'Able', 'Zed']);
     expect(all[0].episodes).toHaveLength(2);
   });
@@ -120,22 +66,23 @@ test('isSeriesFile', () => {
   expect(isSeriesFile('my-series.json')).toBe(false);
 });
 
-describe('descriptions', () => {
-  const v = (path: string): any => ({path, name: path.slice(path.lastIndexOf('/') + 1), parent: '', kind: 'video', size: 1, mtime: 0});
+describe('an episode list', () => {
+  const ep = (season: number, number: number, title: string | null = null) => ({season, number, title, entry: v(`TV/Lost/S${season}E${number}.mkv`), description: 'They crash.'});
+  // Already in series order: specials (season 0) last.
+  const show: Series = {folder: 'TV/Lost', title: 'Lost', id: 'TV/Lost', episodes: [ep(1, 1, 'Pilot'), ep(1, 2), ep(2, 1), ep(0, 1)]};
 
-  test('series.json can describe the series and each episode', () => {
-    const json = JSON.stringify({title: 'Lost', description: ' On an island. ', seasons: [{season: 1, episodes: [
-      {episode: 1, file: 'a.mkv', description: 'They crash.'}, {episode: 2, file: 'b.mkv', description: 7}]}]});
-    const s = parseSeriesJson(json, 'Lost/series.json', new Map(['Lost/a.mkv', 'Lost/b.mkv'].map(p => [p, v(p)])))!;
-    expect(s.description).toBe('On an island.');
-    expect(s.episodes.map(e => e.description)).toEqual(['They crash.', null]);
-    expect(episodeTitle(s, s.episodes[0]).description).toBe('They crash.');
+  test('info names seasons only when there are several', () => {
+    expect(seriesInfo(show)).toBe('3 seasons, 4 episodes');
+    expect(seriesInfo({...show, episodes: show.episodes.slice(0, 1)})).toBe('1 episode');
   });
-
-  test('film.json describes films by their file, only inside its own folder', () => {
-    const films = [{file: 'A.mkv', description: 'A film.'}, {file: 'x/B.mkv', description: 'Another.'}, {file: '../C.mkv', description: 'Out'}, {file: '/D.mkv', description: 'Out'}, {file: 'E.mkv'}, null];
-    expect([...parseFilmJson(JSON.stringify({films}), 'Movies/film.json')]).toEqual([['Movies/A.mkv', 'A film.'], ['Movies/x/B.mkv', 'Another.']]);
-    expect([...parseFilmJson(JSON.stringify({films: [films[0]]}), 'film.json')]).toEqual([['A.mkv', 'A film.']]);
-    for (const bad of [null, '{', 'null', '{"films":3}']) expect(parseFilmJson(bad, 'film.json').size).toBe(0);
+  test('the next episode crosses seasons, specials come last, then nothing', () => {
+    const next = (i: number) => nextEpisode(show, show.episodes[i].entry.path);
+    expect([next(1), next(2), next(3)]).toEqual([show.episodes[2], show.episodes[3], null]);
+    expect(nextEpisode(show, 'nope')).toBeNull();
+  });
+  test('player title', () => {
+    expect(episodeTitle(show, show.episodes[3]).episode).toEqual({code: 'Special 1', long: 'Special 1', label: 'Episode 1'});
+    expect(episodeTitle(show, show.episodes[0])).toMatchObject({name: 'Lost', description: 'They crash.', episode: {code: 'S1 E1', long: 'Season 1, episode 1', label: 'Pilot'}});
+    expect(episodeCode(show.episodes[1])).toBe('S1 E2');
   });
 });

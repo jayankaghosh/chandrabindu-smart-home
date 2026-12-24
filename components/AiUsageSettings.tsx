@@ -31,7 +31,7 @@ interface UsageResponse {
   accountError?: string;
 }
 
-const FEATURE_LABELS: Record<string, string> = { chat: "Assistant chat", insights: "Insights", learn: "Learning mode", other: "Other" };
+const FEATURE_LABELS: Record<string, string> = { chat: "Assistant chat", insights: "Insights", learn: "Learning mode", drive: "Film suggestions", other: "Other" };
 
 function usd(v: number | null | undefined): string {
   if (v == null) return "–";

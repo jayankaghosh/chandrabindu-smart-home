@@ -88,3 +88,16 @@ test("a paired device reads the drive but changes nothing, even its own folder",
   signIn(auth.createSessionToken({ username: "ravi", role: "admin" }));
   assert.equal(requireDrive(driveReq("DELETE")).session?.role, "admin", "a password sign-in still can");
 });
+
+test("a paired TV may still say what it likes, for its own person and only at home", async () => {
+  const taste = await import("../app/api/drive/taste/route.ts");
+  const put = (body, ip = "192.168.1.9") =>
+    taste.PUT(new Request("http://192.168.1.2/api/drive/taste", { method: "PUT", headers: { "x-real-ip": ip }, body: JSON.stringify(body) }));
+  signIn((await pairAs("ravi")).token);
+  assert.deepEqual((await (await put({ id: "ravi/film.mp4", rating: 1 })).json()).ratings, { "ravi/film.mp4": 1 });
+  assert.equal((await put({ id: "ravi/film.mp4", rating: 5 })).status, 400);
+  assert.equal((await put({ id: "x", rating: 1 }, "8.8.8.8")).status, 403, "away from home");
+  signIn((await pairAs("admin")).token);
+  const mine = await taste.GET(new Request("http://192.168.1.2/api/drive/taste", { headers: { "x-real-ip": "192.168.1.9" } }));
+  assert.deepEqual((await mine.json()).ratings, {}, "each person has their own");
+});

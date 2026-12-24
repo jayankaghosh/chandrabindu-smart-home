@@ -1,6 +1,6 @@
-// Titles, artwork and rows for Library and Theatre. Port of MediaTitles.kt.
+// File names as titles, and which files are artwork or subtitles. Port of MediaTitles.kt.
 export type DriveKind = 'folder' | 'image' | 'video' | 'audio' | 'pdf' | 'text' | 'other';
-export interface DriveEntry {path: string; name: string; parent: string; kind: DriveKind; size: number; mtime: number; /** From a film.json. */ description?: string}
+export interface DriveEntry {path: string; name: string; parent: string; kind: DriveKind; size: number; mtime: number; /** The rest is from the library (library.ts). */ title?: string; year?: number; description?: string; genres?: string[]; keywords?: string[]; poster?: string; backdrop?: string}
 
 const YEAR = /^(19|20)\d\d$/;
 const RES = /^\d{3,4}p$/;
@@ -25,6 +25,9 @@ export function cleanTitle(name: string): string {
   if (y !== undefined) return `${tokens.slice(0, y).join(' ')} (${tokens[y]})`;
   return tokens.slice(0, stop).join(' ') || base;
 }
+
+/** The library's title, else the cleaned file name. */
+export const titleOf = (e: DriveEntry) => e.title ?? cleanTitle(e.name);
 
 const ART_EXTS = new Set(['png', 'jpg', 'jpeg', 'webp']);
 const POSTER = new Set(['poster', 'folder', 'cover']);
@@ -57,32 +60,8 @@ export function artwork(videoName: string, folder: DriveEntry[]): {poster?: Driv
   return {poster, backdrop: find('fanart', BACKDROP) ?? poster};
 }
 
-export function topFolder(path: string): string | null {
-  const i = path.indexOf('/');
-  return i > 0 ? path.slice(0, i) : null;
-}
-
-/** One row per top-level folder, folders by name (case-insensitive), each keeping the given order. */
-export function byTopFolder(entries: DriveEntry[]): [string, DriveEntry[]][] {
-  const m = new Map<string, DriveEntry[]>();
-  for (const e of entries) {
-    const t = topFolder(e.path);
-    if (t !== null) m.set(t, [...(m.get(t) ?? []), e]);
-  }
-  const lc = (s: string) => s.toLowerCase();
-  return [...m].sort((a, b) => (lc(a[0]) < lc(b[0]) ? -1 : lc(a[0]) > lc(b[0]) ? 1 : 0));
-}
-
 /** The next entry of the same kind after `path` in `row`, or null. */
 export function nextInRow(row: DriveEntry[], path: string): DriveEntry | null {
   const i = row.findIndex(e => e.path === path);
   return i < 0 ? null : row.slice(i + 1).find(e => e.kind === row[i].kind) ?? null;
-}
-
-const MB = 1024 * 1024;
-export function fmtSize(n: number): string {
-  if (n < 1024) return `${n} B`;
-  if (n < MB) return `${Math.floor(n / 1024)} KB`;
-  if (n < 1024 * MB) return `${(n / MB).toFixed(1)} MB`;
-  return `${(n / MB / 1024).toFixed(2)} GB`;
 }

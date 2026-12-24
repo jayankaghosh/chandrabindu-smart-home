@@ -1,73 +1,115 @@
 import React from 'react';
-import {FlatList, ScrollView, StyleSheet, View} from 'react-native';
-import {act, render} from '@testing-library/react-native';
+import {FlatList, ScrollView, StyleSheet} from 'react-native';
+import {act, fireEvent, render} from '@testing-library/react-native';
 
+const mockStore: Record<string, string> = {};
 jest.mock(
   '@amazon-devices/react-native-async-storage__async-storage',
-  () => ({getItem: async () => null, setItem: async () => {}, removeItem: async () => {}}),
+  () => ({
+    getItem: async (k: string) => mockStore[k] ?? null,
+    setItem: async (k: string, v: string) => {
+      mockStore[k] = v;
+    },
+    removeItem: async () => {},
+    getAllKeys: async () => Object.keys(mockStore),
+    multiGet: async (ks: string[]) => ks.map(k => [k, mockStore[k] ?? null]),
+  }),
   {virtual: true},
 );
-jest.mock('../src/drive/VideoPlayer', () => ({VideoPlayer: () => null}));
-jest.mock('../src/drive/Theatre', () => ({Backdrop: () => null, Fade: () => null}));
+const mockPlayer = jest.fn((_p: any) => null);
+jest.mock('../src/drive/VideoPlayer', () => ({VideoPlayer: (p: any) => mockPlayer(p)}));
+jest.mock('../src/drive/Home', () => ({Backdrop: () => null, Fade: () => null}));
 
-import {SeriesScreen} from '../src/drive/SeriesScreen';
+import {resumeKey, seriesKey, set} from '../src/api/storage';
+import {seasonInfo, SeriesScreen} from '../src/drive/SeriesScreen';
 
 const episodes: any[] = [1, 2].flatMap(season =>
   Array.from({length: 12}, (_, i) => {
-    const path = `TV/Lost/S${season}E${i + 1}.mkv`;
-    return {season, number: i + 1, title: null, entry: {path, name: path.slice(8), parent: 'TV/Lost', kind: 'video', size: 1, mtime: 0}};
+    const path = `Lost/S${season}E${i + 1}.mkv`;
+    return {season, number: i + 1, title: null, description: `About ${season}x${i + 1}.`, entry: {path, name: path.slice(5), parent: 'Lost', kind: 'video', size: 1, mtime: 0}};
   }),
 );
-const series: any = {folder: 'TV/Lost', id: 'TV/Lost', title: 'A title long enough to need a second line on the TV', episodes};
+const series: any = {folder: 'Lost', id: 'Lost', title: 'Lost', year: 2004, description: 'On an island.', episodes};
 const session: any = {address: 'http://h', lanBase: 'http://h', token: 't', hubId: 'h1', username: 'mia', role: 'user'};
-
-const told: any = {...series, description: 'On an island.', episodes: episodes.map(e => ({...e, description: `About ${e.season}x${e.number}.`}))};
-
-test('the series and its episodes are described', async () => {
-  const view = render(React.createElement(SeriesScreen, {series: told, session, onClose: () => {}}));
+beforeEach(() => {
+  for (const k of Object.keys(mockStore)) delete mockStore[k];
+  mockPlayer.mockClear();
+});
+async function show(props: object = {}) {
+  const spies = {onClose: jest.fn(), onRate: jest.fn()};
+  const view = render(React.createElement(SeriesScreen, {series, session, ratings: {}, ...spies, ...props}));
   await act(async () => {});
+  return {view, ...spies};
+}
+const watched = (path: string, pos: number, dur = 1000000) =>
+  Promise.all([set(resumeKey('h1', 'mia', path), `${pos}:${dur}:5`), set(seriesKey('h1', 'mia', 'Lost'), `${pos}:${dur}:5:${path}`)]);
+
+test('the series and its episodes are described, and every season is in one list', async () => {
+  const {view} = await show();
   expect(view.getByText('On an island.')).toBeTruthy();
   expect(view.getByText('About 1x1.')).toBeTruthy();
+  expect(view.getByText('Play S1 E1')).toBeTruthy();
+  expect(view.UNSAFE_getByType(FlatList).props.data).toHaveLength(24);
+  // The seasons scroll in the room that is left, so many of them never push the rest away.
+  expect(StyleSheet.flatten(view.UNSAFE_getAllByType(ScrollView).find(s => s.props.style)!.props.style)).toMatchObject({flex: 1});
 });
 
-test.each([
-  ['a two-line title', series, 2, 0],
-  ['a description', told, 1, 2],
-])('the header and season chips keep their height, and two episodes fit under %s', async (_name, series, titleLines, aboutLines) => {
-  const view = render(React.createElement(SeriesScreen, {series, session, onClose: () => {}}));
-  await act(async () => {});
-  const flat = (x: any): any => StyleSheet.flatten(x) ?? {};
+test('a season moves the list to its first episode, and an episode moves the season along', async () => {
+  const {view} = await show();
   const list = view.UNSAFE_getByType(FlatList);
-  const chips = view.UNSAFE_getAllByType(ScrollView).find(v => v.props.horizontal)!;
-  expect(flat(chips.props.style)).toMatchObject({flexGrow: 0, flexShrink: 0});
-  // The list takes what is left instead of asking for its whole content's height.
-  expect(flat(list.props.style)).toMatchObject({flex: 1});
-
-  // The sums, with text lines at a generous 1.3 x the font size.
-  const line = (size: number) => Math.ceil(size * 1.3);
-  expect(view.getByText(series.title).props.numberOfLines).toBe(titleLines);
-  const title = flat(view.getByText(series.title).props.style);
-  const box = view.UNSAFE_getAllByType(View).map(v => flat(v.props.style)).find(s => s.paddingTop);
-  const row = list.props.getItemLayout!(episodes, 1);
-  const listPad = flat(list.props.contentContainerStyle).paddingVertical;
-  const chipRow = flat(chips.props.style), chipPad = flat(chips.props.contentContainerStyle).paddingVertical;
-  const header =
-    titleLines * line(title.fontSize) +
-    (aboutLines ? aboutLines * flat(view.getByText(series.description).props.style).lineHeight + box.gap : 0) +
-    (line(18) + 20) + // main button, with the info beside it
-    (chipRow.marginTop + 2 * chipPad + line(17) + 18) +
-    3 * box.gap;
-  const left = 540 - box.paddingTop - box.paddingBottom - header;
-  expect(left).toBeGreaterThanOrEqual(listPad + 2 * row.length);
+  const scroll = jest.spyOn(list.instance as any, 'scrollToOffset');
+  fireEvent(view.getByLabelText('Season 2'), 'focus', {});
+  const row = list.props.getItemLayout!(episodes, 11);
+  expect(scroll).toHaveBeenLastCalledWith({offset: row.offset, animated: false});
+  // Coming back to it from an episode leaves the list alone.
+  scroll.mockClear();
+  fireEvent(view.getByLabelText('Season 2'), 'focus', {});
+  expect(scroll).not.toHaveBeenCalled();
+  fireEvent(view.getByLabelText(/^2\. Episode 2/), 'focus', {});
+  fireEvent(view.getByLabelText('Season 2'), 'focus', {});
+  expect(scroll).toHaveBeenCalledTimes(2);
 });
 
-test('season 0 is called Specials, on the chip and to a screen reader', async () => {
-  const special = {...episodes[0], season: 0, entry: {...episodes[0].entry, path: 'TV/Lost/S0E1.mkv'}};
-  const view = render(React.createElement(SeriesScreen, {series: {...series, episodes: [...episodes, special]}, session, onClose: () => {}}));
-  await act(async () => {});
+test('Resume carries on with the episode left off, and the season says how many are seen', async () => {
+  await watched('Lost/S1E1.mkv', 990000);
+  await watched('Lost/S1E2.mkv', 400000);
+  const {view} = await show();
+  expect(view.getByText('1 of 12 watched')).toBeTruthy();
+  expect(view.getByText('12 episodes')).toBeTruthy();
+  fireEvent.press(view.getByLabelText(/^Resume S1 E2/));
+  expect(mockPlayer.mock.lastCall![0]).toMatchObject({entry: episodes[1].entry, startAtMs: 400000});
+});
+
+test('an episode picked on Home plays at once and closes straight back', async () => {
+  await watched('Lost/S1E2.mkv', 400000);
+  const {onClose} = await show({playNow: episodes[1]});
+  expect(mockPlayer.mock.lastCall![0]).toMatchObject({entry: episodes[1].entry, startAtMs: 400000});
+  act(() => mockPlayer.mock.lastCall![0].onClose(episodes[1].entry));
+  expect(onClose).toHaveBeenCalled();
+});
+
+test('closing the player lands on the episode watched last', async () => {
+  const {view, onClose} = await show();
+  fireEvent.press(view.getByLabelText(/^Play S1 E1/));
+  act(() => mockPlayer.mock.lastCall![0].onClose(episodes[13].entry));
+  expect(onClose).not.toHaveBeenCalled();
+  const preferred = view.UNSAFE_root.findAll(x => typeof x.type === 'string' && x.props.hasTVPreferredFocus === true);
+  expect(preferred.map(x => x.props['aria-label'] ?? x.props.accessibilityLabel)).toEqual([expect.stringMatching(/^2\. Episode 2/)]);
+});
+
+test('Like rates the series, and again takes it back', async () => {
+  const a = await show();
+  fireEvent.press(a.view.getByLabelText('Like'));
+  expect(a.onRate).toHaveBeenCalledWith('Lost', 1);
+  const b = await show({ratings: {Lost: 1}});
+  fireEvent.press(b.view.getByLabelText('Liked'));
+  expect(b.onRate).toHaveBeenCalledWith('Lost', 0);
+});
+
+test('season 0 is called Specials', async () => {
+  const special = {...episodes[0], season: 0, entry: {...episodes[0].entry, path: 'Lost/S0E1.mkv'}};
+  const {view} = await show({series: {...series, episodes: [...episodes, special]}});
   expect(view.getByLabelText('Specials')).toBeTruthy();
-  expect(view.getByText('Specials')).toBeTruthy();
-  expect(view.getByLabelText('Season 1')).toBeTruthy();
-  expect(view.getByText('Season 1')).toBeTruthy();
   expect(view.queryByText('Season 0')).toBeNull();
+  expect(seasonInfo([special], {})).toBe('1 episode');
 });

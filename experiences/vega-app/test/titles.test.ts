@@ -1,4 +1,4 @@
-import {artwork, byTopFolder, cleanTitle, DriveEntry, DriveKind, fmtSize, isArtwork, isSubtitleFile, nextInRow, topFolder} from '../src/drive/titles';
+import {artwork, cleanTitle, DriveEntry, DriveKind, isArtwork, isSubtitleFile, nextInRow, titleOf} from '../src/drive/titles';
 
 const e = (path: string, kind: DriveKind = 'video'): DriveEntry => ({
   path, name: path.slice(path.lastIndexOf('/') + 1), parent: path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '', kind, size: 1, mtime: 0,
@@ -45,21 +45,14 @@ test('artwork', () => {
   expect(artwork('a.mkv', [e('a.mkv'), pic('photo.jpg')]).poster).toBeUndefined();
 });
 
-test('rows', () => {
-  expect(topFolder('joy/a.mkv')).toBe('joy');
-  expect(topFolder('a.mkv')).toBeNull();
-  const rows = byTopFolder([e('joy/a.mkv'), e('Movies/b.mkv'), e('loose.mkv'), e('joy/x/c.mkv')]);
-  expect(rows.map(r => r[0])).toEqual(['joy', 'Movies']);
-  expect(rows[0][1].map(x => x.path)).toEqual(['joy/a.mkv', 'joy/x/c.mkv']);
+test('next in the row, same kind only', () => {
   const row = [e('a.mkv'), e('b.mp3', 'audio'), e('c.mkv')];
   expect(nextInRow(row, 'a.mkv')?.path).toBe('c.mkv');
   expect(nextInRow(row, 'c.mkv')).toBeNull();
   expect(nextInRow(row, 'gone.mkv')).toBeNull();
 });
 
-test('fmtSize', () => {
-  expect(fmtSize(500)).toBe('500 B');
-  expect(fmtSize(2048)).toBe('2 KB');
-  expect(fmtSize(5 * 1024 * 1024)).toBe('5.0 MB');
-  expect(fmtSize(3 * 1024 ** 3)).toBe('3.00 GB');
+test('titleOf: the name it was given, else the cleaned file name', () => {
+  expect(titleOf({...e('a.b.2001.mkv'), title: 'Ab'})).toBe('Ab');
+  expect(titleOf(e('a.b.2001.mkv'))).toBe('a b (2001)');
 });

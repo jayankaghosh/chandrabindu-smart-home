@@ -1,12 +1,10 @@
 import {driveBack, homeBack} from '../src/tv/nav';
 
-test('drive back closes the search, clears the query, goes to the top bar, then leaves', () => {
-  expect(driveBack(true, true, false)).toBe('closeSearch');
-  expect(driveBack(true, false, true)).toBe('closeSearch');
-  expect(driveBack(false, true, false)).toBe('clearQuery');
-  expect(driveBack(false, true, true)).toBe('clearQuery');
-  expect(driveBack(false, false, false)).toBe('toTop');
-  expect(driveBack(false, false, true)).toBe('toLauncher');
+test('drive back goes to Home, then the menu, then leaves', () => {
+  expect(driveBack(false, false)).toBe('toDriveHome');
+  expect(driveBack(true, false)).toBe('toDriveHome');
+  expect(driveBack(false, true)).toBe('toMenu');
+  expect(driveBack(true, true)).toBe('toLauncher');
 });
 
 test('home back goes to the rail, then Home, then leaves', () => {

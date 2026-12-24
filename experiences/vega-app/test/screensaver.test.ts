@@ -11,7 +11,6 @@ jest.mock(
 jest.mock('@amazon-devices/react-native-w3cmedia', () => ({}));
 import {clockText, nextPicture, Screensaver} from '../src/home/Screensaver';
 import {setSaverTime} from '../src/home/saverTimes';
-import {DriveScreen} from '../src/drive/DriveScreen';
 import {HouseOverlays} from '../src/home/Overlays';
 import {useKeepFocus} from '../src/home/Sheets';
 import {Field} from '../src/session/Field';
@@ -235,7 +234,7 @@ describe('waking when what had the focus has gone', () => {
   });
 });
 
-test('typing in a field or the Drive search keeps it away', async () => {
+test('typing in a field keeps it away', async () => {
   const type = async (view: any, field: any) => {
     for (let i = 0; i < 4; i++) {
       await pass(6);
@@ -251,11 +250,6 @@ test('typing in a field or the Drive search keeps it away', async () => {
   const field = render(React.createElement(App, null, React.createElement(Field, {placeholder: 'Room password', onChangeText: changed})));
   await type(field, () => field.getByPlaceholderText('Room password'));
   expect(changed).toHaveBeenCalledTimes(4);
-  const props: any = {session: {...SESSION, lanBase: 'http://lan', hubId: 'h', username: 'mia', role: 'user'}, onHome: () => {}, onExit: () => {}};
-  const drive = render(React.createElement(App, null, React.createElement(DriveScreen, props)));
-  await pass(0.1);
-  fireEvent.press(drive.getByLabelText('Search'));
-  await type(drive, () => drive.getByPlaceholderText('Search the drive'));
 });
 
 test('the protected-switch alert takes it away and keeps it away', async () => {

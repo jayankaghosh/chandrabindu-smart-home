@@ -1,6 +1,6 @@
 // Where films and series were left, and TV seek steps. Port of DrivePlayback.kt (Resume, TvSeek) and SeriesProgress in Series.kt.
 import {DriveEntry} from './titles';
-import {Episode, episodeCode, Series, seriesInfo} from './series';
+import {Episode, Series} from './series';
 
 const WATCHED = 0.95;
 const num = (s: string) => (/^-?\d+$/.test(s) ? Number(s) : null);
@@ -26,6 +26,12 @@ export function clock(ms: number): string {
   return h > 0 ? `${h}:${two(m)}:${two(s)}` : `${m}:${two(s)}`;
 }
 
+/** "28 min left", or "1 h 2 min left" from an hour up. */
+export function timeLeft(posMs: number, durMs: number): string {
+  const m = Math.max(1, Math.ceil((durMs - posMs) / 60000));
+  return `${m >= 60 ? `${Math.floor(m / 60)} h ${m % 60 ? `${m % 60} min ` : ''}` : `${m} min `}left`;
+}
+
 /** What to do with a film's saved place when playback leaves it. A finished one stays, so its episode shows as watched. */
 export function progressAction(posMs: number, durMs: number, asking: boolean): 'write' | 'delete' | 'skip' {
   if (durMs <= 0 || asking) return 'skip';
@@ -46,7 +52,7 @@ export function continueWatching(saved: Record<string, string>, videos: DriveEnt
 /** Where a series was left: the last episode's path and position. */
 export interface SeriesProgress {path: string; pos: number; dur: number; at: number}
 
-export const isFinished = (p: SeriesProgress) => p.dur > 0 && p.pos >= p.dur * WATCHED;
+export const isFinished = (p: {pos: number; dur: number}) => p.dur > 0 && p.pos >= p.dur * WATCHED;
 
 // The path goes last, so a colon in it survives.
 export const formatSeries = (p: SeriesProgress) => `${p.pos}:${p.dur}:${p.at}:${p.path}`;
@@ -72,20 +78,6 @@ export function seriesResume(s: Series, p?: SeriesProgress | null): {episode: Ep
   if (!isFinished(p)) return {episode: s.episodes[i], at: p.pos};
   const next = s.episodes[i + 1];
   return next ? {episode: next, at: 0} : null;
-}
-
-/** "Resume S2 E4, 12:31", "Play S2 E5" from its start, or "Play". */
-export function playLabel(s: Series, p?: SeriesProgress | null): string {
-  const r = seriesResume(s, p);
-  if (!r) return 'Play';
-  return r.at > 0 ? `Resume ${episodeCode(r.episode)}, ${clock(r.at)}` : `Play ${episodeCode(r.episode)}`;
-}
-
-/** A series card's badge: the episode Resume plays ("Next: S2 E5" after a finished one), else the series' size. */
-export function seriesBadge(s: Series, p?: SeriesProgress | null): string {
-  const r = seriesResume(s, p);
-  if (!r) return seriesInfo(s);
-  return p && isFinished(p) ? `Next: ${episodeCode(r.episode)}` : episodeCode(r.episode);
 }
 
 /** `saved` is keyed by series id. Series with something to resume, most recently watched first. */

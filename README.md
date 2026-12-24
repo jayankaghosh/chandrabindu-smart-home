@@ -142,41 +142,44 @@ anything others (and the TV) should still see.
 ### Adding films and shows
 
 What to put on the drive so a film or show looks and plays right on the TVs. Never
-overwrite a file that is already there.
+overwrite a video that is already there.
 
 1. **Subtitles are always English**, and only English unless another language is asked for.
-2. **Video.** One folder per film ("Corpse Bride (2005)"), one folder per show.
+2. **Video.** One folder per film ("Corpse Bride (2005)"), one folder per show with one per season.
+   AC3 and DTS sound doesn't play on the Fire TV Stick with Vega: make it AAC before copying.
 3. **Subtitles.** Check the video for English text subtitles inside it (`ffprobe`). If there
    are none, put `<video name>.en.srt` beside the video, in UTF-8. Open the file first: some
    downloads name another format `.srt`, and it has to be converted. Take out advert lines.
    Check it against that exact copy: a subtitle made for another cut or release runs
    early or late. Picture subtitles (PGS) don't show on the Vega TV, nor do subtitles
    inside a film the Vega app can't read itself (AV1), so those need the `.srt` too.
-4. **Pictures.** `poster.jpg` (the card) and `fanart.jpg` (the large picture; a good frame
-   from the film works, with the left side dark for the text). Leave out advert pictures.
-5. **Descriptions.** One to three short sentences in your own words, about 200
-   characters, with nothing given away:
-   - a film: `film.json` in its folder
+4. **Pictures**, in the drive's `Library/pictures`: `<name>-poster.jpg` (standing, about 780 px wide, the
+   card) and `<name>-fanart.jpg` (lying, up to 1920 px, the large picture; best with the left side dark for
+   the text). Leave out advert pictures.
+5. **The library.** One file, `Library/library.json` at the top of the drive, says what everything is. The TVs build
+   their rows, search and suggestions from it. Every path in it starts at the top of the drive.
 
-     ```json
-     { "films": [ { "file": "The.Movie.2019.mkv", "description": "What it is about." } ] }
-     ```
+   ```json
+   { "films": [ { "file": "Corpse Bride (2005)/film.mp4", "title": "Corpse Bride", "year": 2005,
+                  "description": "What it is about.", "genres": ["Animation", "Romance"],
+                  "keywords": ["stop motion", "wedding", "Tim Burton"],
+                  "poster": "Library/pictures/corpse-bride-poster.jpg",
+                  "backdrop": "Library/pictures/corpse-bride-fanart.jpg" } ],
+     "series": [ { "folder": "Lost", "title": "Lost", "year": 2004, "description": "What the show is about.",
+                   "genres": ["Drama", "Mystery"], "keywords": ["island"], "poster": "…", "backdrop": "…",
+                   "seasons": [ { "season": 1, "episodes": [
+                     { "episode": 1, "file": "Lost/Season 1/Lost.S01E01.mkv", "title": "Pilot",
+                       "description": "What the episode is about." } ] } ] } ] }
+   ```
 
-   - a show: `description` in its `series.json`, for the show and for each episode,
-     along with the real episode titles
-
-     ```json
-     { "title": "Lost", "description": "What the show is about.",
-       "seasons": [ { "season": 1, "episodes": [
-         { "episode": 1, "file": "Season 1/Lost.S01E01.mkv", "title": "Pilot",
-           "description": "What the episode is about." } ] } ] }
-     ```
-
-   `file` is relative to the folder of the JSON file, which may be up to 256 KB. Both
-   files are hidden on the TVs.
-6. **Check.** The sizes or checksums match, the JSON parses, and every `file` in it exists.
-   The TV reads all this each time Drive opens, so close Drive and open it again to see
-   a new film.
+   - **Descriptions**: one to three short sentences in your own words, about 200 characters, with nothing given away.
+   - **Genres**: two or three, the main one first, in words already used in the file where they fit. Each genre is a row.
+   - **Keywords**: about ten things someone might search for: subject, place, mood, director, lead actors.
+   - Never change a series' `folder`: saved places and likes hang on it. Season 0 is Specials.
+6. **Check.** The checksums match, then `node scripts/check-library.mjs <the drive's folder>` says
+   "The library is complete." It names broken paths, missing details and videos nobody listed (those still
+   show and play, under their file names). The TV reads the library each time Drive opens, so close Drive and
+   open it again to see a new film.
 
 ---
 

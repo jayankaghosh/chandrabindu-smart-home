@@ -1,0 +1,85 @@
+// The one file that describes the films and series on the drive: Library/library.json at its top (README, "Adding films
+// and shows"). Every path in it starts from the top of the drive. The TV apps read it too (library.ts, DriveLibrary.kt).
+import fs from "node:fs";
+import path from "node:path";
+import { kindOf } from "./drivePaths.ts";
+
+export const LIBRARY_FILE = "Library/library.json";
+/** The TVs read no more than this. */
+export const LIBRARY_MAX_BYTES = 1024 * 1024;
+
+/** `id` is a film's path or a series' folder; `episodes` are a series' paths. */
+export interface LibraryItem { id: string; title: string; year: number | null; genres: string[]; keywords: string[]; episodes: string[] }
+
+const str = (x: unknown): string => (typeof x === "string" ? x.trim() : "");
+const list = (x: unknown): any[] => (Array.isArray(x) ? x : []);
+const words = (x: unknown): string[] => list(x).map(str).filter(Boolean);
+const episodesOf = (s: any): any[] => list(s?.seasons).flatMap((n) => list(n?.episodes));
+
+export function parseLibrary(text: string): LibraryItem[] {
+  let o: any;
+  try { o = JSON.parse(text.replace(/^\uFEFF/, "")); } catch { return []; }
+  const item = (x: any, id: string): LibraryItem[] => {
+    const title = str(x?.title);
+    if (!id || !title) return [];
+    return [{
+      id, title, year: Number.isInteger(x.year) ? x.year : null, genres: words(x.genres), keywords: words(x.keywords),
+      episodes: episodesOf(x).map((e) => str(e?.file)).filter(Boolean),
+    }];
+  };
+  return [...list(o?.films).flatMap((f) => item(f, str(f?.file))), ...list(o?.series).flatMap((s) => item(s, str(s?.folder)))];
+}
+
+export function readLibrary(root: string): LibraryItem[] {
+  try { return parseLibrary(fs.readFileSync(path.join(root, LIBRARY_FILE), "utf8")); } catch { return []; }
+}
+
+/** What is wrong with the library, in plain words; empty when all is well. `skip` are top folders to leave out (people's own). */
+export function checkLibrary(root: string, skip: string[]): string[] {
+  let text: string;
+  let o: any;
+  try {
+    text = fs.readFileSync(path.join(root, LIBRARY_FILE), "utf8");
+    o = JSON.parse(text);
+  } catch (e) {
+    return [`${LIBRARY_FILE} can't be read: ${(e as Error).message}`];
+  }
+  const said: string[] = [];
+  const listed = new Set<string>();
+  const exists = (rel: string) => { if (!fs.existsSync(path.join(root, rel))) said.push(`Missing file: ${rel}`); };
+  if (Buffer.byteLength(text) > LIBRARY_MAX_BYTES) said.push(`${LIBRARY_FILE} is over ${LIBRARY_MAX_BYTES} bytes: the TVs can't read all of it`);
+  const needs = (x: any, name: string, keys: string[]) => {
+    for (const k of keys) if (Array.isArray(x?.[k]) ? !x[k].length : !x?.[k]) said.push(`${name} has no ${k}`);
+  };
+  const about = (x: any, name: string) => {
+    needs(x, name, ["title", "year", "description", "genres", "keywords", "poster", "backdrop"]);
+    for (const p of [x?.poster, x?.backdrop]) if (str(p)) exists(p);
+  };
+  const video = (rel: string) => {
+    if (listed.has(rel)) said.push(`Listed twice: ${rel}`);
+    listed.add(rel);
+    exists(rel);
+  };
+  for (const f of list(o.films)) {
+    about(f, str(f?.file) || "A film without a file");
+    if (str(f?.file)) video(f.file);
+  }
+  for (const s of list(o.series)) {
+    about(s, str(s?.folder) || "A series without a folder");
+    for (const e of episodesOf(s)) {
+      needs(e, str(e?.file) || `An episode of ${s?.title}`, ["file", "episode", "title", "description"]);
+      if (str(e?.file)) video(e.file);
+    }
+  }
+  const left = new Set(skip.map((s) => s.toLowerCase()));
+  const walk = (rel: string) => {
+    for (const d of fs.readdirSync(path.join(root, rel), { withFileTypes: true })) {
+      if (d.name.startsWith(".") || (!rel && left.has(d.name.toLowerCase()))) continue;
+      const p = rel ? `${rel}/${d.name}` : d.name;
+      if (d.isDirectory()) walk(p);
+      else if (kindOf(d.name, false) === "video" && !listed.has(p)) said.push(`Not in the library: ${p}`);
+    }
+  };
+  walk("");
+  return said;
+}
