@@ -276,7 +276,7 @@ private fun TvVideo(
     val prefs = remember { context.getSharedPreferences(Resume.PREFS, Context.MODE_PRIVATE) }
     val subPrefs = remember { context.getSharedPreferences(SUBS_PREFS, Context.MODE_PRIVATE) }
     val placeKey = remember { Resume.key(repo.current.hubId, repo.current.session?.username, entry.path) }
-    fun titleOf(e: DriveEntry) = series?.episodes?.firstOrNull { it.entry.path == e.path }?.let { FilmTitle(series.title, it) } ?: FilmTitle(MediaTitles.cleanTitle(e.name), description = e.description)
+    fun titleOf(e: DriveEntry) = series?.episodes?.firstOrNull { it.entry.path == e.path }?.let { FilmTitle(series.title, it) } ?: FilmTitle(MediaTitles.titleOf(e), description = e.description)
     val title = remember { titleOf(entry) }
     // Taken once: a Wi-Fi re-check that blanks the address for a moment must not restart the film.
     val url = remember { repo.drive.fileUrl(entry.path) }

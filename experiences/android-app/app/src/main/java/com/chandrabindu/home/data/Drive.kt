@@ -21,8 +21,9 @@ enum class DriveKind { FOLDER, IMAGE, VIDEO, AUDIO, PDF, TEXT, OTHER }
 data class DriveEntry(val path: String, val name: String, val parent: String, val owner: String, val kind: DriveKind, val size: Long, val mtime: Long,
     /** Visible to the whole house: shared itself or by a folder above ([sharedVia] is that folder's path). */
     val shared: Boolean = false, val sharedVia: String? = null,
-    /** From a film.json, on the TV only. */
-    val description: String? = null,
+    /** The rest is from the library, on the TV only (DriveLibrary). */
+    val title: String? = null, val year: Int? = null, val description: String? = null,
+    val genres: List<String> = emptyList(), val keywords: List<String> = emptyList(), val poster: String? = null, val backdrop: String? = null,
 )
 
 data class DriveStatus(val enabled: Boolean, val connected: Boolean, val lanUrl: String?)
@@ -118,6 +119,12 @@ class DriveApi(
     /** An empty [q] lists every entry (of [kind]), newest first; the hub caps [limit] at 1000. */
     suspend fun search(q: String, scope: String, kind: String? = null, limit: Int? = null): List<DriveEntry> =
         DriveParse.entries(run(req(url("/api/drive/search", "scope" to scope, "q" to q, "kind" to kind?.takeIf { it != "all" }, "limit" to limit?.toString()))))
+
+    /** Likes, dislikes and what they suggest. [wait] gives the hub time to look for new titles (up to a minute). */
+    suspend fun taste(wait: Boolean = false): Taste = Taste.parse(run(req(url("/api/drive/taste", "wait" to if (wait) "1" else null))))
+
+    /** 1 likes it, -1 dislikes it, 0 takes that back. */
+    suspend fun rate(id: String, rating: Int): Taste = Taste.parse(run(req(url("/api/drive/taste")), json(JSONObject().put("id", id).put("rating", rating)), "PUT"))
 
     /** Null off the home Wi-Fi. Fetch with the Bearer token (the hub has no signed links). */
     fun fileUrl(path: String, download: Boolean = false): String? =

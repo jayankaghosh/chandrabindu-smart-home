@@ -549,6 +549,14 @@ object Lucide {
         )
     }
 
+    val Tv: ImageVector by lazy {
+        icon(
+            "tv",
+            "M17 2l-5 5l-5 -5",
+            "M4 7h16a2 2 0 0 1 2 2v11a2 2 0 0 1 -2 2h-16a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2z",
+        )
+    }
+
     val ThumbsUp: ImageVector by lazy {
         icon(
             "thumbs-up",
@@ -824,6 +832,14 @@ object Lucide {
             "M10 9H8",
             "M16 13H8",
             "M16 17H8",
+        )
+    }
+
+    val Video: ImageVector by lazy {
+        icon(
+            "video",
+            "m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5",
+            "M4 6h10a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-8a2 2 0 0 1 2 -2z",
         )
     }
 

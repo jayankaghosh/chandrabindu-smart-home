@@ -135,7 +135,7 @@ internal fun TvAudio(repo: HomeRepository, start: DriveEntry, row: List<DriveEnt
     ) {
         Row(Modifier.padding(64.dp), horizontalArrangement = Arrangement.spacedBy(48.dp), verticalAlignment = Alignment.CenterVertically) {
             val art = Modifier.size(320.dp).clip(RoundedXl)
-            cover?.let { Image(it.asImageBitmap(), null, art, contentScale = ContentScale.Crop) } ?: TitleTile(title, DriveKind.AUDIO, art, big = true)
+            cover?.let { Image(it.asImageBitmap(), null, art, contentScale = ContentScale.Crop) } ?: TitleTile(title, DriveKind.AUDIO, art)
             Column(Modifier.widthIn(max = 640.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Text(title, color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text("Song ${index + 1} of ${songs.size}", color = Tw.slate400, fontSize = 18.sp)

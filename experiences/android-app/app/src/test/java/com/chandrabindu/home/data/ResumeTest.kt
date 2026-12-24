@@ -80,4 +80,10 @@ class ResumeTest {
         val now = mapOf(Resume.key("h", "joy", "a.mkv") to "9:9:9")
         assertEquals(mapOf("h|joy|b.mkv" to "4:5:6"), Resume.adopted(mapOf("a.mkv" to "1:2:3", "b.mkv" to "4:5:6"), now, "h", "joy"))
     }
+
+    @Test fun timeLeft() {
+        assertEquals("28 min left", Resume.timeLeft(600_000, 2_280_000))
+        assertEquals("1 h 2 min left", Resume.timeLeft(0, 62 * 60_000))
+        assertEquals("1 min left", Resume.timeLeft(59_990, 60_000))
+    }
 }

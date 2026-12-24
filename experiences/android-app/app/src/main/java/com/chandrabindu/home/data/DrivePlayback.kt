@@ -30,6 +30,12 @@ object Resume {
     /** Seen to the last 5 %. */
     fun watched(posMs: Long, durMs: Long) = durMs > 0 && keeps(posMs) && !shouldOffer(posMs, durMs)
 
+    /** "3 of 25 watched", or how many there are. [saved] is the places by path. */
+    fun seasonInfo(episodes: List<Episode>, saved: Map<String, String>): String {
+        val seen = episodes.count { e -> parse(saved[e.entry.path])?.let { (pos, dur) -> watched(pos, dur) } == true }
+        return if (seen > 0) "$seen of ${episodes.size} watched" else "${episodes.size} episode${if (episodes.size == 1) "" else "s"}"
+    }
+
     /**
      * Whether a place is worth saving. A film that [refuses] jumps starts from the beginning however it was resumed,
      * so the place it was [resumedMs] at stays until the film passes it.
@@ -55,6 +61,12 @@ object Resume {
         val m = t % 3600 / 60
         val s = t % 60
         return if (h > 0) "%d:%02d:%02d".format(h, m, s) else "%d:%02d".format(m, s)
+    }
+
+    /** "28 min left", or "1 h 2 min left" from an hour up. */
+    fun timeLeft(posMs: Long, durMs: Long): String {
+        val m = ((durMs - posMs + 59_999) / 60_000).coerceAtLeast(1)
+        return if (m < 60) "$m min left" else "${m / 60} h ${if (m % 60 > 0) "${m % 60} min " else ""}left"
     }
 }
 

@@ -148,11 +148,10 @@ class TvTest {
         assertEquals(TvSides.HomeBack.TO_LAUNCHER, TvSides.homeBack(railFocused = true, atHome = true))
     }
 
-    @Test fun driveBackStaysInsideDriveUntilTheTopBar() {
-        assertEquals(TvSides.DriveBack.CLOSE_SEARCH, TvSides.driveBack(searching = true, hasQuery = true, topFocused = true))
-        assertEquals(TvSides.DriveBack.CLEAR_QUERY, TvSides.driveBack(searching = false, hasQuery = true, topFocused = true))
-        assertEquals(TvSides.DriveBack.TO_TOP, TvSides.driveBack(searching = false, hasQuery = false, topFocused = false))
-        assertEquals(TvSides.DriveBack.TO_LAUNCHER, TvSides.driveBack(searching = false, hasQuery = false, topFocused = true))
+    @Test fun driveBackGoesHomeThenMenuThenLauncher() {
+        for (inMenu in listOf(false, true)) assertEquals(TvSides.DriveBack.TO_DRIVE_HOME, TvSides.driveBack(menuFocused = inMenu, atHome = false))
+        assertEquals(TvSides.DriveBack.TO_MENU, TvSides.driveBack(menuFocused = false, atHome = true))
+        assertEquals(TvSides.DriveBack.TO_LAUNCHER, TvSides.driveBack(menuFocused = true, atHome = true))
     }
 
     // endregion
