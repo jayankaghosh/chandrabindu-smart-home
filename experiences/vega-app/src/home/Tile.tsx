@@ -169,7 +169,7 @@ function Tile({ref, control, ctx, width, caption}: TileProps) {
   return (
     <View style={{width}}>
       {caption ? (
-        <Text style={[styles.caption, {color: s.muted}]} numberOfLines={1}>
+        <Text style={[styles.caption, {color: s.muted}]} numberOfLines={2}>
           {caption}
         </Text>
       ) : null}
@@ -205,7 +205,7 @@ function Tile({ref, control, ctx, width, caption}: TileProps) {
             {isFav && <Icon name="star" size={20} color="#FBBF24" />}
           </View>
           <View style={styles.grow} />
-          <Text style={[styles.name, {color: fg}]} numberOfLines={1}>
+          <Text style={[styles.name, {color: fg}]} numberOfLines={3}>
             {fn.name}
           </Text>
           <View style={styles.valueRow}>
@@ -254,14 +254,15 @@ function Level({fn, value, lit}: {fn: DeviceFunction; value: unknown; lit: boole
 }
 
 const styles = StyleSheet.create({
-  grid: {flexDirection: 'row', flexWrap: 'wrap', gap: GAP},
+  // A caption can take two lines: the tiles still line up.
+  grid: {flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', gap: GAP},
   caption: {fontSize: 14, marginLeft: 4, marginBottom: 6},
   tile: {height: 172, borderRadius: 26, padding: 18, overflow: 'hidden'},
   dim: {opacity: 0.55},
   top: {flexDirection: 'row', alignItems: 'center'},
   iconBox: {width: 52, height: 52, borderRadius: 16, alignItems: 'center', justifyContent: 'center'},
   grow: {flex: 1},
-  name: {fontSize: 20, fontWeight: '600'},
+  name: {fontSize: 17, lineHeight: 21, fontWeight: '600'},
   valueRow: {flexDirection: 'row', alignItems: 'center'},
   value: {flex: 1, fontSize: 16},
   arrows: {fontSize: 15},
