@@ -98,7 +98,7 @@ fun TvTileGrid(refs: List<ControlRef>, tile: @Composable (ControlRef, Dp) -> Uni
     }
 }
 
-private fun blockHint(block: Block, ref: ControlRef): String? = when {
+internal fun blockHint(block: Block, ref: ControlRef): String? = when {
     ref.fn.superProtected -> "Always on"
     block == Block.OFFLINE -> "Offline"
     block == Block.ROOM_LOCKED -> "Room locked"

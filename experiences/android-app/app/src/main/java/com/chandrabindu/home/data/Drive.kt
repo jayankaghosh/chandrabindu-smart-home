@@ -125,6 +125,10 @@ class DriveApi(
     fun thumbUrl(path: String, backdrop: Boolean = false): String? =
         runCatching { url("/api/drive/thumb", "path" to path, "size" to if (backdrop) "backdrop" else null).toString() }.getOrNull()
 
+    /** The picture at [sec] seconds into a film, 320 px. */
+    fun frameUrl(path: String, sec: Long): String? =
+        runCatching { url("/api/drive/frame", "path" to path, "t" to "$sec").toString() }.getOrNull()
+
     suspend fun folder(path: String, name: String): String =
         run(req(url("/api/drive/folder")), json(JSONObject().put("path", path).put("name", name)), "POST").getString("path")
 

@@ -8,6 +8,9 @@ data class Episode(val season: Int, val number: Int, val title: String?, val ent
 
     /** "S1 E2", or "Special 2" in season 0. */
     val code: String get() = if (season == 0) "Special $number" else "S$season E$number"
+
+    /** "Season 1, episode 2", or "Special 2". */
+    val long: String get() = if (season == 0) "Special $number" else "Season $season, episode $number"
 }
 
 /**

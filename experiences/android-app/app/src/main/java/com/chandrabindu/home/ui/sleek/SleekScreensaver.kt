@@ -17,6 +17,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -57,6 +59,8 @@ import androidx.compose.ui.unit.sp
 import com.chandrabindu.home.data.Controls
 import com.chandrabindu.home.data.HomeRepository
 import com.chandrabindu.home.data.HomeState
+import com.chandrabindu.home.data.TvLights
+import com.chandrabindu.home.data.TvRoomPref
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -343,6 +347,24 @@ fun TvScreensaverToggle() {
     val photo by ScreensaverPref.photo.collectAsState()
     TimeRow("Starts after", listOf(60, 120, 300, 600, 900), idle) { ScreensaverPref.setIdle(context, it) }
     TimeRow("Photo changes every", listOf(10, 30, 60, 120, 300), photo) { ScreensaverPref.setPhoto(context, it) }
+}
+
+/** Which room this TV is in, for the player's Lights. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun TvRoomPicker(s: HomeState) {
+    val context = LocalContext.current
+    var picked by remember(s.hubId) { mutableStateOf(TvRoomPref.get(context, s.hubId)) }
+    Text("Its lights and fans are in the player's Lights, so you can switch them without leaving a film.", fontSize = 13.sp, color = LocalSleek.current.muted)
+    FlowRow(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (r in TvLights.rooms(s)) {
+            val pick = {
+                TvRoomPref.set(context, s.hubId, r.id)
+                picked = r.id
+            }
+            if (r.id == picked) BtnPrimary(onClick = pick) { BtnText(r.name) } else BtnGhost(onClick = pick) { BtnText(r.name) }
+        }
+    }
 }
 
 @Composable
