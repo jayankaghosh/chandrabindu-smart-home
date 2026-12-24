@@ -149,6 +149,7 @@ export function createMuxer(t: Track, out: (p: Piece) => void) {
   const video = t.kind === 'video';
   const slack = (ts * 2) / 1000;
   let held: Sample[] = [];
+  let cut = 0; // this many held frames make a piece, kept back until two more are in
   let lo = Infinity, hi = -Infinity;
   let seq = 0;
   let last = -1; // the decode time before the next piece
@@ -157,17 +158,20 @@ export function createMuxer(t: Track, out: (p: Piece) => void) {
   let startKey: number | null = null;
   let grid = 0; // a frame's time the others are counted from
 
-  const flush = () => {
-    if (!held.length) return;
-    const shown = held.map(s => s.pts).sort((a, b) => a - b);
-    held.forEach((s, i) => (shift = Math.max(shift, shown[i] - s.pts)));
+  // A piece never holds a single frame: the TV then drops the piece before it, and stops there.
+  const emit = (n: number) => {
+    if (!n) return;
+    const piece = held.slice(0, n);
+    const shown = piece.map(s => s.pts).sort((a, b) => a - b);
+    piece.forEach((s, i) => (shift = Math.max(shift, shown[i] - s.pts)));
     const dts: number[] = [];
     for (const p of shown) dts.push((last = Math.max(last + 1, p - shift)));
     const end = shown[shown.length - 1] + frame;
-    out({data: fragment(++seq, dts[0], held, dts, Math.max(last + 1, end - shift)), untilMs: (end * 1000) / ts});
-    held = [];
-    lo = Infinity;
-    hi = -Infinity;
+    out({data: fragment(++seq, dts[0], piece, dts, Math.max(last + 1, end - shift)), untilMs: (end * 1000) / ts});
+    held = held.slice(n);
+    cut = 0;
+    lo = Math.min(...held.map(s => s.pts));
+    hi = Math.max(...held.map(s => s.pts));
   };
 
   return {
@@ -186,8 +190,8 @@ export function createMuxer(t: Track, out: (p: Piece) => void) {
           else grid = pts;
         }
         // Everything before a keyframe is shown before it.
-        const whole = held.length > 1 && t.frameMs > 0 && hi - lo <= (held.length - 1) * frame + slack && hi - lo >= (PIECE_MS * ts) / 1000;
-        if (whole || (f.key && held.length)) flush();
+        const whole = !cut && held.length > 1 && t.frameMs > 0 && hi - lo <= (held.length - 1) * frame + slack && hi - lo >= (PIECE_MS * ts) / 1000;
+        if (whole || (f.key && held.length > 1)) cut = held.length;
       } else {
         // The file rounds to milliseconds, so sound runs on its own clock unless the two really part.
         if (clock !== null && Math.abs(pts - clock) <= (ts * 5) / 1000) pts = clock;
@@ -197,8 +201,12 @@ export function createMuxer(t: Track, out: (p: Piece) => void) {
       held.push({pts: Math.max(pts, 0), key: video ? f.key : true, data: f.data});
       lo = Math.min(lo, pts);
       hi = Math.max(hi, pts);
+      if (cut && held.length - cut > 1) emit(cut);
     },
-    /** Sound at the end of each read; the picture only at the end of the film. */
-    flush,
+    /** Sound at the end of each read, with `more` to come; everything left at the end of the film. */
+    flush(more = false) {
+      if (!more) emit(held.length);
+      else if (held.length > 3) emit(held.length - 2);
+    },
   };
 }

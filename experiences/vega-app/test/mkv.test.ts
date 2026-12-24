@@ -119,6 +119,32 @@ describe('pieces for the player', () => {
     m.flush();
     expect(samples(join(parts), {ts: 0}).map(s => s.id)).toEqual([2, 4]);
   });
+  it('never hold a single frame, which makes the TV drop the piece before it', async () => {
+    const f = await open(film({secs: 2}).bytes);
+    const [v, a] = f.tracks;
+    const sizes = (t: typeof v, times: {ms: number; key: boolean}[], pauseAt = -1) => {
+      const out: number[] = [];
+      const m = createMuxer(t, p => out.push(samples(join([initSegment(t, 9000), p.data]), {ts: 0}).length));
+      times.forEach((x, i) => {
+        m.add({...x, data: Uint8Array.from(bytesOf(i))});
+        if (i === pauseAt) m.flush(true);
+      });
+      m.flush();
+      return out;
+    };
+    const step = 1001 / 24;
+    for (let n = 2; n < 40; n++) {
+      for (const keyAt of [0, 1, 14, 15, n - 1]) {
+        const got = sizes(v, Array.from({length: n}, (_, i) => ({ms: i * step, key: i === 0 || i === keyAt})));
+        expect(got.reduce((x, y) => x + y, 0)).toBe(n);
+        expect(Math.min(...got)).toBeGreaterThan(1);
+      }
+      // Sound is cut wherever a read ends.
+      const got = sizes(a, Array.from({length: n}, (_, i) => ({ms: (i * 1024) / 48, key: true})), n - 2);
+      expect(got.reduce((x, y) => x + y, 0)).toBe(n);
+      expect(Math.min(...got)).toBeGreaterThan(1);
+    }
+  });
   it('give sound one steady clock, and follow a real jump in it', async () => {
     const {got} = await run(film({secs: 20}).bytes, 2);
     got.forEach((s, i) => i && expect(s.ms).toBeCloseTo(got[i - 1].ends, 4));

@@ -199,8 +199,8 @@ export function EpisodesPanel({series, path, posMs, durMs, hubId, username, lanB
   );
 }
 
-/** This TV's room, favourites from the others, and the routines. `keepsLeft`: Left is turning a fan down, so it must not close the panel. */
-export function LightsPanel({hubId, keepsLeft}: {hubId: string; keepsLeft: React.RefObject<boolean>}) {
+/** This TV's room, favourites from the others, and the routines. `keepsLeft`: the fan or dimmer Left is turning down, so it must not close the panel. */
+export function LightsPanel({hubId, keepsLeft}: {hubId: string; keepsLeft: React.RefObject<string | null>}) {
   const house = useContext(HouseContext);
   const [roomId, pickRoom] = useTvRoom(hubId);
   const [choosing, setChoosing] = useState(false);
@@ -260,7 +260,7 @@ export function LightsPanel({hubId, keepsLeft}: {hubId: string; keepsLeft: React
 const STEP_SEND_MS = 450;
 
 /** Select switches it, or steps a fan. Left and right set the level of a fan or dimmer. */
-function ControlRow({control, where, preferred, keepsLeft}: {control: ControlRef; where?: string; preferred?: boolean; keepsLeft: React.RefObject<boolean>}) {
+function ControlRow({control, where, preferred, keepsLeft}: {control: ControlRef; where?: string; preferred?: boolean; keepsLeft: React.RefObject<string | null>}) {
   const house = useContext(HouseContext)!;
   const {device, fn} = control;
   const [focused, setFocused] = useState(false);
@@ -282,7 +282,12 @@ function ControlRow({control, where, preferred, keepsLeft}: {control: ControlRef
     const next = stepValue(fn, value, e.type === 'right' ? 1 : -1);
     if (next !== null) setDraft({value: next});
   }, focused);
-  useEffect(() => () => void (keepsLeft.current = false), [keepsLeft]);
+  const own = `${device.id}:${fn.code}`;
+  const letGo = () => {
+    if (keepsLeft.current === own) keepsLeft.current = null;
+  };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => letGo, []);
   const level = fn.type === 'Boolean' ? null : valueLabel(fn, value);
   return (
     <Row
@@ -294,9 +299,12 @@ function ControlRow({control, where, preferred, keepsLeft}: {control: ControlRef
       preferred={preferred}
       onFocus={() => {
         setFocused(true);
-        keepsLeft.current = fn.type !== 'Boolean';
+        keepsLeft.current = fn.type === 'Boolean' ? null : own;
       }}
-      onBlur={() => setFocused(false)}
+      onBlur={() => {
+        setFocused(false);
+        letGo();
+      }}
       onPress={() => {
         if (block !== 'none') return;
         const next = primaryValue(fn, value);

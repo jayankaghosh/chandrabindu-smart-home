@@ -130,7 +130,8 @@ export async function openFeed(fetch: Fetch, MediaSource: SourceKind) {
         brokenAt = 0;
         at += bytes.length;
         reader.push(bytes);
-        for (const s of sinks) if (s.track.kind === 'audio' || at >= film.end) s.mux.flush();
+        const more = at < film.end;
+        for (const s of sinks) if (s.track.kind === 'audio' || !more) s.mux.flush(more);
         pump();
       })
       .catch(e => {

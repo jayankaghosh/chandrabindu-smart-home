@@ -925,7 +925,7 @@ describe('the lights', () => {
     expect(h.send).toHaveBeenLastCalledWith('a', 'f', '0');
     expect(view.getByText('Living Room')).toBeTruthy();
     act(() => void fireEvent(fan, 'blur'));
-    back();
+    await tap('left');
     expect(view.queryByText('Living Room')).toBeNull();
     expect(MockPlayer.last.paused).toBe(false);
   });

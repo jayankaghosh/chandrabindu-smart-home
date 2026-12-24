@@ -143,7 +143,7 @@ function Film(props: Props & {kept: Kept; onAdvance: (next: Next) => void}) {
   const [left, setLeft] = useState(UP_NEXT_SECONDS);
   // Select went down on the up next card. The next film waits for it to come up, or the release would answer its question.
   const taking = useRef(false);
-  const keepsLeft = useRef(false);
+  const keepsLeft = useRef<string | null>(null);
   const latest = useRef({onProgress, onNext});
   latest.current = {onProgress, onNext};
 
@@ -491,6 +491,7 @@ function Film(props: Props & {kept: Kept; onAdvance: (next: Next) => void}) {
   // The controls go after a while with no key; the row of buttons gets longer to choose from.
   useEffect(() => {
     setBar(true);
+    if (panel) return;
     const t = setTimeout(
       () => {
         setBar(false);
