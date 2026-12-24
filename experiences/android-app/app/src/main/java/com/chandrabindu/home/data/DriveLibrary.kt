@@ -68,6 +68,20 @@ data class DriveLibrary(val videos: List<DriveEntry>, val plain: List<DriveEntry
             ).filter { it.cards.isNotEmpty() }
     }
 
+    /** Films and Series are laid out like Home, with all of them in one row, in order of title, before the genres. */
+    fun filmRows(places: Places, taste: Taste) =
+        pageRows(copy(series = emptyList()), DriveRow("all", "All films", fileCards(plain.sortedBy { MediaTitles.titleOf(it).lowercase() })), places, taste)
+
+    fun seriesRows(places: Places, taste: Taste) = pageRows(copy(plain = emptyList()), DriveRow("all", "All series", seriesCards(series)), places, taste)
+
+    private fun pageRows(own: DriveLibrary, all: DriveRow, places: Places, taste: Taste): List<DriveRow> {
+        // A row that only holds all of them again is left out.
+        val (genres, rest) = own.homeRows(places, taste.copy(wanted = emptyList())).filter {
+            it.key == "continue" || if (it.key == "recent") all.cards.size > 1 else it.cards.size < all.cards.size && it.key != "more"
+        }.partition { it.key.startsWith("genre/") }
+        return rest + all + genres
+    }
+
     /** Films with a place to offer, and the episode to carry on with of each series in progress, the one watched last first. */
     private fun continueRow(places: Places): List<DriveCard> {
         val films = plain.mapNotNull { v ->

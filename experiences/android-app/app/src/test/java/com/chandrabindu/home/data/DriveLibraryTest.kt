@@ -97,6 +97,21 @@ class DriveLibraryTest {
         assertEquals(rows.size, rows.map { it.key }.toSet().size)
     }
 
+    @Test fun filmsAndSeriesHaveRowsLikeHomeOfTheirOwnKindAlone() {
+        val places = Places(mapOf("Menu/m.mkv" to "60000:100000:5"), mapOf("Lost" to "400:1000:9:Lost/S1/1.mkv"))
+        val taste = Taste(suggested = listOf("Lost", "Menu/m.mkv"))
+        val (swan, menu, loose) = listOf("Swan (2010)/s.mp4", "Menu/m.mkv", "Loose.2001.mkv")
+        assertEquals(
+            listOf(
+                "Continue watching" to listOf(menu), "Recently added" to listOf(swan, menu, loose), "You might like" to listOf(menu),
+                "All films" to listOf(swan, loose, menu), "Thriller" to listOf(swan, menu), "Horror" to listOf(swan),
+            ),
+            lib.filmRows(places, taste).map { it.label to ids(it.cards) },
+        )
+        // One series is not listed again under each of its genres.
+        assertEquals(listOf("Continue watching" to listOf("Lost/S1/1.mkv"), "All series" to listOf("Lost")), lib.seriesRows(places, taste).map { it.label to ids(it.cards) })
+    }
+
     @Test fun continueWatchingDropsWhatIsBarelyStartedAndPutsOldPlacesLast() {
         val places = Places(mapOf("Menu/m.mkv" to "60000:600000", "Loose.2001.mkv" to "60000:600000:5", "Swan (2010)/s.mp4" to "1000:600000:9", "gone.mkv" to "60000:600000:9"))
         assertEquals(listOf("Loose.2001.mkv", "Menu/m.mkv"), ids(lib.homeRows(places, Taste())[0].cards))

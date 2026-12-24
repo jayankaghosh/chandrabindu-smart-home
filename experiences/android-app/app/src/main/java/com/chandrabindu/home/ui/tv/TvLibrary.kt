@@ -91,7 +91,6 @@ import com.chandrabindu.home.data.HomeRepository
 import com.chandrabindu.home.data.MediaTitles
 import com.chandrabindu.home.data.Places
 import com.chandrabindu.home.data.Resume
-import com.chandrabindu.home.data.Series
 import com.chandrabindu.home.data.SeriesProgress
 import com.chandrabindu.home.data.TvKeys
 import com.chandrabindu.home.ui.sleek.LocalSleek
@@ -429,7 +428,6 @@ private fun TvRow(
 /** How a page's cards lie. [words]: the title and a line under each card. */
 internal data class Shape(val columns: Int, val width: Dp, val height: Dp, val gap: Dp, val words: Boolean = false) {
     companion object {
-        val Posters = Shape(6, 120.dp, 180.dp, 20.dp)
         val Pictures = Shape(4, 188.dp, 114.dp, 20.dp)
         /** A frame says nothing about whose video it is, so the name is under it. */
         val Frames = Pictures.copy(words = true)
@@ -446,7 +444,7 @@ private val GridWords = 46.dp
 @Composable
 private fun TvGrid(
     repo: HomeRepository, folders: TvFolders, cards: List<DriveCard>, shape: Shape, places: Places, start: String?, above: Int,
-    onFocus: (DriveCard) -> Unit = {}, onHold: (DriveCard) -> Unit, onOpen: (DriveCard) -> Unit,
+    onHold: (DriveCard) -> Unit, onOpen: (DriveCard) -> Unit,
 ) {
     val rows = remember(cards) { cards.chunked(shape.columns) }
     val step = shape.height + shape.gap + if (shape.words) GridWords else 0.dp
@@ -470,7 +468,7 @@ private fun TvGrid(
                         val d = remember(c, places) { CardWords.of(c, places) }
                         TvCard(
                             repo, folders, c, shape.width, shape.height, if (c.id == target) Modifier.focusRequester(again) else Modifier,
-                            under = if (shape.words) d.under else null, progress = d.progress, onFocus = { onFocus(c) }, onHold = { onHold(c) },
+                            under = if (shape.words) d.under else null, progress = d.progress, onHold = { onHold(c) },
                         ) { onOpen(c) }
                     }
                 }
@@ -479,35 +477,20 @@ private fun TvGrid(
     }
 }
 
-/** A page of the menu: its name, how many there are, and the grid. With [told], the focused film or series is described at the foot. */
+/** A page of the menu: its name, how many there are, and the grid. */
 @Composable
 internal fun TvGridPage(
-    repo: HomeRepository, folders: TvFolders, title: String, count: String, told: Boolean, cards: List<DriveCard>, shape: Shape, places: Places, start: String?,
+    repo: HomeRepository, folders: TvFolders, title: String, count: String, cards: List<DriveCard>, shape: Shape, places: Places, start: String?,
     onHold: (DriveCard) -> Unit, onOpen: (DriveCard) -> Unit,
 ) {
     val sk = LocalSleek.current
-    var focused by remember { mutableStateOf(cards.firstOrNull { it.id == start } ?: cards.firstOrNull()) }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.height(72.dp).padding(start = DriveLeft, top = 31.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             Text(title, fontSize = 30.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold, color = sk.title, modifier = Modifier.alignByBaseline())
             Text(count, fontSize = 17.sp, color = sk.muted, modifier = Modifier.alignByBaseline())
         }
         Box(Modifier.weight(1f).padding(start = DriveLeft - GridPad)) {
-            TvGrid(repo, folders, cards, shape, places, start ?: cards.firstOrNull()?.id, if (told) 0 else 1, { focused = it }, onHold, onOpen)
-        }
-        focused?.takeIf { told }?.let { c ->
-            val d = CardWords.of(c, places)
-            Row(
-                Modifier.fillMaxWidth().padding(start = DriveLeft, end = SafeX).height(116.dp)
-                    .drawBehind { drawLine(Color.White.copy(alpha = 0.14f), Offset.Zero, Offset(size.width, 0f), 1.dp.toPx()) }.padding(top = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(28.dp),
-            ) {
-                Column(Modifier.width(250.dp)) {
-                    Text(d.title, color = Color.White, fontSize = 20.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(d.info, color = Tw.slate400, fontSize = 15.sp, lineHeight = 22.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                Text(d.about.orEmpty(), color = Tw.slate200, fontSize = 17.sp, lineHeight = 23.sp, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            }
+            TvGrid(repo, folders, cards, shape, places, start ?: cards.firstOrNull()?.id, 1, onHold, onOpen)
         }
     }
 }

@@ -275,7 +275,8 @@ edge holds the pages; one with nothing on it is left out:
 - **Home**: the title in focus over its picture, and one row at a time: Continue watching (last watched first),
   Recently added (a series counts as new when its newest episode is), You might like, Worth adding to the
   drive, Series, then one row per genre.
-- **Films**, **Series**, **Videos**, **Photos**, **Music** and **Documents** (PDFs and text files): everything of that kind on one page.
+- **Films** and **Series**: laid out like Home, with their own rows and one of all of them in order of title.
+- **Videos**, **Photos**, **Music** and **Documents** (PDFs and text files): everything of that kind on one page.
 - **Search**: titles, episodes, genres, keywords (people, places, subjects) and years, as you type on its own keyboard.
 
 Select plays or opens. **Holding Select** on a film, series or episode offers Like and Dislike; the hub keeps them

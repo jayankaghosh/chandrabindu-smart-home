@@ -51,15 +51,15 @@ import kotlinx.coroutines.delay
 internal val DriveBg = Color(0xFF0B0B0F)
 
 /**
- * Drive's Home: what the focused film or series is about, over its picture ([Backdrop], drawn behind this), and one row
+ * Drive's Home, and Films and Series, which look the same: what the focused film or series is about, over its picture ([Backdrop], drawn behind this), and one row
  * of cards at a time below: Continue watching, Recently added, what the hub suggests, Series and one per genre.
- * [onHero] gets the card focus has settled on: the one to show behind it all.
+ * [rowsOf] makes the page's rows. [onHero] gets the card focus has settled on: the one to show behind it all.
  */
 @Composable
 internal fun TvTheatre(
     repo: HomeRepository,
     folders: TvFolders,
-    library: DriveLibrary,
+    rowsOf: (Places, Taste) -> List<DriveRow>,
     taste: Taste,
     places: Places,
     restore: DriveAt?,
@@ -68,7 +68,7 @@ internal fun TvTheatre(
     onHold: (DriveCard) -> Unit,
     onOpen: (DriveCard, DriveRow) -> Unit,
 ) {
-    val rows = remember(library, places, taste) { library.homeRows(places, taste) }
+    val rows = remember(places, taste) { rowsOf(places, taste) }
     var focused by remember { mutableStateOf(restore) }
     // The words and the picture follow focus only once it settles, so moving along a row fetches nothing.
     var settled by remember { mutableStateOf(restore) }
@@ -159,7 +159,8 @@ private fun fade(from: Float, to: Float, start: Float, end: Float) = Array(17) {
     start + (end - start) * t to DriveBg.copy(alpha = from + (to - from) * t * t * (3 - 2 * t))
 }
 
-private val HomeFade = listOf(Brush.horizontalGradient(*fade(0.92f, 0f, 0.08f, 0.74f)), Brush.verticalGradient(*fade(0f, 1f, 0.22f, 0.72f)))
+/** The words end at 69 % of the width and have to be readable over a white picture. */
+private val HomeFade = listOf(Brush.horizontalGradient(*fade(0.92f, 0.3f, 0.4f, 1f)), Brush.verticalGradient(*fade(0f, 1f, 0.22f, 0.72f)))
 
 /** A series has words all over the screen: its picture only glows through. */
 internal val SeriesFade = listOf(Brush.horizontalGradient(listOf(DriveBg.copy(alpha = 0.95f), DriveBg.copy(alpha = 0.82f))))

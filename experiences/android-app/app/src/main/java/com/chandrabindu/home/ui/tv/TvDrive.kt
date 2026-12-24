@@ -58,7 +58,6 @@ import com.chandrabindu.home.data.DriveLibrary
 import com.chandrabindu.home.data.DriveMedia
 import com.chandrabindu.home.data.Episode
 import com.chandrabindu.home.data.HomeRepository
-import com.chandrabindu.home.data.MediaTitles
 import com.chandrabindu.home.data.Resume
 import com.chandrabindu.home.data.Series
 import com.chandrabindu.home.data.Subtitles
@@ -108,7 +107,9 @@ private suspend fun loadDrive(repo: HomeRepository): Loaded = coroutineScope {
 
 private enum class Page(val label: String, val icon: ImageVector) {
     SEARCH("Search", Lucide.Search), HOME("Home", Lucide.House), FILMS("Films", Lucide.Film), SERIES("Series", Lucide.Tv),
-    VIDEOS("Videos", Lucide.Video), PHOTOS("Photos", Lucide.Image), MUSIC("Music", Lucide.Music), FILES("Documents", Lucide.FileText),
+    VIDEOS("Videos", Lucide.Video), PHOTOS("Photos", Lucide.Image), MUSIC("Music", Lucide.Music), FILES("Documents", Lucide.FileText);
+
+    val hasRows get() = this == HOME || this == FILMS || this == SERIES
 }
 
 /** Every page there is something to show on. */
@@ -166,6 +167,8 @@ fun TvDrive(repo: HomeRepository, toHome: () -> Unit, onExit: () -> Unit) {
     var restore by remember { mutableStateOf<DriveAt?>(null) }
     var hero by remember { mutableStateOf<DriveCard?>(null) }
     var homeAt by remember { mutableStateOf<DriveAt?>(null) }
+    // The card in focus on a page with rows.
+    var rowAt by remember { mutableStateOf<DriveAt?>(null) }
     var inMenu by remember { mutableStateOf(false) }
     val menu = remember { FocusRequester() }
     val scope = rememberCoroutineScope()
@@ -264,27 +267,28 @@ fun TvDrive(repo: HomeRepository, toHome: () -> Unit, onExit: () -> Unit) {
                 }
                 return@Box
             }
-            if (page == Page.HOME && !d.library.homeEmpty) Backdrop(repo, folders, hero)
+            if (page.hasRows && !d.library.homeEmpty) Backdrop(repo, folders, hero)
             key(visit) {
                 rememberPlaces(repo)?.let { places ->
                     val key = page.name
                     when (page) {
-                        Page.HOME -> TvTheatre(repo, folders, d.library, taste, places, restore, { hero = it }, { homeAt = it }, hold) { c, row -> open(c, row.cards, row.key) }
+                        Page.HOME, Page.FILMS, Page.SERIES -> {
+                            val rowsOf = when (page) { Page.FILMS -> d.library::filmRows; Page.SERIES -> d.library::seriesRows; else -> d.library::homeRows }
+                            TvTheatre(repo, folders, rowsOf, taste, places, restore, { hero = it }, { rowAt = it; if (page == Page.HOME) homeAt = it }, hold) { c, row -> open(c, row.cards, row.key) }
+                        }
                         Page.SEARCH -> TvSearch(repo, folders, q, { q = it }, d.library, d.other, places, restore?.id, hold) { c, cards -> open(c, cards, key) }
                         else -> {
                             val cards = remember {
                                 when (page) {
-                                    Page.FILMS -> DriveLibrary.fileCards(d.library.plain.sortedBy { MediaTitles.titleOf(it).lowercase() })
-                                    Page.SERIES -> DriveLibrary.seriesCards(d.library.series)
                                     Page.VIDEOS -> DriveLibrary.fileCards(d.library.others.sortedByDescending { it.mtime })
                                     else -> DriveLibrary.fileCards(if (page == Page.PHOTOS) d.image else if (page == Page.MUSIC) d.audio else d.files)
                                 }
                             }
-                            val one = when (page) { Page.FILMS -> "film"; Page.VIDEOS -> "video"; Page.PHOTOS -> "photo"; Page.MUSIC -> "song"; else -> "document" }
-                            val shape = when (page) { Page.FILMS, Page.SERIES -> Shape.Posters; Page.VIDEOS -> Shape.Frames; Page.MUSIC -> Shape.Covers; else -> Shape.Pictures }
+                            val one = when (page) { Page.VIDEOS -> "video"; Page.PHOTOS -> "photo"; Page.MUSIC -> "song"; else -> "document" }
+                            val shape = when (page) { Page.VIDEOS -> Shape.Frames; Page.MUSIC -> Shape.Covers; else -> Shape.Pictures }
                             TvGridPage(
-                                repo, folders, page.label, if (page == Page.SERIES) "${cards.size} series" else "${cards.size} $one${if (cards.size == 1) "" else "s"}",
-                                page == Page.FILMS || page == Page.SERIES, cards, shape, places, restore?.id, hold,
+                                repo, folders, page.label, "${cards.size} $one${if (cards.size == 1) "" else "s"}",
+                                cards, shape, places, restore?.id, hold,
                             ) { open(it, cards, key) }
                         }
                     }
@@ -300,7 +304,7 @@ fun TvDrive(repo: HomeRepository, toHome: () -> Unit, onExit: () -> Unit) {
         held?.let { c ->
             TvCardMenu(
                 c, taste.ratings[c.id] ?: 0,
-                onOpen = { held = null; open(c, listOf(c), if (page == Page.HOME) homeAt?.row.orEmpty() else page.name) },
+                onOpen = { held = null; open(c, listOf(c), if (page.hasRows) rowAt?.row.orEmpty() else page.name) },
                 onRate = { held = null; rate(c.id, it) },
             ) { held = null }
         }
