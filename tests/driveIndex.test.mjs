@@ -74,6 +74,19 @@ test("singleton", () => {
   assert.deepEqual(x.getIndex(root, []).map((r) => r.path).sort(), ["a.txt", "b.txt"]);
 });
 
+test("a file copied straight onto the disk shows the next time Drive is opened", (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "idx-"));
+  fs.writeFileSync(path.join(root, "a.txt"), "1");
+  x.invalidate();
+  assert.equal(x.getIndex(root, []).length, 1);
+  fs.writeFileSync(path.join(root, "b.txt"), "1");
+  t.mock.timers.tick(1000);
+  assert.equal(x.getIndex(root, []).length, 1); // one opening asks several times: one walk serves them
+  t.mock.timers.tick(3000);
+  assert.equal(x.getIndex(root, []).length, 2);
+});
+
 test("upsertPath adds a new file and the folders made for it, without a re-walk", () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "idx-"));
   fs.writeFileSync(path.join(root, "a.txt"), "a");

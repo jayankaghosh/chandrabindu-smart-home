@@ -81,7 +81,9 @@ export function sortEntries(list: DriveEntry[], opts: ListOpts): DriveEntry[] {
     .sort((a, b) => dir(a) - dir(b) || sign * key(a, b));
 }
 
-const MAX_AGE_MS = 10 * 60 * 1000;
+// Long enough for the several requests one opening of Drive makes, short enough that files copied straight onto the disk show.
+// shortcut: re-walks the whole disk (a few ms for hundreds of files), check folder dates instead when it holds many thousands.
+const MAX_AGE_MS = 3000;
 type Cache = { root: string; at: number; entries: DriveEntry[] } | null;
 // On globalThis so every route bundle in the server process shares one index.
 const g = globalThis as unknown as { __shcDriveIndex?: { c: Cache } };
