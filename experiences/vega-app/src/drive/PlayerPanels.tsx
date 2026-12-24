@@ -1,0 +1,333 @@
+// The player's side panels: Episodes, Audio and subtitles, Speed and Lights. The film goes on beside them.
+import React, {useContext, useEffect, useRef, useState} from 'react';
+import {FlatList, Image, StyleSheet, Text, View} from 'react-native';
+import {thumbUrl} from '../api/hub';
+import {entries, resumeKey} from '../api/storage';
+import {blockHint, houseBlocked, primaryValue, stepValue} from '../home/controls';
+import {HouseContext, lightsFor, pickableRooms} from '../home/lights';
+import {blockFor, ControlRef, kindOf} from '../home/Tile';
+import {useTvRoom} from '../home/tvRoom';
+import {isOn, valueLabel} from '../shared';
+import {useRemote} from '../tv/keys';
+import {Focusable} from '../ui/Focusable';
+import {Icon, IconName} from '../ui/Icon';
+import {SAFE, Tw} from '../ui/theme';
+import {authImageSource} from './authImage';
+import {Track} from './mkv/mkv';
+import {ACCENT, CueSize} from './PlayerParts';
+import {parseResume, shouldOffer} from './resume';
+import {Episode, episodeLabel, seasonLabel, seasonsOf, Series} from './series';
+import {Sidecar, trackLabels} from './subtitles';
+
+type RowProps = {
+  label: string;
+  small?: string | null;
+  /** What a screen reader adds to the label. */
+  says?: string;
+  icon?: IconName;
+  /** Ticked, or not; left out for rows that aren't a choice. */
+  on?: boolean;
+  /** An on/off switch at the end. */
+  sw?: boolean;
+  now?: boolean;
+  dim?: boolean;
+  preferred?: boolean;
+  left?: React.ReactNode;
+  onPress: () => void;
+  onFocus?: () => void;
+  onBlur?: () => void;
+};
+
+const Row = ({label, small, says, icon, on, sw, now, dim, preferred, left, onPress, onFocus, onBlur}: RowProps) => {
+  const state = sw !== undefined ? (sw ? 'on' : 'off') : on ? 'chosen' : null;
+  return (
+    <Focusable
+      label={[label, says ?? small, state, now && 'playing now'].filter(Boolean).join(', ')}
+      radius={14}
+      scale={1}
+      preferred={preferred}
+      onPress={onPress}
+      onFocus={onFocus}
+      onBlur={onBlur}>
+      {focused => (
+        <View style={[styles.row, focused && styles.rowOn, dim && styles.dim]}>
+          {left}
+          {icon && <Icon name={icon} size={24} />}
+          {on !== undefined && (
+            <View style={!on && styles.hidden}>
+              <Icon name="check" size={20} />
+            </View>
+          )}
+          <View style={styles.grow}>
+            <Text style={styles.label} numberOfLines={2}>
+              {label}
+            </Text>
+            {now ? <Text style={styles.now}>Playing now</Text> : small ? <Text style={styles.small}>{small}</Text> : null}
+          </View>
+          {sw !== undefined && (
+            <View style={[styles.sw, sw && styles.swOn]}>
+              <View style={[styles.knob, sw && styles.knobOn]} />
+            </View>
+          )}
+        </View>
+      )}
+    </Focusable>
+  );
+};
+
+const Section = ({text}: {text: string}) => <Text style={styles.section}>{text}</Text>;
+
+export const Panel = ({title, small, children}: {title: string; small?: string; children: React.ReactNode}) => (
+  <View style={styles.panel}>
+    <Text style={styles.title} numberOfLines={1}>
+      {title}
+      {small ? <Text style={styles.titleSmall}>{`   ${small}`}</Text> : null}
+    </Text>
+    {children}
+  </View>
+);
+
+/** Rows that scroll with the focus. */
+const List = ({children}: {children: React.ReactNode[]}) => (
+  <FlatList
+    data={children.flat().filter(Boolean)}
+    keyExtractor={(x: any, i) => x.key ?? `${i}`}
+    renderItem={({item}) => item as React.ReactElement}
+    contentContainerStyle={styles.list}
+    initialNumToRender={20}
+    showsVerticalScrollIndicator={false}
+  />
+);
+
+export const SPEEDS = [0.75, 1, 1.25, 1.5, 2];
+export const SpeedPanel = ({speed, onPick}: {speed: number; onPick: (v: number) => void}) => (
+  <Panel title="Speed">
+    <List>{SPEEDS.map(v => <Row key={v} label={v === 1 ? 'Normal' : `${v}x`} on={v === speed} preferred={v === speed} onPress={() => onPick(v)} />)}</List>
+  </Panel>
+);
+
+type SoundProps = {
+  audios: Track[];
+  audio: Track | null;
+  onAudio: (t: Track) => void;
+  subs: Sidecar[];
+  chosen: Sidecar | null;
+  onSubs: (s: Sidecar | null) => void;
+  size: CueSize;
+  onSize: (s: CueSize) => void;
+};
+export function SoundPanel({audios, audio, onAudio, subs, chosen, onSubs, size, onSize}: SoundProps) {
+  const names = trackLabels(audios);
+  return (
+    <Panel title="Audio and subtitles">
+      <List>
+        {audios.length > 0 && <Section key="audio" text="Audio" />}
+        {audios.map((t, i) => <Row key={`a${t.no}`} label={names[i]} on={t === audio} onPress={() => onAudio(t)} />)}
+        <Section key="subs" text="Subtitles" />
+        {[null, ...subs].map(s => {
+          const on = (s?.path ?? null) === (chosen?.path ?? null);
+          return <Row key={s?.path ?? 'off'} label={s?.label ?? 'Off'} on={on} preferred={on} onPress={() => onSubs(s)} />;
+        })}
+        {subs.length === 0 && (
+          <Text key="none" style={styles.note}>
+            This film has no subtitles. Put a .srt file in its folder.
+          </Text>
+        )}
+        {subs.length > 0 && <Section key="size" text="Subtitle size" />}
+        {subs.length > 0 &&
+          (['small', 'medium', 'large'] as CueSize[]).map(k => <Row key={k} label={k[0].toUpperCase() + k.slice(1)} on={k === size} onPress={() => onSize(k)} />)}
+      </List>
+    </Panel>
+  );
+}
+
+const EPISODE_H = 78;
+const SECTION_H = 34;
+
+type EpisodesProps = {series: Series; path: string; posMs: number; durMs: number; hubId: string; username: string; lanBase: string; token: string; onPick: (e: Episode) => void};
+export function EpisodesPanel({series, path, posMs, durMs, hubId, username, lanBase, token, onPick}: EpisodesProps) {
+  const [saved, setSaved] = useState<Record<string, string>>({});
+  useEffect(() => {
+    let live = true;
+    entries(resumeKey(hubId, username, '')).then(
+      s => live && setSaved(s),
+      () => {},
+    );
+    return () => {
+      live = false;
+    };
+  }, [hubId, username]);
+  const seasons = seasonsOf(series);
+  const items = useRef(seasons.flatMap((n): (number | Episode)[] => [...(seasons.length > 1 ? [n] : []), ...series.episodes.filter(e => e.season === n)])).current;
+  const heights = items.map(x => (typeof x === 'number' ? SECTION_H : EPISODE_H));
+  const at = items.findIndex(x => typeof x !== 'number' && x.entry.path === path);
+  return (
+    <Panel title="Episodes" small={seasons.length > 1 ? series.title : seasonLabel(seasons[0])}>
+      <FlatList
+        data={items}
+        keyExtractor={x => (typeof x === 'number' ? `season-${x}` : x.entry.path)}
+        getItemLayout={(_, i) => ({length: heights[i], offset: heights.slice(0, i).reduce((s, h) => s + h, 0), index: i})}
+        initialScrollIndex={Math.max(at - 1, 0)}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.list}
+        renderItem={({item}) => {
+          if (typeof item === 'number') return <Section text={seasonLabel(item)} />;
+          const now = item.entry.path === path;
+          const r = now ? {pos: posMs, dur: durMs} : parseResume(saved[item.entry.path]);
+          const part = r && r.dur > 0 ? Math.min(r.pos / r.dur, 1) : 0;
+          const over = !now && !!r && r.pos >= 30000 && !shouldOffer(r.pos, r.dur);
+          return (
+            <View style={styles.episode}>
+              <Row
+                label={`${item.number}. ${episodeLabel(item)}`}
+                small={over ? 'Watched' : r && part > 0 ? `${Math.ceil((r.dur - r.pos) / 60000)} min left` : null}
+                now={now}
+                preferred={now}
+                onPress={() => onPick(item)}
+                left={
+                  <View style={styles.pic}>
+                    <Image accessible={false} aria-hidden source={authImageSource(thumbUrl(lanBase, item.entry.path), token)} style={StyleSheet.absoluteFill} />
+                    <View style={[styles.seen, {width: `${(over ? 1 : part) * 100}%`}]} />
+                  </View>
+                }
+              />
+            </View>
+          );
+        }}
+      />
+    </Panel>
+  );
+}
+
+/** This TV's room, favourites from the others, and the routines. `keepsLeft`: Left is turning a fan down, so it must not close the panel. */
+export function LightsPanel({hubId, keepsLeft}: {hubId: string; keepsLeft: React.RefObject<boolean>}) {
+  const house = useContext(HouseContext);
+  const [roomId, pickRoom] = useTvRoom(hubId);
+  const [choosing, setChoosing] = useState(false);
+  if (!house) return null;
+  if (choosing)
+    return (
+      <Panel key="rooms" title="Which room is this TV in?">
+        <List>
+          {pickableRooms(house.rooms).map((r, i) => (
+            <Row
+              key={r.id}
+              label={r.name}
+              on={r.id === roomId}
+              preferred={roomId ? r.id === roomId : i === 0}
+              onPress={() => {
+                pickRoom(r.id);
+                setChoosing(false);
+              }}
+            />
+          ))}
+        </List>
+      </Panel>
+    );
+  const {room, here, favourites} = lightsFor(house, roomId);
+  const blocked = houseBlocked(house);
+  const nothing = !here.length && !favourites.length && !house.routines.length;
+  return (
+    <Panel key="lights" title="Lights" small="without leaving the film">
+      <List>
+        {!room && <Row key="choose" icon="house" label="Choose this TV's room" small="Its lights and fans will be here" preferred onPress={() => setChoosing(true)} />}
+        {room && <Section key="here" text={room.name} />}
+        {here.map((c, i) => <ControlRow keepsLeft={keepsLeft} key={`${c.device.id}:${c.fn.code}`} control={c} preferred={i === 0} />)}
+        {favourites.length > 0 && <Section key="favs" text="Favourites" />}
+        {favourites.map((c, i) => <ControlRow keepsLeft={keepsLeft} key={`${c.device.id}:${c.fn.code}`} control={c} where={c.room.name} preferred={!!room && !here.length && i === 0} />)}
+        {house.routines.length > 0 && <Section key="routines" text="Routines" />}
+        {house.routines.map((r, i) => (
+          <Row
+            key={`r${r.id}`}
+            icon="wand-sparkles"
+            label={r.name}
+            small={house.runningRoutines[r.id] ? 'Running' : house.routineResults[r.id]}
+            dim={blocked}
+            preferred={!!room && !here.length && !favourites.length && i === 0}
+            onPress={() => !blocked && !house.runningRoutines[r.id] && house.runRoutine(r.id)}
+          />
+        ))}
+        {nothing && room && (
+          <Text key="none" style={styles.note}>
+            Nothing to switch in this room.
+          </Text>
+        )}
+      </List>
+    </Panel>
+  );
+}
+
+const STEP_SEND_MS = 450;
+
+/** Select switches it, or steps a fan. Left and right set the level of a fan or dimmer. */
+function ControlRow({control, where, preferred, keepsLeft}: {control: ControlRef; where?: string; preferred?: boolean; keepsLeft: React.RefObject<boolean>}) {
+  const house = useContext(HouseContext)!;
+  const {device, fn} = control;
+  const [focused, setFocused] = useState(false);
+  // Presses in a row build the level up first, so one command goes out.
+  const [draft, setDraft] = useState<{value: unknown} | null>(null);
+  const value = draft ? draft.value : house.statusByDevice[device.id]?.values[fn.code];
+  const block = blockFor(house, control);
+  const {send} = house;
+  useEffect(() => {
+    if (!draft) return;
+    const t = setTimeout(() => {
+      send(device.id, fn.code, draft.value);
+      setDraft(null);
+    }, STEP_SEND_MS);
+    return () => clearTimeout(t);
+  }, [draft, send, device.id, fn.code]);
+  useRemote(e => {
+    if (e.action !== 0 || (e.type !== 'left' && e.type !== 'right') || fn.type === 'Boolean' || block !== 'none') return;
+    const next = stepValue(fn, value, e.type === 'right' ? 1 : -1);
+    if (next !== null) setDraft({value: next});
+  }, focused);
+  useEffect(() => () => void (keepsLeft.current = false), [keepsLeft]);
+  const level = fn.type === 'Boolean' ? null : valueLabel(fn, value);
+  return (
+    <Row
+      icon={kindOf(fn).icon}
+      label={fn.name}
+      small={[blockHint(block) ?? level, where].filter(Boolean).join('  ·  ') || null}
+      sw={isOn(fn, value)}
+      dim={block !== 'none'}
+      preferred={preferred}
+      onFocus={() => {
+        setFocused(true);
+        keepsLeft.current = fn.type !== 'Boolean';
+      }}
+      onBlur={() => setFocused(false)}
+      onPress={() => {
+        if (block !== 'none') return;
+        const next = primaryValue(fn, value);
+        // A fan's steps wait like the arrow keys' do; a switch goes at once.
+        if (next !== null) fn.type === 'Enum' ? setDraft({value: next}) : send(device.id, fn.code, next);
+      }}
+    />
+  );
+}
+
+const styles = StyleSheet.create({
+  panel: {position: 'absolute', right: 0, top: 0, bottom: 0, width: 400, paddingTop: SAFE.v, paddingRight: 34, paddingLeft: 18, backgroundColor: 'rgba(11,11,15,0.94)'},
+  title: {color: Tw.white, fontSize: 24, lineHeight: 30, fontWeight: '700', marginBottom: 8, marginLeft: 6},
+  titleSmall: {color: Tw.slate400, fontSize: 16, fontWeight: '400'},
+  // Room for the focus ring, which the list would cut off.
+  list: {paddingHorizontal: 6, paddingTop: 4, paddingBottom: SAFE.v},
+  section: {height: SECTION_H, color: Tw.slate400, fontSize: 15, paddingHorizontal: 10, paddingTop: 11},
+  row: {minHeight: 46, flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 7, marginVertical: 2},
+  rowOn: {backgroundColor: 'rgba(255,255,255,0.1)'},
+  dim: {opacity: 0.45},
+  hidden: {opacity: 0},
+  grow: {flex: 1},
+  label: {color: Tw.white, fontSize: 18, lineHeight: 22},
+  small: {color: Tw.slate400, fontSize: 14, lineHeight: 18},
+  now: {color: ACCENT, fontSize: 14, lineHeight: 18, fontWeight: '600'},
+  note: {color: Tw.slate400, fontSize: 15, padding: 10},
+  episode: {height: EPISODE_H, justifyContent: 'center'},
+  pic: {width: 104, height: 59, borderRadius: 8, overflow: 'hidden', backgroundColor: '#1E293B'},
+  seen: {position: 'absolute', left: 0, bottom: 0, height: 4, backgroundColor: ACCENT},
+  sw: {width: 46, height: 26, borderRadius: 13, backgroundColor: '#3A3A45', padding: 3},
+  swOn: {backgroundColor: ACCENT},
+  knob: {width: 20, height: 20, borderRadius: 10, backgroundColor: Tw.white},
+  knobOn: {marginLeft: 20},
+});

@@ -6,18 +6,22 @@ import {Session} from '../api/types';
 import {hostOf} from '../session/useSession';
 import {Button} from '../ui/Button';
 import {IDLE_CHOICES, PHOTO_CHOICES, setSaverTime, timeLabel, useSaverTimes} from './saverTimes';
+import type {Room} from '../shared';
+import {pickableRooms} from './lights';
+import {useTvRoom} from './tvRoom';
 import {SetThemeContext, useTheme} from '../ui/theme';
 
 /** Kept equal to manifest.toml by a test. */
 export const VERSION = '1.0.0';
 
-type Props = {session: Session; isAdmin: boolean; onChangeHub: () => void; onSignOut: () => Promise<void>; firstRef: React.Ref<any>};
+type Props = {session: Session; rooms: Room[]; isAdmin: boolean; onChangeHub: () => void; onSignOut: () => Promise<void>; firstRef: React.Ref<any>};
 
-export function SettingsView({session, isAdmin, onChangeHub, onSignOut, firstRef}: Props) {
+export function SettingsView({session, rooms, isAdmin, onChangeHub, onSignOut, firstRef}: Props) {
   const s = useTheme();
   const setDark = useContext(SetThemeContext);
   const [saver, setSaver] = useState(true);
   const times = useSaverTimes();
+  const [room, setRoom] = useTvRoom(session.hubId);
   const [leaving, setLeaving] = useState(false);
   useEffect(() => {
     get('screensaver-on').then(v => setSaver(v !== 'false'));
@@ -79,6 +83,15 @@ export function SettingsView({session, isAdmin, onChangeHub, onSignOut, firstRef
       )}
       {saver && saverTime('idle', 'Starts after', IDLE_CHOICES)}
       {saver && saverTime('photo', 'Photo changes every', PHOTO_CHOICES)}
+      <Text style={[styles.label, {color: s.faint}]}>THIS TV'S ROOM</Text>
+      <View style={[styles.card, styles.more, {backgroundColor: s.glassBg, borderColor: s.glassBorder}]}>
+        <Text style={[styles.note, {color: s.muted}]}>Its lights and fans are in the player's Lights, so you can switch them without leaving a film.</Text>
+        <View style={styles.rooms}>
+          {pickableRooms(rooms).map(r => (
+            <Button key={r.id} label={r.name} aria-label={`This TV's room: ${r.name}${r.id === room ? ', chosen' : ''}`} ghost={r.id !== room} onPress={() => setRoom(r.id)} />
+          ))}
+        </View>
+      </View>
       {section(
         'Account',
         `Signed in as ${session.username}${isAdmin ? ' (admin)' : ''}`,
@@ -109,6 +122,7 @@ const styles = StyleSheet.create({
   head: {fontSize: 18, fontWeight: '500'},
   note: {fontSize: 15},
   pair: {flexDirection: 'row', gap: 8},
+  rooms: {flexDirection: 'row', flexWrap: 'wrap', gap: 8},
   foot: {marginTop: 14},
   version: {fontSize: 14, marginTop: 4},
 });

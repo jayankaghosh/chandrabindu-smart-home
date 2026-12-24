@@ -156,7 +156,7 @@ export function HomeControl({house, session, driveEnabled, onDrive, onExit, onCh
   } else if (view === 'usage') {
     content = <UsageView session={session} firstRef={firstRef} />;
   } else {
-    content = <SettingsView session={session} isAdmin={house.isAdmin} onChangeHub={onChangeHub} onSignOut={onSignOut} firstRef={firstRef} />;
+    content = <SettingsView session={session} rooms={rooms} isAdmin={house.isAdmin} onChangeHub={onChangeHub} onSignOut={onSignOut} firstRef={firstRef} />;
   }
 
   return (

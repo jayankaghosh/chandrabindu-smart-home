@@ -26,10 +26,10 @@ export function clock(ms: number): string {
   return h > 0 ? `${h}:${two(m)}:${two(s)}` : `${m}:${two(s)}`;
 }
 
-/** What to do with a film's saved place when playback leaves it. */
+/** What to do with a film's saved place when playback leaves it. A finished one stays, so its episode shows as watched. */
 export function progressAction(posMs: number, durMs: number, asking: boolean): 'write' | 'delete' | 'skip' {
   if (durMs <= 0 || asking) return 'skip';
-  return shouldOffer(posMs, durMs) ? 'write' : 'delete';
+  return posMs >= 30000 ? 'write' : 'delete';
 }
 
 /** Saved is keyed by drive path. Videos with a place worth offering, most recently watched first. */

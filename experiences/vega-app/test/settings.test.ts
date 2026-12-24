@@ -10,7 +10,7 @@ import {SettingsView, VERSION} from '../src/home/SettingsView';
 import {duration, UsageView} from '../src/home/UsageView';
 import {dark, SetThemeContext, ThemeContext} from '../src/ui/theme';
 
-const session: any = {address: 'http://hub.local', token: 'tok', username: 'mia', role: 'admin'};
+const session: any = {address: 'http://hub.local', token: 'tok', hubId: 'h1', username: 'mia', role: 'admin'};
 const firstRef = {current: null};
 
 test('the version shown is the one in the package manifest', () => {
@@ -27,7 +27,7 @@ test('settings show the hub and account, and save the theme and the screensaver 
     React.createElement(
       ThemeContext.Provider,
       {value: dark},
-      React.createElement(SetThemeContext.Provider, {value: setDark}, React.createElement(SettingsView, {session, isAdmin: true, onChangeHub, onSignOut, firstRef})),
+      React.createElement(SetThemeContext.Provider, {value: setDark}, React.createElement(SettingsView, {session, rooms: [{id: 'liv', name: 'Living Room', devices: [{}]}, {id: 'empty', name: 'Attic', devices: []}] as any, isAdmin: true, onChangeHub, onSignOut, firstRef})),
     ),
   );
   expect(view.getByText('hub.local')).toBeTruthy();
@@ -38,6 +38,10 @@ test('settings show the hub and account, and save the theme and the screensaver 
   await act(async () => fireEvent.press(view.getByLabelText('Starts after 5 min')));
   await act(async () => fireEvent.press(view.getByLabelText('Photo changes every 30 s')));
   expect([store['screensaver-idle'], store['screensaver-photo']]).toEqual(['300', '30']);
+  expect(view.queryByLabelText(/Attic/)).toBeNull();
+  await act(async () => fireEvent.press(view.getByLabelText("This TV's room: Living Room")));
+  expect(store['tv-room:h1']).toBe('liv');
+  expect(view.getByLabelText("This TV's room: Living Room, chosen")).toBeTruthy();
   fireEvent.press(view.getByLabelText('Light'));
   expect(setDark).toHaveBeenCalledWith(false);
   fireEvent.press(view.getByLabelText('Change'));

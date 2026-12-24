@@ -1,6 +1,6 @@
 // Plays an MKV by feeding the TV's player its frames a few seconds at a time. The player's own MKV reader refuses every
 // jump; here a jump is just reading on from another keyframe, so the hub has nothing to prepare.
-import {Cue} from '../subtitles';
+import type {Cue} from '../subtitles';
 import {createMuxer, format, initSegment, join, Piece} from './fmp4';
 import {createReader, cueBefore, Film, Frame, openFilm, text, Track, Unsupported} from './mkv';
 
@@ -255,8 +255,8 @@ export async function openFeed(fetch: Fetch, MediaSource: SourceKind) {
       audio = t;
       restart(posMs());
     },
-    /** The lines read so far, in order. */
-    cues: (t: Track): Cue[] => [...(cues.get(t.no)?.values() ?? [])].sort((a, b) => a.start - b.start),
+    /** The lines read so far. */
+    cues: (t: Track): Cue[] => [...(cues.get(t.no)?.values() ?? [])],
     /** How far the film is ready to play. */
     readyMs: () => (sinks.length ? Math.max(fedMs(), 0) : 0),
     /** Waiting for the network, not for the player. */

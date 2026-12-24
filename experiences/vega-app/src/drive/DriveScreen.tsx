@@ -169,10 +169,10 @@ export function DriveScreen({session, refreshLan, onHome, onExit}: Props) {
           hubId={session.hubId}
           username={session.username}
           startAtMs={null}
-          title={cleanTitle(p.entry.name)}
+          title={{name: cleanTitle(p.entry.name)}}
           onNext={e => {
             const n = nextInRow(p.row, e.path);
-            return n ? {entry: n, title: cleanTitle(n.name), startAtMs: null} : null;
+            return n ? {entry: n, title: {name: cleanTitle(n.name)}, startAtMs: null} : null;
           }}
           onClose={last => {
             setRestore({row: p.rowKey, path: last.path});

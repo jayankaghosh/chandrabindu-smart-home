@@ -176,17 +176,11 @@ export async function probe(base: string, timeoutMs = 4000): Promise<HubMeta | n
   return typeof r === 'string' ? null : r;
 }
 
-/** `mp4`: an MKV as an MP4, only once `playableAsMp4` has said yes. */
-export const fileUrl = (lanBase: string, path: string, mp4 = false) =>
-  `${lanBase}/api/drive/file?path=${encodeURIComponent(path)}${mp4 ? '&as=mp4' : ''}`;
+export const fileUrl = (lanBase: string, path: string) => `${lanBase}/api/drive/file?path=${encodeURIComponent(path)}`;
 
-/**
- * Whether the hub has this MKV ready as an MP4. The first time takes minutes, so only a ready one is worth
- * waiting for: the hub goes on preparing it after the request is dropped. An older hub answers 404.
- */
-export const playableAsMp4 = (lanBase: string, path: string, token: string, signal: AbortSignal): Promise<boolean> =>
-  request<{as?: string | null} | null>(lanBase, `/api/drive/playable?path=${encodeURIComponent(path)}`, {token, signal, timeoutMs: 2500})
-    .then(r => r?.as === 'mp4');
+/** A small picture of a film `sec` in. An older hub answers 404. */
+export const frameUrl = (lanBase: string, path: string, sec: number) =>
+  `${lanBase}/api/drive/frame?path=${encodeURIComponent(path)}&t=${sec}`;
 
 export const thumbUrl = (lanBase: string, path: string, backdrop = false) =>
   `${lanBase}/api/drive/thumb?path=${encodeURIComponent(path)}${backdrop ? '&size=backdrop' : ''}`;

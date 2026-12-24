@@ -1,25 +1,27 @@
-// Full-screen film player. Port of TvVideo in the Android TV app, plus what the stick taught us:
-// the picture is drawn behind the app (so nothing here may be opaque), unsupported formats stall with
-// no error (so a watchdog decides), `seeked` reports a stale time (so position is polled), and the
-// remote's Play/Pause key is handled by the player itself (so JS only mirrors it). It also refuses every jump in an
-// MKV, so those play in the hub's MP4 form when it has one.
-import React, {useCallback, useEffect, useRef, useState} from 'react';
-import {ActivityIndicator, AppState, StyleSheet, Text, View} from 'react-native';
-import {KeplerVideoSurfaceView, VideoPlayer as W3CPlayer} from '@amazon-devices/react-native-w3cmedia';
-import {fileUrl, HubError, playableAsMp4, requestText} from '../api/hub';
+// Full-screen film player: the film, the remote and what is on screen when. PlayerParts and PlayerPanels draw it.
+// What the stick taught us: the picture is drawn behind the app (so nothing here may be opaque), unsupported formats stall
+// with no error (so a watchdog decides), `seeked` reports a stale time (so position is polled), and the remote's Play/Pause
+// key is handled by the player itself (so JS only mirrors it). It also refuses every jump in an MKV, so those are fed to it
+// in pieces (mkv/feed.ts), where a jump works.
+import React, {useCallback, useContext, useEffect, useRef, useState} from 'react';
+import {ActivityIndicator, AppState, StyleSheet, View} from 'react-native';
+import {KeplerVideoSurfaceView, MediaSource, VideoPlayer as W3CPlayer} from '@amazon-devices/react-native-w3cmedia';
+import {fileUrl, HubError, requestBytes, requestText} from '../api/hub';
 import {get, remove, resumeKey, set} from '../api/storage';
-import {DriveEntry} from './titles';
-import {Cue, cueAt, parseCues, pickSidecar, Sidecar, sidecars, subsChoice} from './subtitles';
-import {loadFolder} from './useFolder';
+import {HouseContext} from '../home/lights';
+import {createRepeatCounter, useBack, useKeepAwake, useRemote} from '../tv/keys';
+import {dark, ThemeContext} from '../ui/theme';
+import {Feed, openFeed} from './mkv/feed';
+import {Track} from './mkv/mkv';
+import {createPlaceGuard, createStallWatchdog, formatRisk} from './playability';
+import {EpisodesPanel, LightsPanel, SoundPanel, SpeedPanel} from './PlayerPanels';
+import {ACCENT, Ask, BarButton, Controls, CUE_SIZES, CueSize, CueText, NextCard, Opening, Puff, PuffView} from './PlayerParts';
 import {clock, formatResume, parseResume, progressAction, seekTarget, shouldOffer} from './resume';
 import {createScan, SCAN_TICK_MS, ScanView, TAP_MS} from './scan';
-import {createPlaceGuard, createStallWatchdog, formatRisk} from './playability';
-import {createRepeatCounter, useBack, useKeepAwake, useRemote} from '../tv/keys';
-import {Button} from '../ui/Button';
-import {Focusable} from '../ui/Focusable';
-import {Icon} from '../ui/Icon';
-import {Modal} from '../ui/Modal';
-import {SAFE, Tw} from '../ui/theme';
+import {episodeTitle, FilmTitle, Series} from './series';
+import {Cue, cueAt, insideSubs, parseCues, pickSidecar, Sidecar, sidecars, subsChoice, trackLabels} from './subtitles';
+import {DriveEntry} from './titles';
+import {loadFolder} from './useFolder';
 
 type Props = {
   entry: DriveEntry;
@@ -29,93 +31,83 @@ type Props = {
   hubId: string;
   username: string;
   startAtMs: number | null;
-  title: string;
+  title: FilmTitle;
   onProgress?: (entry: DriveEntry, posMs: number, durMs: number) => void;
   onNext?: (entry: DriveEntry) => Next | null;
-  /** An episode of a series: up next reads "Next episode". */
-  series?: boolean;
+  /** The series this is an episode of: its episodes can be chosen while one plays. */
+  series?: Series;
   onClose: (lastEntry: DriveEntry) => void;
 };
 
-type Next = {entry: DriveEntry; title: string; startAtMs: number | null};
+type Next = {entry: DriveEntry; title: FilmTitle; startAtMs: number | null};
 
-type Phase = 'loading' | 'warn' | 'ask' | 'play' | 'stalled' | 'error';
+type Phase = 'loading' | 'warn' | 'ask' | 'play' | 'stalled' | 'error' | 'lost';
+type PanelName = 'episodes' | 'sound' | 'lights' | 'speed';
 
 const BAR_MS = 4000;
+const ROW_MS = 10000;
+const REST_MS = 3500;
+const PUFF_MS = 800;
+const SAME_RUN_MS = 900;
+/** A jump that hasn't landed by now didn't. */
+const LAND_MS = 4000;
 const UP_NEXT_SECONDS = 10;
+/** Films in a row with no key pressed before it asks whether anyone is there. */
+const UNWATCHED = 3;
 const SUBS_KEY = 'drive-subs';
+const SIZE_KEY = 'drive-cue-size';
 const FOLDER_WAIT_MS = 2000;
-const NO_JUMP = "Can't jump in this video";
-const NOT_YET = "Can't jump yet. The hub is still preparing this film.";
-// Android's caption size (5.33% of the screen height) times 1.3, on the 540 dp tall layout.
-const CUE_SIZE = Math.round(540 * 0.0533 * 1.3);
+const NO_JUMP = "Can't jump in this film";
 const SEEK_KEYS: Record<string, 1 | -1> = {left: -1, skip_backward: -1, right: 1, skip_forward: 1};
 const ms = (sec: number) => (Number.isFinite(sec) && sec > 0 ? Math.round(sec * 1000) : 0);
 
-/**
- * Whether to open a film in the hub's MP4 form; null for files that need no asking, and an answer of null when the hub
- * gave none in time. `afresh`: don't go by an earlier answer.
- */
-type AskMp4 = (entry: DriveEntry, afresh?: boolean) => Promise<boolean | null> | null;
+/** What stays the same from one film to the next. */
+type Kept = {speed: number; /** The sound chosen, by name. */ audio: string | null; /** Films ended since the last key. */ unwatched: number};
 
 /** Up next plays in the same screen: each film gets a fresh player, keyed by its path. */
 export function VideoPlayer(props: Props) {
-  const [cur, setCur] = useState<Next>({
-    entry: props.entry,
-    title: props.title,
-    startAtMs: props.startAtMs,
-  });
-  const {lanBase, token} = props;
-  // Paused too: on Android the player is a window of its own, above the screensaver.
-  useKeepAwake(true);
-  // The last film asked about: up next asks early, and the film that then opens takes the same answer.
-  // An early failure is forgotten, so the film asks again when it opens. If it opened meanwhile, it asks when a jump is
-  // refused or it is replayed.
-  const asked = useRef<{path: string; mp4: Promise<boolean | null>; ctl: AbortController} | null>(null);
-  const askMp4 = useCallback<AskMp4>(
-    (entry, afresh = false) => {
-      if (!/\.mkv$/i.test(entry.name)) return null;
-      if (afresh || asked.current?.path !== entry.path) {
-        asked.current?.ctl.abort();
-        const ctl = new AbortController();
-        const mp4 = playableAsMp4(lanBase, entry.path, token, ctl.signal).catch(e => {
-          if (afresh && asked.current?.ctl === ctl) asked.current = null;
-          // An older hub never will.
-          return e instanceof HubError && e.status === 404 ? false : null;
-        });
-        asked.current = {path: entry.path, mp4, ctl};
-      }
-      return asked.current!.mp4;
-    },
-    [lanBase, token],
+  const [cur, setCur] = useState<Next>({entry: props.entry, title: props.title, startAtMs: props.startAtMs});
+  const kept = useRef<Kept>({speed: 1, audio: null, unwatched: 0}).current;
+  useRemote(() => {
+    kept.unwatched = 0;
+  }, true);
+  return (
+    <ThemeContext.Provider value={dark}>
+      <Film key={cur.entry.path} {...props} {...cur} kept={kept} onAdvance={setCur} />
+    </ThemeContext.Provider>
   );
-  useEffect(
-    () => () => {
-      asked.current?.ctl.abort();
-      asked.current = null;
-    },
-    [],
-  );
-  return <Film key={cur.entry.path} {...props} {...cur} askMp4={askMp4} onAdvance={setCur} />;
 }
 
-function Film(props: Props & {askMp4: AskMp4; onAdvance: (next: Next) => void}) {
-  const {entry, lanBase, token, hubId, username, startAtMs, title, askMp4, onProgress, onNext, onAdvance, onClose} = props;
+function Film(props: Props & {kept: Kept; onAdvance: (next: Next) => void}) {
+  const {entry, lanBase, token, hubId, username, startAtMs, title, series, kept, onProgress, onNext, onAdvance, onClose} = props;
   const key = resumeKey(hubId, username, entry.path);
+  const mkv = /\.mkv$/i.test(entry.name);
   const risks = useRef(formatRisk(entry.name)).current;
+  const house = useContext(HouseContext);
   const [phase, setPhase] = useState<Phase>('loading');
   const [saved, setSaved] = useState(0);
   const [startMs, setStartMs] = useState(startAtMs ?? 0);
-  // Counts the replays and jumps that opened the film again.
+  // Counts the replays that needed a new player.
   const [round, setRound] = useState(0);
+  // The picture is there: the opening screen can go.
+  const [opened, setOpened] = useState(false);
   const [playing, setPlaying] = useState(false);
+  const [over, setOver] = useState(false);
   const [buffering, setBuffering] = useState(true);
   const [pos, setPos] = useState(0);
   const [dur, setDur] = useState(0);
+  const [ready, setReady] = useState(0);
   const [bar, setBar] = useState(true);
   const [poke, setPoke] = useState(0);
+  /** The remote is on the row of buttons, starting at this one. */
+  const [row, setRow] = useState<string | null>(null);
+  const [panel, setPanel] = useState<PanelName | null>(null);
+  const [resting, setResting] = useState(false);
+  const [puff, setPuff] = useState<(Puff & {at: number; ms?: number}) | null>(null);
+  const [speed, setSpeed] = useState(kept.speed);
 
   const player = useRef<W3CPlayer | null>(null);
+  const feed = useRef<Feed | null>(null);
   const surface = useRef<string | null>(null);
   const pendingPlay = useRef<null | (() => void)>(null);
   const closed = useRef(false);
@@ -125,46 +117,41 @@ function Film(props: Props & {askMp4: AskMp4; onAdvance: (next: Next) => void}) 
   const failed = useRef(false);
   // An up next film can open just after Home was pressed.
   const away = useRef(AppState.currentState !== 'active');
-  // The film has really played, so an error isn't the hub refusing to open it.
+  // The film has really played, so an error isn't the player refusing to open it.
   const played = useRef(false);
-  const asMp4 = useRef(false);
-  /** The last position read, in seconds. */
-  const reached = useRef(0);
-  // The original was opened in the middle of a film the MP4 form had been playing.
-  const carriedOn = useRef(false);
   const watchdog = useRef(createStallWatchdog()).current;
   const repeat = useRef(createRepeatCounter()).current;
   const pausedByUser = useRef(false);
   const scan = useRef(createScan()).current;
   const scanTimer = useRef<ReturnType<typeof setInterval> | null>(null);
   const [mark, setMark] = useState<ScanView | null>(null);
-  const [subs, setSubs] = useState<Sidecar[]>([]);
-  const [chosen, setChosen] = useState<Sidecar | null>(null);
+  // The subtitles there are, what was chosen for earlier films, and what was picked for this one (undefined: nothing yet).
+  const [files, setFiles] = useState<Sidecar[]>([]);
+  const [inside, setInside] = useState<Sidecar[]>([]);
+  const [choice, setChoice] = useState<string | null>(null);
+  const [picked, setPicked] = useState<Sidecar | null | undefined>(undefined);
+  const [cueSize, setCueSize] = useState<CueSize>('medium');
+  const [audio, setAudio] = useState<Track | null>(null);
   const [cues, setCues] = useState<Cue[]>([]);
   const [cue, setCue] = useState<string | null>(null);
-  const [picking, setPicking] = useState(false);
-  // A jump whose outcome isn't known yet, where the last one was heading, and the note when the player refused it.
+  // A jump the player may refuse, and where the last one is heading until it lands.
   const jumped = useRef(false);
-  const headingMs = useRef(0);
-  // The last jump went to a place picked by scanning, not a few seconds on.
-  const chosenPlace = useRef(false);
-  const [noJump, setNoJump] = useState<string | null>(null);
-  // After a refused jump: the question to the hub that is out, and its yes until the film can reopen.
-  const asking = useRef<object | null>(null);
-  const mp4Ready = useRef(false);
-  // The MP4 form didn't open, so there is no use asking for it again.
-  const mp4Failed = useRef(false);
-  // Reopened for a jump, so the film had been playing.
-  const midFilm = useRef(false);
+  const heading = useRef<{ms: number; until: number} | null>(null);
+  const [note, setNote] = useState<string | null>(null);
   const [upNext, setUpNext] = useState<Next | null>(null);
+  const [still, setStill] = useState<Next | null>(null);
   const [left, setLeft] = useState(UP_NEXT_SECONDS);
   // Select went down on the up next card. The next film waits for it to come up, or the release would answer its question.
   const taking = useRef(false);
+  const keepsLeft = useRef(false);
   const latest = useRef({onProgress, onNext});
   latest.current = {onProgress, onNext};
 
-  // Asked at once, so the wait also runs behind the questions below.
-  useEffect(() => void askMp4(entry), [askMp4, entry]);
+  const subs = [...files, ...inside];
+  const chosen = picked === undefined ? pickSidecar(choice, subs) : picked;
+
+  // Paused too: on Android the player is a window of its own, above the screensaver. Not while nobody answers.
+  useKeepAwake(!still);
 
   // What to ask before the player exists: the format warning, then the resume question.
   useEffect(() => {
@@ -198,6 +185,15 @@ function Film(props: Props & {askMp4: AskMp4; onAdvance: (next: Next) => void}) 
     if (!p.ended) watchdog.start(p.currentTime, Date.now());
   };
 
+  /** Where the film is, or is about to be: the player gives the old place for a moment after a jump. */
+  const where = (p: W3CPlayer) => {
+    const at = ms(p.currentTime);
+    const h = heading.current;
+    if (h && Date.now() < h.until && Math.abs(at - h.ms) > 3000) return h.ms;
+    heading.current = null;
+    return at;
+  };
+
   const stopScanTimer = () => {
     if (scanTimer.current) clearInterval(scanTimer.current);
     scanTimer.current = null;
@@ -210,16 +206,14 @@ function Film(props: Props & {askMp4: AskMp4; onAdvance: (next: Next) => void}) 
     setMark(null);
   };
 
-  const forgetJump = () => {
-    jumped.current = mp4Ready.current = false;
-    asking.current = null;
-  };
-
   const teardown = async () => {
     watchdog.stop();
-    forgetJump();
+    jumped.current = false;
+    heading.current = null;
     dropScan();
     pendingPlay.current = null;
+    feed.current?.close();
+    feed.current = null;
     const p = player.current;
     player.current = null;
     if (!p) return;
@@ -231,11 +225,15 @@ function Film(props: Props & {askMp4: AskMp4; onAdvance: (next: Next) => void}) 
     await p.deinitialize().catch(() => {});
   };
 
-  const fail = (why: 'stalled' | 'error') => {
+  const fail = (why: 'stalled' | 'error' | 'lost') => {
+    save();
     failed.current = true;
     teardown();
+    setRow(null);
+    setPanel(null);
     setPhase(why);
   };
+  const failWith = (e: unknown) => fail(e instanceof HubError && e.kind === 'unreachable' ? 'lost' : 'error');
 
   const close = () => {
     if (closed.current) return;
@@ -245,43 +243,49 @@ function Film(props: Props & {askMp4: AskMp4; onAdvance: (next: Next) => void}) 
     onClose(entry);
   };
 
-  // Player set-up, in the order the spike proved: initialise, source with the Bearer header, then
-  // surface handle and play once the surface exists.
+  // Player set-up, in the order the spike proved: initialise, source, then surface handle and play once the surface exists.
   useEffect(() => {
     if (phase !== 'play') return;
     let cancelled = false;
     const startSec = startMs / 1000;
-    const open = async (mp4: boolean, carryOnSec: number | null = null) => {
-      if (cancelled || closed.current) return;
+    const gone = () => cancelled || closed.current;
+    const url = fileUrl(lanBase, entry.path);
+    /** The film's own tracks, or null for one only the plain player may manage. */
+    const read = () =>
+      openFeed((at, n, signal) => requestBytes(url, token, at, n, signal), MediaSource as any).catch(e => {
+        if (e instanceof HubError) throw e;
+        return null;
+      });
+    const open = async (plain: boolean) => {
+      const f = mkv && !plain ? await read() : null;
+      if (gone()) return f?.close();
       place.current = createPlaceGuard(startSec);
-      const from = carryOnSec ?? startSec;
-      // Told as a jump, so a refusal is noticed. Only the original refuses.
-      jumped.current = !mp4 && from > 0;
-      headingMs.current = ms(from);
-      chosenPlace.current = false;
-      if (jumped.current) place.current.jump(from);
-      carriedOn.current = !!carryOnSec;
-      asMp4.current = mp4;
+      // Told as a jump, so a refusal is noticed. Only the plain player refuses.
+      jumped.current = !f && startSec > 0;
+      if (jumped.current) place.current.jump(startSec);
       played.current = false;
-      reached.current = 0;
       setBuffering(true);
       const p = new W3CPlayer();
       await p.initialize();
-      if (cancelled || closed.current) {
+      if (gone()) {
+        f?.close();
         p.deinitialize().catch(() => {});
         return;
       }
       p.autoplay = false;
       // A player that was let go has nothing more to say.
-      const on = (name: string, f: () => void) => p.addEventListener(name, () => player.current === p && f());
+      const on = (name: string, g: () => void) => p.addEventListener(name, () => player.current === p && g());
       on('loadedmetadata', () => {
-        if (from > 0) p.currentTime = from;
+        if (!f && startSec > 0) p.currentTime = startSec;
       });
       on('waiting', () => setBuffering(true));
       on('canplay', () => setBuffering(false));
       on('playing', () => {
         setBuffering(false);
         setPlaying(true);
+        setOver(false);
+        setOpened(true);
+        p.playbackRate = kept.speed;
         // The remote's Play key while scanning (the system plays the film itself): it carries on from where it was.
         if (scan.active() && !p.paused) leaveScan('playing');
         // Resumed from a pause (our Select or the system's Play/Pause key): watch again from here.
@@ -296,33 +300,40 @@ function Film(props: Props & {askMp4: AskMp4; onAdvance: (next: Next) => void}) 
       });
       on('ended', () => {
         setPlaying(false);
+        setOver(true);
         watchdog.stop();
         dropScan();
-        forgetJump();
+        jumped.current = false;
+        setRow(null);
+        setPanel(null);
         place.current.ended(p.currentTime, p.duration);
         save();
-        if (!closed.current) {
-          const next = latest.current.onNext?.(entry) ?? null;
-          setUpNext(next);
-          if (next) askMp4(next.entry, true);
-        }
+        if (closed.current) return;
+        const next = latest.current.onNext?.(entry) ?? null;
+        if (next && ++kept.unwatched >= UNWATCHED) setStill(next);
+        else setUpNext(next);
       });
       on('error', () => {
-        // The hub can take back the MP4 form between its answer and here (409): play the file itself, once.
-        if (!mp4 || played.current) return fail('error');
-        mp4Failed.current = true;
-        // After a refused resume it may have been playing for a while, from the start: then carry on from there.
-        const at = reached.current;
-        const carryOn = at >= 1 && Math.abs(at - startSec) >= 3 ? at : midFilm.current ? startSec : null;
-        teardown().then(() => open(false, carryOn)).catch(onFail);
+        // It may still manage the file by itself, without jumps.
+        if (!f || played.current) return fail('error');
+        teardown().then(() => open(true)).catch(onFail);
       });
       player.current = p;
-      p.setSrcWithCustomHeaders(fileUrl(lanBase, entry.path, mp4), {Authorization: `Bearer ${token}`});
+      feed.current = f;
+      if (f) {
+        const names = trackLabels(f.audios);
+        const same = f.audios[names.indexOf(kept.audio ?? '')];
+        if (same) f.setAudio(same);
+        setAudio(f.audio());
+        setInside(insideSubs(f.texts));
+        f.attach(p as any, startMs, e => player.current === p && failWith(e));
+      } else p.setSrcWithCustomHeaders(url, {Authorization: `Bearer ${token}`});
       const go = () => {
         p.setSurfaceHandle(surface.current!);
         // Home was pressed during the wait: it starts paused, as when Home is pressed while it plays.
         if (away.current) {
           pausedByUser.current = true;
+          setOpened(true);
           return;
         }
         p.play();
@@ -331,39 +342,20 @@ function Film(props: Props & {askMp4: AskMp4; onAdvance: (next: Next) => void}) 
       if (surface.current) go();
       else pendingPlay.current = go;
     };
-    const onFail = () => {
-      if (!cancelled) fail('error');
+    const onFail = (e: unknown) => {
+      if (!cancelled) failWith(e);
     };
     // The wait of a replay shows as loading; the finished player goes first.
     setBuffering(true);
     teardown()
-      .then(() => askMp4(entry))
-      .then(mp4 => open(mp4 === true))
+      .then(() => open(false))
       .catch(onFail);
     return () => {
       cancelled = true;
     };
-    // Set up once per film, and again for a replay or a jump that needs a new player: the phase only reaches 'play' once.
+    // Set up once per film, and again for a replay that needs a new player: the phase only reaches 'play' once.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, round]);
-
-  /** The player refused a jump: the hub may have the form that can by now. The film plays on meanwhile. */
-  const jumpRefused = () => {
-    if (asking.current) return;
-    const say = (note: string) => {
-      setNoJump(note);
-      setPoke(x => x + 1);
-    };
-    const answer = asMp4.current || mp4Failed.current ? null : askMp4(entry, true);
-    if (!answer) return say(NO_JUMP);
-    const ask = (asking.current = {});
-    answer.then(mp4 => {
-      if (asking.current !== ask) return;
-      asking.current = null;
-      if (mp4) mp4Ready.current = true;
-      else say(mp4 === null ? NOT_YET : NO_JUMP);
-    });
-  };
 
   // Position, stall check and the 5 s save, every 500 ms.
   useEffect(() => {
@@ -373,46 +365,38 @@ function Film(props: Props & {askMp4: AskMp4; onAdvance: (next: Next) => void}) 
       const p = player.current;
       if (!p) return;
       const sec = p.currentTime;
-      setPos(ms(sec));
-      setDur(ms(p.duration));
-      reached.current = sec;
       const now = Date.now();
-      // Not under a pause, a scan or a key that is down: the film reopens playing.
-      if (mp4Ready.current && !p.paused && !scan.holding()) {
-        mp4Ready.current = false;
-        // `startMs` here is still where the film first opened: a refused resume isn't mid-film.
-        // A tap before the film got there goes to it after all, or it would cost the saved place.
-        const target = chosenPlace.current || ms(sec) >= startMs ? headingMs.current : Math.max(headingMs.current, startMs);
-        midFilm.current = target !== startMs;
-        setStartMs(target);
-        setRound(n => n + 1);
-        return;
-      }
-      // The original can't carry on where the MP4 form stopped: better to stop than to start the film again.
-      if (carriedOn.current && place.current.refused(p.ended)) return fail('error');
       if (jumped.current && place.current.refused(p.ended)) {
         jumped.current = false;
-        jumpRefused();
+        heading.current = null;
+        setNote(NO_JUMP);
+        setPoke(x => x + 1);
       }
+      setPos(where(p));
+      setDur(ms(p.duration));
+      setReady(feed.current?.readyMs() ?? 0);
       // A jump (or the resume) landed: the picture has to start moving again from here.
       if (place.current.tick(sec, now) && !p.paused) watch(p);
       if (place.current.trusted()) played.current = true;
-      if (watchdog.tick(sec, now)) return fail('stalled');
+      // A slow network is no format this TV can't play; the feed itself says when the hub is gone.
+      if (feed.current?.starved() && !p.paused) watch(p);
+      else if (watchdog.tick(sec, now)) return fail('stalled');
       if (!p.paused && ++ticks % 10 === 0) save();
     }, 500);
     return () => clearInterval(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase]);
 
-  /** Every jump goes through here. The player may refuse it, so the watchdog and the saved place go by what it does next. */
-  const jumpTo = (p: W3CPlayer, targetMs: number, chosen = false) => {
+  /** Every jump goes through here. The watchdog and the saved place go by what the player does next. */
+  const jumpTo = (p: W3CPlayer, targetMs: number) => {
     const from = p.currentTime;
-    p.currentTime = targetMs / 1000;
+    if (feed.current) feed.current.seek(targetMs);
+    else p.currentTime = targetMs / 1000;
     place.current.jump(targetMs / 1000);
-    jumped.current = true;
-    headingMs.current = targetMs;
-    chosenPlace.current = chosen;
-    setNoJump(null);
+    jumped.current = !feed.current;
+    // The plain player won't get there in an MKV, so its own time is the true one.
+    heading.current = mkv && !feed.current ? null : {ms: targetMs, until: Date.now() + LAND_MS};
+    setNote(null);
     setPos(targetMs);
     if (!p.paused && !p.ended) watchdog.start(from, Date.now());
   };
@@ -425,11 +409,12 @@ function Film(props: Props & {askMp4: AskMp4; onAdvance: (next: Next) => void}) 
     Promise.all([
       Promise.race([loadFolder(lanBase, token, folder).catch(() => null), wait]),
       get(SUBS_KEY).catch(() => null),
-    ]).then(([list, choice]) => {
+      get(SIZE_KEY).catch(() => null),
+    ]).then(([list, was, size]) => {
       if (!live) return;
-      const found = sidecars(entry.name, list ?? []);
-      setSubs(found);
-      setChosen(pickSidecar(choice, found));
+      setFiles(sidecars(entry.name, list ?? []));
+      setChoice(was);
+      if (size && size in CUE_SIZES) setCueSize(size as CueSize);
     });
     return () => {
       live = false;
@@ -437,25 +422,30 @@ function Film(props: Props & {askMp4: AskMp4; onAdvance: (next: Next) => void}) 
   }, [entry, lanBase, token]);
 
   // The chosen file's cues, fetched with the same Bearer token as the film.
+  const file = chosen && !chosen.track ? chosen.path : null;
   useEffect(() => {
     setCues([]);
-    if (!chosen) return;
+    if (!file) return;
     let live = true;
-    requestText(fileUrl(lanBase, chosen.path), {token})
+    requestText(fileUrl(lanBase, file), {token})
       .then(t => live && setCues(parseCues(t)))
       .catch(() => {});
     return () => {
       live = false;
     };
-  }, [chosen, lanBase, token]);
+  }, [file, lanBase, token]);
 
   // The cue on screen, checked more often than the 500 ms position poll so lines land on time.
+  const track = chosen?.track;
   useEffect(() => {
     setCue(null);
-    if (phase !== 'play' || !cues.length) return;
-    const t = setInterval(() => player.current && setCue(cueAt(cues, player.current.currentTime)), 200);
+    if (phase !== 'play' || (!track && !cues.length)) return;
+    const t = setInterval(() => {
+      const p = player.current;
+      if (p) setCue(cueAt(track ? feed.current?.cues(track) ?? [] : cues, p.currentTime));
+    }, 200);
     return () => clearInterval(t);
-  }, [cues, phase]);
+  }, [cues, track, phase]);
 
   // Up next: 10 to 1, then the next film plays here.
   useEffect(() => {
@@ -498,48 +488,83 @@ function Film(props: Props & {askMp4: AskMp4; onAdvance: (next: Next) => void}) 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // The controls go after a while with no key; the row of buttons gets longer to choose from.
   useEffect(() => {
     setBar(true);
-    const t = setTimeout(() => {
-      setBar(false);
-      setNoJump(null);
-    }, BAR_MS);
+    const t = setTimeout(
+      () => {
+        setBar(false);
+        setRow(null);
+        setNote(null);
+      },
+      row ? ROW_MS : BAR_MS,
+    );
     return () => clearTimeout(t);
-  }, [poke, phase]);
+  }, [poke, opened, row, panel]);
+
+  // Paused and left alone: the pause screen.
+  const idle = opened && !playing && !over && !mark && !row && !panel;
+  useEffect(() => {
+    setResting(false);
+    if (!idle) return;
+    const t = setTimeout(() => setResting(true), REST_MS);
+    return () => clearTimeout(t);
+  }, [idle, poke]);
+
+  useEffect(() => {
+    if (!puff) return;
+    const t = setTimeout(() => setPuff(null), PUFF_MS);
+    return () => clearTimeout(t);
+  }, [puff]);
+
+  const startAgain = () => {
+    const p = player.current;
+    if (!p) return;
+    setRow(null);
+    if (mkv && !feed.current) {
+      // It can't jump, back to its start included.
+      setStartMs(0);
+      setPos(0);
+      setRound(n => n + 1);
+    } else {
+      jumpTo(p, 0);
+      p.play();
+      watch(p);
+    }
+  };
 
   const toggle = () => {
     const p = player.current;
     if (!p) return;
-    if (p.ended && /\.mkv$/i.test(entry.name) && !asMp4.current) {
-      // It can't jump, back to its start included. By now the hub may have the form that can.
-      forgetJump();
-      askMp4(entry, true);
-      setStartMs(0);
-      setPos(0);
-      setRound(n => n + 1);
-    } else if (p.ended) {
-      jumpTo(p, 0, true);
-      p.play();
-      watch(p);
-    } else if (p.paused) p.play();
+    if (p.ended) return startAgain();
+    setPuff({icon: p.paused ? 'play' : 'pause', side: 0, at: Date.now()});
+    if (p.paused) p.play();
     else p.pause();
   };
 
-  const seekDown = (key: string) => {
+  const seekDown = (k: string) => {
     if (!player.current) return;
-    scan.down(key, SEEK_KEYS[key], Date.now());
+    scan.down(k, SEEK_KEYS[k], Date.now());
     scanTimer.current ??= setInterval(() => {
       const p = player.current;
       if (!p) return;
-      const film = () => ({posMs: ms(p.currentTime), durMs: ms(p.duration), playing: !p.paused && !p.ended});
+      const film = () => ({posMs: where(p), durMs: ms(p.duration), playing: !p.paused && !p.ended});
       if (scan.tick(Date.now(), film)) p.pause();
       setMark(scan.view());
     }, SCAN_TICK_MS);
   };
 
-  const seekUp = (key: string) => {
+  const seekUp = (k: string) => {
     const p = player.current;
-    if (scan.up(key) === 'tap' && p) jumpTo(p, seekTarget(ms(p.currentTime), ms(p.duration), SEEK_KEYS[key] * TAP_MS));
+    if (scan.up(k) === 'tap' && p) {
+      const by = SEEK_KEYS[k] * TAP_MS;
+      jumpTo(p, seekTarget(where(p), ms(p.duration), by));
+      // Taps in a row add up.
+      setPuff(was => {
+        const run = was?.ms && Math.sign(was.ms) === Math.sign(by) && Date.now() - was.at < SAME_RUN_MS ? was.ms + by : by;
+        return {icon: by < 0 ? 'rewind' : 'fast-forward', text: `${by < 0 ? '−' : '+'}${Math.abs(run) / 1000} s`, side: SEEK_KEYS[k], at: Date.now(), ms: run};
+      });
+    }
     if (!scan.holding()) stopScanTimer();
     setMark(scan.view());
     setPoke(x => x + 1);
@@ -554,17 +579,38 @@ function Film(props: Props & {askMp4: AskMp4; onAdvance: (next: Next) => void}) 
     setPoke(x => x + 1);
     if (!p || !end) return;
     if (how === 'accept') {
-      jumpTo(p, end.markerMs, true);
+      jumpTo(p, end.markerMs);
       p.play();
       watch(p);
     } else if (how === 'return' && end.wasPlaying) p.play();
   };
 
-  const choose = (s: Sidecar | null) => {
-    setChosen(s);
-    set(SUBS_KEY, subsChoice(s)).catch(() => {});
-    setPicking(false);
+  const openPanel = (name: PanelName) => {
+    dropScan();
+    setPuff(null);
+    setPanel(name);
   };
+  const closePanel = () => {
+    setPanel(null);
+    setPoke(x => x + 1);
+  };
+
+  const next = series ? onNext?.(entry) ?? null : null;
+  const button = (id: string, icon: BarButton['icon'], label: string, onPress: () => void, right?: boolean): BarButton => ({id, icon, label, onPress, right});
+  const buttons = [
+    series && button('episodes', 'list', 'Episodes', () => openPanel('episodes')),
+    button('sound', 'captions', 'Audio and subtitles', () => openPanel('sound')),
+    house && button('lights', 'lightbulb', 'Lights', () => openPanel('lights')),
+    button('speed', 'gauge', 'Speed', () => openPanel('speed')),
+    next && button('next', 'skip-forward', 'Next episode', () => onAdvance(next), true),
+    button('again', 'rotate-ccw', 'Start over', startAgain, true),
+  ]
+    .filter(b => !!b)
+    // Coming back from a panel, the button that opened it has the focus.
+    .map((b): BarButton => ({...b, preferred: b.id === row, onPress: () => {
+      setRow(b.id);
+      b.onPress();
+    }}));
 
   useRemote(e => {
     // Back is BackHandler's alone: cancelling up next here too would let it close the player as well.
@@ -579,6 +625,14 @@ function Film(props: Props & {askMp4: AskMp4; onAdvance: (next: Next) => void}) 
       return SEEK_KEYS[e.type] ? seekUp(e.type) : undefined;
     }
     const n = repeat.down(e.type);
+    if (panel) {
+      if (e.type === 'left' && n === 0 && !keepsLeft.current) closePanel();
+      return;
+    }
+    if (row) {
+      if (e.type === 'up' && n === 0) setRow(null);
+      return setPoke(x => x + 1);
+    }
     if (upNext) {
       if (e.type === 'select') {
         if (n === 0) taking.current = true;
@@ -590,31 +644,46 @@ function Film(props: Props & {askMp4: AskMp4; onAdvance: (next: Next) => void}) 
     if (e.type === 'select') {
       if (n === 0) scan.active() ? leaveScan('accept') : toggle();
     } else if (SEEK_KEYS[e.type]) seekDown(e.type);
-    else if (e.type === 'up') {
-      if (n === 0 && !scan.active()) {
-        dropScan();
-        setPicking(true);
+    else if (e.type === 'up' || e.type === 'down') {
+      if (n === 0 && !scan.active() && !scan.holding()) {
+        if (e.type === 'up') openPanel('sound');
+        else setRow(buttons[0].id);
       }
-    } else if (e.type !== 'down') return;
+    } else return;
     setPoke(x => x + 1);
-  }, phase === 'play' && !picking);
+  }, phase === 'play' && opened && !still);
 
-  // Back closes the subtitle panel, cancels up next or leaves scan mode before it closes the player.
+  // Back goes one step at a time: the panel, the buttons, the card, the scan, the controls, then the film.
   useBack(() => {
-    if (picking) setPicking(false);
+    if (panel) closePanel();
+    else if (row) setRow(null);
     else if (upNext) setUpNext(null);
+    else if (still) setStill(null);
     else if (scan.active()) leaveScan('return');
+    else if (phase === 'play' && opened && bar && playing) setBar(false);
     else close();
     return true;
   }, true);
-
-  const shown = mark?.markerMs ?? pos;
-  const along = (at: number) => `${dur > 0 ? Math.min(at / dur, 1) * 100 : 0}%` as const;
 
   const begin = (atMs: number) => {
     setStartMs(atMs);
     setPhase('play');
   };
+  const pickAudio = useCallback(
+    (t: Track) => {
+      const f = feed.current;
+      if (!f) return;
+      f.setAudio(t);
+      kept.audio = trackLabels(f.audios)[f.audios.indexOf(t)];
+      setAudio(t);
+    },
+    [kept],
+  );
+
+  const showing = phase === 'play' && opened;
+  const ui = showing && !upNext && !still && (!!mark || !!row || !!panel || !playing || bar);
+  const source = {lanBase, token};
+  const word = title.episode ? 'episode' : 'film';
 
   return (
     <View style={styles.root}>
@@ -633,118 +702,117 @@ function Film(props: Props & {askMp4: AskMp4; onAdvance: (next: Next) => void}) 
         />
       )}
 
-      {phase === 'play' && buffering && <ActivityIndicator style={styles.spinner} size="large" color={Tw.slate300} />}
+      {(phase === 'loading' || (phase === 'play' && !opened)) && <Opening entry={entry} title={title} {...source} />}
+      {showing && buffering && !mark && !over && <ActivityIndicator style={styles.spinner} size="large" color={ACCENT} />}
+      {showing && cue && !mark && !resting && !upNext && !still && <CueText text={cue} size={cueSize} raised={ui && !panel} panel={!!panel} />}
 
-      {phase === 'play' && cue && (
-        <View style={[styles.cueWrap, (bar || !playing || mark) && !upNext && styles.cueRaised]} pointerEvents="none">
-          <Text style={styles.cue}>{cue}</Text>
-        </View>
+      {ui && (
+        <Controls
+          entry={entry}
+          title={title}
+          {...source}
+          posMs={pos}
+          durMs={dur}
+          readyMs={ready}
+          speed={speed}
+          mark={mark}
+          note={note}
+          buttons={buttons}
+          row={!!row}
+          panel={!!panel}
+          resting={resting}
+          nextLabel={next?.title.episode?.label ?? null}
+        />
+      )}
+      {showing && puff && !panel && !upNext && <PuffView {...puff} />}
+
+      {panel === 'speed' && (
+        <SpeedPanel
+          speed={speed}
+          onPick={v => {
+            kept.speed = v;
+            setSpeed(v);
+            if (player.current) player.current.playbackRate = v;
+          }}
+        />
+      )}
+      {panel === 'sound' && (
+        <SoundPanel
+          audios={feed.current?.audios ?? []}
+          audio={audio}
+          onAudio={pickAudio}
+          subs={subs}
+          chosen={chosen}
+          onSubs={s => {
+            setPicked(s);
+            set(SUBS_KEY, subsChoice(s)).catch(() => {});
+          }}
+          size={cueSize}
+          onSize={z => {
+            setCueSize(z);
+            set(SIZE_KEY, z).catch(() => {});
+          }}
+        />
+      )}
+      {panel === 'lights' && <LightsPanel hubId={hubId} keepsLeft={keepsLeft} />}
+      {panel === 'episodes' && series && (
+        <EpisodesPanel
+          series={series}
+          path={entry.path}
+          posMs={pos}
+          durMs={dur}
+          hubId={hubId}
+          username={username}
+          {...source}
+          onPick={e => (e.entry.path === entry.path ? closePanel() : onAdvance({entry: e.entry, title: episodeTitle(series, e), startAtMs: null}))}
+        />
       )}
 
-      {phase === 'play' && (bar || !playing || mark) && !upNext && (
-        <View style={styles.bar}>
-          <View style={styles.barRow}>
-            {mark?.gear ? (
-              <Text style={styles.gear}>{`${mark.dir > 0 ? '▶▶' : '◀◀'} ${mark.gear}x`}</Text>
-            ) : playing ? (
-              <View style={styles.pause}>
-                <View style={styles.pauseBar} />
-                <View style={styles.pauseBar} />
-              </View>
-            ) : (
-              <Icon name="play" size={28} />
-            )}
-            <Text style={styles.title} numberOfLines={1}>
-              {title}
-            </Text>
-            <Text style={styles.time}>{dur > 0 ? `${clock(shown)} / ${clock(dur)}` : clock(shown)}</Text>
-          </View>
-          <View style={styles.track}>
-            <View style={[styles.fill, mark && styles.faint, {width: along(mark?.fromMs ?? pos)}]} />
-            {mark && <View style={[styles.marker, {left: along(mark.markerMs)}]} />}
-          </View>
-          {mark ? (
-            <Text style={styles.hint}>Select to play from here, Back to return</Text>
-          ) : noJump ? (
-            <Text style={styles.hint}>{noJump}</Text>
-          ) : (
-            subs.length > 0 && <Text style={styles.hint}>Up: subtitles ({chosen?.label ?? 'off'})</Text>
-          )}
-        </View>
-      )}
+      {showing && upNext && <NextCard entry={upNext.entry} title={upNext.title} left={left} {...source} />}
 
-      {phase === 'play' && picking && (
-        <View style={styles.panel} pointerEvents="box-none">
-          <View style={styles.panelBox}>
-            <Text style={styles.panelTitle}>Subtitles</Text>
-            {[null, ...subs].map(s => {
-              const on = (s?.path ?? null) === (chosen?.path ?? null);
-              return (
-                <Focusable
-                  key={s?.path ?? 'off'}
-                  preferred={on}
-                  scale={1.02}
-                  radius={12}
-                  style={[styles.row, on && styles.rowOn]}
-                  onPress={() => choose(s)}>
-                  <View style={styles.rowInner}>
-                    <View style={!on && styles.hidden}>
-                      <Icon name="check" size={18} />
-                    </View>
-                    <Text style={styles.rowText} numberOfLines={1}>
-                      {s?.label ?? 'Off'}
-                    </Text>
-                  </View>
-                </Focusable>
-              );
-            })}
-            {subs.length === 0 && (
-              <Text style={styles.empty}>This film has no subtitles. Put a .srt file in its folder.</Text>
-            )}
-          </View>
-        </View>
+      {still && (
+        <Ask
+          title={`Still watching ${title.episode ? title.name : 'films'}?`}
+          message={`${UNWATCHED} ${word}s have played with no button pressed.`}
+          buttons={[
+            {label: 'Keep watching', onPress: () => onAdvance(still)},
+            {label: 'Stop here', onPress: close},
+          ]}
+        />
       )}
-
-      {phase === 'play' && upNext && (
-        <View style={styles.next}>
-          <Text style={styles.nextIn}>
-            {props.series ? 'Next episode' : 'Up next'} in {left}
-          </Text>
-          <Text style={styles.nextTitle} numberOfLines={2}>
-            {upNext.title}
-          </Text>
-          <Text style={styles.nextHint}>Select to play now, Back to stay here</Text>
-        </View>
-      )}
-
       {phase === 'warn' && (
-        <Modal
+        <Ask
+          solid
           title="This may not play on this TV"
-          message={`It looks like ${risks.join(' and ')}, which this TV often can't play.`}>
-          <Button label="Try anyway" onPress={() => setPhase(saved ? 'ask' : 'play')} />
-          <Button label="Back" ghost preferred onPress={close} />
-        </Modal>
+          message={`It looks like ${risks.join(' and ')}, which this TV often can't play.`}
+          buttons={[
+            {label: 'Try anyway', onPress: () => setPhase(saved ? 'ask' : 'play')},
+            {label: 'Back', onPress: close, preferred: true},
+          ]}
+        />
       )}
-
       {phase === 'ask' && (
-        <Modal title={title}>
-          <Button label={`Resume from ${clock(saved)}`} icon="play" preferred onPress={() => begin(saved)} />
-          <Button label="Start over" ghost onPress={() => begin(0)} />
-        </Modal>
+        <Ask
+          solid
+          title={title.name}
+          message={title.episode && `${title.episode.long}: ${title.episode.label}`}
+          buttons={[
+            {label: `Resume from ${clock(saved)}`, onPress: () => begin(saved)},
+            {label: 'Start over', onPress: () => begin(0)},
+          ]}
+        />
       )}
-
       {phase === 'stalled' && (
-        <Modal
-          title="This video can't play on this TV"
-          message="It may be 4K, or have AC3, DTS or TrueHD sound. A 1080p copy with AAC sound usually plays.">
-          <Button label="Close" preferred onPress={close} />
-        </Modal>
+        <Ask
+          solid
+          title={`This ${word} can't play on this TV`}
+          message="Its picture or sound is in a format this TV can't play. A 1080p copy with AAC sound will play."
+          buttons={[{label: 'Close', onPress: close}]}
+        />
       )}
-
-      {phase === 'error' && (
-        <Modal title="Couldn't play this file">
-          <Button label="Close" preferred onPress={close} />
-        </Modal>
+      {phase === 'error' && <Ask solid title={`Couldn't play this ${word}`} buttons={[{label: 'Close', onPress: close}]} />}
+      {phase === 'lost' && (
+        <Ask solid title="The hub stopped answering" message="Your place is kept. Try again in a moment." buttons={[{label: 'Close', onPress: close}]} />
       )}
     </View>
   );
@@ -754,78 +822,4 @@ const styles = StyleSheet.create({
   root: {flex: 1, backgroundColor: 'transparent'},
   video: {...StyleSheet.absoluteFillObject},
   spinner: {...StyleSheet.absoluteFillObject},
-  bar: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    paddingHorizontal: SAFE.h,
-    paddingVertical: SAFE.v,
-    gap: 10,
-    backgroundColor: 'rgba(0,0,0,0.7)',
-  },
-  barRow: {flexDirection: 'row', alignItems: 'center', gap: 14},
-  pause: {width: 28, height: 28, flexDirection: 'row', justifyContent: 'center', gap: 6, paddingVertical: 4},
-  pauseBar: {width: 6, backgroundColor: Tw.white, borderRadius: 1},
-  title: {flex: 1, color: Tw.white, fontSize: 22},
-  time: {color: Tw.slate300, fontSize: 18},
-  track: {height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.25)'},
-  fill: {height: 4, borderRadius: 2, backgroundColor: Tw.white},
-  faint: {opacity: 0.4},
-  marker: {position: 'absolute', top: -6, width: 6, height: 16, marginLeft: -3, borderRadius: 3, backgroundColor: Tw.white},
-  gear: {color: Tw.white, fontSize: 20, fontWeight: '600'},
-  hint: {color: Tw.slate300, fontSize: 16},
-  cueWrap: {
-    position: 'absolute',
-    left: SAFE.h,
-    right: SAFE.h,
-    bottom: SAFE.v + 20,
-    alignItems: 'center',
-  },
-  cueRaised: {bottom: 150},
-  cue: {
-    color: Tw.white,
-    fontSize: CUE_SIZE,
-    lineHeight: Math.round(CUE_SIZE * 1.25),
-    textAlign: 'center',
-    backgroundColor: 'rgba(0,0,0,0.6)',
-    paddingHorizontal: 10,
-    textShadowColor: '#000000',
-    textShadowOffset: {width: 0, height: 0},
-    textShadowRadius: 3,
-  },
-  panel: {
-    position: 'absolute',
-    right: SAFE.h,
-    top: SAFE.v,
-    bottom: SAFE.v,
-    width: 360,
-    justifyContent: 'center',
-  },
-  panelBox: {
-    gap: 4,
-    padding: 16,
-    borderRadius: 20,
-    backgroundColor: 'rgba(0,0,0,0.85)',
-  },
-  panelTitle: {color: Tw.slate300, fontSize: 16, fontWeight: '600', padding: 8},
-  row: {paddingHorizontal: 12, paddingVertical: 10},
-  rowOn: {backgroundColor: 'rgba(255,255,255,0.12)'},
-  rowInner: {flexDirection: 'row', alignItems: 'center', gap: 10},
-  rowText: {flex: 1, color: Tw.white, fontSize: 18},
-  hidden: {opacity: 0},
-  empty: {color: Tw.slate400, fontSize: 15, padding: 8},
-  next: {
-    position: 'absolute',
-    right: SAFE.h,
-    bottom: SAFE.v,
-    width: 420,
-    gap: 8,
-    padding: 24,
-    borderRadius: 20,
-    backgroundColor: 'rgba(0,0,0,0.8)',
-  },
-  nextIn: {color: Tw.slate300, fontSize: 16},
-  nextTitle: {color: Tw.white, fontSize: 24, fontWeight: '600'},
-  nextHint: {color: Tw.slate400, fontSize: 15},
 });

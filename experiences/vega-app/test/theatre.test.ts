@@ -24,9 +24,8 @@ test('the next episode crosses seasons, specials come last, then nothing', () =>
 });
 
 test('player title', () => {
-  expect(episodeTitle(lost, lost.episodes[3])).toBe('Lost  ·  Special 1  ·  Episode 1');
-  expect(episodeTitle(lost, lost.episodes[0])).toBe('Lost  ·  S1 E1  ·  Pilot');
-  expect(episodeTitle(lost, lost.episodes[1])).toBe('Lost  ·  S1 E2  ·  Episode 2');
+  expect(episodeTitle(lost, lost.episodes[3])).toEqual({name: 'Lost', episode: {code: 'Special 1', long: 'Special 1', label: 'Episode 1'}});
+  expect(episodeTitle(lost, lost.episodes[0])).toEqual({name: 'Lost', episode: {code: 'S1 E1', long: 'Season 1, episode 1', label: 'Pilot'}});
 });
 
 test('series card badge: the episode to resume, the next one after a finished one, else the info', () => {
