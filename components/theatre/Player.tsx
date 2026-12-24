@@ -88,6 +88,8 @@ function FilmPlayer({ entry, title, startAtMs, series, username, house, kept, sc
   const key = filmKey(username, entry.path);
   const video = useRef<HTMLVideoElement>(null);
   const feed = useRef<Feed | null>(null);
+  /** Holds the focus while no button has it: the keys are handled here, not on `screen` around it. */
+  const stage = useRef<HTMLDivElement>(null);
   const buttons = useRef<HTMLDivElement>(null);
   const bar = useRef<HTMLDivElement>(null);
   const [saved] = useState(() => {
@@ -282,7 +284,7 @@ function FilmPlayer({ entry, title, startAtMs, series, username, house, kept, sc
     const t = setTimeout(() => {
       setAwake(false);
       setNote(null);
-      if (buttons.current?.contains(document.activeElement)) screen.current?.focus();
+      if (buttons.current?.contains(document.activeElement)) stage.current?.focus();
     }, BAR_MS);
     return () => clearTimeout(t);
   }, [poke, playing, panel, screen]);
@@ -305,7 +307,7 @@ function FilmPlayer({ entry, title, startAtMs, series, username, house, kept, sc
     return () => document.removeEventListener("fullscreenchange", f);
   }, []);
   // Keys are heard only while the focus is inside.
-  useEffect(() => { if (!panel && !still && startMs !== null && !trouble) screen.current?.focus({ preventScroll: true }); }, [panel, still, startMs, trouble, screen]);
+  useEffect(() => { if (!panel && !still && startMs !== null && !trouble) stage.current?.focus({ preventScroll: true }); }, [panel, still, startMs, trouble]);
 
   const jumpTo = (to: number) => {
     const v = video.current;
@@ -401,7 +403,7 @@ function FilmPlayer({ entry, title, startAtMs, series, username, house, kept, sc
     else if (k === "f" && first) fullscreen();
     else if (k === "m" && first) mute();
     else if (inRow()) {
-      if (k === "ArrowUp") screen.current?.focus();
+      if (k === "ArrowUp") stage.current?.focus();
       else if (k === "ArrowLeft" || k === "ArrowRight") moveFocus(buttons.current!, k);
       else return;
       e.preventDefault();
@@ -473,7 +475,7 @@ function FilmPlayer({ entry, title, startAtMs, series, username, house, kept, sc
   };
 
   return (
-    <div className={cx(s.film, showing && playing && !awake && !panel && s.asleep)} data-playing={playing || undefined} onKeyDown={keys} onKeyUp={keyUp} onPointerMove={touched}>
+    <div ref={stage} tabIndex={-1} className={cx(s.film, showing && playing && !awake && !panel && s.asleep)} data-playing={playing || undefined} onKeyDown={keys} onKeyUp={keyUp} onPointerMove={touched}>
       <video
         ref={(v) => {
           (video as React.MutableRefObject<HTMLVideoElement | null>).current = v;
@@ -574,7 +576,7 @@ function FilmPlayer({ entry, title, startAtMs, series, username, house, kept, sc
               ) : (
                 <div className={s.pills} ref={buttons}>
                   {bars.map((b) => (
-                    <button key={b.id} className={cx(s.pill, b.small && s.pillSmall, b.right && s.pushed)} aria-label={b.label} title={b.label} onClick={(e) => { if (e.detail) screen.current?.focus(); b.act(); touched(); }}>
+                    <button key={b.id} className={cx(s.pill, b.small && s.pillSmall, b.right && s.pushed)} aria-label={b.label} title={b.label} onClick={(e) => { if (e.detail) stage.current?.focus(); b.act(); touched(); }}>
                       <b.icon />{!b.small && <span>{b.short ?? b.label}</span>}
                     </button>
                   ))}
