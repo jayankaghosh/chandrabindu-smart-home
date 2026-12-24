@@ -501,6 +501,11 @@ real time when the gateway is up.
     Don't turn it back on before the disk is replaced.
   - **Scan pictures** (`GET /api/drive/frame?path=&t=`): one 320 px JPEG of the keyframe before `t` seconds, for
     the TV players' scan. Made on request by ffmpeg, never stored, in the thumbnails' two slots.
+  - **Adding a film or show to the drive (do this every time one is asked for):** before copying, ask
+    whether subtitles are wanted and in which languages (English is the usual one), then follow README,
+    "Adding films and shows": subtitles checked against that copy, poster and fanart, `film.json` or
+    `series.json` with real titles and short descriptions written in our own words (never copied), nothing
+    overwritten. Look the facts up online. The hub's disk is failing: copy only, no conversion or full reads.
   - **Log actions:** `DRIVE_UPLOAD`, `DRIVE_FOLDER`, `DRIVE_RENAME`, `DRIVE_MOVE`,
     `DRIVE_DELETE`, `DRIVE_SHARE`, `DRIVE_UNSHARE`.
   - **UI:** Sleek "Drive" tile + screen (`DriveBrowser`), Nebula dock panel. Off the
@@ -838,7 +843,8 @@ the app:
   videos; a "Season N" folder counts toward its parent). The series screen has Resume /
   Play, a season picker and the episode list; the player's up next runs across seasons.
   Progress (last episode + position, 95% = finished) is kept in the TV's `tv-series`
-  SharedPreferences keyed by hub id + username + series folder, not synced.
+  SharedPreferences keyed by hub id + username + series folder, and films' places in `tv-films` keyed by
+  hub id + username + path; neither is synced. The old `drive-resume` (by path only) moves to whoever opens Drive first.
 - **TV player** (`ui/tv/TvPlayer.kt`, `TvPlayerParts.kt`, `TvPlayerPanels.kt`; rules in `data/DrivePlayback.kt`,
   `TvScan`, `TvLights.kt`): same screens, keys and timings as the Vega player (section 11e). Focus sits on one
   box over the film; a button row, panel or question takes it and `back()` gives it back one step at a time.
@@ -887,7 +893,10 @@ other; most files here name the Kotlin file they were ported from.
   run them all on return, before the app hears it is back, so never count on a timer firing while away.
 - **Drive** talks only to `lanUrl`, and only after the hub there answers with the same `hubId`.
   Theatre's Recently added mixes films and series (30, a series as new as its newest episode). Season 0
-  is "Specials", sorted last, `Special N` in titles.
+  is "Specials", sorted last, `Special N` in titles. Continue watching mixes films and series, last watched first.
+- **Descriptions** (both TV apps): `description` in `series.json` (series and episode) and `film.json`
+  (`{films:[{file, description}]}`, set on the `DriveEntry` when Drive loads). Shown in Theatre's title block, on the series
+  screen, in the player's Episodes panel (the one in focus) and on the pause screen. `isInfoFile` hides both files.
 - **Player** (`src/drive/VideoPlayer.tsx`):
   - The video is drawn **behind** the app, so everything above it must be transparent while it plays.
   - An unsupported codec gives **no error event** (4K HEVC and AC3 stop at about 0.5 s). `playability.ts`

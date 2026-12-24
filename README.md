@@ -139,6 +139,44 @@ so after this update every person's folder is private. House folders stay visibl
 The owner or admin should switch on "Visible to everyone in the house" for
 anything others (and the TV) should still see.
 
+### Adding films and shows
+
+What to put on the drive so a film or show looks and plays right on the TVs. Never
+overwrite a file that is already there.
+
+1. **Ask first:** are subtitles wanted, and in which languages (English is the usual
+   one)? Is there a poster to use? Is it a film or a show?
+2. **Video.** One folder per film, one folder per show.
+3. **Subtitles.** Check the video for text subtitles inside it (`ffprobe`). If there are
+   none in the wanted language, put `<video name>.en.srt` beside the video, in UTF-8.
+   Check it against that exact copy: a subtitle made for another cut or release runs
+   early or late. Picture subtitles (PGS) don't show on the Vega TV, nor do subtitles
+   inside a film the Vega app can't read itself (AV1), so those need the `.srt` too.
+4. **Pictures.** `poster.jpg` (the card) and `fanart.jpg` (the large picture).
+5. **Descriptions.** One to three short sentences in your own words, about 200
+   characters, with nothing given away:
+   - a film: `film.json` in its folder
+
+     ```json
+     { "films": [ { "file": "The.Movie.2019.mkv", "description": "What it is about." } ] }
+     ```
+
+   - a show: `description` in its `series.json`, for the show and for each episode,
+     along with the real episode titles
+
+     ```json
+     { "title": "Lost", "description": "What the show is about.",
+       "seasons": [ { "season": 1, "episodes": [
+         { "episode": 1, "file": "Season 1/Lost.S01E01.mkv", "title": "Pilot",
+           "description": "What the episode is about." } ] } ] }
+     ```
+
+   `file` is relative to the folder of the JSON file, which may be up to 256 KB. Both
+   files are hidden on the TVs.
+6. **Check.** The sizes or checksums match, the JSON parses, and every `file` in it exists.
+   The TV reads all this when Drive opens; the hub can take 10 minutes to notice a file
+   that was copied straight onto the disk.
+
 ---
 
 ## Nearby Share

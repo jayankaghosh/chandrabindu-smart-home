@@ -18,6 +18,8 @@ import {LAN_ONLY, Opened, openWith} from './useDrive';
 import {VideoPlayer} from './VideoPlayer';
 
 const ROW_H = 64;
+/** With two lines on what happens in the episode. */
+const TOLD_H = 86;
 const ROW_GAP = 8;
 const SKY300 = '#7DD3FC';
 // Black from the left (opacity 0.85, 0.4 half way, 0 at the right), under slate900 going from clear at the top to solid at the foot.
@@ -109,6 +111,7 @@ export function SeriesScreen({series, session, onClose}: Props) {
   if (progress === undefined) return <View style={styles.screen} />;
   const resume = seriesResume(series, progress);
   const episodes = series.episodes.filter(e => e.season === season);
+  const rowH = episodes.some(e => e.description) ? TOLD_H : ROW_H;
   const watched = episodes.findIndex(e => e.entry.path === progress?.path);
   return (
     <View style={styles.screen}>
@@ -116,10 +119,14 @@ export function SeriesScreen({series, session, onClose}: Props) {
         <Fade source={FADE} />
       </Backdrop>
       <View style={styles.content}>
-        <Text style={styles.title} numberOfLines={2}>
+        <Text style={styles.title} numberOfLines={series.description ? 1 : 2}>
           {series.title}
         </Text>
-        <Text style={styles.info}>{seriesInfo(series)}</Text>
+        {series.description ? (
+          <Text style={styles.about} numberOfLines={2}>
+            {series.description}
+          </Text>
+        ) : null}
         <View style={styles.main}>
           <Button
             label={playLabel(series, progress)}
@@ -127,6 +134,7 @@ export function SeriesScreen({series, session, onClose}: Props) {
             preferred={target === 'button' || (!!target && watched < 0)}
             onPress={() => (resume ? play(resume.episode, resume.at) : play(series.episodes[0], 0))}
           />
+          <Text style={styles.info}>{seriesInfo(series)}</Text>
         </View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipRow} contentContainerStyle={styles.chips}>
           {seasonsOf(series).map(n => {
@@ -150,13 +158,14 @@ export function SeriesScreen({series, session, onClose}: Props) {
           style={styles.episodes}
           data={episodes}
           keyExtractor={e => e.entry.path}
-          getItemLayout={(_, i) => ({length: ROW_H + ROW_GAP, offset: (ROW_H + ROW_GAP) * i, index: i})}
+          getItemLayout={(_, i) => ({length: rowH + ROW_GAP, offset: (rowH + ROW_GAP) * i, index: i})}
           initialScrollIndex={watched > 0 ? watched : undefined}
           contentContainerStyle={styles.list}
           ItemSeparatorComponent={Gap}
           renderItem={({item}) => (
             <EpisodeRow
               ep={item}
+              height={rowH}
               last={progress?.path === item.entry.path ? progress : null}
               preferred={target === item.entry.path}
               onPress={() => play(item, null)}
@@ -169,26 +178,33 @@ export function SeriesScreen({series, session, onClose}: Props) {
 }
 
 /** An episode: its number and title. The one watched last is marked, with how far in it got. */
-function EpisodeRow({ep, last, preferred, onPress}: {ep: Episode; last: SeriesProgress | null; preferred: boolean; onPress: () => void}) {
+function EpisodeRow({ep, height, last, preferred, onPress}: {ep: Episode; height: number; last: SeriesProgress | null; preferred: boolean; onPress: () => void}) {
   const done = last ? isFinished(last) : false;
   return (
-    <Focusable label={episodeLabel(ep)} radius={12} scale={1.01} preferred={preferred} onPress={onPress}>
-      <View style={[styles.row, {backgroundColor: `rgba(255,255,255,${last ? 0.12 : 0.05})`}]}>
+    <Focusable label={[episodeLabel(ep), ep.description].filter(Boolean).join('. ')} radius={12} scale={1.01} preferred={preferred} onPress={onPress}>
+      <View style={[styles.row, {height, backgroundColor: `rgba(255,255,255,${last ? 0.12 : 0.05})`}]}>
         <Text style={styles.number}>{ep.number}</Text>
         <View style={styles.label}>
-          <Text style={styles.labelText} numberOfLines={1}>
-            {episodeLabel(ep)}
-          </Text>
-          {last && last.dur > 0 ? (
-            <View style={styles.track}>
-              <View style={[styles.done, {width: `${Math.round(Math.min(1, last.pos / last.dur) * 100)}%`}]} />
-            </View>
+          <View style={styles.head}>
+            <Text style={styles.labelText} numberOfLines={1}>
+              {episodeLabel(ep)}
+            </Text>
+            {last ? (
+              <View style={styles.tag}>
+                <Icon name={done ? 'check' : 'play'} size={16} color={SKY300} />
+                <Text style={styles.tagText}>{done ? 'Watched last' : `Last watched, ${clock(last.pos)}`}</Text>
+              </View>
+            ) : null}
+          </View>
+          {ep.description ? (
+            <Text style={styles.rowAbout} numberOfLines={2}>
+              {ep.description}
+            </Text>
           ) : null}
         </View>
-        {last ? (
-          <View style={styles.tag}>
-            <Icon name={done ? 'check' : 'play'} size={16} color={SKY300} />
-            <Text style={styles.tagText}>{done ? 'Watched last' : `Last watched, ${clock(last.pos)}`}</Text>
+        {last && last.dur > 0 ? (
+          <View style={styles.track}>
+            <View style={[styles.done, {width: `${Math.round(Math.min(1, last.pos / last.dur) * 100)}%`}]} />
           </View>
         ) : null}
       </View>
@@ -204,20 +220,24 @@ const styles = StyleSheet.create({
   content: {flex: 1, paddingHorizontal: 56, paddingTop: 40, paddingBottom: SAFE.v, gap: 14},
   title: {color: Tw.white, fontSize: 40, fontWeight: '700'},
   info: {color: Tw.slate300, fontSize: 18},
-  main: {alignSelf: 'flex-start', marginTop: 8},
-  // Header parts keep their height; the episodes take what is left (two rows and more under a two-line title).
+  about: {color: Tw.slate200, fontSize: 16, lineHeight: 21, maxWidth: 720},
+  main: {flexDirection: 'row', alignItems: 'center', gap: 18},
+  // Header parts keep their height; the episodes take what is left (two rows and more under a two-line title or a description).
   chipRow: {flexGrow: 0, flexShrink: 0, marginTop: 12},
   chips: {gap: 10, paddingHorizontal: 6, paddingVertical: 6},
   chip: {paddingHorizontal: 18, paddingVertical: 9},
   chipText: {fontSize: 17, fontWeight: '600'},
   episodes: {flex: 1},
   list: {paddingHorizontal: 12, paddingVertical: 8},
-  row: {height: ROW_H, flexDirection: 'row', alignItems: 'center', gap: 16, borderRadius: 12, paddingHorizontal: 20},
+  row: {flexDirection: 'row', alignItems: 'center', gap: 16, borderRadius: 12, paddingHorizontal: 20, overflow: 'hidden'},
   number: {width: 44, color: Tw.slate400, fontSize: 20, fontWeight: '600'},
-  label: {flex: 1, gap: 8},
-  labelText: {color: Tw.white, fontSize: 20},
-  track: {height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.25)'},
-  done: {height: 4, borderRadius: 2, backgroundColor: '#0EA5E9'},
+  label: {flex: 1, gap: 2},
+  head: {flexDirection: 'row', alignItems: 'center', gap: 16},
+  labelText: {flex: 1, color: Tw.white, fontSize: 20, lineHeight: 26},
+  rowAbout: {color: Tw.slate300, fontSize: 15, lineHeight: 19},
+  // Along the foot of the row.
+  track: {position: 'absolute', left: 0, right: 0, bottom: 0, height: 4, backgroundColor: 'rgba(255,255,255,0.25)'},
+  done: {height: 4, backgroundColor: '#0EA5E9'},
   tag: {flexDirection: 'row', alignItems: 'center', gap: 6},
   tagText: {color: SKY300, fontSize: 15},
 });

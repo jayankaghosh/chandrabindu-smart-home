@@ -68,4 +68,16 @@ class ResumeTest {
         assertEquals(TvBack.TAKE, TvBack.key(inside = true, up = true, canceled = true))
         for (up in listOf(false, true)) assertEquals(TvBack.LEAVE, TvBack.key(inside = false, up = up, canceled = false))
     }
+
+    @Test fun eachPersonHasTheirOwnPlaces() {
+        val all = mapOf(Resume.key("h", "joy", "f/a|b.mkv") to "1:2:3", Resume.key("h", "ann", "f/a|b.mkv") to "4:5:6", Resume.key("h2", "joy", "c.mkv") to "7:8:9")
+        assertEquals(mapOf("f/a|b.mkv" to "1:2:3"), Resume.of(all, "h", "joy"))
+        assertEquals(mapOf("f/a|b.mkv" to "4:5:6"), Resume.of(all, "h", "ann"))
+        assertEquals(emptyMap<String, String>(), Resume.of(all, "h", "jo"))
+    }
+
+    @Test fun placesFromBeforeGoToWhoeverOpensTheDriveFirstAndNeverOverNewerOnes() {
+        val now = mapOf(Resume.key("h", "joy", "a.mkv") to "9:9:9")
+        assertEquals(mapOf("h|joy|b.mkv" to "4:5:6"), Resume.adopted(mapOf("a.mkv" to "1:2:3", "b.mkv" to "4:5:6"), now, "h", "joy"))
+    }
 }

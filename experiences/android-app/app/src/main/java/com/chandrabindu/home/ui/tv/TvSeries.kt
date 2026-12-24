@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -46,7 +48,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -161,13 +162,16 @@ internal fun TvSeriesScreen(repo: HomeRepository, folders: TvFolders, series: Se
         Box(Modifier.fillMaxSize().background(Tw.slate900).onPreviewKeyEvent { Idle.touched(); false }) {
             Backdrop(repo, folders, series)
             Column(Modifier.fillMaxSize().padding(horizontal = 56.dp, vertical = 40.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Text(series.title, color = Color.White, fontSize = 40.sp, lineHeight = 46.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(seriesInfo(series), color = Tw.slate300, fontSize = 18.sp)
-                BtnPrimary(Modifier.padding(top = 8.dp).focusRequester(top), padding = PaddingValues(horizontal = 22.dp, vertical = 12.dp), onClick = {
-                    playing = resume?.let { it.first to it.second } ?: (series.episodes.first() to 0L)
-                }) {
-                    BtnIcon(Lucide.Play, 20.dp)
-                    BtnText(series.playLabel(progress), 18)
+                Text(series.title, color = Color.White, fontSize = 40.sp, lineHeight = 46.sp, fontWeight = FontWeight.Bold, maxLines = if (series.description != null) 1 else 2, overflow = TextOverflow.Ellipsis)
+                series.description?.let { Text(it, color = Tw.slate200, fontSize = 16.sp, lineHeight = 21.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 720.dp)) }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                    BtnPrimary(Modifier.focusRequester(top), padding = PaddingValues(horizontal = 22.dp, vertical = 12.dp), onClick = {
+                        playing = resume?.let { it.first to it.second } ?: (series.episodes.first() to 0L)
+                    }) {
+                        BtnIcon(Lucide.Play, 20.dp)
+                        BtnText(series.playLabel(progress), 18)
+                    }
+                    Text(seriesInfo(series), color = Tw.slate300, fontSize = 18.sp)
                 }
                 LazyRow(
                     Modifier.padding(top = 12.dp).focusRestorer(seasonChip).focusGroup(),
@@ -226,25 +230,28 @@ private fun SeasonChip(n: Int, active: Boolean, modifier: Modifier, onSelect: ()
     }
 }
 
-/** An episode: its number and title. The last-watched one is marked, with how far in it got. */
+/** An episode: its number, title and what happens in it. The last-watched one is marked, with how far in it got. */
 @Composable
 private fun EpisodeRow(ep: Episode, last: SeriesProgress?, modifier: Modifier, onClick: () -> Unit) {
-    val numberWidth: Dp = 44.dp
-    Row(
-        modifier.fillMaxWidth().pressable(pressedScale = 0.99f, onClick = onClick).clip(RoundedXl)
-            .background(Color.White.copy(alpha = if (last != null) 0.12f else 0.05f)).padding(horizontal = 20.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        Text("${ep.number}", color = Tw.slate400, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.width(numberWidth))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(ep.label, color = Color.White, fontSize = 20.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (last != null && last.dur > 0) ProgressLine(last.pos.toFloat() / last.dur, height = 4.dp)
-        }
-        if (last != null) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                SIcon(if (last.finished) Lucide.Check else Lucide.Play, 16.dp, Tw.sky300)
-                Text(if (last.finished) "Watched last" else "Last watched, ${Resume.clock(last.pos)}", color = Tw.sky300, fontSize = 15.sp)
+    Box(modifier.fillMaxWidth().pressable(pressedScale = 0.99f, onClick = onClick).clip(RoundedXl).background(Color.White.copy(alpha = if (last != null) 0.12f else 0.05f))) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(horizontal = 20.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Text("${ep.number}", color = Tw.slate400, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.width(44.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Text(ep.label, color = Color.White, fontSize = 20.sp, lineHeight = 26.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    if (last != null) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            SIcon(if (last.finished) Lucide.Check else Lucide.Play, 16.dp, Tw.sky300)
+                            Text(if (last.finished) "Watched last" else "Last watched, ${Resume.clock(last.pos)}", color = Tw.sky300, fontSize = 15.sp)
+                        }
+                    }
+                }
+                ep.description?.let { Text(it, color = Tw.slate300, fontSize = 15.sp, lineHeight = 19.sp, maxLines = 2, overflow = TextOverflow.Ellipsis) }
             }
         }
+        if (last != null && last.dur > 0) ProgressLine(last.pos.toFloat() / last.dur, Modifier.align(Alignment.BottomCenter), height = 4.dp)
     }
 }

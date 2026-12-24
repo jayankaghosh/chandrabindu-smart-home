@@ -1,6 +1,6 @@
 import {act, renderHook} from '@testing-library/react-native';
 import {HubError} from '../src/api/hub';
-import {driveError, lanGate, libraryRows, loadDrive, openWith, searchDrive, useDrive} from '../src/drive/useDrive';
+import {described, driveError, lanGate, libraryRows, loadDrive, openWith, searchDrive, useDrive} from '../src/drive/useDrive';
 import {DriveEntry, DriveKind} from '../src/drive/titles';
 
 const e = (path: string, kind: DriveKind, mtime = 1): DriveEntry => {
@@ -39,7 +39,7 @@ test('library rows: order, filters, newest documents first, empty rows left out'
     audio: [],
     image: [e('Films/poster.jpg', 'image'), e('Pics/beach.jpg', 'image')],
     pdf: [e('Docs/old.pdf', 'pdf', 1)],
-    text: [e('Docs/new.md', 'text', 5), e('Show/series.json', 'text', 9)],
+    text: [e('Docs/new.md', 'text', 5), e('Show/series.json', 'text', 9), e('Films/film.json', 'text', 9)],
     other: [e('Films/A.srt', 'other')],
   };
   const series = [{folder: 'Show', title: 'Show', id: 'Show', episodes: by.video.slice(1).map((v, i) => ({season: 1, number: i + 1, title: null, entry: v}))}];
@@ -75,10 +75,23 @@ test('loads the six kinds from the shared scope and reads series.json with a 256
   expect(d.byKind.video).toHaveLength(3);
 });
 
+test('film.json gives the films their descriptions, also when found by a search', async () => {
+  const f = (url: string) => {
+    if (url.includes('/api/drive/file')) return reply(206, JSON.stringify({films: [{file: 'A.mp4', description: 'A quiet film.'}]}));
+    if (url.includes('q=film.json')) return reply(200, {entries: [e('Films/film.json', 'text')]});
+    if (url.includes('kind=video')) return reply(200, {entries: [e('Films/A.mp4', 'video'), e('Films/B.mp4', 'video')]});
+    return reply(200, {entries: []});
+  };
+  (globalThis as any).fetch = jest.fn(f);
+  const d = await loadDrive('http://h', 't');
+  expect(d.plain.map(v => v.description)).toEqual(['A quiet film.', undefined]);
+  expect(described([e('Films/A.mp4', 'video')], d.byKind.video)[0].description).toBe('A quiet film.');
+});
+
 test('search: shared scope, limit 200, no kind, drops folders, subtitles, artwork and series.json', async () => {
   const f = jest.fn((_url: string) =>
     reply(200, {
-      entries: [e('Lost', 'folder'), e('Lost/a.mkv', 'video'), e('Lost/a.srt', 'other'), e('Lost/poster.jpg', 'image'), e('Lost/series.json', 'text')],
+      entries: [e('Lost', 'folder'), e('Lost/a.mkv', 'video'), e('Lost/a.srt', 'other'), e('Lost/poster.jpg', 'image'), e('Lost/series.json', 'text'), e('Lost/Film.json', 'text')],
     }),
   );
   (globalThis as any).fetch = f;

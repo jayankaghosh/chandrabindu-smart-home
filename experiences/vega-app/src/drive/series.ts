@@ -1,8 +1,8 @@
 // Finds TV series among the drive's videos. Port of Series.kt (Episode, Series, SeriesFinder).
 import {cleanTitle, DriveEntry} from './titles';
 
-export interface Episode {season: number; number: number; title: string | null; entry: DriveEntry}
-export interface Series {folder: string; title: string; episodes: Episode[]; id: string}
+export interface Episode {season: number; number: number; title: string | null; description?: string | null; entry: DriveEntry}
+export interface Series {folder: string; title: string; description?: string | null; episodes: Episode[]; id: string}
 
 export const SERIES_MAX_BYTES = 256 * 1024;
 
@@ -12,10 +12,14 @@ export const seasonLabel = (season: number) => (season === 0 ? 'Specials' : `Sea
 export const episodeCode = (e: Episode) => (e.season === 0 ? `Special ${e.number}` : `S${e.season} E${e.number}`);
 export const seasonsOf = (s: Series) => [...new Set(s.episodes.map(e => e.season))];
 export const isSeriesFile = (name: string) => name.toLowerCase() === 'series.json';
+export const isFilmFile = (name: string) => name.toLowerCase() === 'film.json';
+/** The files that tell the TV about the videos: read by it, never shown as documents. */
+export const isInfoFile = (name: string) => isSeriesFile(name) || isFilmFile(name);
 /** What the player shows for a film, and for an episode which one it is. */
-export type FilmTitle = {name: string; episode?: {code: string; /** "Season 1, episode 2" */ long: string; label: string}};
+export type FilmTitle = {name: string; description?: string | null; episode?: {code: string; /** "Season 1, episode 2" */ long: string; label: string}};
 export const episodeTitle = (s: Series, e: Episode): FilmTitle => ({
   name: s.title,
+  description: e.description,
   episode: {code: episodeCode(e), long: e.season === 0 ? `Special ${e.number}` : `Season ${e.season}, episode ${e.number}`, label: episodeLabel(e)},
 });
 
@@ -69,11 +73,32 @@ const sorted = (eps: Episode[]) =>
 const nat = (x: unknown): number | null => (typeof x === 'number' && Number.isInteger(x) && x >= 0 ? x : null);
 const str = (x: unknown): string | null => (typeof x === 'string' && x.trim() ? x.trim() : null);
 
+function parseJson(text: string | null): any {
+  if (text == null) return null;
+  try { return JSON.parse(text.replace(/^\uFEFF/, '')); } catch { return null; }
+}
+
+/** The path of `file`, given relative to `folder`. Relative only: null for anything outside it. */
+function pathIn(folder: string, file: unknown): string | null {
+  if (typeof file !== 'string' || file.startsWith('/')) return null;
+  const parts = file.split('/').filter(p => p && p !== '.');
+  return parts.length && !parts.includes('..') ? [...(folder ? [folder] : []), ...parts].join('/') : null;
+}
+
+/** film.json, {"films": [{"file", "description"}]}: each film's description by its path. Empty when unparsable. */
+export function parseFilmJson(text: string | null, jsonPath: string): Map<string, string> {
+  const films = parseJson(text)?.films;
+  const out = new Map<string, string>();
+  for (const f of Array.isArray(films) ? films : []) {
+    const path = pathIn(dirOf(jsonPath), f?.file), description = str(f?.description);
+    if (path && description) out.set(path, description);
+  }
+  return out;
+}
+
 /** Files are relative to the series.json folder; ones not in `videos` are skipped. Null when unparsable or nothing playable. */
 export function parseSeriesJson(text: string | null, jsonPath: string, videos: Map<string, DriveEntry>): Series | null {
-  if (text == null) return null;
-  let o: any;
-  try { o = JSON.parse(text.replace(/^﻿/, '')); } catch { return null; }
+  const o = parseJson(text);
   if (!o || typeof o !== 'object' || !Array.isArray(o.seasons)) return null;
   const folder = dirOf(jsonPath);
   const episodes: Episode[] = [];
@@ -82,16 +107,13 @@ export function parseSeriesJson(text: string | null, jsonPath: string, videos: M
     if (season === null || !Array.isArray(s.episodes)) continue;
     for (const e of s.episodes) {
       const number = nat(e?.episode);
-      if (number === null || typeof e.file !== 'string') continue;
-      const parts = e.file.split('/').filter((p: string) => p && p !== '.');
-      // Relative only: nothing outside the series folder.
-      if (!parts.length || e.file.startsWith('/') || parts.includes('..')) continue;
-      const entry = videos.get([...(folder ? [folder] : []), ...parts].join('/'));
-      if (entry) episodes.push({season, number, title: str(e.title), entry});
+      const path = pathIn(folder, e?.file);
+      const entry = number === null || !path ? undefined : videos.get(path);
+      if (entry) episodes.push({season, number: number!, title: str(e.title), description: str(e.description), entry});
     }
   }
   if (!episodes.length) return null;
-  return {folder, title: str(o.title) ?? folderTitle(folder), episodes: sorted(episodes), id: folder};
+  return {folder, title: str(o.title) ?? folderTitle(folder), description: str(o.description), episodes: sorted(episodes), id: folder};
 }
 
 /** `fromJson` first, then a series per two or more episode-named videos of one show, sorted by title. */

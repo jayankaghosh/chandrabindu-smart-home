@@ -189,4 +189,23 @@ class SeriesTest {
         assertEquals(listOf(other.id, lostS.id), list.map { it.first.id })
         assertEquals(10L, list[1].second.pos)
     }
+
+    @Test fun readsDescriptionsOfTheSeriesAndItsEpisodes() {
+        val json = """{"title": "Lost", "description": " On an island. ", "seasons": [{"season": 1, "episodes": [
+            {"episode": 1, "file": "Season 1/Lost.S01E01.mkv", "description": "They crash."},
+            {"episode": 2, "file": "Season 1/Lost.S01E02.mkv", "description": null}]}]}"""
+        val s = SeriesFinder.parse(json, "joy/Shows/Lost/series.json", byPath(lost))!!
+        assertEquals("On an island.", s.description)
+        assertEquals(listOf("They crash.", null), s.episodes.map { it.description })
+    }
+
+    @Test fun filmJsonDescribesFilmsByTheirFileOnlyInsideItsFolder() {
+        val json = """{"films": [{"file": "A.mkv", "description": "A film."}, {"file": "x/B.mkv", "description": "Another."},
+            {"file": "../C.mkv", "description": "Out"}, {"file": "/D.mkv", "description": "Out"}, {"file": "E.mkv"}, null]}"""
+        assertEquals(mapOf("Movies/A.mkv" to "A film.", "Movies/x/B.mkv" to "Another."), SeriesFinder.films(json, "Movies/film.json"))
+        assertEquals("A film.", SeriesFinder.films(json, "film.json")["A.mkv"])
+        for (bad in listOf(null, "{", "null", """{"films":3}""")) assertTrue(SeriesFinder.films(bad, "film.json").isEmpty())
+        assertTrue(SeriesFinder.isInfoFile("Film.json") && SeriesFinder.isInfoFile("series.json"))
+        assertFalse(SeriesFinder.isInfoFile("my-film.json"))
+    }
 }

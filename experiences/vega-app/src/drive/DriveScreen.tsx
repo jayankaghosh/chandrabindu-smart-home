@@ -28,6 +28,7 @@ type Mode = 'library' | 'theatre';
 type Playing = Opened & {rowKey: string};
 type Viewing = {entry: DriveEntry; row: DriveEntry[]; rowKey: string};
 
+const filmTitle = (e: DriveEntry) => ({name: cleanTitle(e.name), description: e.description});
 const ELSEWHERE = 'Open this file on your phone or the web app';
 
 type Props = {session: Session; refreshLan: () => void; onHome: () => void; onExit: () => void};
@@ -169,10 +170,10 @@ export function DriveScreen({session, refreshLan, onHome, onExit}: Props) {
           hubId={session.hubId}
           username={session.username}
           startAtMs={null}
-          title={{name: cleanTitle(p.entry.name)}}
+          title={filmTitle(p.entry)}
           onNext={e => {
             const n = nextInRow(p.row, e.path);
-            return n ? {entry: n, title: {name: cleanTitle(n.name)}, startAtMs: null} : null;
+            return n ? {entry: n, title: filmTitle(n), startAtMs: null} : null;
           }}
           onClose={last => {
             setRestore({row: p.rowKey, path: last.path});

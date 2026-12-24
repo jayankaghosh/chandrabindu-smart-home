@@ -211,15 +211,21 @@ export function Theatre({drive, hubId, username, restore, onHero, onOpen, onOpen
   };
   const {entry, series} = hero.card;
   const at = series ? undefined : place(entry)?.pos;
+  const about = series ? series.description : entry.description;
   return (
     <View style={styles.screen}>
       <View style={styles.hero}>
-        <Text style={styles.heroTitle} numberOfLines={2}>
+        <Text style={styles.heroTitle} numberOfLines={about ? 1 : 2}>
           {titleOf(hero.card)}
         </Text>
         <Text style={styles.heroInfo} numberOfLines={1}>
           {series ? seriesInfo(series) : [topFolder(entry.path), fmtSize(entry.size)].filter(Boolean).join('  ·  ')}
         </Text>
+        {about ? (
+          <Text style={styles.heroAbout} numberOfLines={3}>
+            {about}
+          </Text>
+        ) : null}
         <View style={styles.heroButton}>
           <Button
             label={series ? 'Episodes' : at !== undefined ? `Resume from ${clock(at)}` : 'Play'}
@@ -250,9 +256,11 @@ const styles = StyleSheet.create({
   fade: {...StyleSheet.absoluteFillObject, width: '100%', height: '100%'},
   tall: {position: 'absolute', top: 0, left: 0, width: '100%'},
   screen: {flex: 1},
-  hero: {flex: 1, marginHorizontal: SAFE.h, maxWidth: 560, gap: 10},
+  hero: {flex: 1, marginHorizontal: SAFE.h, maxWidth: 620, gap: 10},
   heroTitle: {color: Tw.white, fontSize: 34, lineHeight: 40, fontWeight: '700'},
   heroInfo: {color: Tw.slate300, fontSize: 17},
+  // With it the title keeps to one line: three lines of this and the row below both fit.
+  heroAbout: {color: Tw.slate200, fontSize: 16, lineHeight: 21},
   heroButton: {alignSelf: 'flex-start', marginTop: 4},
   center: {flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10},
   emptyTitle: {fontSize: 20, fontWeight: '600'},

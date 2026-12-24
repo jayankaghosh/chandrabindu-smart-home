@@ -161,6 +161,7 @@ export function EpisodesPanel({series, path, posMs, durMs, hubId, username, lanB
   const items = useRef(seasons.flatMap((n): (number | Episode)[] => [...(seasons.length > 1 ? [n] : []), ...series.episodes.filter(e => e.season === n)])).current;
   const heights = items.map(x => (typeof x === 'number' ? SECTION_H : EPISODE_H));
   const at = items.findIndex(x => typeof x !== 'number' && x.entry.path === path);
+  const [focused, setFocused] = useState(items[at] as Episode | undefined);
   return (
     <Panel title="Episodes" small={seasons.length > 1 ? series.title : seasonLabel(seasons[0])}>
       <FlatList
@@ -184,6 +185,7 @@ export function EpisodesPanel({series, path, posMs, durMs, hubId, username, lanB
                 now={now}
                 preferred={now}
                 onPress={() => onPick(item)}
+                onFocus={() => setFocused(item)}
                 left={
                   <View style={styles.pic}>
                     <Image accessible={false} aria-hidden source={authImageSource(thumbUrl(lanBase, item.entry.path), token)} style={StyleSheet.absoluteFill} />
@@ -195,6 +197,11 @@ export function EpisodesPanel({series, path, posMs, durMs, hubId, username, lanB
           );
         }}
       />
+      {series.episodes.some(e => e.description) && (
+        <Text style={styles.about} numberOfLines={6}>
+          {focused?.description}
+        </Text>
+      )}
     </Panel>
   );
 }
@@ -345,6 +352,8 @@ const styles = StyleSheet.create({
   now: {color: ACCENT, fontSize: 14, lineHeight: 18, fontWeight: '600'},
   note: {color: Tw.slate400, fontSize: 15, padding: 10},
   episode: {height: EPISODE_H, justifyContent: 'center'},
+  // The episode in focus, under the list: always this tall, so the list never moves.
+  about: {height: 6 * 20 + 12 + SAFE.v, paddingTop: 12, paddingBottom: SAFE.v, paddingHorizontal: 10, color: Tw.slate300, fontSize: 15, lineHeight: 20},
   pic: {width: 104, height: 59, borderRadius: 8, overflow: 'hidden', backgroundColor: '#1E293B'},
   seen: {position: 'absolute', left: 0, bottom: 0, height: 4, backgroundColor: ACCENT},
   sw: {width: 46, height: 26, borderRadius: 13, backgroundColor: '#3A3A45', padding: 3},

@@ -45,6 +45,7 @@ import com.chandrabindu.home.data.DriveKind
 import com.chandrabindu.home.data.HomeRepository
 import com.chandrabindu.home.data.DriveMedia
 import com.chandrabindu.home.data.MediaTitles
+import com.chandrabindu.home.data.Resume
 import com.chandrabindu.home.data.Series
 import com.chandrabindu.home.data.SeriesFinder
 import com.chandrabindu.home.data.Subtitles
@@ -77,26 +78,46 @@ private fun libraryRows(series: List<Series> = emptyList(), by: (DriveKind) -> L
     TvRowData("Series", emptyList(), series = series),
     TvRowData("Music", by(DriveKind.AUDIO)),
     TvRowData("Photos", by(DriveKind.IMAGE).filterNot { MediaTitles.isArtwork(it.name) }),
-    TvRowData("Documents", (by(DriveKind.PDF) + by(DriveKind.TEXT)).filterNot { SeriesFinder.isSeriesFile(it.name) }.sortedByDescending { it.mtime }),
+    TvRowData("Documents", (by(DriveKind.PDF) + by(DriveKind.TEXT)).filterNot { SeriesFinder.isInfoFile(it.name) }.sortedByDescending { it.mtime }),
     TvRowData("Other", by(DriveKind.OTHER).filterNot { Subtitles.isSubtitle(it.name) }),
 )
 
 /**
- * The series among [videos]: every series.json on the drive (read with the signed-in token, at most
- * [SeriesFinder.MAX_BYTES]), then episode-named files. A failed lookup just means no series.json ones.
+ * Every file of one [name] on the drive, read with the signed-in token (at most [SeriesFinder.MAX_BYTES]) and parsed.
+ * A failed lookup just means there are none.
  */
-private suspend fun findSeries(repo: HomeRepository, videos: List<DriveEntry>): List<Series> {
+private suspend fun <T> readInfo(repo: HomeRepository, name: String, parse: (text: String?, path: String) -> T): List<T> {
     val files = try {
-        repo.drive.search("series.json", "shared", "text", 200).filter { SeriesFinder.isSeriesFile(it.name) }
+        repo.drive.search(name, "shared", "text", 200).filter { it.name.equals(name, ignoreCase = true) }
     } catch (_: DriveException) {
         emptyList()
     }
-    val byPath = videos.associateBy { it.path }
     val token = repo.client.token
-    val fromJson = coroutineScope {
-        files.map { f -> async { SeriesFinder.parse(DriveMedia.text(repo.drive.fileUrl(f.path), token, SeriesFinder.MAX_BYTES), f.path, byPath) } }.awaitAll()
-    }.filterNotNull()
-    return SeriesFinder.detect(videos, fromJson)
+    return coroutineScope {
+        files.map { f -> async { parse(DriveMedia.text(repo.drive.fileUrl(f.path), token, SeriesFinder.MAX_BYTES), f.path) } }.awaitAll()
+    }
+}
+
+/** [videos] with their descriptions, from every film.json. */
+private suspend fun describe(repo: HomeRepository, videos: List<DriveEntry>): List<DriveEntry> {
+    val about = readInfo(repo, "film.json", SeriesFinder::films).fold(emptyMap<String, String>()) { all, m -> all + m }
+    return videos.map { v -> about[v.path]?.let { v.copy(description = it) } ?: v }
+}
+
+/** The series among [videos]: from every series.json, then episode-named files. */
+private suspend fun findSeries(repo: HomeRepository, videos: List<DriveEntry>): List<Series> {
+    val byPath = videos.associateBy { it.path }
+    return SeriesFinder.detect(videos, readInfo(repo, "series.json") { text, path -> SeriesFinder.parse(text, path, byPath) }.filterNotNull())
+}
+
+/** Films' places from before they were kept per person. True when there were some to move. */
+private fun adoptOldPlaces(context: Context, repo: HomeRepository): Boolean {
+    val old = context.getSharedPreferences(Resume.OLD_PREFS, Context.MODE_PRIVATE)
+    if (old.all.isEmpty()) return false
+    val now = context.getSharedPreferences(Resume.PREFS, Context.MODE_PRIVATE)
+    now.edit { Resume.adopted(old.all, now.all, repo.current.hubId, repo.current.session?.username).forEach { (k, v) -> putString(k, v) } }
+    old.edit { clear() }
+    return true
 }
 
 /**
@@ -110,6 +131,8 @@ fun TvDrive(repo: HomeRepository, toHome: () -> Unit, onExit: () -> Unit) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("tv-drive", Context.MODE_PRIVATE) }
     val lan by repo.lanBase.collectAsState()
+    // Before Theatre or a player reads the places.
+    remember { adoptOldPlaces(context, repo) }
 
     var mode by rememberSaveable { mutableStateOf(prefs.getString("mode", null) ?: "theatre") }
     var lists by remember { mutableStateOf<Map<DriveKind, List<DriveEntry>>?>(null) }
@@ -151,13 +174,16 @@ fun TvDrive(repo: HomeRepository, toHome: () -> Unit, onExit: () -> Unit) {
                 KINDS.map { k -> async { DriveKind.valueOf(k.uppercase()) to repo.drive.search("", "shared", k, if (k == "video") 1000 else 300) } }.awaitAll().toMap()
             }
             // Found before the rows show, so the cards don't jump about once they are on screen.
-            series = findSeries(repo, l[DriveKind.VIDEO].orEmpty())
-            lists = l
+            val films = describe(repo, l[DriveKind.VIDEO].orEmpty())
+            series = findSeries(repo, films)
+            lists = l + (DriveKind.VIDEO to films)
             error = null
         } catch (e: DriveException) {
             error = e
         }
     }
+    // A search finds plain entries; the ones already loaded have their descriptions.
+    val described = remember(lists) { lists?.get(DriveKind.VIDEO).orEmpty().filter { it.description != null }.associateBy { it.path } }
     LaunchedEffect(dq, lan) {
         // A new query never shows the last one's results or error.
         results = null
@@ -165,7 +191,7 @@ fun TvDrive(repo: HomeRepository, toHome: () -> Unit, onExit: () -> Unit) {
         if (dq.isEmpty() || lan == null) return@LaunchedEffect
         try {
             results = repo.drive.search(dq, "shared", null, SEARCH_LIMIT)
-                .filter { it.kind != DriveKind.FOLDER && !Subtitles.isSubtitle(it.name) && !MediaTitles.isArtwork(it.name) && !SeriesFinder.isSeriesFile(it.name) }
+                .filter { it.kind != DriveKind.FOLDER && !Subtitles.isSubtitle(it.name) && !MediaTitles.isArtwork(it.name) && !SeriesFinder.isInfoFile(it.name) }
         } catch (e: DriveException) {
             searchError = e
         }
@@ -271,7 +297,7 @@ fun TvDrive(repo: HomeRepository, toHome: () -> Unit, onExit: () -> Unit) {
                         retry()
                     }
                     all == null -> Loading()
-                    dq.isNotEmpty() -> results?.let { r ->
+                    dq.isNotEmpty() -> results?.map { described[it.path] ?: it }?.let { r ->
                         if (r.isEmpty()) Text("Nothing found", fontSize = 18.sp, color = sk.muted)
                         else TvLibrary(repo, folders, libraryRows { k -> r.filter { it.kind == k } }, firstCard, restore, ::showSeries, ::openEntry)
                     } ?: searchError?.let { ErrorNote(if (it.lanOnly) "Only available on the home Wi-Fi" else it.message) } ?: Loading()

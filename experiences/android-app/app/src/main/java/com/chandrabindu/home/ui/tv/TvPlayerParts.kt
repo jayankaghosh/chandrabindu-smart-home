@@ -98,7 +98,7 @@ private const val DRAW_FRAMES = 12
 private val ShotWidth = 208.dp
 
 /** What a film is called: its name, or its series and which [episode]. */
-internal data class FilmTitle(val name: String, val episode: Episode? = null)
+internal data class FilmTitle(val name: String, val episode: Episode? = null, val description: String? = episode?.description)
 
 /** A focus stop with the player's ring. [content] hears whether it has the focus. */
 @Composable
@@ -241,13 +241,16 @@ internal fun BoxScope.Controls(repo: HomeRepository, path: String, title: FilmTi
     }
 
     if (v.resting) {
-        Column(Modifier.align(Alignment.TopStart).padding(start = SafeX, top = 140.dp).width(620.dp)) {
+        // With it all sits higher and smaller, so four lines on the film end above the bar.
+        val about = title.description
+        Column(Modifier.align(Alignment.TopStart).padding(start = SafeX, top = if (about != null) 92.dp else 140.dp).width(620.dp)) {
             Text("You're watching", color = Tw.slate300, fontSize = 22.sp)
             Text(
-                title.name, color = Color.White, fontSize = 56.sp, lineHeight = 60.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                title.name, color = Color.White, fontSize = if (about != null) 44.sp else 56.sp, lineHeight = if (about != null) 50.sp else 60.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(top = 6.dp, bottom = 10.dp),
             )
-            title.episode?.let { Text("${it.long}: ${it.label}", color = Color.White, fontSize = 22.sp, lineHeight = 30.sp, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+            title.episode?.let { Text("${it.long}: ${it.label}", color = Color.White, fontSize = 22.sp, lineHeight = 30.sp, maxLines = if (about != null) 1 else 2, overflow = TextOverflow.Ellipsis) }
+            about?.let { Text(it, color = Tw.slate200, fontSize = 18.sp, lineHeight = 24.sp, maxLines = 4, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 10.dp)) }
             Text(
                 listOfNotNull(if (v.durMs > 0) "${minutes(left)} min left" else null, v.next?.let { "Next: $it" }).joinToString("  ·  "),
                 color = Tw.slate300, fontSize = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 14.dp),
