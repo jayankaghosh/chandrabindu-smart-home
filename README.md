@@ -175,8 +175,8 @@ overwrite a file that is already there.
    `file` is relative to the folder of the JSON file, which may be up to 256 KB. Both
    files are hidden on the TVs.
 6. **Check.** The sizes or checksums match, the JSON parses, and every `file` in it exists.
-   The TV reads all this when Drive opens; the hub can take 10 minutes to notice a file
-   that was copied straight onto the disk.
+   The TV reads all this each time Drive opens, so close Drive and open it again to see
+   a new film.
 
 ---
 
