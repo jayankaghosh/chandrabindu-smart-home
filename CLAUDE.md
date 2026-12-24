@@ -897,7 +897,7 @@ other; most files here name the Kotlin file they were ported from.
   "Can't jump in this video", no answer shows "Can't jump yet. The hub is still preparing this film."
   Replaying asks too. If the MP4 form fails before the film got going, the original takes over at the place
   reached (or an error shows when the player refuses that jump), never from the start again. The hub
-  prepares films ahead, so only one it hasn't got to yet can't jump at first.
+  no longer prepares films (see "MKV as MP4" above), so an MKV without a header can't jump.
 - **Hold rules** (`src/drive/scan.ts`): a held key repeats "down" about every 40 ms, so nothing may count
   downs to measure a hold. Only the first down and the up count, and a 50 ms timer measures in between. Up
   before 500 ms = a 10 s jump. Longer = scan: the film pauses and the marker runs at 2x, 3x (after 2 s) and
@@ -906,13 +906,14 @@ other; most files here name the Kotlin file they were ported from.
 - **Memory:** the TV closes an app in the background when memory is low. Use the hub's resized copies
   (`/api/drive/thumb`, `size=backdrop` for the large picture) with the original file only as a fallback, keep
   lists windowed, and never hold more than two pictures in the screensaver.
-- **Screensaver** (`src/home/Screensaver.tsx`): idle time and photos come from `/api/screensaver`, on/off
-  is per TV. It holds the focus while up, and the wake gate swallows the whole key press that wakes it. The
+- **Screensaver** (`src/home/Screensaver.tsx`): idle time and photos come from `/api/screensaver`; on/off
+  and, once picked in Settings, the TV's own idle and photo times are per TV (`src/home/saverTimes.ts`;
+  Android TV: `ScreensaverPref`). A code-paired TV can't change the house's times. It holds the focus while up, and the wake gate swallows the whole key press that wakes it. The
   system keyboard's keys never reach the app, so **use `Field` for every text input**: its changes count as
   use. A screen that must not be covered calls `useKeepAwake`. A list whose rows can leave uses
   `useKeepFocus`, so waking lands on a real row.
 - **Storage keys:** `server`, `servers`, `session:hub:<hubId>` (each hub has its own session),
-  `theme`, `screensaver-on`, `drive-mode`, `drive-subs`, `drive-resume:<hubId>|<user>|<path>`,
+  `theme`, `screensaver-on`, `screensaver-idle`, `screensaver-photo`, `drive-mode`, `drive-subs`, `drive-resume:<hubId>|<user>|<path>`,
   `tv-series:<hubId>|<user>|<series id>` (the folder, or `folder|name` for loose episodes). Reinstalling
   clears them all.
 - **Tests:** jest in `test/`. Try All off, unlocking, schedules and protected switches only against a sandbox

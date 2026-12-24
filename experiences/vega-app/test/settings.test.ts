@@ -35,6 +35,9 @@ test('settings show the hub and account, and save the theme and the screensaver 
   await waitFor(() => expect(view.getByLabelText('Screensaver on this TV: Off')).toBeTruthy());
   await act(async () => fireEvent.press(view.getByLabelText('Screensaver on this TV: Off')));
   expect(store['screensaver-on']).toBe('true');
+  await act(async () => fireEvent.press(view.getByLabelText('Starts after 5 min')));
+  await act(async () => fireEvent.press(view.getByLabelText('Photo changes every 30 s')));
+  expect([store['screensaver-idle'], store['screensaver-photo']]).toEqual(['300', '30']);
   fireEvent.press(view.getByLabelText('Light'));
   expect(setDark).toHaveBeenCalledWith(false);
   fireEvent.press(view.getByLabelText('Change'));

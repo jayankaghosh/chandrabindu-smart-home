@@ -135,8 +135,8 @@ A folder becomes a series in one of two ways:
 ### Screensaver
 
 A clock and the house's screensaver photos, after a while with no remote presses. It is on by
-default; turn it off for this TV under Settings. How long it waits, and the photos, are set for the house
-in the web app. Any button wakes the TV and does nothing else. It never comes up over a film (paused
+default; turn it off for this TV under Settings. The same place sets how long it waits and how
+long each photo stays on this TV; until then it follows the house's times. The photos are set in the web app. Any button wakes the TV and does nothing else. It never comes up over a film (paused
 too), a playing song or while you are typing, and it gives way to the alert that a protected switch is off.
 
 ## What plays, and what can jump

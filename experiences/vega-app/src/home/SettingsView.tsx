@@ -5,6 +5,7 @@ import {get, set} from '../api/storage';
 import {Session} from '../api/types';
 import {hostOf} from '../session/useSession';
 import {Button} from '../ui/Button';
+import {IDLE_CHOICES, PHOTO_CHOICES, setSaverTime, timeLabel, useSaverTimes} from './saverTimes';
 import {SetThemeContext, useTheme} from '../ui/theme';
 
 /** Kept equal to manifest.toml by a test. */
@@ -16,6 +17,7 @@ export function SettingsView({session, isAdmin, onChangeHub, onSignOut, firstRef
   const s = useTheme();
   const setDark = useContext(SetThemeContext);
   const [saver, setSaver] = useState(true);
+  const times = useSaverTimes();
   const [leaving, setLeaving] = useState(false);
   useEffect(() => {
     get('screensaver-on').then(v => setSaver(v !== 'false'));
@@ -30,6 +32,20 @@ export function SettingsView({session, isAdmin, onChangeHub, onSignOut, firstRef
           {note ? <Text style={[styles.note, {color: s.muted}]}>{note}</Text> : null}
         </View>
         {action}
+      </View>
+    </View>
+  );
+
+  const saverTime = (key: 'idle' | 'photo', head: string, choices: number[]) => (
+    <View style={[styles.card, styles.more, {backgroundColor: s.glassBg, borderColor: s.glassBorder}]}>
+      <View>
+        <Text style={[styles.head, {color: s.title}]}>{head}</Text>
+        {times[key] === null ? <Text style={[styles.note, {color: s.muted}]}>Follows the house until you pick one.</Text> : null}
+      </View>
+      <View style={styles.pair}>
+        {choices.map(sec => (
+          <Button key={sec} label={timeLabel(sec)} aria-label={`${head} ${timeLabel(sec)}`} ghost={times[key] !== sec} onPress={() => setSaverTime(key, sec)} />
+        ))}
       </View>
     </View>
   );
@@ -61,6 +77,8 @@ export function SettingsView({session, isAdmin, onChangeHub, onSignOut, firstRef
           }}
         />,
       )}
+      {saver && saverTime('idle', 'Starts after', IDLE_CHOICES)}
+      {saver && saverTime('photo', 'Photo changes every', PHOTO_CHOICES)}
       {section(
         'Account',
         `Signed in as ${session.username}${isAdmin ? ' (admin)' : ''}`,
@@ -86,10 +104,11 @@ const styles = StyleSheet.create({
   list: {paddingHorizontal: 10, paddingTop: 6, paddingBottom: 8},
   label: {fontSize: 13, fontWeight: '600', letterSpacing: 0.5, marginTop: 10, marginBottom: 6},
   card: {flexDirection: 'row', alignItems: 'center', gap: 20, borderRadius: 20, borderWidth: 1, paddingHorizontal: 20, paddingVertical: 10},
+  more: {marginTop: 8, flexDirection: 'column', alignItems: 'flex-start', gap: 8},
   text: {flex: 1},
   head: {fontSize: 18, fontWeight: '500'},
   note: {fontSize: 15},
-  pair: {flexDirection: 'row', gap: 12},
+  pair: {flexDirection: 'row', gap: 8},
   foot: {marginTop: 14},
   version: {fontSize: 14, marginTop: 4},
 });

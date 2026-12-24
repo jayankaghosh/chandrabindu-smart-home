@@ -7,6 +7,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TvTest {
+    @Test fun aTvsOwnScreensaverTimesWinOverTheHouses() {
+        val house = com.chandrabindu.home.ui.sleek.ScreensaverConfig(idleSec = 10, imageSec = 120)
+        assertEquals(house, house.with(null, null))
+        assertEquals(house.copy(idleSec = 300), house.with(300, null))
+        assertEquals(house.copy(imageSec = 30), house.with(null, 30))
+    }
+
     // region Detection
 
     @Test fun televisionUiModeIsTv() = assertTrue(Tv.decide(uiModeTelevision = true, leanback = false, fireTv = false))
