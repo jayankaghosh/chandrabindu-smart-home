@@ -21,6 +21,7 @@ import SleekScreensaverSettings from "../sleek/SleekScreensaverSettings";
 import SleekVoice from "../sleek/SleekVoice";
 import SleekLearn from "../sleek/SleekLearn";
 import DriveBrowser from "../drive/DriveBrowser";
+import TheatreOverlay from "../theatre/TheatreOverlay";
 import NearbyShare from "../share/NearbyShare";
 import { takeDriveLink } from "../drive/driveLink";
 import type { Scope } from "../drive/driveApi";
@@ -98,6 +99,7 @@ export default function NebulaApp({ role, username }: { role: "admin" | "user"; 
   const [commandOpen, setCommandOpen] = useState(false);
   const [manage, setManage] = useState(false);
   const [goodnightOpen, setGoodnightOpen] = useState(false);
+  const [theatreOpen, setTheatreOpen] = useState(false);
   const [statusSheet, setStatusSheet] = useState<"on" | "offline" | null>(null);
   const [protDismissed, setProtDismissed] = useState(false);
 
@@ -185,6 +187,7 @@ export default function NebulaApp({ role, username }: { role: "admin" | "user"; 
   const openPanel = useCallback((k: DockKey) => {
     if (k === "search") return setCommandOpen(true);
     if (k === "goodnight") return setGoodnightOpen(true);
+    if (k === "theatre") return setTheatreOpen(true);
     setManage(false);
     setView((v) => ({ ...v, panel: v.panel === k ? null : k }));
   }, []);
@@ -426,6 +429,7 @@ export default function NebulaApp({ role, username }: { role: "admin" | "user"; 
             onClose={() => setStatusSheet(null)}
           />
         )}
+        {theatreOpen && <TheatreOverlay username={username} data={data} onClose={() => setTheatreOpen(false)} />}
         {goodnightOpen && rooms && (
           <SleekGoodnight
             rooms={rooms}

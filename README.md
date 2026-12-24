@@ -108,6 +108,9 @@ Wi-Fi only. It is off until `DRIVE_ROOT` is set.
 4. Add `DRIVE_ROOT=/mnt/drive` to the app's `.env` and restart the app.
 5. Optional, for video thumbnails: `sudo apt install ffmpeg`.
 
+**Theatre** (its own tile next to Drive) shows the drive's films and series the way the TV apps do: Home, Films, Series,
+Videos and Photos, with the same player, subtitles and "up next". It works with a mouse, touch or the arrow keys.
+
 Optional env: `HUB_LAN_URL` (the hub's address on the home Wi-Fi, used by "Open on
 home Wi-Fi" links; defaults to the first LAN IPv4) and `LAN_SUBNETS` (comma-separated
 CIDRs that count as home, e.g. `192.168.68.0/24`).

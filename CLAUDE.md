@@ -538,6 +538,18 @@ real time when the gateway is up.
     images and text are fetched to a temp file (PDFKit / QuickLook) and deleted on
     close. Uploads: PhotosPicker (originals, as files) + Files, two at a time,
     tray in `HomeStore.driveUploads` so they outlive the screen.
+- **Theatre** (`components/theatre/`, the "Theatre" tile in Sleek and the dock in Nebula, `TheatreOverlay.tsx`): the TV
+  apps' Drive in the browser, full screen and always dark, for watching only; uploading, moving and sharing stay in Drive.
+  Same pages, rows and player as the TVs (section 11c, "TV Drive"), so **a change to the TVs' Drive goes here too**.
+  - **The rules are the Vega app's own code**, imported as `@tv/*` (`tsconfig.json` -> `experiences/vega-app/src`):
+    `drive/library.ts` (rows, search, Videos), `series.ts`, `resume.ts`, `scan.ts`, `subtitles.ts` and the MKV reader
+    `drive/mkv/`. Only files with no React Native in them can be imported. Change a rule there, never copy it here.
+  - **Player** (`Player.tsx`, `panels.tsx`): an MKV goes through the reader into MediaSource (`ManagedMediaSource` on
+    iPhones), so it can jump and change sound track; anything else, or an MKV the reader refuses, is given to the browser
+    as it is. AC3 / DTS sound plays only in browsers that have it.
+  - Works with a mouse, touch (hold a card for its menu) or the arrow keys (`keys.ts` `nearest`). Sizes are in `--u`, one
+    of the TV's 960 x 540 units; under 720 px the menu goes to the bottom.
+  - Places are kept per browser (`localStorage` `theatre-film:` / `theatre-series:` + username), not synced with the TVs.
 - **Nearby Share** (`lib/shareNames.ts`, `shareSdp.ts`, `sharePresence.ts`,
   `shareRelay.ts`, `shareApi.ts`, `/api/share/*`): send files straight between two
   devices in the house over WebRTC data channels, like AirDrop across every app and

@@ -28,6 +28,7 @@ import SleekScreensaverSettings from "./SleekScreensaverSettings";
 import SleekVoice from "./SleekVoice";
 import SleekLearn from "./SleekLearn";
 import DriveBrowser from "../drive/DriveBrowser";
+import TheatreOverlay from "../theatre/TheatreOverlay";
 import NearbyShare from "../share/NearbyShare";
 import { takeDriveLink } from "../drive/driveLink";
 import type { Scope } from "../drive/driveApi";
@@ -94,6 +95,7 @@ export default function SleekApp({ role, username }: { role: "admin" | "user"; u
   // Goodnight round: a full-screen overlay, not a nav-stack screen (a refresh
   // lands back on home, which is fine for a bedtime ritual).
   const [goodnightOpen, setGoodnightOpen] = useState(false);
+  const [theatreOpen, setTheatreOpen] = useState(false);
   const [statusSheet, setStatusSheet] = useState<"on" | "offline" | null>(null);
 
   const toggleEditMode = (on: boolean) => {
@@ -250,7 +252,7 @@ export default function SleekApp({ role, username }: { role: "admin" | "user"; u
                   isAdmin={isAdmin}
                   onCount={onCount}
                   offline={offline}
-                  onOpen={(s: Section) => (s === "goodnight" ? setGoodnightOpen(true) : go({ k: s } as Screen))}
+                  onOpen={(s: Section) => (s === "goodnight" ? setGoodnightOpen(true) : s === "theatre" ? setTheatreOpen(true) : go({ k: s } as Screen))}
                   onShowOn={() => setStatusSheet("on")}
                   onShowOffline={() => setStatusSheet("offline")}
                 />
@@ -321,6 +323,7 @@ export default function SleekApp({ role, username }: { role: "admin" | "user"; u
       {/* Small Run / Edit button bottom-left under Master on every screen; it
           opens the toggle on tap. */}
       {isAdmin && <SleekModeFab editMode={editMode} onChange={toggleEditMode} />}
+      {theatreOpen && <TheatreOverlay username={username} data={data} onClose={() => setTheatreOpen(false)} />}
       {goodnightOpen && rooms && (
         <SleekGoodnight
           rooms={rooms}
