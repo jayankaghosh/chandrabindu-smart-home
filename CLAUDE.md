@@ -501,11 +501,13 @@ real time when the gateway is up.
     Don't turn it back on before the disk is replaced.
   - **Scan pictures** (`GET /api/drive/frame?path=&t=`): one 320 px JPEG of the keyframe before `t` seconds, for
     the TV players' scan. Made on request by ffmpeg, never stored, in the thumbnails' two slots.
-  - **Adding a film or show to the drive (do this every time one is asked for):** before copying, ask
-    whether subtitles are wanted and in which languages (English is the usual one), then follow README,
-    "Adding films and shows": subtitles checked against that copy, poster and fanart, `film.json` or
-    `series.json` with real titles and short descriptions written in our own words (never copied), nothing
-    overwritten. Look the facts up online. The hub's disk is failing: copy only, no conversion or full reads.
+  - **Adding a film or show to the drive (do this every time one is asked for, without asking first):**
+    always add English subtitles, and only English unless another language is named. Then follow README,
+    "Adding films and shows", to the end: subtitles checked against that copy, poster and fanart, `film.json`
+    or `series.json` with real titles and short descriptions written in our own words (never copied), nothing
+    overwritten. Look the facts up online. Do any conversion before copying: the hub's disk is failing, so
+    only copy to it. Copy the video under a hidden name (`.incoming.part`), compare checksums, then rename it.
+    "Move" means the original goes to the Trash once the checksums match.
   - **Log actions:** `DRIVE_UPLOAD`, `DRIVE_FOLDER`, `DRIVE_RENAME`, `DRIVE_MOVE`,
     `DRIVE_DELETE`, `DRIVE_SHARE`, `DRIVE_UNSHARE`.
   - **UI:** Sleek "Drive" tile + screen (`DriveBrowser`), Nebula dock panel. Off the
