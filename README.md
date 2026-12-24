@@ -144,15 +144,16 @@ anything others (and the TV) should still see.
 What to put on the drive so a film or show looks and plays right on the TVs. Never
 overwrite a file that is already there.
 
-1. **Ask first:** are subtitles wanted, and in which languages (English is the usual
-   one)? Is there a poster to use? Is it a film or a show?
-2. **Video.** One folder per film, one folder per show.
-3. **Subtitles.** Check the video for text subtitles inside it (`ffprobe`). If there are
-   none in the wanted language, put `<video name>.en.srt` beside the video, in UTF-8.
+1. **Subtitles are always English**, and only English unless another language is asked for.
+2. **Video.** One folder per film ("Corpse Bride (2005)"), one folder per show.
+3. **Subtitles.** Check the video for English text subtitles inside it (`ffprobe`). If there
+   are none, put `<video name>.en.srt` beside the video, in UTF-8. Open the file first: some
+   downloads name another format `.srt`, and it has to be converted. Take out advert lines.
    Check it against that exact copy: a subtitle made for another cut or release runs
    early or late. Picture subtitles (PGS) don't show on the Vega TV, nor do subtitles
    inside a film the Vega app can't read itself (AV1), so those need the `.srt` too.
-4. **Pictures.** `poster.jpg` (the card) and `fanart.jpg` (the large picture).
+4. **Pictures.** `poster.jpg` (the card) and `fanart.jpg` (the large picture; a good frame
+   from the film works, with the left side dark for the text). Leave out advert pictures.
 5. **Descriptions.** One to three short sentences in your own words, about 200
    characters, with nothing given away:
    - a film: `film.json` in its folder
