@@ -1,302 +1,264 @@
-// Home Drive on the TV, full screen and for watching only: the top bar, then Library rows or Theatre (or one search's results).
-// Back closes the search, then clears it, then goes up to the top bar, then to the launcher. Port of TvDrive.kt.
-import React, {useEffect, useRef, useState} from 'react';
+// Home Drive on the TV, full screen and for watching only: a menu at the left edge, and one page at a time beside it.
+// Back goes to Home, then to the menu, then to the launcher. Always dark. Port of TvDrive.kt.
+import React, {useCallback, useMemo, useRef, useState} from 'react';
 import {ActivityIndicator, StyleSheet, Text, View} from 'react-native';
-import {get, set} from '../api/storage';
 import {Session} from '../api/types';
-import {Field} from '../session/Field';
 import {driveBack} from '../tv/nav';
 import {useBack} from '../tv/keys';
 import {Button} from '../ui/Button';
-import {Focusable} from '../ui/Focusable';
+import {lastFocused} from '../ui/Focusable';
 import {Icon} from '../ui/Icon';
-import {dark, SAFE, ThemeContext, Tw, useTheme, VideoActiveContext} from '../ui/theme';
+import {dark, ThemeContext, Tw, VideoActiveContext} from '../ui/theme';
 import {useToast} from '../ui/Toast';
-import {DriveAuth} from './Card';
-import {Library} from './Library';
-import {Series} from './series';
-import {SeriesScreen} from './SeriesScreen';
-import {Theatre, TheatreBackdrop} from './Theatre';
-import {cleanTitle, DriveEntry, nextInRow} from './titles';
-import {DriveCard, driveError, filesOf, LAN_ONLY, libraryRows, Opened, openWith, Restore, Row, useDrive} from './useDrive';
+import {DriveAuth} from './art';
 import {AudioPlayer} from './AudioPlayer';
+import {CardMenu} from './CardMenu';
+import {COVERS, GridPage, PICTURES, POSTERS} from './Grid';
+import {Backdrop, Home} from './Home';
+import {cardId, DriveCard, fileCards, filesOf, Restore, seriesCards} from './library';
 import {PhotoViewer} from './PhotoViewer';
+import {Search} from './Search';
+import {Episode, Series} from './series';
+import {SeriesScreen} from './SeriesScreen';
+import {MenuItem, Page, SideMenu} from './SideMenu';
 import {TextViewer} from './TextViewer';
+import {DriveEntry, nextInRow, titleOf} from './titles';
+import {LAN_ONLY, Opened, openWith, useDrive, useTaste} from './useDrive';
+import {usePlaces} from './usePlaces';
 import {VideoPlayer} from './VideoPlayer';
 
-type Mode = 'library' | 'theatre';
-type Playing = Opened & {rowKey: string};
-type Viewing = {entry: DriveEntry; row: DriveEntry[]; rowKey: string};
+type Drive = ReturnType<typeof useDrive>;
+/** What is open over the page. `from` is the card it came from, which gets the focus back. */
+type Over =
+  | {kind: 'video'; opened: Opened; from: Restore}
+  | {kind: 'file'; entry: DriveEntry; row: DriveEntry[]; from: Restore}
+  | {kind: 'series'; series: Series; playNow?: Episode; from: Restore};
 
-const filmTitle = (e: DriveEntry) => ({name: cleanTitle(e.name), description: e.description});
-const ELSEWHERE = 'Open this file on your phone or the web app';
+const filmTitle = (e: DriveEntry) => ({name: titleOf(e), description: e.description});
+const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
+
+/** Every page there is something to show on. */
+export function menuItems(d: Drive): MenuItem[] {
+  const items: (MenuItem | false)[] = [
+    {key: 'search', label: 'Search', icon: 'search'},
+    {key: 'home', label: 'Home', icon: 'house'},
+    d.library.plain.length > 0 && {key: 'films', label: 'Films', icon: 'film'},
+    d.library.series.length > 0 && {key: 'series', label: 'Series', icon: 'tv'},
+    d.image.length > 0 && {key: 'photos', label: 'Photos', icon: 'image'},
+    d.audio.length > 0 && {key: 'music', label: 'Music', icon: 'music'},
+    d.text.length > 0 && {key: 'files', label: 'Text files', icon: 'file-text'},
+    {key: 'control', label: 'Home Control', icon: 'lightbulb'},
+  ];
+  return items.filter(i => i !== false);
+}
 
 type Props = {session: Session; refreshLan: () => void; onHome: () => void; onExit: () => void};
 
 export function DriveScreen({session, refreshLan, onHome, onExit}: Props) {
-  const chosen = useTheme();
+  const {lanBase, token, hubId, username} = session;
   const toast = useToast();
-  const drive = useDrive(session.lanBase, session.token, refreshLan);
-  const [mode, setMode] = useState<Mode>('theatre');
-  const [searching, setSearching] = useState(false);
+  const drive = useDrive(lanBase, token, refreshLan);
+  const {taste, rate} = useTaste(lanBase, token);
+  const [page, setPage] = useState<Page>('home');
+  // A new visit mounts the page again, so its first card takes the focus.
+  const [visit, setVisit] = useState(0);
   const [q, setQ] = useState('');
-  const [dq, setDq] = useState('');
-  const [results, setResults] = useState<DriveEntry[] | null>(null);
-  const [searchError, setSearchError] = useState<string | null>(null);
-  const [playing, setPlaying] = useState<Playing | null>(null);
-  const [viewing, setViewing] = useState<Viewing | null>(null);
-  const [openSeries, setOpenSeries] = useState<{series: Series; rowKey: string} | null>(null);
+  const [over, setOver] = useState<Over | null>(null);
+  const [held, setHeld] = useState<{card: DriveCard; opener: 'hold' | 'menu'; from: any} | null>(null);
   const [restore, setRestore] = useState<Restore | null>(null);
-  const [topFocused, setTopFocused] = useState(false);
   const [hero, setHero] = useState<DriveCard | null>(null);
-  // Theatre is on show, not Library or a search's results. It fades to black, so it's dark in either theme.
-  const theatre = mode === 'theatre' && !dq;
-  const s = theatre ? dark : chosen;
-  const modeButton = useRef<any>(null);
-  const searchButton = useRef<any>(null);
-  const wasSearching = useRef(false);
+  const homeAt = useRef<Restore | null>(null);
+  const inMenu = useRef(false);
+  const menu = useRef<{focus: () => void}>(null);
+  const items = useMemo(() => menuItems(drive), [drive]);
+  const auth = useMemo(() => ({lanBase, token}), [lanBase, token]);
+  const ready = drive.status === 'ready';
 
-  useEffect(() => {
-    get('drive-mode').then(m => m === 'library' && setMode('library'));
-  }, []);
-
-  const {search} = drive;
-  const lan = !!session.lanBase;
-  useEffect(() => {
-    // A new query never shows the last one's results or error.
-    setResults(null);
-    setSearchError(null);
-    if (!dq || !lan) return;
-    let live = true;
-    search(dq).then(
-      r => live && setResults(r),
-      e => live && setSearchError(driveError(e).message),
-    );
-    return () => {
-      live = false;
-    };
-  }, [dq, lan, search]);
-
-  // Used once, just after the player closes: a Library mounted later (a search, a mode change) starts at its first card.
-  useEffect(() => {
-    if (!restore) return;
-    const t = setTimeout(() => setRestore(null), 1000);
-    return () => clearTimeout(t);
-  }, [restore]);
-
-  // The field leaves with the focus: give it to the Search button (a search's results then take it).
-  useEffect(() => {
-    if (wasSearching.current && !searching) searchButton.current?.requestTVFocus?.();
-    wasSearching.current = searching;
-  }, [searching]);
-
-  useBack(() => {
-    switch (driveBack(searching, !!dq, topFocused)) {
-      case 'closeSearch':
-        setSearching(false);
-        break;
-      case 'clearQuery':
-        setQ('');
-        setDq('');
-        break;
-      case 'toTop':
-        modeButton.current?.requestTVFocus?.();
-        break;
-      case 'toLauncher':
-        onExit();
-    }
-    return true;
-  }, !playing && !openSeries && !viewing);
-
-  const pickMode = (m: Mode) => {
-    setMode(m);
-    setRestore(null);
-    set('drive-mode', m);
-    setQ('');
-    setDq('');
+  const show = (p: Page) => {
+    setPage(p);
+    setRestore(p === 'home' ? homeAt.current : null);
+    setVisit(v => v + 1);
+    if (p === 'search') setQ('');
   };
+  useBack(() => {
+    // Nothing to move the focus to while the drive loads.
+    const to = ready ? driveBack(inMenu.current, page === 'home') : 'toLauncher';
+    if (to === 'toMenu') menu.current?.focus();
+    else if (to === 'toDriveHome') show('home');
+    else onExit();
+    return true;
+  }, !over && !held);
 
-  const play = (entry: DriveEntry, row: DriveEntry[], rowKey: string) => {
-    const o = openWith(entry, row, session.lanBase);
-    if (o) setPlaying({...o, rowKey});
+  /** `row` is what the players move through, `key` where the card is. */
+  const open = (card: DriveCard, row: DriveEntry[], key: string) => {
+    const {entry, series, episode} = card;
+    const from = {row: key, path: cardId(card), series: series?.id};
+    if (card.wanted) toast('Not on the drive yet');
+    else if (series) setOver({kind: 'series', series, playNow: episode, from});
+    else if (entry.kind === 'video') {
+      const opened = openWith(entry, row, lanBase);
+      if (opened) setOver({kind: 'video', opened, from});
+      else toast(LAN_ONLY);
+    } else if (lanBase) setOver({kind: 'file', entry, row, from});
     else toast(LAN_ONLY);
   };
-  const openEntry = (e: DriveEntry, row: Row) => {
-    if (e.kind === 'video') play(e, filesOf(row), row.key);
-    else if (e.kind === 'audio' || e.kind === 'image' || e.kind === 'text') {
-      if (session.lanBase) setViewing({entry: e, row: filesOf(row), rowKey: row.key});
-      else toast(LAN_ONLY);
-    } else toast(ELSEWHERE);
+  const close = (at: Restore) => {
+    setRestore(at);
+    setOver(null);
   };
-  const showSeries = (sr: Series, row: Row) => setOpenSeries({series: sr, rowKey: row.key});
-  const auth = {lanBase: session.lanBase, token: session.token};
 
-  if (openSeries) {
-    const o = openSeries;
-    return (
-      <DriveAuth.Provider value={auth}>
-        <SeriesScreen
-          series={o.series}
-          session={session}
-          onClose={() => {
-            setRestore({row: o.rowKey, path: o.series.id});
-            setOpenSeries(null);
-          }}
-        />
-      </DriveAuth.Provider>
-    );
-  }
+  const hold = (card: DriveCard, opener: 'hold' | 'menu') => {
+    if (card.entry.kind === 'video') setHeld({card, opener, from: lastFocused.current});
+  };
+  const unhold = () => {
+    const from = held?.from;
+    setHeld(null);
+    setTimeout(() => from?.requestTVFocus?.(), 60);
+  };
+  const onRate = useCallback(
+    (id: string, rating: 1 | -1 | 0) => {
+      rate(id, rating).then(
+        () => toast(rating > 0 ? 'Liked' : rating < 0 ? 'You will see less like this' : 'Taken back'),
+        () => toast("That couldn't be saved. Try again."),
+      );
+    },
+    [rate, toast],
+  );
 
-  if (viewing) {
-    const v = viewing;
-    const close = () => {
-      setRestore({row: v.rowKey, path: v.entry.path});
-      setViewing(null);
-    };
-    if (v.entry.kind === 'audio') return <AudioPlayer row={v.row} entry={v.entry} session={session} onClose={close} />;
-    if (v.entry.kind === 'image') return <PhotoViewer row={v.row} entry={v.entry} session={session} onClose={close} />;
-    return <TextViewer entry={v.entry} session={session} onClose={close} />;
-  }
+  const cardMenu = held ? (
+    <CardMenu
+      card={held.card}
+      opener={held.opener}
+      rating={taste.ratings[cardId(held.card)]}
+      onClose={unhold}
+      onRate={r => {
+        onRate(cardId(held.card), r);
+        unhold();
+      }}
+      onOpen={() => {
+        setHeld(null);
+        open(held.card, [held.card.entry], page === 'home' ? homeAt.current?.row ?? '' : page);
+      }}
+    />
+  ) : null;
 
-  if (playing) {
-    const p = playing;
-    return (
-      <VideoActiveContext.Provider value={true}>
-        <VideoPlayer
-          entry={p.entry}
-          row={p.row}
-          lanBase={p.lanBase}
-          token={session.token}
-          hubId={session.hubId}
-          username={session.username}
-          startAtMs={null}
-          title={filmTitle(p.entry)}
-          onNext={e => {
-            const n = nextInRow(p.row, e.path);
-            return n ? {entry: n, title: filmTitle(n), startAtMs: null} : null;
-          }}
-          onClose={last => {
-            setRestore({row: p.rowKey, path: last.path});
-            setPlaying(null);
-          }}
-        />
-      </VideoActiveContext.Provider>
-    );
-  }
+  const pageCards = useMemo((): DriveCard[] => {
+    if (page === 'films') return fileCards([...drive.library.plain].sort((a, b) => (titleOf(a).toLowerCase() < titleOf(b).toLowerCase() ? -1 : 1)));
+    if (page === 'series') return seriesCards(drive.library.series);
+    if (page === 'photos') return fileCards(drive.image);
+    if (page === 'music') return fileCards(drive.audio);
+    return page === 'files' ? fileCards(drive.text) : [];
+  }, [page, drive]);
 
-  const topFocus = {onFocus: () => setTopFocused(true), onBlur: () => setTopFocused(false)};
-  const body = () => {
-    if (drive.status === 'waiting' || drive.status === 'loading') return <ActivityIndicator size="large" color={s.muted} style={styles.spinner} />;
-    if (drive.status === 'error') {
-      const e = drive.error!;
+  const content = () => {
+    if (over?.kind === 'series')
+      return <SeriesScreen series={over.series} playNow={over.playNow} session={session} ratings={taste.ratings} onRate={onRate} onClose={() => close(over.from)} />;
+    if (over?.kind === 'file') {
+      const {entry, row, from} = over;
+      const props = {row, entry, session, onClose: () => close(from)};
+      if (entry.kind === 'audio') return <AudioPlayer {...props} />;
+      return entry.kind === 'image' ? <PhotoViewer {...props} /> : <TextViewer entry={entry} session={session} onClose={props.onClose} />;
+    }
+    if (over) {
+      const {opened, from} = over;
+      return (
+        <VideoActiveContext.Provider value={true}>
+          <VideoPlayer
+            {...opened}
+            token={token}
+            hubId={hubId}
+            username={username}
+            startAtMs={null}
+            title={filmTitle(opened.entry)}
+            onNext={e => {
+              const n = nextInRow(opened.row, e.path);
+              return n ? {entry: n, title: filmTitle(n), startAtMs: null} : null;
+            }}
+            onClose={last => close({row: from.row, path: last.path})}
+          />
+        </VideoActiveContext.Provider>
+      );
+    }
+    if (drive.status === 'waiting' || drive.status === 'loading') return <ActivityIndicator size="large" color={Tw.slate400} style={styles.fill} />;
+    if (drive.error)
       return (
         <View style={styles.center}>
-          {e.kind === 'other' ? (
-            <Text style={[styles.note, {color: Tw.rose400}]}>{e.message}</Text>
-          ) : (
-            <>
-              <Icon name={e.kind === 'lanOnly' ? 'wifi-off' : 'hard-drive'} size={40} color={s.muted} />
-              <Text style={[styles.note, {color: s.muted}]}>{e.message}</Text>
-            </>
-          )}
+          <Icon name={drive.error.kind === 'lanOnly' ? 'wifi-off' : 'hard-drive'} size={40} color={Tw.slate400} />
+          <Text style={[styles.note, drive.error.kind === 'other' && styles.bad]}>{drive.error.message}</Text>
           <Button label="Retry" icon="refresh-cw" ghost preferred onPress={drive.retry} />
         </View>
       );
-    }
-    if (dq) {
-      if (results)
-        return results.length ? (
-          <Library key={dq} rows={libraryRows(k => results.filter(r => r.kind === k))} restore={restore} onOpen={openEntry} onSeries={showSeries} />
+    return (
+      <>
+        {page === 'home' ? (
+          <>
+            <Backdrop card={hero} />
+            <Home
+              key={visit}
+              library={drive.library}
+              taste={taste}
+              hubId={hubId}
+              username={username}
+              restore={restore}
+              onHero={setHero}
+              onFocus={at => (homeAt.current = at)}
+              onOpen={(card, row) => open(card, filesOf(row.cards), row.key)}
+              onHold={hold}
+            />
+          </>
         ) : (
-          <Text style={[styles.note, {color: s.muted}]}>Nothing found</Text>
-        );
-      if (searchError) return <Text style={[styles.note, {color: Tw.rose400}]}>{searchError}</Text>;
-      return <ActivityIndicator size="large" color={s.muted} style={styles.spinner} />;
-    }
-    if (theatre)
-      return (
-        <Theatre
-          drive={drive}
-          hubId={session.hubId}
-          username={session.username}
-          restore={restore}
-          onHero={setHero}
-          onOpen={openEntry}
-          onOpenSeries={showSeries}
+          <Listed key={visit} hubId={hubId} username={username}>
+            {places =>
+              page === 'search' ? (
+                <Search q={q} onQ={setQ} drive={drive} places={places} start={restore?.path ?? null} onOpen={(c, cards) => open(c, filesOf(cards), page)} onHold={hold} />
+              ) : (
+                <GridPage
+                  title={items.find(i => i.key === page)!.label}
+                  count={page === 'series' ? `${pageCards.length} series` : count(pageCards.length, {films: 'film', photos: 'photo', music: 'song', files: 'file'}[page])}
+                  told={page === 'films' || page === 'series'}
+                  cards={pageCards}
+                  shape={page === 'photos' || page === 'files' ? PICTURES : page === 'music' ? COVERS : POSTERS}
+                  places={places}
+                  start={restore?.path ?? null}
+                  onOpen={c => open(c, filesOf(pageCards), page)}
+                  onHold={hold}
+                />
+              )
+            }
+          </Listed>
+        )}
+        <SideMenu
+          ref={menu}
+          items={items}
+          page={page}
+          onFocused={on => (inMenu.current = on)}
+          onPick={key => (key === 'control' ? onHome() : show(key))}
         />
-      );
-    return <Library rows={libraryRows(k => drive.byKind[k], drive.series)} restore={restore} onOpen={openEntry} onSeries={showSeries} />;
+        {cardMenu}
+      </>
+    );
   };
 
   return (
     <DriveAuth.Provider value={auth}>
-      <ThemeContext.Provider value={s}>
-        <View style={[styles.screen, {backgroundColor: s.bg}]}>
-          {theatre ? <TheatreBackdrop card={hero} /> : null}
-          <View style={[styles.top, styles.sides]}>
-            <Text style={[styles.h1, {color: s.title}]}>Drive</Text>
-            <View style={[styles.segments, {backgroundColor: s.glassBg, borderColor: s.glassBorder}]}>
-              {(['library', 'theatre'] as Mode[]).map(m => {
-                const active = m === mode;
-                return (
-                  <Focusable
-                    key={m}
-                    ref={active ? modeButton : undefined}
-                    label={m === 'library' ? 'Library' : 'Theatre'}
-                    radius={12}
-                    scale={1}
-                    style={[styles.segment, active && {backgroundColor: s.primaryBg}]}
-                    onPress={() => pickMode(m)}
-                    {...topFocus}>
-                    <Text style={[styles.segmentText, {color: active ? s.primaryFg : s.dark ? Tw.slate300 : Tw.slate700}]}>
-                      {m === 'library' ? 'Library' : 'Theatre'}
-                    </Text>
-                  </Focusable>
-                );
-              })}
-            </View>
-            {searching ? (
-              <Field
-                autoFocus
-                value={q}
-                onChangeText={setQ}
-                placeholder="Search the drive"
-                returnKeyType="go"
-                onSubmitEditing={() => {
-                  setSearching(false);
-                  setDq(q.trim());
-                }}
-                style={styles.field}
-                {...topFocus}
-              />
-            ) : (
-              <>
-                <Button ref={searchButton} label={dq ? `“${dq}”` : 'Search'} icon="search" ghost onPress={() => setSearching(true)} {...topFocus} />
-                <View style={styles.spacer} />
-              </>
-            )}
-            <Button label="Home Control" icon="house" ghost onPress={onHome} {...topFocus} />
-          </View>
-          {/* Theatre's rows run to the screen's edges, so it keeps its own sides clear. */}
-          <View style={[styles.body, !theatre && styles.sides]}>{body()}</View>
-        </View>
+      <ThemeContext.Provider value={dark}>
+        {/* A film is drawn behind the app, so nothing may be painted over it. */}
+        <View style={[styles.fill, !over && styles.screen]}>{content()}</View>
       </ThemeContext.Provider>
     </DriveAuth.Provider>
   );
 }
 
+/** A page once the saved places are in. */
+function Listed({hubId, username, children}: {hubId: string; username: string; children: (places: NonNullable<ReturnType<typeof usePlaces>>) => React.ReactNode}) {
+  const places = usePlaces(hubId, username);
+  return places ? children(places) : null;
+}
+
 const styles = StyleSheet.create({
-  screen: {flex: 1, paddingVertical: SAFE.v, gap: 18},
-  sides: {paddingHorizontal: SAFE.h},
-  top: {flexDirection: 'row', alignItems: 'center', gap: 16},
-  h1: {fontSize: 32, fontWeight: '600'},
-  segments: {width: 300, flexDirection: 'row', gap: 4, padding: 4, borderRadius: 16, borderWidth: 1},
-  segment: {flex: 1, alignItems: 'center', paddingVertical: 9},
-  segmentText: {fontSize: 15, fontWeight: '600'},
-  field: {flex: 1, fontSize: 18, paddingVertical: 8},
-  spacer: {flex: 1},
-  body: {flex: 1},
+  fill: {flex: 1},
+  screen: {backgroundColor: dark.bg},
   center: {flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16},
-  note: {fontSize: 18, paddingVertical: 16, textAlign: 'center'},
-  spinner: {marginTop: 80},
+  note: {color: Tw.slate400, fontSize: 18, paddingVertical: 16, textAlign: 'center'},
+  bad: {color: Tw.rose400},
 });

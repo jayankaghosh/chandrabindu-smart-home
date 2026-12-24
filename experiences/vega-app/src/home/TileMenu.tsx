@@ -1,9 +1,9 @@
 // Hold Select (or press Menu) on a tile: fan levels, schedule, favourite. Port of TileMenu (TvTiles.kt).
-import React, {useRef, useState} from 'react';
+import React from 'react';
 import {StyleSheet, Text, View} from 'react-native';
 import {TVFocusGuideView} from '@amazon-devices/react-native-kepler';
 import {enumLabel} from '../shared';
-import {useBack, useRemote} from '../tv/keys';
+import {useArmed, useBack} from '../tv/keys';
 import {Button} from '../ui/Button';
 import {useTheme} from '../ui/theme';
 import {useToast} from '../ui/Toast';
@@ -16,8 +16,6 @@ export const Trap = ({children}: {children: React.ReactNode}) => (
     {children}
   </TVFocusGuideView>
 );
-
-const ARM_MS = 150;
 
 type Props = {
   control: ControlRef;
@@ -33,17 +31,7 @@ export function TileMenu({control, opener, house, act, onSchedule, onClose}: Pro
   const s = useTheme();
   const toast = useToast();
   const {room, device, fn} = control;
-  // Opened by holding Select: the release that follows must not press the button now focused.
-  const armed = useRef(opener === 'menu');
-  const [, rerender] = useState(0);
-  useRemote(e => {
-    if (e.type === 'select' && e.action === 1 && !armed.current) {
-      setTimeout(() => {
-        armed.current = true;
-        rerender(n => n + 1);
-      }, ARM_MS);
-    }
-  }, true);
+  const armed = useArmed(opener);
   useBack(() => {
     onClose();
     return true;

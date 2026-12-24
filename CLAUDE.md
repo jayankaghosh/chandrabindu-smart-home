@@ -138,6 +138,7 @@ to the browser), `app/api/gateway/route.ts` + `app/api/gateway/reinit/route.ts`
 | `suntimes.json` / `automationFired.json` | Cached daily sun times / per-trigger fired dates | `lib/sunTimes.ts`, `lib/automationScheduler.ts` |
 | `history/YYYY-MM-DD.jsonl` | Boolean on/off transitions `{deviceId,code,value,at}` for the Usage report | **gateway** `device-gateway/src/history.js` |
 | `screensaver/<id>.<ext>` | Admin-uploaded screensaver images | `/api/screensaver/images` |
+| `driveTaste/<username>.json` | That person's likes and dislikes on the drive and the last suggestions of what to add | `lib/driveTaste.ts` |
 | `driveShares.json` | `{shared: string[]}`: Home Drive paths (inside people's own folders) made visible to the whole house; a shared folder shares everything under it. Backed up | `/api/drive/share`, rename/move/delete in `/api/drive/entry` (`lib/driveShares.ts`) |
 | `drive-thumbs/` | Cached Home Drive thumbnails (only made when ffmpeg is installed). The drive's files themselves are NOT here: they live under `DRIVE_ROOT` (external disk, not backed up) | `/api/drive/thumb` |
 | `drive-mp4heads/` | Generated MP4 headers for MKV films, named by path + size + modified time (an empty file = "can't be shown as MP4"). Capped at 5 GB, least recently used dropped first; safe to delete, not backed up | `lib/mkvHeads.ts` |
@@ -502,12 +503,27 @@ real time when the gateway is up.
   - **Scan pictures** (`GET /api/drive/frame?path=&t=`): one 320 px JPEG of the keyframe before `t` seconds, for
     the TV players' scan. Made on request by ffmpeg, never stored, in the thumbnails' two slots.
   - **Adding a film or show to the drive (do this every time one is asked for, without asking first):**
-    always add English subtitles, and only English unless another language is named. Then follow README,
-    "Adding films and shows", to the end: subtitles checked against that copy, poster and fanart, `film.json`
-    or `series.json` with real titles and short descriptions written in our own words (never copied), nothing
-    overwritten. Look the facts up online. Do any conversion before copying: the hub's disk is failing, so
+    "one new episode / season / film has come, put it in the hub" is the whole request; the rest is known.
+    Always add English subtitles, and only English unless another language is named. Then follow README,
+    "Adding films and shows", to the end: subtitles checked against that copy, sound the Vega stick can play,
+    poster and fanart in `Library/pictures`, and an entry in `Library/library.json` (title, year, genres, keywords,
+    a short description in our own words, never copied; for a show each episode's real title and description).
+    Look the facts up online. Do any conversion before copying: the hub's disk is failing, so
     only copy to it. Copy the video under a hidden name (`.incoming.part`), compare checksums, then rename it.
+    Copy the old `library.json` aside before replacing it, then run `scripts/check-library.mjs` on the hub until it says
+    the library is complete. If the user says a download is finished, take their word and don't check it frame by frame.
     "Move" means the original goes to the Trash once the checksums match.
+  - **The library file** (`Library/library.json`, format in README, `lib/driveLibrary.ts`): the one place that says
+    what the drive's films and shows are. **Any change to a film's or show's files (added, renamed, moved, removed)
+    changes this file and `Library/pictures` in the same go.** Film and season folders hold only videos and their
+    subtitles. Older `film.json`, `series.json`, `poster.jpg` and `fanart.jpg` files are no longer read when
+    a film is in the library; they stay only until every TV has an app that reads the library.
+  - **Likes and suggestions** (`lib/driveTaste.ts`, `/api/drive/taste`, `data/driveTaste/<username>.json`): GET gives
+    `{ratings, suggested, wanted, due}`, PUT `{id, rating: 1|-1|0}` (allowed for a paired TV, unlike other Drive
+    writes; home network only). An id is a file path, a series folder or `wanted:Title (Year)`. `suggested` (on the drive)
+    is worked out here from shared genres and keywords, without AI. `wanted` (not on the drive) is one short titles-only
+    question to the configured LLM (`feature: "drive"` in AI usage), asked only by `GET ?wait=1` when
+    `due`: at least 3 ratings, changed since the last time, at most once a day.
   - **Log actions:** `DRIVE_UPLOAD`, `DRIVE_FOLDER`, `DRIVE_RENAME`, `DRIVE_MOVE`,
     `DRIVE_DELETE`, `DRIVE_SHARE`, `DRIVE_UNSHARE`.
   - **UI:** Sleek "Drive" tile + screen (`DriveBrowser`), Nebula dock panel. Off the
@@ -835,15 +851,18 @@ the app:
 - **TV layout** (`ui/tv/`, Fire TV / Android TV, `data/Tv.kt`): after sign-in a launcher
   asks Home Control or Drive (`TvSides`; Drive only when `/api/drive/status` is enabled,
   asked every launch). Home Control = rail + content (`TvHomeControl`), Drive = full-screen
-  `TvDrive` (Library / Theatre); each has one switch to the other, Back from a side's top
-  level returns to the launcher.
+  `TvDrive`; its menu ends with Home Control, and Back from a side's top level returns to the launcher.
+- **TV Drive** (both TV apps alike): always dark, for watching only. A menu at the left edge (Search, Home, Films, Series,
+  Photos, Music, Text files, only those with something in them) and one page beside it. Back: page -> Home -> menu ->
+  launcher. Home = the focused title over its picture and one row of posters at a time: Continue watching, Recently
+  added, You might like, Worth adding to the drive, Series, one row per genre, More films. **Never show folder names.**
+  Holding Select (or Menu) on a film, series or episode opens Play / Like / Dislike. Search looks through titles, episodes,
+  genres, keywords and years on the TV itself. A video the library doesn't list shows under its cleaned file name.
 - **TV series** (`data/Series.kt`, `ui/tv/TvSeries.kt`, TV only): episodes on the drive
-  group into one series card (Library and Theatre "Series" row; episodes leave the other
-  rows), from a `series.json` in the folder (`{title, seasons:[{season, episodes:[{episode,
-  file, title}]}]}`, `file` relative to it, missing files skipped, broken file ignored,
-  read up to 256 KB with the session token) or else from S01E02 / s1e2 / 1x02 names (2+
-  videos; a "Season N" folder counts toward its parent). The series screen has Resume /
-  Play, a season picker and the episode list; the player's up next runs across seasons.
+  group into one series card, from the library's `series` (missing files skipped) or else from S01E02 / s1e2 /
+  1x02 names (2+ videos; a "Season N" folder counts toward its parent). The series screen has Resume / Play, Like / Dislike
+  and the seasons on the left and one list of every episode on the right: a season scrolls the list,
+  the list moves the season along. The player's up next runs across seasons.
   Progress (last episode + position, 95% = finished) is kept in the TV's `tv-series`
   SharedPreferences keyed by hub id + username + series folder, and films' places in `tv-films` keyed by
   hub id + username + path; neither is synced. The old `drive-resume` (by path only) moves to whoever opens Drive first.
@@ -867,7 +886,7 @@ for Vega: RN 0.83.0, React 19.2.0, `react-native-kepler` ~4.0.0, w3cmedia 2.3.4-
 AsyncStorage, TypeScript, jest; no other runtime dependency. Package `com.chandrabindu.tv`.
 `scripts/build-vega.sh --test | --sim | --device <ip>`; the stick's package is
 `build/armv7-release/chandrabindu_armv7.vpkg`. Installing, signing in, the remote's keys and
-`series.json` are in its README.
+the Drive pages are in its README.
 
 **The Vega app and the Android TV app get the same features and feel.** A change to one goes into the
 other; most files here name the Kotlin file they were ported from.
@@ -894,11 +913,13 @@ other; most files here name the Kotlin file they were ported from.
   Films, songs and pictures don't wait for this check. Vega stops an app's timers in the background and may
   run them all on return, before the app hears it is back, so never count on a timer firing while away.
 - **Drive** talks only to `lanUrl`, and only after the hub there answers with the same `hubId`.
-  Theatre's Recently added mixes films and series (30, a series as new as its newest episode). Season 0
+  Recently added mixes films and series (30, a series as new as its newest episode). Season 0
   is "Specials", sorted last, `Special N` in titles. Continue watching mixes films and series, last watched first.
-- **Descriptions** (both TV apps): `description` in `series.json` (series and episode) and `film.json`
-  (`{films:[{file, description}]}`, set on the `DriveEntry` when Drive loads). Shown in Theatre's title block, on the series
-  screen, in the player's Episodes panel (the one in focus) and on the pause screen. `isInfoFile` hides both files.
+- **Drive code** (`src/drive/`): `library.ts` (parsing, rows, search, what a card says; pure, tested), `useDrive.ts` (loading,
+  likes), `DriveScreen` (shell), `SideMenu`, `Home` + `Rows`, `Grid`, `Search`, `CardMenu`, `SeriesScreen`, `art.ts` (pictures).
+  Descriptions also show in the player's Episodes panel and on the pause screen.
+- **Focus on Vega:** a focus group forgets a card that got the focus back by itself, so rows call `setDestinations` on every
+  focus. Right from the side menu is sent back in code (`lastInPage`): nothing is at the same height as most names.
 - **Player** (`src/drive/VideoPlayer.tsx`):
   - The video is drawn **behind** the app, so everything above it must be transparent while it plays.
   - An unsupported codec gives **no error event** (4K HEVC and AC3 stop at about 0.5 s). `playability.ts`
@@ -931,7 +952,7 @@ other; most files here name the Kotlin file they were ported from.
   use. A screen that must not be covered calls `useKeepAwake`. A list whose rows can leave uses
   `useKeepFocus`, so waking lands on a real row.
 - **Storage keys:** `server`, `servers`, `session:hub:<hubId>` (each hub has its own session),
-  `theme`, `screensaver-on`, `screensaver-idle`, `screensaver-photo`, `drive-mode`, `drive-subs`, `drive-cue-size`, `tv-room:<hubId>`,
+  `theme`, `screensaver-on`, `screensaver-idle`, `screensaver-photo`, `drive-subs`, `drive-cue-size`, `tv-room:<hubId>`,
   `drive-resume:<hubId>|<user>|<path>`,
   `tv-series:<hubId>|<user>|<series id>` (the folder, or `folder|name` for loose episodes). Reinstalling
   clears them all.

@@ -1,10 +1,9 @@
 // Back on the two sides of the TV app. Port of TvSides in the Android app's data/Tv.kt.
 
-/** Drive: close the search, then clear its results, then go up to the top bar, then to the launcher. */
-export function driveBack(searching: boolean, hasQuery: boolean, topFocused: boolean): 'closeSearch' | 'clearQuery' | 'toTop' | 'toLauncher' {
-  if (searching) return 'closeSearch';
-  if (hasQuery) return 'clearQuery';
-  return topFocused ? 'toLauncher' : 'toTop';
+/** Drive: any page goes back to its Home, Home to the menu, the menu to the launcher. */
+export function driveBack(menuFocused: boolean, atHome: boolean): 'toMenu' | 'toDriveHome' | 'toLauncher' {
+  if (!atHome) return 'toDriveHome';
+  return menuFocused ? 'toLauncher' : 'toMenu';
 }
 
 /** Home Control: the content goes to the rail, the rail to Home, Home to the launcher. */

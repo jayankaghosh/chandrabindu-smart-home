@@ -1,4 +1,4 @@
-import {clock, continueWatching, formatResume, formatSeries, inProgress, isFinished, parseResume, parseSeries, playLabel, previousAction, progressAction, seekStep, seekTarget, seriesResume, shouldOffer} from '../src/drive/resume';
+import {timeLeft, clock, continueWatching, formatResume, formatSeries, inProgress, isFinished, parseResume, parseSeries, previousAction, progressAction, seekStep, seekTarget, seriesResume, shouldOffer} from '../src/drive/resume';
 import {detectSeries} from '../src/drive/series';
 import {DriveEntry} from '../src/drive/titles';
 
@@ -42,12 +42,12 @@ test('series progress string keeps a colon path', () => {
 });
 
 test('isFinished', () => {
-  expect(isFinished({path: 'p', pos: 95, dur: 100, at: 0})).toBe(true);
-  expect(isFinished({path: 'p', pos: 94, dur: 100, at: 0})).toBe(false);
-  expect(isFinished({path: 'p', pos: 5, dur: 0, at: 0})).toBe(false);
+  expect(isFinished({pos: 95, dur: 100})).toBe(true);
+  expect(isFinished({pos: 94, dur: 100})).toBe(false);
+  expect(isFinished({pos: 5, dur: 0})).toBe(false);
 });
 
-describe('seriesResume and playLabel', () => {
+describe('seriesResume', () => {
   const p = (i: number, pos: number, dur = 100000) => ({path: at(i), pos, dur, at: 9});
   test('unfinished stays on the episode', () => {
     expect(seriesResume(lost, p(1, 40000))).toEqual({episode: lost.episodes[1], at: 40000});
@@ -59,11 +59,6 @@ describe('seriesResume and playLabel', () => {
     expect(seriesResume(lost, p(3, 99000))).toBeNull();
     expect(seriesResume(lost, {path: 'gone.mkv', pos: 1, dur: 2, at: 0})).toBeNull();
     expect(seriesResume(lost, undefined)).toBeNull();
-  });
-  test('labels', () => {
-    expect(playLabel(lost, p(2, 751000, 2000000))).toBe('Resume S2 E1, 12:31');
-    expect(playLabel(lost, p(1, 99000))).toBe('Play S2 E1');
-    expect(playLabel(lost)).toBe('Play');
   });
 });
 
@@ -102,4 +97,10 @@ test('previousAction', () => {
   expect(previousAction(3001, 2)).toBe('restart');
   expect(previousAction(3000, 2)).toBe('previous');
   expect(previousAction(0, 0)).toBe('restart');
+});
+
+test('timeLeft', () => {
+  expect(timeLeft(600000, 2280000)).toBe('28 min left');
+  expect(timeLeft(0, 62 * 60000)).toBe('1 h 2 min left');
+  expect(timeLeft(59990, 60000)).toBe('1 min left');
 });

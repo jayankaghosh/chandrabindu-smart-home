@@ -1,0 +1,126 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), "drive-taste-"));
+process.chdir(dir);
+const { parseLibrary, readLibrary, checkLibrary } = await import(new URL("../lib/driveLibrary.ts", import.meta.url));
+const t = await import(new URL("../lib/driveTaste.ts", import.meta.url));
+
+const film = (title, genres, keywords = [], year = 2000) => ({ file: `${title}/${title}.mp4`, title, year, genres, keywords });
+const LIB = {
+  films: [
+    film("Swan", ["Thriller", "Horror"], ["dance", "obsession"]),
+    film("Menu", ["Thriller", "Horror", "Comedy"], ["chef"]),
+    film("Drive", ["Thriller", "Mystery"], ["obsession"]),
+    film("Bride", ["Animation", "Romance"]),
+    film("Jury", ["Drama"]),
+  ],
+  series: [{ folder: "Lost", title: "Lost", year: 2004, genres: ["Mystery", "Drama"], keywords: ["island"], seasons: [{ season: 1, episodes: [{ episode: 1, file: "Lost/1.mkv" }, { episode: 2, file: "Lost/2.mkv" }] }] }],
+};
+const lib = parseLibrary(JSON.stringify(LIB));
+const id = (s) => `${s}/${s}.mp4`;
+
+test("the library lists films and series, and a broken one is empty", () => {
+  assert.deepEqual(lib.map((x) => x.id), [id("Swan"), id("Menu"), id("Drive"), id("Bride"), id("Jury"), "Lost"]);
+  assert.deepEqual(lib[5].episodes, ["Lost/1.mkv", "Lost/2.mkv"]);
+  for (const bad of ["", "nope", "[]", '{"films":3}', '{"films":[null,{"title":"No file"},{"file":"x"}]}']) assert.deepEqual(parseLibrary(bad), []);
+  assert.deepEqual(readLibrary(path.join(dir, "gone")), []);
+});
+
+test("suggests what shares genres and keywords with the liked, never something rated", () => {
+  assert.deepEqual(t.suggest(lib, {}), []);
+  const got = t.suggest(lib, { [id("Swan")]: 1 });
+  assert.equal(got[0], id("Drive")); // the shared keyword tells more than a second shared genre
+  assert.ok(got.includes(id("Menu")) && !got.includes(id("Swan")) && !got.includes(id("Bride")));
+  assert.ok(!t.suggest(lib, { [id("Swan")]: 1, [id("Menu")]: -1 }).includes(id("Menu")));
+  assert.deepEqual(t.suggest(lib, { [id("Swan")]: -1 }), []);
+});
+
+test("liked episodes speak for their series until the series itself is rated", () => {
+  assert.ok(t.suggest(lib, { "Lost/1.mkv": 1 }).includes(id("Jury")));
+  assert.ok(!t.suggest(lib, { "Lost/1.mkv": 1 }).includes("Lost"));
+  assert.deepEqual(t.suggest(lib, { "Lost/1.mkv": 1, Lost: -1 }), []);
+});
+
+test("ratings are kept per person, change and clear", () => {
+  t.rate("Mia", "a", 1);
+  t.rate("mia", "b", -1);
+  assert.deepEqual(t.ratingsOf("mia"), { a: 1, b: -1 });
+  t.rate("mia", "a", 0);
+  assert.deepEqual(t.ratingsOf("mia"), { b: -1 });
+  assert.deepEqual(t.ratingsOf("ravi"), {});
+  t.rate("mia", "__proto__", 1);
+  assert.equal(t.ratingsOf("mia").__proto__ === 1 || Object.keys(t.ratingsOf("mia")).includes("__proto__"), true);
+});
+
+test("the question is short: titles only, with what is already there", () => {
+  const m = t.question(lib, { [id("Swan")]: 1, "Lost/1.mkv": 1, [id("Jury")]: -1, "wanted:Heat (1995)": -1 });
+  const text = m.map((x) => x.content).join("\n");
+  assert.match(text, /Liked: Swan \(2000\); Lost \(2004\)/);
+  assert.match(text, /Disliked: Jury \(2000\); Heat \(1995\)/);
+  assert.match(text, /Already have: .*Bride/);
+  assert.ok(!text.includes(".mp4") && !text.includes(".mkv"));
+  assert.ok(text.length < 1200, String(text.length));
+});
+
+test("the answer is checked: no repeats, nothing owned or turned down, nothing odd", () => {
+  const pick = (title, extra = {}) => ({ title, year: 1999, kind: "film", why: "Tense.", ...extra });
+  const got = t.parsePicks({ picks: [pick("Heat"), pick("heat"), pick("The Menu"), pick("Bride"), pick(""), pick("Dark", { kind: "series", year: "2017", why: 4 }), null] });
+  assert.deepEqual(got.map((p) => [p.title, p.year, p.kind, p.why]), [["Heat", 1999, "film", "Tense."], ["The Menu", 1999, "film", "Tense."], ["Bride", 1999, "film", "Tense."], ["Dark", 2017, "series", ""]]);
+  assert.deepEqual(t.fresh(got, lib, { "wanted:Heat (1999)": -1 }).map((p) => p.title), ["Dark"]);
+  assert.deepEqual(t.parsePicks(null), []);
+});
+
+test("asks only after three ratings, once a day, and only when they changed", async () => {
+  const day = 86_400_000;
+  let asked = 0;
+  const ask = async () => (asked++, JSON.stringify({ picks: [{ title: `Pick ${asked}`, year: 2001, kind: "film", why: "Close." }] }));
+  const run = (now) => t.refresh("zoe", lib, ask, now);
+  t.rate("zoe", id("Swan"), 1);
+  t.rate("zoe", id("Jury"), -1);
+  assert.equal(t.due("zoe", 0), false);
+  t.rate("zoe", id("Drive"), 1);
+  assert.equal(t.due("zoe", day), true);
+  await Promise.all([run(day), run(day)]);
+  assert.equal(asked, 1);
+  assert.deepEqual(t.wanted("zoe", lib).map((p) => p.title), ["Pick 1"]);
+  assert.equal(t.due("zoe", day * 5), false); // nothing changed
+  t.rate("zoe", id("Bride"), 1);
+  assert.equal(t.due("zoe", day + 1000), false); // too soon
+  assert.equal(t.due("zoe", day * 2 + 1), true);
+  await run(day * 2 + 1);
+  assert.deepEqual(t.wanted("zoe", lib).map((p) => p.title), ["Pick 2"]);
+});
+
+test("only dislikes never ask, and a failed ask keeps the last answer and waits", async () => {
+  for (const x of ["Swan", "Menu", "Drive"]) t.rate("sad", id(x), -1);
+  assert.equal(t.due("sad", 1e12), false);
+  t.rate("zoe", id("Menu"), 1);
+  const later = 86_400_000 * 9;
+  await t.refresh("zoe", lib, async () => { throw new Error("down"); }, later);
+  assert.deepEqual(t.wanted("zoe", lib).map((p) => p.title), ["Pick 2"]);
+  assert.equal(t.due("zoe", later + 1000), false);
+  assert.equal(t.due("zoe", later + 86_400_001), true);
+  await t.refresh("zoe", lib, async () => "not json", later + 86_400_001);
+  assert.deepEqual(t.wanted("zoe", lib).map((p) => p.title), ["Pick 2"]);
+});
+
+test("the check names broken paths, missing details and unlisted videos", () => {
+  const root = path.join(dir, "drive");
+  const put = (p, s = "x") => { fs.mkdirSync(path.dirname(path.join(root, p)), { recursive: true }); fs.writeFileSync(path.join(root, p), s); };
+  for (const p of ["Good/Good.mp4", "Good/Good.en.srt", "New/New.mkv", "Library/pictures/g.jpg", "mia/home.mp4", ".uploads/x.mp4"]) put(p);
+  const good = { ...film("Good", ["Drama"], ["calm"]), description: "Quiet.", poster: "Library/pictures/g.jpg", backdrop: "Library/pictures/g.jpg" };
+  const save = (o) => put("Library/library.json", typeof o === "string" ? o : JSON.stringify(o));
+  save({ films: [good], series: [] });
+  assert.deepEqual(checkLibrary(root, ["mia"]), ["Not in the library: New/New.mkv"]);
+  save({ films: [good, { ...good, file: "Gone/Gone.mp4", poster: "Library/pictures/no.jpg", genres: [] }] });
+  const said = checkLibrary(root, ["mia"]).join("\n");
+  assert.match(said, /Missing file: Gone\/Gone\.mp4/);
+  assert.match(said, /Missing file: Library\/pictures\/no\.jpg/);
+  assert.match(said, /Gone\/Gone\.mp4 has no genres/);
+  save("{oops");
+  assert.match(checkLibrary(root, [])[0], /can't be read/);
+});

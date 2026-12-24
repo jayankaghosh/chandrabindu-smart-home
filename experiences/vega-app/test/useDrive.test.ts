@@ -1,6 +1,6 @@
 import {act, renderHook} from '@testing-library/react-native';
 import {HubError} from '../src/api/hub';
-import {described, driveError, lanGate, libraryRows, loadDrive, openWith, searchDrive, useDrive} from '../src/drive/useDrive';
+import {driveError, lanGate, loadDrive, openWith, useDrive, useTaste} from '../src/drive/useDrive';
 import {DriveEntry, DriveKind} from '../src/drive/titles';
 
 const e = (path: string, kind: DriveKind, mtime = 1): DriveEntry => {
@@ -33,70 +33,58 @@ test('drive errors', () => {
   expect(driveError(new HubError('unreachable', 'unreachable'))).toEqual({kind: 'other', message: "That didn't reach the hub. Try again."});
 });
 
-test('library rows: order, filters, newest documents first, empty rows left out', () => {
-  const by: Record<string, DriveEntry[]> = {
-    video: [e('Films/A.mp4', 'video'), e('Show/Show.S01E01.mp4', 'video'), e('Show/Show.S01E02.mp4', 'video')],
-    audio: [],
-    image: [e('Films/poster.jpg', 'image'), e('Pics/beach.jpg', 'image')],
-    pdf: [e('Docs/old.pdf', 'pdf', 1)],
-    text: [e('Docs/new.md', 'text', 5), e('Show/series.json', 'text', 9), e('Films/film.json', 'text', 9)],
-    other: [e('Films/A.srt', 'other')],
+test('reads the library file and four lists from the shared scope, and leaves out what belongs to a film', async () => {
+  const lists: Record<string, DriveEntry[]> = {
+    video: [e('Films/A.mp4', 'video')],
+    audio: [e('Songs/a.mp3', 'audio')],
+    image: [e('Films/poster.jpg', 'image'), e('Library/pictures/a.jpg', 'image'), e('Pics/beach.jpg', 'image')],
+    text: [e('Docs/new.md', 'text'), e('Films/film.json', 'text'), e('Library/library.json', 'text'), e('Films/A.srt', 'text')],
   };
-  const series = [{folder: 'Show', title: 'Show', id: 'Show', episodes: by.video.slice(1).map((v, i) => ({season: 1, number: i + 1, title: null, entry: v}))}];
-  const rows = libraryRows(k => by[k] ?? [], series);
-  expect(rows.map(r => r.label)).toEqual(['Videos', 'Series', 'Photos', 'Documents']);
-  expect(rows[0].cards.map(x => x.entry.path)).toEqual(['Films/A.mp4']);
-  expect(rows[1].cards.map(x => x.series)).toEqual(series);
-  expect(rows[2].cards.map(x => x.entry.name)).toEqual(['beach.jpg']);
-  expect(rows[3].cards.map(x => x.entry.name)).toEqual(['new.md', 'old.pdf']);
-  expect(libraryRows(() => [])).toEqual([]);
-});
-
-test('loads the six kinds from the shared scope and reads series.json with a 256 KB range', async () => {
-  const eps = ['TV/Lost/a.mkv', 'TV/Lost/b.mkv'].map(p => e(p, 'video'));
-  const json = JSON.stringify({title: 'Lost', seasons: [{season: 1, episodes: [{episode: 1, file: 'a.mkv'}, {episode: 2, file: 'b.mkv'}]}]});
-  const f = jest.fn((url: string) => {
-    if (url.includes('/api/drive/file')) return reply(206, json);
-    if (url.includes('q=series.json')) return reply(200, {entries: [e('TV/Lost/series.json', 'text'), e('TV/Lost/not-series.json', 'text')]});
-    if (url.includes('kind=video')) return reply(200, {entries: [...eps, e('Films/A.mp4', 'video')]});
-    return reply(200, {entries: []});
-  });
-  (globalThis as any).fetch = f;
-  const d = await loadDrive('http://h', 't');
-  const urls = f.mock.calls.map(c => c[0] as string);
-  for (const k of ['video', 'audio', 'image', 'pdf', 'text', 'other'])
-    expect(urls).toContain(`http://h/api/drive/search?scope=shared&q=&kind=${k}&limit=${k === 'video' ? 1000 : 300}`);
-  expect(urls).toContain('http://h/api/drive/search?scope=shared&q=series.json&kind=text&limit=200');
-  const read = f.mock.calls.filter(c => (c[0] as string).includes('/api/drive/file')) as any[];
-  expect(read.map(c => c[0])).toEqual(['http://h/api/drive/file?path=TV%2FLost%2Fseries.json']);
-  expect(read[0][1].headers).toMatchObject({Range: 'bytes=0-262143', Authorization: 'Bearer t'});
-  expect(d.series.map(s => s.title)).toEqual(['Lost']);
-  expect(d.plain.map(v => v.path)).toEqual(['Films/A.mp4']);
-  expect(d.byKind.video).toHaveLength(3);
-});
-
-test('film.json gives the films their descriptions, also when found by a search', async () => {
-  const f = (url: string) => {
-    if (url.includes('/api/drive/file')) return reply(206, JSON.stringify({films: [{file: 'A.mp4', description: 'A quiet film.'}]}));
-    if (url.includes('q=film.json')) return reply(200, {entries: [e('Films/film.json', 'text')]});
-    if (url.includes('kind=video')) return reply(200, {entries: [e('Films/A.mp4', 'video'), e('Films/B.mp4', 'video')]});
-    return reply(200, {entries: []});
-  };
-  (globalThis as any).fetch = jest.fn(f);
-  const d = await loadDrive('http://h', 't');
-  expect(d.plain.map(v => v.description)).toEqual(['A quiet film.', undefined]);
-  expect(described([e('Films/A.mp4', 'video')], d.byKind.video)[0].description).toBe('A quiet film.');
-});
-
-test('search: shared scope, limit 200, no kind, drops folders, subtitles, artwork and series.json', async () => {
-  const f = jest.fn((_url: string) =>
-    reply(200, {
-      entries: [e('Lost', 'folder'), e('Lost/a.mkv', 'video'), e('Lost/a.srt', 'other'), e('Lost/poster.jpg', 'image'), e('Lost/series.json', 'text'), e('Lost/Film.json', 'text')],
-    }),
+  const f = jest.fn((url: string, _o?: any) =>
+    url.includes('/api/drive/file') ? reply(206, {films: [{file: 'Films/A.mp4', title: 'Alpha'}]}) : reply(200, {entries: lists[/kind=(\w+)/.exec(url)![1]]}),
   );
   (globalThis as any).fetch = f;
-  expect((await searchDrive('http://h', 't', 'lost & found')).map(x => x.path)).toEqual(['Lost/a.mkv']);
-  expect(f.mock.calls[0][0]).toBe('http://h/api/drive/search?scope=shared&q=lost%20%26%20found&limit=200');
+  const d = await loadDrive('http://h', 't');
+  expect(f).toHaveBeenCalledTimes(5);
+  const read = f.mock.calls.find(c => c[0].includes('/file'))!;
+  expect(read[0]).toBe('http://h/api/drive/file?path=Library%2Flibrary.json');
+  expect(read[1].headers).toMatchObject({Range: expect.stringMatching(/^bytes=0-/), Authorization: 'Bearer t'});
+  expect(f.mock.calls.filter(c => c[0].includes('/search')).every(c => c[0].includes('scope=shared') && c[0].includes('limit=1000'))).toBe(true);
+  expect(d.library.plain[0].title).toBe('Alpha');
+  expect([d.audio, d.image, d.text].map(l => l.map(x => x.name))).toEqual([['a.mp3'], ['beach.jpg'], ['new.md']]);
+});
+
+test('without a library file the films still load, under their file names', async () => {
+  (globalThis as any).fetch = jest.fn((url: string) => (url.includes('/file') ? reply(404, {error: 'Not found'}) : reply(200, {entries: url.includes('kind=video') ? [e('A.mp4', 'video')] : []})));
+  expect((await loadDrive('http://h', 't')).library.plain.map(x => x.path)).toEqual(['A.mp4']);
+});
+
+describe('taste', () => {
+  const T = {ratings: {a: 1}, suggested: ['b'], wanted: []};
+  test('asks again and waits only when new titles are due, and keeps a rating given meanwhile', async () => {
+    let late: (r: any) => void = () => {};
+    const f = jest.fn((url: string, o: any) => {
+      if (o?.method === 'PUT') return reply(200, {...T, ratings: {a: 1, c: -1}});
+      return url.includes('wait=1') ? new Promise<any>(r => (late = r)) : reply(200, {...T, due: true});
+    });
+    (globalThis as any).fetch = f;
+    const {result} = renderHook(() => useTaste('http://h', 't'));
+    await act(async () => {});
+    expect(result.current.taste.suggested).toEqual(['b']);
+    await act(() => result.current.rate('c', -1));
+    expect(JSON.parse(f.mock.calls.find(c => c[1]?.method === 'PUT')![1].body)).toEqual({id: 'c', rating: -1});
+    const wanted = [{title: 'Heat', year: 1995, kind: 'film', why: 'Tense.'}];
+    await act(async () => late(await reply(200, {...T, wanted})));
+    expect(result.current.taste).toMatchObject({ratings: {a: 1, c: -1}, wanted});
+  });
+  test('an older hub suggests nothing, and off the home Wi-Fi a rating says so', async () => {
+    (globalThis as any).fetch = jest.fn(() => reply(404, {}));
+    const {result, rerender} = renderHook(({lan}: {lan: string | null}) => useTaste(lan, 't'), {initialProps: {lan: 'http://h' as string | null}});
+    await act(async () => {});
+    expect(result.current.taste).toEqual({ratings: {}, suggested: [], wanted: []});
+    rerender({lan: null});
+    await expect(result.current.rate('a', 1)).rejects.toThrow('home Wi-Fi');
+  });
 });
 
 test('Retry looks for the LAN address again, and loads once it is there', async () => {

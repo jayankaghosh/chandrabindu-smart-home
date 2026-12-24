@@ -1,5 +1,5 @@
 // Remote keys: D-pad and media keys reach JS through useTVEventHandler, Back through BackHandler.
-import {useEffect, useRef, useState} from 'react';
+import {useCallback, useEffect, useRef, useState} from 'react';
 import {AppState, BackHandler} from 'react-native';
 import {useTVEventHandler} from '@amazon-devices/react-native-kepler';
 
@@ -171,4 +171,54 @@ export function useBack(handler: () => boolean, active: boolean) {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => wakeGate.back(Date.now()) || ref.current());
     return () => sub.remove();
   }, [active]);
+}
+
+const HOLD_TICK_MS = 50;
+
+/**
+ * Select on a focused card: a press on its release, or a hold (the Menu key too) once it has been down for half a second.
+ * Without `onHold` it does nothing, and the platform's own press is used.
+ */
+export function useSelectHold(focused: boolean, onPress?: () => void, onHold?: (opener: 'hold' | 'menu') => void) {
+  const hold = useRef(createSelectHold()).current;
+  const timer = useRef<ReturnType<typeof setInterval> | null>(null);
+  const stop = useCallback(() => {
+    if (timer.current) clearInterval(timer.current);
+    timer.current = null;
+  }, []);
+  const latest = useRef(onHold);
+  latest.current = onHold;
+  // A hold that opened a menu never sees its key-up here.
+  useEffect(() => {
+    if (focused) return;
+    stop();
+    hold.up(Date.now());
+  }, [focused, hold, stop]);
+  useEffect(() => stop, [stop]);
+  useRemote(e => {
+    if (e.type === 'menu' && e.action === 0) latest.current?.('menu');
+    if (e.type !== 'select') return;
+    if (e.action === 0) {
+      hold.down(Date.now());
+      timer.current ??= setInterval(() => {
+        if (hold.tick(Date.now()) !== 'menu') return;
+        stop();
+        latest.current?.('hold');
+      }, HOLD_TICK_MS);
+    } else {
+      stop();
+      if (hold.up(Date.now()) === 'click') onPress?.();
+    }
+  }, focused && !!onHold);
+}
+
+const ARM_MS = 150;
+
+/** Whether a menu's buttons may be pressed yet: one opened by holding Select must not take the release that follows as a press. */
+export function useArmed(opener: 'hold' | 'menu'): {current: boolean} {
+  const armed = useRef(opener === 'menu');
+  useRemote(e => {
+    if (e.type === 'select' && e.action === 1 && !armed.current) setTimeout(() => (armed.current = true), ARM_MS);
+  }, true);
+  return armed;
 }

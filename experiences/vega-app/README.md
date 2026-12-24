@@ -73,19 +73,21 @@ for their password, and the app lock and the setup step cover the screen, as on 
 ### Drive
 
 Works only on the home Wi-Fi, and only when the hub has a drive. It is for watching: uploading,
-renaming, moving, sharing and deleting stay on the phone and the web app. Two views, picked at the
-top and remembered:
+renaming, moving, sharing and deleting stay on the phone and the web app. A menu at the left edge holds
+the pages; one with nothing on it is left out.
 
-- **Theatre**, for films and series: a large picture with the title and Play or Resume, and one row at a time
-  below it: Continue watching, Recently added, Series, then one per top-level folder. Recently added
-  mixes films and series; a series counts as new when its newest episode is. Continue watching has the one
-  watched last first. The large title also says what the film or series is about.
-- **Library**: Videos, Series, Music, Photos, Documents and Other.
+- **Home**: the title in focus over its picture, and one row of posters at a time: Continue watching (last watched
+  first), Recently added (a series counts as new when its newest episode is), You might like, Worth adding to the
+  drive, Series, then one row per genre.
+- **Films**, **Series**, **Photos**, **Music** and **Text files**: everything of that kind on one page.
+- **Search**: titles, episodes, genres, keywords (people, places, subjects) and years, as you type.
 
-Titles are tidied from file names ("The.Movie.2019.1080p.mkv" shows as "The Movie (2019)"). A
-`poster.jpg` in a film's folder is its card and a `fanart.jpg` the large picture (`.png`, `.jpeg` and
-`.webp` work too). When a folder holds several films, name them after the film: `Movie-poster.jpg`,
-`Movie-fanart.jpg`.
+Select plays or opens. **Holding Select** on a film, series or episode offers Like and Dislike; the hub keeps
+them per person, so every TV shares them, and suggests from them. Back goes to Home, then to the menu, then out.
+
+Titles, pictures, genres and descriptions come from the drive's `Library/library.json` (see "Adding films and shows"
+in the main README). A video it doesn't list still shows, under its tidied file name
+("The.Movie.2019.1080p.mkv" shows as "The Movie (2019)").
 
 | In a film | |
 |---|---|
@@ -124,26 +126,10 @@ watched past 95% counts as finished, so Resume moves on to the next.
 Places, for films and series, are kept on the TV for each person: two people signed in on two TVs (or one
 after the other on the same TV) each have their own. They aren't shared between TVs.
 
-Descriptions come from a `film.json` in a film's folder and from `description` in `series.json`: see "Adding
-films and shows" in the main README.
-
 A folder becomes a series in one of two ways:
 
-- a **`series.json`** in it, which wins when there is one:
-
-  ```json
-  { "title": "Lost",
-    "seasons": [
-      { "season": 1, "episodes": [
-        { "episode": 1, "file": "Season 1/Lost.S01E01.mkv", "title": "Pilot, Part 1" },
-        { "episode": 2, "file": "Season 1/Lost.S01E02.mkv" } ] },
-      { "season": 0, "episodes": [
-        { "episode": 1, "file": "Specials/Making of.mkv", "title": "The making of" } ] } ] }
-  ```
-
-  `file` is relative to the folder holding `series.json`. `title` is optional for the series and for
-  each episode. **Season 0 is shown as "Specials"**, after the numbered seasons. Files that aren't on
-  the drive are left out, and a file that can't be read (or is over 256 KB) is ignored.
+- it is in the library's `series` (see "Adding films and shows" in the main README). **Season 0 is shown as
+  "Specials"**, after the numbered seasons. Files that aren't on the drive are left out.
 - otherwise **the file names**: two or more videos with S01E02, s1e2 or 1x02 in the name, loose in a
   folder or under "Season 1" and "Specials" folders. S00E01 is a special.
 

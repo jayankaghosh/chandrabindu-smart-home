@@ -26,7 +26,7 @@ const FILES = [
 // Directories of per-user JSON files to include recursively.
 // homekit/ holds the Apple Home bridge identity + pairings, so a restored hub
 // stays paired with every iPhone.
-const DIRS = ["favourites", "chatbot", "homekit"];
+const DIRS = ["favourites", "chatbot", "homekit", "driveTaste"];
 
 export interface BackupBundle {
   format: "cnbdu";
