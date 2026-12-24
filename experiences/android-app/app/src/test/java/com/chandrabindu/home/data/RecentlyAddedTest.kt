@@ -11,7 +11,7 @@ class RecentlyAddedTest {
         Series("tv/$title", title, mtimes.mapIndexed { i, m -> Episode(1, i + 1, null, v("tv/$title/S01E0${i + 1}.mkv", m)) })
 
     private fun ids(films: List<DriveEntry>, series: List<Series>, limit: Int = 30) =
-        MediaTitles.recentlyAdded(films, series, limit).map { it.id }
+        DriveLibrary.recentlyAdded(films, series, limit).map { it.id }
 
     @Test fun mixesFilmsAndSeriesNewestFirst() =
         assertEquals(listOf("a.mkv", "tv/Lost", "b.mkv", "tv/Old"), ids(listOf(v("a.mkv", 50), v("b.mkv", 20)), listOf(show("Old", 10), show("Lost", 30))))

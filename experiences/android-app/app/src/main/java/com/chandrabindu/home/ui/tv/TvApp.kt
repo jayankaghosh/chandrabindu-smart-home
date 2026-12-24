@@ -135,7 +135,7 @@ fun TvApp(repo: HomeRepository, api: SleekApi, s: HomeState, theme: ThemeStore) 
     val offlineCount = OfflineList.of(s).sumOf { it.devices.size }
 
     Box(Modifier.fillMaxSize()) {
-        // Drive keeps to the safe area itself: Theatre's backdrop runs to the edges of the screen.
+        // Drive keeps to the safe area itself: its backdrop runs to the edges of the screen.
         val safe = if (side == TvSides.Side.DRIVE) Modifier else Modifier.padding(horizontal = SafeX, vertical = SafeY)
         Box(Modifier.fillMaxSize().then(if (modalOpen) Modifier.blur(10.dp) else Modifier).then(safe)) {
             when (side) {

@@ -1,201 +1,125 @@
 package com.chandrabindu.home.ui.tv
 
-import android.content.Context
 import android.graphics.Bitmap
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.BringIntoViewSpec
-import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.scale
+import com.chandrabindu.home.data.CardWords
+import com.chandrabindu.home.data.DriveAt
 import com.chandrabindu.home.data.DriveCard
-import com.chandrabindu.home.data.DriveEntry
+import com.chandrabindu.home.data.DriveLibrary
 import com.chandrabindu.home.data.DriveMedia
+import com.chandrabindu.home.data.DriveRow
 import com.chandrabindu.home.data.HomeRepository
-import com.chandrabindu.home.data.MediaTitles
-import com.chandrabindu.home.data.Resume
-import com.chandrabindu.home.data.Series
-import com.chandrabindu.home.data.SeriesProgress
-import com.chandrabindu.home.ui.sleek.BtnIcon
-import com.chandrabindu.home.ui.sleek.BtnPrimary
-import com.chandrabindu.home.ui.sleek.BtnText
+import com.chandrabindu.home.data.Places
+import com.chandrabindu.home.data.Taste
 import com.chandrabindu.home.ui.sleek.CenterNote
 import com.chandrabindu.home.ui.sleek.Lucide
+import com.chandrabindu.home.ui.sleek.SIcon
 import com.chandrabindu.home.ui.sleek.Tw
-import com.chandrabindu.home.ui.sleek.fmtSize
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 
-private const val RECENT = 30
-
-/** The rows move a whole row at a time (see [TvTheatre]), never just far enough to show the focused card. */
-private val StayPut = object : BringIntoViewSpec {
-    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float) = 0f
-}
-
-/** Along a row the focused card sits 30 % in, clear of the screen's edges, so its ring is never cut. */
-private val AlongRow = object : BringIntoViewSpec {
-    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float) = offset - containerSize * 0.3f
-}
-
-private val DriveCard.title get() = when (this) {
-    is DriveCard.File -> MediaTitles.cleanTitle(entry.name)
-    is DriveCard.Show -> series.title
-}
+/** What Drive is painted on. */
+internal val DriveBg = Color(0xFF0B0B0F)
 
 /**
- * Theatre: videos only. The title of the focused video or series and its Play, Resume or Episodes, over
- * [TheatreBackdrop], then one row at a time: Continue watching (films and series, last watched first), Recently added
- * (both, by date), Series, and one per top-level folder. [videos] leaves out the episodes of [series].
- * [watched] changes when a player closes, so the resume places are read again. [onHero] gets the card to show behind it all.
+ * Drive's Home: what the focused film or series is about, over its picture ([Backdrop], drawn behind this), and one row
+ * of cards at a time below: Continue watching, Recently added, what the hub suggests, Series and one per genre.
+ * [onHero] gets the card focus has settled on: the one to show behind it all.
  */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun TvTheatre(
     repo: HomeRepository,
     folders: TvFolders,
-    videos: List<DriveEntry>,
-    series: List<Series>,
-    watched: Int,
-    firstCard: FocusRequester,
-    restore: TvRestore?,
+    library: DriveLibrary,
+    taste: Taste,
+    places: Places,
+    restore: DriveAt?,
     onHero: (DriveCard) -> Unit,
-    onSeries: (Series, TvRowData) -> Unit,
-    onOpen: (DriveEntry, TvRowData) -> Unit,
+    onFocus: (DriveAt) -> Unit,
+    onHold: (DriveCard) -> Unit,
+    onOpen: (DriveCard, DriveRow) -> Unit,
 ) {
-    if (videos.isEmpty() && series.isEmpty()) return CenterNote(Lucide.Film, "No videos yet", "Videos added to the drive show here.")
-    val context = LocalContext.current
-    val prefs = remember { context.getSharedPreferences(Resume.PREFS, Context.MODE_PRIVATE) }
-    val saved = remember(watched) { Resume.of(prefs.all, repo.current.hubId, repo.current.session?.username) }
-    val seriesPrefs = remember { context.getSharedPreferences(SeriesProgress.PREFS, Context.MODE_PRIVATE) }
-    val started = remember(watched, series) {
-        SeriesProgress.inProgress(seriesPrefs.all, repo.current.hubId, repo.current.session?.username, series).toMap()
-    }
-    // Folder rows get their own keys: a folder called "Recently added" must not clash with that row.
-    val rows = remember(videos, series, saved, started) {
-        listOf(
-            TvRowData("Continue watching", "continue", MediaTitles.continueWatching(saved, videos, started.toList())),
-            TvRowData("Recently added", "recent", MediaTitles.recentlyAdded(videos, series, RECENT)),
-            TvRowData("Series", emptyList(), "series", series),
-        ).filterNot { it.isEmpty } + MediaTitles.byTopFolder(videos).map { TvRowData(it.first, it.second, "folder/${it.first}") }
-    }
-    fun progress(e: DriveEntry): Float? = Resume.parse(saved[e.path])?.let { (p, d) -> if (Resume.shouldOffer(p, d)) p.toFloat() / d else null }
-
-    // Kept as a row's key and a card's id, so Play on the hero always starts from the rows as they are now.
-    var focused by remember { mutableStateOf<Pair<String, String>?>(null) }
-    // The backdrop follows focus only once it settles, so scrolling along a row fetches nothing.
-    var settled by remember { mutableStateOf(focused) }
+    val rows = remember(library, places, taste) { library.homeRows(places, taste) }
+    var focused by remember { mutableStateOf(restore) }
+    // The words and the picture follow focus only once it settles, so moving along a row fetches nothing.
+    var settled by remember { mutableStateOf(restore) }
     LaunchedEffect(focused) {
         delay(300)
         settled = focused
     }
-    val hero = remember(rows, settled) { pickIn(rows, settled) }
-    LaunchedEffect(hero.card) { onHero(hero.card) }
-    // Not saved: a rebuilt screen starts at the first row, where focus lands and the title comes from.
-    val column = remember { LazyListState() }
-    val scope = rememberCoroutineScope()
-    RestoreFocus(restore, rows, column, firstCard)
+    val hero = remember(rows, settled) { DriveLibrary.pickIn(rows, settled)?.second }
+    LaunchedEffect(hero) { hero?.let(onHero) }
+    if (hero == null) return Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CenterNote(Lucide.Film, "No films yet", "Films and series added to the drive show here.") }
 
+    val d = CardWords.of(hero, places)
+    val rating = taste.ratings[hero.id] ?: 0
     Column(Modifier.fillMaxSize()) {
-        Box(Modifier.weight(1f).padding(horizontal = SafeX)) {
-            when (val c = hero.card) {
-                is DriveCard.File -> {
-                    val resumeAt = progress(c.entry)?.let { Resume.parse(saved[c.id])?.first }
-                    Hero(
-                        c.title, listOfNotNull(MediaTitles.topFolder(c.id), fmtSize(c.entry.size)).joinToString("  ·  "), c.entry.description,
-                        Lucide.Play, if (resumeAt != null) "Resume from ${Resume.clock(resumeAt)}" else "Play",
-                    ) { onOpen(c.entry, hero.row) }
-                }
-                is DriveCard.Show -> Hero(c.title, seriesInfo(c.series), c.series.description, Lucide.List, "Episodes") { onSeries(c.series, hero.row) }
+        Column(Modifier.weight(1f).padding(start = DriveLeft, top = 36.dp).width(560.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(d.title, color = Color.White, fontSize = 40.sp, lineHeight = 44.sp, fontWeight = FontWeight.ExtraBold, maxLines = if (d.title.length > 26) 2 else 1, overflow = TextOverflow.Ellipsis)
+            Text(d.info, color = Tw.slate300, fontSize = 17.sp, lineHeight = 22.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // With larger system text this gives way, not the line under it.
+            d.about?.let { Text(it, color = Tw.slate200, fontSize = 17.sp, lineHeight = 23.sp, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false)) }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (rating != 0) SIcon(if (rating > 0) Lucide.ThumbsUp else Lucide.ThumbsDown, 16.dp, Tw.slate300)
+                Text(
+                    when {
+                        hero.wanted -> "Hold Select if this is not for you"
+                        rating > 0 -> "You like this"
+                        rating < 0 -> "Not for you"
+                        else -> "Hold Select to like or dislike"
+                    },
+                    color = Tw.slate400, fontSize = 15.sp, lineHeight = 20.sp,
+                )
             }
         }
-        // As tall as one row, and each row fills it: whichever row has focus is whole, always in the same place.
-        CompositionLocalProvider(LocalBringIntoViewSpec provides StayPut) {
-            LazyColumn(Modifier.fillMaxWidth().height(videoRowHeight()), state = column) {
-                itemsIndexed(rows, key = { _, row -> row.key }) { i, row ->
-                    Box(Modifier.fillParentMaxHeight().onFocusChanged { if (it.hasFocus) scope.launch { column.animateScrollToItem(i) } }) {
-                        CompositionLocalProvider(LocalBringIntoViewSpec provides AlongRow) {
-                            TvRow(
-                                repo, folders, row, if (i == 0) firstCard else null, restore,
-                                progress = ::progress, seriesProgress = { started[it] }, edge = SafeX,
-                                onFocus = { focused = row.key to it.id }, onSeries = { onSeries(it, row) },
-                            ) { onOpen(it, row) }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun Hero(title: String, info: String, about: String?, icon: ImageVector, action: String, onPlay: () -> Unit) {
-    Column(Modifier.widthIn(max = 620.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(title, color = Color.White, fontSize = 34.sp, lineHeight = 40.sp, fontWeight = FontWeight.Bold, maxLines = if (about != null) 1 else 2, overflow = TextOverflow.Ellipsis)
-        Text(info, color = Tw.slate300, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        // With it the title keeps to one line: three lines of this and the row below both fit. With larger text this gives way, not the button.
-        about?.let { Text(it, color = Tw.slate200, fontSize = 16.sp, lineHeight = 21.sp, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false)) }
-        BtnPrimary(Modifier.padding(top = 4.dp), padding = PaddingValues(horizontal = 22.dp, vertical = 12.dp), onClick = onPlay) {
-            BtnIcon(icon, 20.dp)
-            BtnText(action, 18)
-        }
+        TvRows(repo, folders, rows, places, restore, { card, row -> DriveAt(row.key, card.id, card.series?.id).let { focused = it; onFocus(it) } }, onHold, onOpen)
     }
 }
 
 /**
- * What fills the screen behind Theatre: [card]'s fanart (or poster), else a frame of the film, else its
- * tile colour, faded to black under the text and the rows. A tall poster shows its top part.
+ * What fills the screen behind Home and a series: the card's wide picture (or poster), else a frame of the film, else its
+ * tile colour, faded under the words by [fade]. A tall poster shows its top part.
  * One full-size picture is held at a time: while the next one loads, a tiny copy of the last stands in for it.
  */
 @Composable
-internal fun TheatreBackdrop(repo: HomeRepository, folders: TvFolders, card: DriveCard?) {
+internal fun Backdrop(repo: HomeRepository, folders: TvFolders, card: DriveCard?, fade: List<Brush> = HomeFade) {
     val screen = LocalWindowInfo.current.containerSize.width.coerceIn(640, 1920)
     var picture by remember { mutableStateOf<Bitmap?>(null) }
-    var tile by remember { mutableStateOf(Color.Black) }
+    var tile by remember { mutableStateOf(DriveBg) }
     // Under the picture while it fades in: the one before it.
     var lastPicture by remember { mutableStateOf<Bitmap?>(null) }
-    var lastTile by remember { mutableStateOf(Color.Black) }
+    var lastTile by remember { mutableStateOf(DriveBg) }
     val shown = remember { Animatable(0f) }
-    LaunchedEffect(card) {
+    LaunchedEffect(card?.id) {
         if (card == null) return@LaunchedEffect
         if (shown.value > 0f) {
             lastPicture = picture?.let { it.scale(160, (160 * it.height / it.width).coerceAtLeast(1)) }
@@ -204,20 +128,22 @@ internal fun TheatreBackdrop(repo: HomeRepository, folders: TvFolders, card: Dri
         }
         picture = null
         val token = repo.client.token
-        val (art, film) = when (card) {
-            is DriveCard.File -> folders.art(card.entry) to card.entry
-            is DriveCard.Show -> folders.seriesArt(card.series) to card.series.episodes.first().entry
+        val drive = repo.drive
+        // The hub's 1280-wide copy, that file itself, then a frame.
+        suspend fun load(url: String?) = DriveMedia.bitmap(url, token, screen, cache = false)
+        if (!card.wanted) {
+            val art = artOf(folders, card)
+            picture = (art.backdrop ?: art.poster)?.let { load(drive.thumbUrl(it, backdrop = true)) ?: load(drive.fileUrl(it)) }
+                ?: load(drive.thumbUrl(card.entry.path, backdrop = true))
         }
-        picture = art?.backdrop?.let { DriveMedia.bitmap(repo.drive.fileUrl(it.path), token, screen, cache = false) }
-            ?: DriveMedia.bitmap(repo.drive.thumbUrl(film.path, backdrop = true), token, 1280, cache = false)
         tile = tileColor(card.title)
         shown.animateTo(1f, tween(250))
         lastPicture = null
     }
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
+    Box(Modifier.fillMaxSize().background(DriveBg)) {
         Backing(lastPicture, lastTile)
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = shown.value }) { Backing(picture, tile) }
-        Box(Modifier.fillMaxSize().background(FromLeft).background(BehindTopBar).background(ToBlack))
+        for (b in fade) Box(Modifier.fillMaxSize().background(b))
     }
 }
 
@@ -227,13 +153,16 @@ private fun Backing(picture: Bitmap?, tile: Color) {
     else Box(Modifier.fillMaxSize().background(tile))
 }
 
-/** Black going from [from] to [to] opacity between two points, eased at both ends so no line shows where it starts or stops. */
+/** [DriveBg] going from [from] to [to] opacity between two points, eased at both ends so no line shows where it starts or stops. */
 private fun fade(from: Float, to: Float, start: Float, end: Float) = Array(17) {
     val t = it / 16f
-    start + (end - start) * t to Color.Black.copy(alpha = from + (to - from) * t * t * (3 - 2 * t))
+    start + (end - start) * t to DriveBg.copy(alpha = from + (to - from) * t * t * (3 - 2 * t))
 }
 
-// The rows start a little past half way down: about 80 % black there.
-private val ToBlack = Brush.verticalGradient(*fade(0f, 1f, 0.1f, 0.75f))
-private val FromLeft = Brush.horizontalGradient(*fade(0.8f, 0f, 0.2f, 0.95f))
-private val BehindTopBar = Brush.verticalGradient(*fade(0.62f, 0f, 0.03f, 0.32f))
+private val HomeFade = listOf(Brush.horizontalGradient(*fade(0.92f, 0f, 0.08f, 0.74f)), Brush.verticalGradient(*fade(0f, 1f, 0.22f, 0.72f)))
+
+/** A series has words all over the screen: its picture only glows through. */
+internal val SeriesFade = listOf(Brush.horizontalGradient(listOf(DriveBg.copy(alpha = 0.95f), DriveBg.copy(alpha = 0.82f))))
+
+/** Behind the menu, so that cards that scroll past the edge go dark under its icons. */
+internal val MenuFade = Brush.horizontalGradient(*fade(1f, 0f, 0.5f, 1f))

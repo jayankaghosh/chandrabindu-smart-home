@@ -61,12 +61,6 @@ class MediaTitlesTest {
         assertEquals("2019", MediaTitles.cleanTitle("2019.mp4"))
     }
 
-    @Test fun groupsByTopFolderSortedByName() {
-        val rows = MediaTitles.byTopFolder(listOf(e("joy/a.mkv"), e("Movies/b.mkv"), e("loose.mkv"), e("joy/x/c.mkv")))
-        assertEquals(listOf("joy", "Movies"), rows.map { it.first })
-        assertEquals(listOf("joy/a.mkv", "joy/x/c.mkv"), rows[0].second.map { it.path })
-    }
-
     @Test fun nextInRowIsTheNextOfTheSameKind() {
         val row = listOf(e("a.mkv"), e("b.jpg", DriveKind.IMAGE), e("c.mkv"))
         assertEquals("c.mkv", MediaTitles.nextInRow(row, "a.mkv")?.path)
@@ -74,28 +68,8 @@ class MediaTitlesTest {
         assertNull(MediaTitles.nextInRow(row, "gone.mkv"))
     }
 
-    @Test fun continueWatchingIsNewestWatchedFirstAndDropsMissingOnes() {
-        val videos = listOf(e("a.mkv"), e("b.mkv"), e("c.mkv"))
-        val saved = mapOf(
-            "a.mkv" to "60000:600000:100",
-            "b.mkv" to "60000:600000:300",
-            "c.mkv" to "1000:600000:500", // too near the start to offer
-            "gone.mkv" to "60000:600000:900",
-        )
-        assertEquals(listOf("b.mkv", "a.mkv"), MediaTitles.continueWatching(saved, videos, emptyList()).map { it.id })
-    }
-
-    @Test fun olderSavedPositionsWithoutATimeComeLast() {
-        val videos = listOf(e("a.mkv"), e("b.mkv"))
-        val saved = mapOf("a.mkv" to "60000:600000", "b.mkv" to "60000:600000:5")
-        assertEquals(listOf("b.mkv", "a.mkv"), MediaTitles.continueWatching(saved, videos, emptyList()).map { it.id })
-    }
-
-    @Test fun filmsAndSeriesContinueInTheOrderTheyWereWatched() {
-        val lost = Series("tv/Lost", "Lost", listOf(Episode(1, 1, null, e("tv/Lost/1.mkv"))))
-        val saved = mapOf("a.mkv" to "60000:600000:100", "b.mkv" to "60000:600000:300")
-        fun row(at: Long) = MediaTitles.continueWatching(saved, listOf(e("a.mkv"), e("b.mkv")), listOf(lost to SeriesProgress("tv/Lost/1.mkv", 60_000, 600_000, at))).map { it.id }
-        assertEquals(listOf("tv/Lost", "b.mkv", "a.mkv"), row(500))
-        assertEquals(listOf("b.mkv", "tv/Lost", "a.mkv"), row(200))
+    @Test fun theLibrarysTitleElseTheCleanedFileName() {
+        assertEquals("Ab", MediaTitles.titleOf(e("a.b.2001.mkv").copy(title = "Ab")))
+        assertEquals("a b (2001)", MediaTitles.titleOf(e("a.b.2001.mkv")))
     }
 }

@@ -1,8 +1,6 @@
 package com.chandrabindu.home.data
 
-import org.json.JSONObject
-
-/** One episode of a [Series]. [title] and [description] are from series.json; without a title it shows as "Episode N". */
+/** One episode of a [Series]. [title] and [description] are from the library; without a title it shows as "Episode N". */
 data class Episode(val season: Int, val number: Int, val title: String?, val entry: DriveEntry, val description: String? = null) {
     val label: String get() = title ?: "Episode $number"
 
@@ -14,23 +12,27 @@ data class Episode(val season: Int, val number: Int, val title: String?, val ent
 }
 
 /**
- * A TV series on the drive: [folder] holds it (and its series.json, if any); [episodes] are in watching order.
+ * A TV series on the drive: [folder] holds it; [episodes] are in watching order.
  * [id] tells apart shows loose in one folder; progress and focus are kept by it.
  */
-data class Series(val folder: String, val title: String, val episodes: List<Episode>, val id: String = folder, val description: String? = null) {
+data class Series(val folder: String, val title: String, val episodes: List<Episode>, val id: String = folder, val description: String? = null,
+    val year: Int? = null, val genres: List<String> = emptyList(), val keywords: List<String> = emptyList(), val poster: String? = null, val backdrop: String? = null,
+) {
     val seasons: List<Int> get() = episodes.map { it.season }.distinct()
     fun season(n: Int): List<Episode> = episodes.filter { it.season == n }
     val entries: List<DriveEntry> get() = episodes.map { it.entry }
+
+    /** "3 seasons, 24 episodes", or just the episodes for one season. */
+    val info: String get() {
+        val eps = "${episodes.size} episode${if (episodes.size == 1) "" else "s"}"
+        return if (seasons.size > 1) "${seasons.size} seasons, $eps" else eps
+    }
 
     /** The episode and position Resume plays: the last one where it was left, or the next from its start once finished. */
     fun resume(p: SeriesProgress?): Pair<Episode, Long>? {
         val i = p?.let { episodes.indexOfFirst { e -> e.entry.path == it.path } }?.takeIf { it >= 0 } ?: return null
         return if (p.finished) episodes.getOrNull(i + 1)?.let { it to 0L } else episodes[i] to p.pos
     }
-
-    /** The series screen's main button: "Resume S1 E2, 12:31", "Play S1 E3" from its start, or "Play". */
-    fun playLabel(p: SeriesProgress?): String =
-        resume(p)?.let { (ep, at) -> if (at > 0) "Resume ${ep.code}, ${Resume.clock(at)}" else "Play ${ep.code}" } ?: "Play"
 
     companion object {
         /** Season 0 holds the specials. */
@@ -56,25 +58,19 @@ data class SeriesProgress(val path: String, val pos: Long, val dur: Long, val at
             return SeriesProgress(p[3], p[0].toLongOrNull() ?: return null, p[1].toLongOrNull() ?: return null, p[2].toLongOrNull() ?: return null)
         }
 
-        /** Of [series], the ones this person has something to resume in ([saved] is the prefs), most recently watched first. */
-        fun inProgress(saved: Map<String, *>, hubId: String?, username: String?, series: List<Series>): List<Pair<Series, SeriesProgress>> =
+        /** Of [series], the ones with something to resume ([saved] is by series id), most recently watched first. */
+        fun inProgress(saved: Map<String, String>, series: List<Series>): List<Pair<Series, SeriesProgress>> =
             series.mapNotNull { s ->
-                val p = parse(saved[key(hubId, username, s.id)] as? String) ?: return@mapNotNull null
+                val p = parse(saved[s.id]) ?: return@mapNotNull null
                 if (s.resume(p) == null) null else s to p
             }.sortedByDescending { it.second.at }
     }
 }
 
-/** Finds series among the drive's videos: from a series.json, else from S01E02-style file names. */
+/** Finds series among the drive's videos from S01E02-style file names. The ones in the library come first (DriveLibrary). */
 object SeriesFinder {
-    /** series.json is read only up to this; a bigger one fails to parse and is ignored. */
-    const val MAX_BYTES = 256 * 1024
-
-    fun isSeriesFile(name: String) = name.equals("series.json", ignoreCase = true)
-    fun isFilmFile(name: String) = name.equals("film.json", ignoreCase = true)
-
-    /** The files that tell the TV about the videos: read by it, never shown as documents. */
-    fun isInfoFile(name: String) = isSeriesFile(name) || isFilmFile(name)
+    /** What described the videos before Library/library.json; never shown as documents. */
+    fun isInfoFile(name: String) = name.equals("series.json", ignoreCase = true) || name.equals("film.json", ignoreCase = true)
 
     private val SXE = Regex("(?i)(?<![a-z0-9])s(\\d{1,2})[ ._-]?e(\\d{1,3})(?!\\d)")
     private val NXN = Regex("(?i)(?<![a-z0-9])(\\d{1,2})x(\\d{2,3})(?!\\d)")
@@ -95,60 +91,17 @@ object SeriesFinder {
     private fun folderTitle(folder: String) = MediaTitles.cleanTitle(folder.substringAfterLast('/') + ".")
 
     // Specials (season 0) go after the numbered seasons, so Play starts at season 1.
-    private fun sorted(episodes: List<Episode>) =
+    internal fun sorted(episodes: List<Episode>) =
         episodes.sortedWith(compareBy({ if (it.season == 0) Int.MAX_VALUE else it.season }, { it.number }, { it.entry.path }))
 
     /**
-     * The series in a series.json at [jsonPath]. Files are relative to its folder; ones not in [videos]
-     * (gone, or not visible to this person) are skipped. Null when it can't be parsed or lists nothing playable.
-     */
-    fun parse(text: String?, jsonPath: String, videos: Map<String, DriveEntry>): Series? {
-        val o = json(text) ?: return null
-        val folder = jsonPath.substringBeforeLast('/', "")
-        val seasons = o.optJSONArray("seasons") ?: return null
-        val episodes = (0 until seasons.length()).flatMap { i ->
-            val s = seasons.optJSONObject(i) ?: return@flatMap emptyList()
-            val n = s.optInt("season", -1).takeIf { it >= 0 } ?: return@flatMap emptyList()
-            val list = s.optJSONArray("episodes") ?: return@flatMap emptyList()
-            (0 until list.length()).mapNotNull { j ->
-                val e = list.optJSONObject(j) ?: return@mapNotNull null
-                val num = e.optInt("episode", -1).takeIf { it >= 0 } ?: return@mapNotNull null
-                val entry = videos[pathIn(folder, e.optString("file"))] ?: return@mapNotNull null
-                Episode(n, num, str(e, "title"), entry, str(e, "description"))
-            }
-        }
-        if (episodes.isEmpty()) return null
-        return Series(folder, str(o, "title") ?: folderTitle(folder), sorted(episodes), description = str(o, "description"))
-    }
-
-    /** film.json, {"films": [{"file", "description"}]}: each film's description by its path. Empty when it can't be parsed. */
-    fun films(text: String?, jsonPath: String): Map<String, String> {
-        val films = json(text)?.optJSONArray("films") ?: return emptyMap()
-        return (0 until films.length()).mapNotNull { i ->
-            val f = films.optJSONObject(i) ?: return@mapNotNull null
-            (pathIn(jsonPath.substringBeforeLast('/', ""), f.optString("file")) ?: return@mapNotNull null) to (str(f, "description") ?: return@mapNotNull null)
-        }.toMap()
-    }
-
-    private fun json(text: String?): JSONObject? = try { text?.let { JSONObject(it.removePrefix("\uFEFF")) } } catch (_: Exception) { null }
-
-    /** The path of [file], given relative to [folder]. Relative only: null for anything outside it. */
-    private fun pathIn(folder: String, file: String): String? {
-        val parts = file.split('/').filter { it.isNotEmpty() && it != "." }
-        if (parts.isEmpty() || file.startsWith("/") || ".." in parts) return null
-        return (listOf(folder).filter { it.isNotEmpty() } + parts).joinToString("/")
-    }
-
-    private fun str(o: JSONObject, name: String) = (o.opt(name) as? String)?.trim()?.ifEmpty { null }
-
-    /**
-     * [fromJson] first, then a series for every two or more episode-named videos of one show: under
+     * [listed] (the library's) first, then a series for every two or more episode-named videos of one show: under
      * a "Season 1" style folder the show is the folder above it; loose in a folder, each show name
-     * before the episode token is its own series. A folder with a series.json is never grouped by name.
+     * before the episode token is its own series. A listed series' folder is never grouped by name.
      */
-    fun detect(videos: List<DriveEntry>, fromJson: List<Series>): List<Series> {
+    fun detect(videos: List<DriveEntry>, listed: List<Series>): List<Series> {
         fun under(path: String, folder: String) = folder.isEmpty() || path.startsWith("$folder/")
-        val byName = videos.filter { v -> fromJson.none { under(v.path, it.folder) } }.mapNotNull { v ->
+        val byName = videos.filter { v -> listed.none { under(v.path, it.folder) } }.mapNotNull { v ->
             val (s, e) = episodeOf(v.name) ?: return@mapNotNull null
             val parent = v.path.substringBeforeLast('/', "")
             val inSeason = SEASON_DIR.matches(parent.substringAfterLast('/'))
@@ -161,7 +114,7 @@ object SeriesFinder {
                 val title = l.firstOrNull { it.second.isNotEmpty() }?.second ?: folderTitle(folder)
                 Series(folder, title, eps, if (name.isEmpty()) folder else "$folder|$name")
             }
-        return fromJson + byName.sortedBy { it.title.lowercase() }
+        return listed + byName.sortedBy { it.title.lowercase() }
     }
 
     /** [videos] that aren't an episode of any of [series]: these stay as single cards. */

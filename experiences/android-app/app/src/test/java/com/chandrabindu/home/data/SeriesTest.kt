@@ -16,46 +16,6 @@ class SeriesTest {
         "joy/Shows/Lost/Season 2/Lost.S02E01.mkv",
     ).map { v(it) }
 
-    private fun byPath(l: List<DriveEntry>) = l.associateBy { it.path }
-
-    @Test fun readsSeriesJsonWithRelativePathsSortedAndMissingFilesSkipped() {
-        val json = """
-            {"title": "Lost", "seasons": [
-              {"season": 2, "episodes": [{"episode": 1, "file": "Season 2/Lost.S02E01.mkv"}]},
-              {"season": 1, "episodes": [
-                {"episode": 2, "file": "Season 1/Lost.S01E02.mkv"},
-                {"episode": 1, "file": "./Season 1/Lost.S01E01.mkv", "title": "Pilot, Part 1"},
-                {"episode": 3, "file": "Season 1/gone.mkv"},
-                {"episode": 4, "file": "../Other/Lost.S01E01.mkv"},
-                {"episode": 5, "file": "/joy/Shows/Lost/Season 1/Lost.S01E01.mkv"}
-              ]}
-            ]}
-        """.trimIndent()
-        val s = SeriesFinder.parse(json, "joy/Shows/Lost/series.json", byPath(lost))!!
-        assertEquals("Lost", s.title)
-        assertEquals("joy/Shows/Lost", s.folder)
-        assertEquals(listOf(1 to 1, 1 to 2, 2 to 1), s.episodes.map { it.season to it.number })
-        assertEquals("Pilot, Part 1", s.episodes[0].label)
-        assertEquals("Episode 2", s.episodes[1].label)
-        assertEquals(listOf(1, 2), s.seasons)
-        assertEquals(2, s.season(1).size)
-    }
-
-    @Test fun seriesTitleDefaultsToTheFolderName() {
-        val json = """{"seasons":[{"season":1,"episodes":[{"episode":1,"file":"Season 1/Lost.S01E01.mkv"}]}]}"""
-        assertEquals("Lost", SeriesFinder.parse(json, "joy/Shows/Lost/series.json", byPath(lost))!!.title)
-    }
-
-    @Test fun brokenOrEmptySeriesJsonIsIgnored() {
-        val videos = byPath(lost)
-        assertNull(SeriesFinder.parse(null, "joy/Shows/Lost/series.json", videos))
-        assertNull(SeriesFinder.parse("{not json", "joy/Shows/Lost/series.json", videos))
-        assertNull(SeriesFinder.parse("""{"seasons": "nope"}""", "joy/Shows/Lost/series.json", videos))
-        assertNull(SeriesFinder.parse("""{"seasons":[{"season":1,"episodes":[{"episode":1,"file":"none.mkv"}]}]}""", "joy/Shows/Lost/series.json", videos))
-        assertTrue(SeriesFinder.isSeriesFile("Series.JSON"))
-        assertFalse(SeriesFinder.isSeriesFile("my-series.json"))
-    }
-
     @Test fun findsSeasonAndEpisodeInFileNames() {
         assertEquals(1 to 2, SeriesFinder.episodeOf("Lost.S01E02.720p.mkv"))
         assertEquals(1 to 2, SeriesFinder.episodeOf("lost s1e2.mp4"))
@@ -64,6 +24,7 @@ class SeriesTest {
         assertNull(SeriesFinder.episodeOf("1920x1080 clip.mp4"))
         assertNull(SeriesFinder.episodeOf("The Movie (2019).mkv"))
         assertNull(SeriesFinder.episodeOf("Bless1e2.mkv"))
+        assertNull(SeriesFinder.episodeOf("S01E0123"))
     }
 
     @Test fun groupsFromNamesUnderTheShowFolderNotTheSeasonFolder() {
@@ -80,21 +41,6 @@ class SeriesTest {
     @Test fun folderNamesAreCleanedLikeTitles() {
         val l = listOf(v("joy/The.Office.US.2005.720p/Season 1/a.S01E01.mkv"), v("joy/The.Office.US.2005.720p/Season 1/a.S01E02.mkv"))
         assertEquals("The Office US (2005)", SeriesFinder.detect(l, emptyList())[0].title)
-    }
-
-    @Test fun seriesJsonWinsAndEpisodesLeaveThePlainRows() {
-        val extra = v("joy/Shows/Lost/Season 3/Lost.S03E01.mkv") // not listed in series.json
-        val films = listOf(v("joy/Films/Film.2001.mkv"))
-        val json = SeriesFinder.parse(
-            """{"title":"LOST","seasons":[{"season":1,"episodes":[{"episode":1,"file":"Season 1/Lost.S01E01.mkv"},{"episode":2,"file":"Season 1/Lost.S01E02.mkv"}]}]}""",
-            "joy/Shows/Lost/series.json", byPath(lost),
-        )!!
-        val all = SeriesFinder.detect(lost + extra + films, listOf(json))
-        assertEquals(listOf("LOST"), all.map { it.title })
-        assertEquals(
-            listOf("joy/Shows/Lost/Season 2/Lost.S02E01.mkv", "joy/Shows/Lost/Season 3/Lost.S03E01.mkv", "joy/Films/Film.2001.mkv"),
-            SeriesFinder.plain(lost + extra + films, all).map { it.path },
-        )
     }
 
     @Test fun nextEpisodeRunsAcrossSeasons() {
@@ -149,8 +95,6 @@ class SeriesTest {
         fun ep(season: Int) = Episode(season, 3, null, lost[0])
         assertEquals(listOf("Specials", "Season 1", "Season 10"), listOf(0, 1, 10).map { Series.seasonLabel(it) })
         assertEquals(listOf("Special 3", "S1 E3"), listOf(ep(0).code, ep(1).code))
-        val s = Series("f", "Lost", listOf(ep(0)))
-        assertEquals("Resume Special 3, 1:00", s.playLabel(SeriesProgress(lost[0].path, 60_000, 600_000, 0)))
     }
 
     @Test fun specialsComeAfterTheNumberedSeasons() {
@@ -160,52 +104,36 @@ class SeriesTest {
         assertEquals(1 to 1, s.episodes.first().let { it.season to it.number })
     }
 
-    @Test fun nullTitlesAndAByteOrderMarkAreHandled() {
-        val json = "\uFEFF" + """{"title": null, "seasons":[{"season":1,"episodes":[{"episode":1,"file":"Season 1/Lost.S01E01.mkv","title":null}]}]}"""
-        val s = SeriesFinder.parse(json, "joy/Shows/Lost/series.json", byPath(lost))!!
-        assertEquals("Lost", s.title)
-        assertEquals("Episode 1", s.episodes[0].label)
+    @Test fun listedFoldersAreNeverGroupedByNameAndComeFirst() {
+        val listed = Series("joy/Shows/Lost", "LOST", lost.take(2).mapIndexed { i, e -> Episode(1, i + 1, null, e) })
+        val rest = listOf("joy/Shows/Lost/Season 3/Lost.S03E01.mkv", "joy/Films/Film.2001.mkv").map { v(it) }
+        val other = listOf("Z/Zed.S01E01.mkv", "Z/Zed.S01E02.mkv", "A/Able.S01E01.mkv", "A/Able.S01E02.mkv").map { v(it) }
+        val all = SeriesFinder.detect(lost + rest + other, listOf(listed))
+        assertEquals(listOf("LOST", "Able", "Zed"), all.map { it.title })
+        assertEquals(2, all[0].episodes.size)
+        assertEquals(listOf(lost[2]) + rest, SeriesFinder.plain(lost + rest + other, all))
     }
 
-    @Test fun playLabelSaysPlayWhenThePlaceIsTheStart() {
+    @Test fun infoNamesSeasonsOnlyWhenThereAreSeveral() {
         val s = SeriesFinder.detect(lost, emptyList())[0]
-        val ep2 = s.episodes[1].entry.path
-        assertEquals("Play", s.playLabel(null))
-        assertEquals("Resume S1 E2, 12:31", s.playLabel(SeriesProgress(ep2, 751_000, 2_400_000, 5)))
-        assertEquals("Play S2 E1", s.playLabel(SeriesProgress(ep2, 2_400_000, 2_400_000, 5)))
+        assertEquals("2 seasons, 3 episodes", s.info)
+        assertEquals("1 episode", s.copy(episodes = s.episodes.take(1)).info)
     }
 
     @Test fun inProgressSeriesAreListedMostRecentFirst() {
-        val lostS = SeriesFinder.detect(lost, emptyList())[0]
-        val other = SeriesFinder.detect(listOf(v("joy/Show.S01E01.mkv"), v("joy/Show.S01E02.mkv")), emptyList())[0]
-        val done = SeriesFinder.detect(listOf(v("joy/Done/Season 1/D.S01E01.mkv"), v("joy/Done/Season 1/D.S01E02.mkv")), emptyList())[0]
-        val saved = mapOf(
-            SeriesProgress.key("h", "joy", lostS.id) to SeriesProgress(lostS.episodes[0].entry.path, 10, 100, 1).format(),
-            SeriesProgress.key("h", "joy", other.id) to SeriesProgress(other.episodes[0].entry.path, 100, 100, 2).format(),
-            SeriesProgress.key("h", "joy", done.id) to SeriesProgress(done.episodes[1].entry.path, 100, 100, 3).format(),
-            SeriesProgress.key("h", "ann", lostS.id) to SeriesProgress(lostS.episodes[1].entry.path, 10, 100, 9).format(),
-        )
-        val list = SeriesProgress.inProgress(saved, "h", "joy", listOf(lostS, other, done))
-        assertEquals(listOf(other.id, lostS.id), list.map { it.first.id })
+        fun show(id: String) = SeriesFinder.detect(lost, emptyList())[0].copy(id = id)
+        fun at(i: Int, pos: Long, at: Long) = SeriesProgress(lost[i].path, pos, 100, at).format()
+        // "done" has nothing after its last episode; "next" carries on with the one after.
+        val saved = mapOf("a" to at(0, 10, 1), "next" to at(0, 100, 2), "done" to at(2, 100, 3), "gone" to at(0, 10, 9))
+        val list = SeriesProgress.inProgress(saved, listOf("a", "next", "done", "never").map(::show))
+        assertEquals(listOf("next", "a"), list.map { it.first.id })
         assertEquals(10L, list[1].second.pos)
     }
 
-    @Test fun readsDescriptionsOfTheSeriesAndItsEpisodes() {
-        val json = """{"title": "Lost", "description": " On an island. ", "seasons": [{"season": 1, "episodes": [
-            {"episode": 1, "file": "Season 1/Lost.S01E01.mkv", "description": "They crash."},
-            {"episode": 2, "file": "Season 1/Lost.S01E02.mkv", "description": null}]}]}"""
-        val s = SeriesFinder.parse(json, "joy/Shows/Lost/series.json", byPath(lost))!!
-        assertEquals("On an island.", s.description)
-        assertEquals(listOf("They crash.", null), s.episodes.map { it.description })
-    }
-
-    @Test fun filmJsonDescribesFilmsByTheirFileOnlyInsideItsFolder() {
-        val json = """{"films": [{"file": "A.mkv", "description": "A film."}, {"file": "x/B.mkv", "description": "Another."},
-            {"file": "../C.mkv", "description": "Out"}, {"file": "/D.mkv", "description": "Out"}, {"file": "E.mkv"}, null]}"""
-        assertEquals(mapOf("Movies/A.mkv" to "A film.", "Movies/x/B.mkv" to "Another."), SeriesFinder.films(json, "Movies/film.json"))
-        assertEquals("A film.", SeriesFinder.films(json, "film.json")["A.mkv"])
-        for (bad in listOf(null, "{", "null", """{"films":3}""")) assertTrue(SeriesFinder.films(bad, "film.json").isEmpty())
-        assertTrue(SeriesFinder.isInfoFile("Film.json") && SeriesFinder.isInfoFile("series.json"))
-        assertFalse(SeriesFinder.isInfoFile("my-film.json"))
+    @Test fun aSeasonSaysHowManyAreSeen() {
+        val eps = SeriesFinder.detect(lost, emptyList())[0].episodes
+        assertEquals("1 of 3 watched", Resume.seasonInfo(eps, mapOf(lost[0].path to "990000:1000000:5", lost[1].path to "400000:1000000:5")))
+        assertEquals("3 episodes", Resume.seasonInfo(eps, emptyMap()))
+        assertEquals("1 episode", Resume.seasonInfo(eps.take(1), emptyMap()))
     }
 }

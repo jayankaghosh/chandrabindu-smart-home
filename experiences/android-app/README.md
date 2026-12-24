@@ -268,69 +268,31 @@ locked rooms ask for their password, and the app lock and setup gate cover the
 screen, as on the phone. The screensaver is on by default on a TV (Settings,
 Screensaver); any key wakes it without doing anything else.
 
-**Drive.** Full screen, with none of the Home Control screens. Offered when the hub has
-a drive, and works only on the home Wi-Fi, as on the phone. It covers the whole house drive, newest first, in two modes picked at the
-top (the TV remembers the last one):
+**Drive.** Full screen and always dark, with none of the Home Control screens; the same pages as the Vega TV
+app. Offered when the hub has a drive, and works only on the home Wi-Fi, as on the phone. A menu at the left
+edge holds the pages; one with nothing on it is left out:
 
-- **Theatre** is for films and series: the focused one's picture fills the screen and
-  fades to black (dark in the light theme too), with its title and Play, Resume or
-  Episodes, then one row at a time: Continue watching, Recently added (films and
-  series together, a series dated by its newest episode), Series and one per
-  top-level folder (each person's uploads, house folders such as Movies). Titles are
-  tidied from file names, so "The.Movie.2019.1080p.mkv" shows as "The Movie (2019)".
-- **Library** has a row per type: Videos, Series, Music, Photos, Documents and Other.
-- **Series.** A TV series shows as one card (in a Series row on both modes) instead of
-  a card per episode. Opening it shows the title, **Resume** ("Resume S2 E4, 12:31")
-  or **Play**, a **Season** picker and that season's episodes; focus starts on Resume
-  or Play. The TV remembers the last episode watched and how far in, per hub, person
-  and series, on the TV itself (not synced). An episode watched past 95% counts as
-  finished, so Resume moves on to the next one. At the end of an episode a "Next
-  episode" prompt plays the next one (into the next season too) after 10 seconds;
-  Back cancels it. A folder becomes a series in one of two ways:
-  - a **series.json** in the folder (wins when there is one):
+- **Home**: the title in focus over its picture, and one row at a time: Continue watching (last watched first),
+  Recently added (a series counts as new when its newest episode is), You might like, Worth adding to the
+  drive, Series, then one row per genre.
+- **Films**, **Series**, **Videos**, **Photos**, **Music** and **Documents** (PDFs and text files): everything of that kind on one page.
+- **Search**: titles, episodes, genres, keywords (people, places, subjects) and years, as you type on its own keyboard.
 
-    ```json
-    { "title": "Lost",
-      "seasons": [
-        { "season": 1, "episodes": [
-          { "episode": 1, "file": "Season 1/Lost.S01E01.mkv", "title": "Pilot, Part 1" },
-          { "episode": 2, "file": "Season 1/Lost.S01E02.mkv" } ] } ] }
-    ```
+Select plays or opens. **Holding Select** on a film, series or episode offers Like and Dislike; the hub keeps them
+per person, so every TV shares them, and suggests from them. Back goes to Home, then to the menu, then out.
+On the TV the drive is for watching: uploads, new folders, renaming, moving and deleting stay on the phone and the web.
 
-    `file` is relative to the folder holding series.json. The series title defaults to
-    the folder name and an episode without a title shows as "Episode 2". Files that
-    aren't on the drive (or that the person can't see) are left out; a series.json that
-    can't be read (or is over 256 KB) is ignored.
-  - otherwise **from file names**: two or more videos named with a season and episode
-    (S01E02, s1e2 or 1x02) make a series. Under "Season 1" style subfolders the series is
-    the folder above them, named after it; loose in one folder, each show name before the
-    episode number is its own series (Lost.S01E01 and Office.S01E01 make two). Specials
-    (season 0) come after the numbered seasons and read "Specials" and "Special 3".
+A **series** opens with Resume or Play, Like and Dislike and its seasons on the left, and all its episodes in one list
+on the right. The TV remembers the last episode watched and how far in, per hub, person and series, on the TV itself
+(not synced). An episode watched past 95% counts as finished, so Resume moves on to the next one.
 
-  A series being watched shows in Continue watching, with the episode Resume plays. Films
-  and series are mixed there, the one watched last first.
-
-  **Descriptions** show under the title in Theatre, on the series screen, in the player's
-  Episodes list and while paused. They come from a film.json in a film's folder and from
-  "description" in series.json: see "Adding films and shows" in the main README.
-
-  The series folder's poster.png and fanart.png work as for films. series.json and film.json
-  files don't show in Documents or search.
-
-Pictures are frames from the videos and cover art from the songs, made by the hub
-(they need ffmpeg there; without it a card is a coloured tile with the title).
-
-- **Posters.** Put a picture called poster.png (or folder or cover; .png, .jpg, .jpeg or
-  .webp) in a film's folder and the film's card shows it. A fanart.png (or backdrop or
-  background) is the large picture behind the title; without one the poster is used,
-  then a frame from the film. When a folder holds several films, poster.png serves them
-  all, and "Movie-poster.jpg" or "Movie-fanart.jpg" (named after the film's file) gives
-  one film its own. These pictures don't show in the Photos row or search.
-
-Search opens the TV keyboard and looks through every type. Back closes the search,
-then goes up to the top bar (Library | Theatre, Search, Home Control), then to the
-choice. On the TV the drive is for watching: uploads, new folders, renaming, moving and
-deleting stay on the phone and the web.
+Titles, pictures, genres and descriptions come from the drive's `Library/library.json`: see "Adding films and shows"
+in the main README. A video it doesn't list, such as a family video, is under Videos and
+not on Home, by its tidied file name ("The.Movie.2019.1080p.mkv" shows
+as "The Movie (2019)"), with a poster.png and fanart.png from its folder if there are any, else a frame of it. Two or
+more videos named with a season and episode (S01E02, s1e2 or 1x02) still make a series: under "Season 1" style folders
+the one named after the folder above, loose in a folder one for each show name. Frames and song covers are made by the
+hub (they need ffmpeg there; without it a card is a coloured tile with the title).
 
 - **Films** play full screen, with the same player as the Vega TV app:
 

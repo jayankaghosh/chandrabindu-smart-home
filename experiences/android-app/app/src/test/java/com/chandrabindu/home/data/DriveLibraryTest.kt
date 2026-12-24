@@ -1,0 +1,168 @@
+package com.chandrabindu.home.data
+
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class DriveLibraryTest {
+    private fun e(path: String, kind: DriveKind = DriveKind.VIDEO, mtime: Long = 0) =
+        DriveEntry(path, path.substringAfterLast('/'), path.substringBeforeLast('/', ""), "", kind, 1, mtime)
+
+    private val files = listOf("Swan (2010)/s.mp4", "Menu/m.mkv", "Loose.2001.mkv", "Lost/S1/1.mkv", "Lost/S1/2.mkv", "Lost/S0/1.mkv", "Home/VID_1.mp4").map { e(it) }
+    private val json = """{
+        "films": [
+          {"file": "Swan (2010)/s.mp4", "title": "Black Swan", "year": 2010, "description": " A dancer. ", "genres": ["Thriller", "Horror"], "keywords": ["ballet"], "poster": "Library/pictures/swan.jpg", "backdrop": "Library/pictures/swan-wide.jpg"},
+          {"file": "Menu/m.mkv", "title": "The Menu", "year": 2022, "genres": ["Thriller"], "keywords": ["chef", "island"]},
+          {"file": "gone.mkv", "title": "Gone", "genres": ["Drama"]},
+          {"file": "Loose.2001.mkv", "title": "Loose"},
+          {"file": "Home/VID_1.mp4"},
+          null],
+        "series": [
+          {"folder": "Lost", "title": "Lost", "year": 2004, "description": "On an island.", "genres": ["Mystery", "Thriller"], "keywords": ["plane crash"], "poster": "Library/pictures/lost.jpg", "seasons": [
+            {"season": 0, "episodes": [{"episode": 1, "file": "Lost/S0/1.mkv", "title": "Recap"}]},
+            {"season": 1, "episodes": [{"episode": 2, "file": "Lost/S1/2.mkv", "title": "Walkabout", "description": "Locke hunts."}, {"episode": 1, "file": "Lost/S1/1.mkv", "title": "Pilot"}, {"episode": 3, "file": "Lost/S1/3.mkv"}]}]},
+          {"folder": "Empty", "title": "Empty", "seasons": []}]}"""
+    private val lib = DriveLibrary.parse(json, files)
+
+    private fun ids(cards: List<DriveCard>) = cards.map { it.id }
+
+    @Test fun filmsGetTheirDetailsByPathAndOthersKeepTheirCleanedName() {
+        val swan = lib.videos[0]
+        assertEquals(listOf("Black Swan", 2010, "A dancer.", listOf("Thriller", "Horror"), "Library/pictures/swan.jpg"), listOf(swan.title, swan.year, swan.description, swan.genres, swan.poster))
+        assertEquals(listOf("Black Swan", "The Menu", "Loose"), lib.plain.map(MediaTitles::titleOf))
+        assertEquals("Loose (2001)", MediaTitles.titleOf(e("Loose.2001.mkv")))
+    }
+
+    @Test fun aVideoThatIsNoListedFilmOrEpisodeIsKeptApartAndNeverOnHome() {
+        assertEquals(listOf("Home/VID_1.mp4"), lib.others.map { it.path })
+        val rows = lib.homeRows(Places(mapOf("Home/VID_1.mp4" to "60000:100000:5"), emptyMap()), Taste(suggested = listOf("Home/VID_1.mp4")))
+        assertFalse("Home/VID_1.mp4" in rows.flatMap { ids(it.cards) })
+        assertEquals(listOf("Home/VID_1.mp4"), ids(lib.find("vid", emptyList())))
+    }
+
+    @Test fun aSeriesListsTheEpisodesThatExistInOrderSpecialsLast() {
+        val lost = lib.series.single()
+        assertEquals(listOf("Lost", "Lost", 2004, "On an island.", "Library/pictures/lost.jpg"), listOf(lost.id, lost.title, lost.year, lost.description, lost.poster))
+        assertEquals(
+            listOf(listOf(1, 1, "Pilot", null), listOf(1, 2, "Walkabout", "Locke hunts."), listOf(0, 1, "Recap", null)),
+            lost.episodes.map { listOf(it.season, it.number, it.title, it.description) },
+        )
+    }
+
+    @Test fun withoutAReadableLibraryEverythingIsStillThere() {
+        val some = listOf("A.mkv", "Show/Show.S01E01.mkv", "Show/Show.S01E02.mkv").map { e(it) }
+        for (bad in listOf(null, "", "{oops", "null", "[]", """{"films":3,"series":{}}""")) {
+            val r = DriveLibrary.parse(bad, some)
+            assertEquals(listOf("A.mkv"), r.plain.map { it.path })
+            assertTrue(r.others.isEmpty())
+            assertEquals(listOf("Show"), r.series.map { it.title })
+        }
+        assertEquals(1, DriveLibrary.parse("\uFEFF" + json, files).series.size)
+    }
+
+    @Test fun aThingListedTwiceIsOneCard() {
+        val ep = """{"episode": 1, "file": "Lost/S1/1.mkv"}"""
+        val show = """{"folder": "Lost", "title": "Lost", "seasons": [{"season": 1, "episodes": [$ep, $ep]}]}"""
+        val r = DriveLibrary.parse("""{"films": [{"file": "Menu/m.mkv", "title": "M", "genres": ["Drama", "drama"]}], "series": [$show, $show]}""", files)
+        assertEquals(1, r.series.single().episodes.size)
+        assertEquals(1, DriveLibrary.genreRows(r.plain, r.series).first().cards.size)
+    }
+
+    @Test fun oneRowPerGenreTheFullestFirstAndFilmsWithoutOneAtTheEnd() {
+        assertEquals(
+            listOf(
+                "Thriller" to listOf("Swan (2010)/s.mp4", "Menu/m.mkv", "Lost"), "Horror" to listOf("Swan (2010)/s.mp4"),
+                "Mystery" to listOf("Lost"), "More films" to listOf("Loose.2001.mkv"),
+            ),
+            DriveLibrary.genreRows(lib.plain, lib.series).map { it.label to ids(it.cards) },
+        )
+    }
+
+    @Test fun homeIsContinueWatchingRecentlyAddedSuggestionsSeriesThenGenres() {
+        val places = Places(mapOf("Menu/m.mkv" to "60000:100000:5", "Lost/S1/1.mkv" to "400:1000:9"), mapOf("Lost" to "400:1000:9:Lost/S1/1.mkv"))
+        val rows = lib.homeRows(places, Taste(suggested = listOf("Lost", "gone.mkv", "Lost"), wanted = listOf(Wanted("Heat", 1995, "Tense."))))
+        assertEquals(
+            listOf("Continue watching", "Recently added", "You might like", "Worth adding to the drive", "Series", "Thriller", "Horror", "Mystery", "More films"),
+            rows.map { it.label },
+        )
+        // Carries on with the episode itself.
+        assertEquals(listOf("Lost/S1/1.mkv", "Menu/m.mkv"), ids(rows[0].cards))
+        assertEquals(1, rows[0].cards[0].episode?.number)
+        assertEquals(listOf("Lost"), ids(rows[2].cards))
+        val heat = rows[3].cards.single()
+        assertEquals(listOf(true, "wanted:Heat (1995)", "Heat", "Tense."), listOf(heat.wanted, heat.id, heat.title, heat.entry.description))
+        assertEquals(rows.size, rows.map { it.key }.toSet().size)
+    }
+
+    @Test fun continueWatchingDropsWhatIsBarelyStartedAndPutsOldPlacesLast() {
+        val places = Places(mapOf("Menu/m.mkv" to "60000:600000", "Loose.2001.mkv" to "60000:600000:5", "Swan (2010)/s.mp4" to "1000:600000:9", "gone.mkv" to "60000:600000:9"))
+        assertEquals(listOf("Loose.2001.mkv", "Menu/m.mkv"), ids(lib.homeRows(places, Taste())[0].cards))
+    }
+
+    @Test fun search() {
+        val other = listOf(e("Songs/Blue Swan.mp3", DriveKind.AUDIO))
+        val (swan, menu, lost) = listOf("Swan (2010)/s.mp4", "Menu/m.mkv", "Lost")
+        for ((q, found) in listOf(
+            "sw" to listOf(swan, "Songs/Blue Swan.mp3"), "menu" to listOf(menu), "the m" to listOf(menu),
+            "thriller" to listOf(swan, menu, lost), "ballet" to listOf(swan), "island" to listOf(menu), "2022" to listOf(menu), "horror 2010" to listOf(swan),
+            "lost" to listOf(lost), "walk" to listOf("Lost/S1/2.mkv"), "lost pilot" to listOf("Lost/S1/1.mkv"),
+            "zzz" to emptyList(), " " to listOf(swan, menu, "Loose.2001.mkv", lost),
+        )) assertEquals(q, found, ids(lib.find(q, other)))
+    }
+
+    @Test fun theLibrarysOwnFilesArtworkAndInfoFilesAreNobodysPhotosOrDocuments() {
+        for (p in listOf("Library/pictures/swan.jpg", "Library/library.json", "Films/poster.jpg", "Films/film.json", "Lost/series.json")) assertFalse(p, DriveLibrary.isPersonal(e(p, DriveKind.IMAGE)))
+        for (p in listOf("Gallery/beach.jpg", "notes.txt", "Library of us/a.jpg")) assertTrue(p, DriveLibrary.isPersonal(e(p, DriveKind.IMAGE)))
+    }
+
+    @Test fun whatACardSays() {
+        val lost = lib.series.single()
+        val places = Places(mapOf("Menu/m.mkv" to "1200000:7800000:5", "Lost/S1/2.mkv" to "600000:2280000:9"))
+        assertEquals(CardWords("Black Swan", "2010  ·  Thriller, Horror", "2010", "A dancer.", null), CardWords.of(DriveCard(lib.plain[0]), places))
+        val menu = CardWords.of(DriveCard(lib.plain[1]), places)
+        assertEquals("2022  ·  Thriller  ·  1 h 50 min left" to "1 h 50 min left", menu.info to menu.under)
+        assertEquals(1_200_000f / 7_800_000, menu.progress!!, 0.0001f)
+        val ep = lost.episodes[1]
+        val show = CardWords.of(DriveCard(ep.entry, lost), places)
+        assertEquals("2004  ·  2 seasons, 3 episodes  ·  Mystery, Thriller" to "On an island.", show.info to show.about)
+        assertNull(show.progress)
+        val one = CardWords.of(DriveCard(ep.entry, lost, ep), places)
+        assertEquals(listOf("Lost", "S1 E2, Walkabout  ·  28 min left", "S1 E2, Walkabout", "Locke hunts."), listOf(one.title, one.info, one.under, one.about))
+    }
+
+    @Test fun aPickFollowsTheCardInItsOwnRowElseTheFirstCard() {
+        val (a, b) = listOf(e("a.mkv", mtime = 50), e("b.mkv", mtime = 20))
+        val lost = Series("tv/Lost", "Lost", listOf(Episode(1, 1, null, e("tv/Lost/1.mkv", mtime = 30)), Episode(1, 2, null, e("tv/Lost/2.mkv", mtime = 30))))
+        val recent = DriveRow("recent", "Recently added", DriveLibrary.recentlyAdded(listOf(a, b), listOf(lost), 30))
+        val shows = DriveRow("series", "Series", DriveLibrary.seriesCards(listOf(lost)))
+        val watching = DriveRow("continue", "Continue watching", listOf(DriveCard(a), DriveCard(lost.entries[1], lost, lost.episodes[1])))
+        assertEquals(listOf(a, b), DriveLibrary.filesOf(recent.cards))
+        val both = listOf(recent, shows)
+        assertEquals(recent to recent.cards[1], DriveLibrary.pickIn(both, DriveAt("recent", "tv/Lost")))
+        assertEquals(shows to shows.cards[0], DriveLibrary.pickIn(both, DriveAt("series", "tv/Lost")))
+        assertEquals(recent to recent.cards[2], DriveLibrary.pickIn(both, DriveAt("recent", "b.mkv")))
+        assertEquals(recent to recent.cards[0], DriveLibrary.pickIn(both, null))
+        assertEquals(recent to recent.cards[0], DriveLibrary.pickIn(both, DriveAt("continue", "a.mkv")))
+        // The series has moved on to its next episode.
+        assertEquals(watching to watching.cards[1], DriveLibrary.pickIn(listOf(watching), DriveAt("continue", "tv/Lost/1.mkv", "tv/Lost")))
+        assertNull(DriveLibrary.pickIn(emptyList(), null))
+    }
+
+    @Test fun tasteFromTheHub() {
+        val t = Taste.parse(JSONObject("""{"ratings": {"a.mkv": 1, "Lost": -1}, "suggested": ["b.mkv", 3], "wanted": [{"title": "Heat", "year": 1995, "kind": "film", "why": "Tense."}, {"year": 1}, null], "due": true}"""))
+        assertEquals(Taste(mapOf("a.mkv" to 1, "Lost" to -1), listOf("b.mkv"), listOf(Wanted("Heat", 1995, "Tense.")), true), t)
+        assertEquals(Taste(), Taste.parse(JSONObject("{}")))
+    }
+
+    @Test fun typingInSearch() {
+        fun type(vararg keys: String) = keys.fold("", DriveSearch::typed)
+        assertEquals("a b", type("Space", "a", "Space", "Space", "b"))
+        assertEquals("a", type("a", "b", "Delete"))
+        assertEquals("", type("Delete", "a", "Clear"))
+        assertEquals(40, DriveSearch.typed("x".repeat(40), "y").length)
+        assertEquals(36, DriveSearch.KEYS.dropLast(1).flatten().toSet().size)
+    }
+}

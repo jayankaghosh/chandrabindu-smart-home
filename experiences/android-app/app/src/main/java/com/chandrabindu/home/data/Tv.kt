@@ -116,13 +116,12 @@ object TvSides {
         else -> HomeBack.TO_LAUNCHER
     }
 
-    enum class DriveBack { CLOSE_SEARCH, CLEAR_QUERY, TO_TOP, TO_LAUNCHER }
+    enum class DriveBack { TO_MENU, TO_DRIVE_HOME, TO_LAUNCHER }
 
-    /** Drive: close the search, then clear its results, then go up to the top bar, then to the launcher. */
-    fun driveBack(searching: Boolean, hasQuery: Boolean, topFocused: Boolean) = when {
-        searching -> DriveBack.CLOSE_SEARCH
-        hasQuery -> DriveBack.CLEAR_QUERY
-        !topFocused -> DriveBack.TO_TOP
+    /** Drive: any page goes back to its Home, Home to the menu, the menu to the launcher. */
+    fun driveBack(menuFocused: Boolean, atHome: Boolean) = when {
+        !atHome -> DriveBack.TO_DRIVE_HOME
+        !menuFocused -> DriveBack.TO_MENU
         else -> DriveBack.TO_LAUNCHER
     }
 }
