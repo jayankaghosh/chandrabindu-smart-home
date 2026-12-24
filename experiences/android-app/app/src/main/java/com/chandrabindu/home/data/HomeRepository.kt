@@ -56,6 +56,7 @@ class HomeRepository(context: Context) {
     val lanBase: StateFlow<String?> = _lanBase.asStateFlow()
     private val driveHttp = okhttp3.OkHttpClient.Builder().connectTimeout(5, java.util.concurrent.TimeUnit.SECONDS).readTimeout(60, java.util.concurrent.TimeUnit.SECONDS).build()
     val drive = DriveApi(driveHttp, { lanBase.value }, { client.token }, { withTimeoutOrNull(10_000) { lanBase.first { it != null } } })
+    val places = DrivePlaces(context.applicationContext, scope, { PlacesOf(current.hubId, current.session?.username) }) { drive.places(it) }
     val share = ShareSession(context.applicationContext, ShareApi(driveHttp, { withTimeoutOrNull(10_000) { lanBase.first { it != null } } }, { client.token }), scope)
     private var lanJob: Job? = null
 

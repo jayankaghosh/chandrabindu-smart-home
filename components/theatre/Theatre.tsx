@@ -15,7 +15,7 @@ import LanOnly from "../drive/LanOnly";
 import DriveViewer from "../drive/DriveViewer";
 import { fileUrl } from "../drive/driveApi";
 import { moveFocus, type Way } from "./keys";
-import { forgetFolders, readPlaces, seriesKey, store, useDrive, useTaste } from "./media";
+import { forgetFolders, readPlaces, savePlace, syncPlaces, useDrive, useTaste } from "./media";
 import { Backdrop, Button, CardMenu, cx, Grid, Rated, RowView, type Shape } from "./parts";
 import Player from "./Player";
 import SeriesPage from "./SeriesPage";
@@ -46,6 +46,14 @@ export default function Theatre({ username, house, onClose }: { username: string
   const say = useCallback((t: string) => setToast(t), []);
 
   useEffect(() => forgetFolders, []);
+  // What was watched on another device: now, when a player closes, and on coming back to this tab.
+  const refresh = useCallback(() => syncPlaces(username).then((p) => { setPlaces(p); }), [username]);
+  useEffect(() => {
+    refresh();
+    const seen = () => { if (document.visibilityState === "visible") refresh(); };
+    document.addEventListener("visibilitychange", seen);
+    return () => document.removeEventListener("visibilitychange", seen);
+  }, [refresh]);
   useEffect(() => {
     if (!toast) return;
     const t = setTimeout(() => setToast(null), 2500);
@@ -90,13 +98,16 @@ export default function Theatre({ username, house, onClose }: { username: string
     const { entry, series: sr, episode } = card;
     if (card.wanted) say("Not on the drive yet");
     else if (sr && episode) playEpisode(sr, episode, null);
-    else if (sr) setSeries({ series: sr, at: null });
-    else if (entry.kind === "video") setPlaying({ entry, title: filmTitle(entry), row: filesOf(row), startAtMs: null });
+    else if (sr) {
+      refresh();
+      setSeries({ series: sr, at: null });
+    }
+    else if (entry.kind === "video") refresh().then(() => setPlaying({ entry, title: filmTitle(entry), row: filesOf(row), startAtMs: null }));
     else if (entry.kind === "image") {
       const pics = filesOf(row).filter((e) => e.kind === "image");
       setPhoto({ row: pics, i: Math.max(0, pics.findIndex((e) => e.path === entry.path)) });
     } else setFile(entry);
-  }, [say]);
+  }, [say, refresh]);
   const openInRow = useCallback((c: DriveCard, row: Row) => open(c, row.cards), [open]);
   const openInPage = useCallback((c: DriveCard) => open(c, cards), [open, cards]);
   const aimAt = useCallback((c: DriveCard, row: Row) => setAim({ row: row.key, path: cardId(c), series: c.series?.id }), []);
@@ -171,7 +182,7 @@ export default function Theatre({ username, house, onClose }: { username: string
         <div className={s.center}>
           <HardDrive />
           <p>{error.notConnected ? "The drive isn't connected" : error.message}</p>
-          <Button icon={RefreshCw} focus onClick={retry}>Retry</Button>
+          <Button icon={RefreshCw} focus onClick={() => { retry(); refresh(); }}>Retry</Button>
         </div>
       );
     if (!drive) return <div className={s.center}><Loader2 className="animate-spin" aria-label="Loading" /></div>;
@@ -228,10 +239,11 @@ export default function Theatre({ username, house, onClose }: { username: string
             return n && { entry: n, title: filmTitle(n), startAtMs: null };
           }}
           onProgress={(e, pos, dur) => {
-            if (playing.series) store.set(seriesKey(username, playing.series.id), formatSeries({ path: e.path, pos, dur, at: Date.now() }));
+            if (playing.series) savePlace(username, "series", playing.series.id, formatSeries({ path: e.path, pos, dur, at: Date.now() }));
           }}
           onClose={(last) => {
             setPlaces(readPlaces(username));
+            refresh();
             if (series) setSeries({ ...series, at: last.path });
             setPlaying(null);
           }}

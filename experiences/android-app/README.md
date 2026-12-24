@@ -284,8 +284,8 @@ per person, so every TV shares them, and suggests from them. Back goes to Home, 
 On the TV the drive is for watching: uploads, new folders, renaming, moving and deleting stay on the phone and the web.
 
 A **series** opens with Resume or Play, Like and Dislike and its seasons on the left, and all its episodes in one list
-on the right. The TV remembers the last episode watched and how far in, per hub, person and series, on the TV itself
-(not synced). An episode watched past 95% counts as finished, so Resume moves on to the next one.
+on the right. It remembers the last episode watched and how far in, for each person, on
+every device they use. An episode watched past 95% counts as finished, so Resume moves on to the next one.
 
 Titles, pictures, genres and descriptions come from the drive's `Library/library.json`: see "Adding films and shows"
 in the main README. A video it doesn't list, such as a family video, is under Videos and
@@ -331,8 +331,8 @@ hub (they need ffmpeg there; without it a card is a coloured tile with the title
   the hard of hearing) and shows in the picker as "English (SDH)" and the like. The
   choice carries over to the next film that has that language. Subtitle files don't
   show in the rows or search.
-- **Resume.** The TV remembers where each film was left, for each person signed in on it
-  (not shared between TVs). Open it again and it asks
+- **Resume.** Where each film was left is remembered for each person and shared through the hub, so a film
+  started on one TV or the web goes on here. Open it again and it asks
   "Resume from 41:20" or "Start over" (only past the first 30 seconds and before the
   last 5 %). Pressing Home pauses it and keeps the place.
 - **Music** plays on its own screen with the cover art (or a tile), the time and a

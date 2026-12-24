@@ -110,6 +110,7 @@ Wi-Fi only. It is off until `DRIVE_ROOT` is set.
 
 **Theatre** (its own tile next to Drive) shows the drive's films and series the way the TV apps do: Home, Films, Series,
 Videos and Photos, with the same player, subtitles and "up next". It works with a mouse, touch or the arrow keys.
+Continue watching belongs to the person: what they start on one TV goes on on the other TV or here.
 
 Optional env: `HUB_LAN_URL` (the hub's address on the home Wi-Fi, used by "Open on
 home Wi-Fi" links; defaults to the first LAN IPv4) and `LAN_SUBNETS` (comma-separated

@@ -1,6 +1,5 @@
 package com.chandrabindu.home.ui.tv
 
-import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -174,8 +173,7 @@ internal fun BoxScope.SoundPanel(audios: List<TrackPick>, onAudio: (TrackPick) -
 
 @Composable
 internal fun BoxScope.EpisodesPanel(repo: HomeRepository, series: Series, path: String, posMs: Long, durMs: Long, onPick: (Episode) -> Unit) {
-    val context = LocalContext.current
-    val saved = remember { Resume.of(context.getSharedPreferences(Resume.PREFS, Context.MODE_PRIVATE).all, repo.current.hubId, repo.current.session?.username) }
+    val saved = remember { repo.places.read().films }
     val seasons = remember { series.seasons }
     // A season's number, then its episodes.
     val items = remember { seasons.flatMap { n -> (if (seasons.size > 1) listOf(n) else emptyList()) + series.season(n) } }

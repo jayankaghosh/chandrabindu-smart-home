@@ -19,6 +19,12 @@ jest.mock(
 const mockPlayer = jest.fn((_p: any) => null);
 jest.mock('../src/drive/VideoPlayer', () => ({VideoPlayer: (p: any) => mockPlayer(p)}));
 jest.mock('../src/drive/Home', () => ({Backdrop: () => null, Fade: () => null}));
+/** What the hub knows from other devices. */
+let mockHub: {films: object; series: object} = {films: {}, series: {}};
+jest.mock('../src/api/hub', () => ({
+  ...jest.requireActual('../src/api/hub'),
+  request: async (_b: string, _p: string, o: any) => ({films: {...o.body.films, ...mockHub.films}, series: {...o.body.series, ...mockHub.series}}),
+}));
 
 import {resumeKey, seriesKey, set} from '../src/api/storage';
 import {seasonInfo, SeriesScreen} from '../src/drive/SeriesScreen';
@@ -34,6 +40,7 @@ const session: any = {address: 'http://h', lanBase: 'http://h', token: 't', hubI
 beforeEach(() => {
   for (const k of Object.keys(mockStore)) delete mockStore[k];
   mockPlayer.mockClear();
+  mockHub = {films: {}, series: {}};
 });
 async function show(props: object = {}) {
   const spies = {onClose: jest.fn(), onRate: jest.fn()};
@@ -112,4 +119,13 @@ test('season 0 is called Specials', async () => {
   expect(view.getByLabelText('Specials')).toBeTruthy();
   expect(view.queryByText('Season 0')).toBeNull();
   expect(seasonInfo([special], {})).toBe('1 episode');
+});
+
+test('an episode left off on another device resumes here, and is kept on this one', async () => {
+  await watched('Lost/S1E1.mkv', 500000);
+  mockHub = {films: {'Lost/S2E3.mkv': '600000:1000000:9'}, series: {Lost: '600000:1000000:9:Lost/S2E3.mkv'}};
+  const {view} = await show();
+  fireEvent.press(view.getByLabelText(/^Resume S2 E3/));
+  expect(mockPlayer.mock.lastCall![0]).toMatchObject({entry: {path: 'Lost/S2E3.mkv'}, startAtMs: 600000});
+  expect(mockStore[seriesKey('h1', 'mia', 'Lost')]).toBe('600000:1000000:9:Lost/S2E3.mkv');
 });

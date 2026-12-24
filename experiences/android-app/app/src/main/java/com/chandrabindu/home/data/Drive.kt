@@ -126,6 +126,9 @@ class DriveApi(
     /** 1 likes it, -1 dislikes it, 0 takes that back. */
     suspend fun rate(id: String, rating: Int): Taste = Taste.parse(run(req(url("/api/drive/taste")), json(JSONObject().put("id", id).put("rating", rating)), "PUT"))
 
+    /** This TV's places in, this person's latest from every device out. */
+    suspend fun places(mine: Places): Places = DrivePlaces.parse(run(req(url("/api/drive/places")), json(DrivePlaces.json(mine)), "PUT"))
+
     /** Null off the home Wi-Fi. Fetch with the Bearer token (the hub has no signed links). */
     fun fileUrl(path: String, download: Boolean = false): String? =
         runCatching { url("/api/drive/file", "path" to path, "download" to if (download) "1" else null).toString() }.getOrNull()

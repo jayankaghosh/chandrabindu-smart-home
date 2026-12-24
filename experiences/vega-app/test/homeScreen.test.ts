@@ -38,7 +38,7 @@ const flat = (x: any): any => StyleSheet.flatten(x) ?? {};
 
 async function home(props: object = {}) {
   const spies = {onHero: jest.fn(), onOpen: jest.fn(), onHold: jest.fn(), onFocus: jest.fn()};
-  const view = render(React.createElement(Remote, null, React.createElement(Home, {page: 'home', library, taste: NO_TASTE, hubId: 'h', username: 'mia', restore: null, ...spies, ...props})));
+  const view = render(React.createElement(Remote, null, React.createElement(Home, {page: 'home', library, taste: NO_TASTE, session: {address: 'http://h', lanBase: null, token: 't', hubId: 'h', username: 'mia', role: 'user'}, restore: null, ...spies, ...props})));
   await act(async () => {});
   return {view, ...spies};
 }

@@ -1,6 +1,5 @@
 package com.chandrabindu.home.ui.tv
 
-import android.content.Context
 import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -47,13 +46,11 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.edit
 import com.chandrabindu.home.data.DriveCard
 import com.chandrabindu.home.data.DriveEntry
 import com.chandrabindu.home.data.DriveMedia
@@ -76,16 +73,15 @@ private val Selected = Accent.copy(alpha = 0.25f)
 /**
  * A series, full screen: what it's about, Resume and the seasons on the left, every episode in one list on the right.
  * Moving along the seasons scrolls the list, and moving down the list moves the season along. Where it was left is kept
- * on this TV per hub, user and series, saved as the player goes. [playNow] plays that one at once, and closes with the player.
+ * per person and series, saved as the player goes. [playNow] plays that one at once, and closes with the player.
  */
 @Composable
 internal fun TvSeriesScreen(
     repo: HomeRepository, folders: TvFolders, series: Series, playNow: Episode?, ratings: Map<String, Int>, onRate: (String, Int) -> Unit, onClose: () -> Unit,
 ) {
-    val context = LocalContext.current
     var playing by remember {
         mutableStateOf(playNow?.let { ep ->
-            val resume = series.resume(SeriesProgress.parse(readPlaces(context, repo).series[series.id]))
+            val resume = series.resume(SeriesProgress.parse(repo.places.read().series[series.id]))
             ep to resume?.takeIf { it.first == ep }?.second
         })
     }
@@ -93,9 +89,7 @@ internal fun TvSeriesScreen(
     var watched by remember { mutableStateOf<String?>(null) }
     Box(Modifier.fillMaxSize().background(DriveBg))
     playing?.let { (ep, at) ->
-        fun save(e: DriveEntry, pos: Long, dur: Long) = context.getSharedPreferences(SeriesProgress.PREFS, Context.MODE_PRIVATE).edit {
-            putString(SeriesProgress.key(repo.current.hubId, repo.current.session?.username, series.id), SeriesProgress(e.path, pos, dur, System.currentTimeMillis()).format())
-        }
+        fun save(e: DriveEntry, pos: Long, dur: Long) = repo.places.saveSeries(series.id, SeriesProgress(e.path, pos, dur, System.currentTimeMillis()).format())
         TvPlayer(repo, folders, ep.entry, series.entries, series, at, ::save) { last ->
             if (playNow != null) onClose()
             else {
