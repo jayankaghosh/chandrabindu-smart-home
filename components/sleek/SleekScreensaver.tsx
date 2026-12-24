@@ -75,7 +75,8 @@ export default function SleekScreensaver({ stats }: { stats?: ScreensaverStats }
     }
     const arm = () => {
       if (timer.current) clearTimeout(timer.current);
-      timer.current = setTimeout(() => setActive(true), cfg.idleSec * 1000);
+      // Not over a film that is playing.
+      timer.current = setTimeout(() => (document.querySelector("[data-playing]") ? arm() : setActive(true)), cfg.idleSec * 1000);
     };
     const onActivity = () => {
       if (activeRef.current) setActive(false); // an interaction dismisses it

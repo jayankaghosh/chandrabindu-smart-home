@@ -26,7 +26,7 @@ async function toError(r: Response): Promise<DriveError> {
   return new DriveError(body?.error || "Something went wrong", r.status, { lanUrl: lanOnly ? (body.lanUrl ?? null) : undefined, offset: body?.offset });
 }
 
-async function call<T>(url: string, init?: RequestInit): Promise<T> {
+export async function call<T>(url: string, init?: RequestInit): Promise<T> {
   const r = await fetch(url, init);
   if (!r.ok) throw await toError(r);
   return r.json();
