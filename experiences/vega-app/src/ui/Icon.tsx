@@ -50,6 +50,7 @@ const GLYPHS = {
   trees: require('../../assets/icons/trees.png'),
   tv: require('../../assets/icons/tv.png'),
   utensils: require('../../assets/icons/utensils.png'),
+  video: require('../../assets/icons/video.png'),
   'wand-sparkles': require('../../assets/icons/wand-sparkles.png'),
   'wifi-off': require('../../assets/icons/wifi-off.png'),
 };

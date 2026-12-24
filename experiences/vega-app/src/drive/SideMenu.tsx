@@ -9,7 +9,7 @@ import {SAFE, Tw} from '../ui/theme';
 import {Fade} from './Home';
 import {Guide} from './Rows';
 
-export type Page = 'search' | 'home' | 'films' | 'series' | 'photos' | 'music' | 'files';
+export type Page = 'search' | 'home' | 'films' | 'series' | 'videos' | 'photos' | 'music' | 'files';
 export type MenuItem = {key: Page | 'control'; label: string; icon: IconName};
 
 const FADE = require('../../assets/menu-fade.png');

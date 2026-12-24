@@ -24,7 +24,7 @@ const Remote = ({children}: any) => {
 
 const e = (path: string, kind: string) => ({path, name: path.slice(path.lastIndexOf('/') + 1), parent: path.split('/').slice(0, -1).join('/'), kind, size: 1, mtime: 1});
 const LISTS: Record<string, any[]> = {
-  video: [e('Swan/s.mp4', 'video'), e('Menu/m.mkv', 'video'), e('Lost/S01E01.mkv', 'video'), e('Lost/S01E02.mkv', 'video')],
+  video: [e('Swan/s.mp4', 'video'), e('Menu/m.mkv', 'video'), e('Lost/S01E01.mkv', 'video'), e('Lost/S01E02.mkv', 'video'), e('Family/VID_1.mp4', 'video')],
   audio: [],
   image: [e('Pics/beach.jpg', 'image')],
   text: [],
@@ -69,7 +69,7 @@ async function drive() {
 
 test('the menu lists only pages with something on them, and no folder name shows on Home', async () => {
   const {view, onHome, pick} = await drive();
-  for (const l of ['Search', 'Home', 'Films', 'Series', 'Photos', 'Home Control']) expect(view.getByLabelText(l)).toBeTruthy();
+  for (const l of ['Search', 'Home', 'Films', 'Series', 'Videos', 'Photos', 'Home Control']) expect(view.getByLabelText(l)).toBeTruthy();
   for (const l of ['Music', 'Text files']) expect(view.queryByLabelText(l)).toBeNull();
   expect(view.getAllByText('Thriller').length).toBeGreaterThan(0);
   expect(view.queryByText('Swan')).toBeNull();
@@ -86,16 +86,41 @@ test('Right in the menu goes back to the card it was opened from', async () => {
   expect(node.requestTVFocus).toHaveBeenCalled();
 });
 
-test('Films is a page of its own, plays the films in order, and closes back onto the film', async () => {
+test('Films is laid out like Home, plays the films in order, and closes back onto the film', async () => {
   const {view, pick, select} = await drive();
   await pick('Films');
-  expect(view.getByText('2 films')).toBeTruthy();
+  expect(view.getByText('All films')).toBeTruthy();
+  expect(view.getByText('Hold Select to like or dislike')).toBeTruthy();
   await select('The Menu');
   expect(mockPlayer.mock.lastCall![0].row.map((x: any) => x.path)).toEqual(['Swan/s.mp4', 'Menu/m.mkv']);
   act(() => mockPlayer.mock.lastCall![0].onClose({path: 'Menu/m.mkv'}));
   await act(() => jest.advanceTimersByTimeAsync(10));
   const preferred = view.UNSAFE_root.findAll(x => typeof x.type === 'string' && x.props.hasTVPreferredFocus === true);
   expect(preferred.map(x => x.props['aria-label'] ?? x.props.accessibilityLabel)).toEqual(['The Menu']);
+});
+
+test('Videos holds what is neither a film nor an episode; it plays, and has nothing to like', async () => {
+  const {view, pick, select} = await drive();
+  expect(view.queryByLabelText('VID 1')).toBeNull();
+  await pick('Videos');
+  expect(view.getByText('1 video')).toBeTruthy();
+  expect(view.getByText('VID 1')).toBeTruthy();
+  fireEvent(view.getByLabelText('VID 1'), 'focus', {});
+  act(() => kepler.sendKey('select', 0));
+  await act(() => jest.advanceTimersByTimeAsync(700));
+  act(() => kepler.sendKey('select', 1));
+  expect(view.queryByLabelText('Like')).toBeNull();
+  await select('VID 1');
+  expect(mockPlayer.mock.lastCall![0].row.map((x: any) => x.path)).toEqual(['Family/VID_1.mp4']);
+});
+
+test('a drive with only own videos says there are no films, and still has its menu', async () => {
+  const was = LISTS.video;
+  LISTS.video = [e('Family/VID_1.mp4', 'video')];
+  const {view} = await drive();
+  LISTS.video = was;
+  expect(view.getByText('No films yet')).toBeTruthy();
+  expect(view.getByLabelText('Videos')).toBeTruthy();
 });
 
 test('search narrows as the letters are picked', async () => {

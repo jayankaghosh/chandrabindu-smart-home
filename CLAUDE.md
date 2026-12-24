@@ -510,8 +510,8 @@ real time when the gateway is up.
     a short description in our own words, never copied; for a show each episode's real title and description).
     Look the facts up online. Do any conversion before copying: the hub's disk is failing, so
     only copy to it. Copy the video under a hidden name (`.incoming.part`), compare checksums, then rename it.
-    Copy the old `library.json` aside before replacing it, then run `scripts/check-library.mjs` on the hub until it says
-    the library is complete. If the user says a download is finished, take their word and don't check it frame by frame.
+    Copy the old `library.json` aside before replacing it, then run `scripts/check-library.mjs` on the hub until no film or show
+    is named (someone's own videos may be: they belong in Videos, so leave them unlisted). If the user says a download is finished, take their word and don't check it frame by frame.
     "Move" means the original goes to the Trash once the checksums match.
   - **The library file** (`Library/library.json`, format in README, `lib/driveLibrary.ts`): the one place that says
     what the drive's films and shows are. **Any change to a film's or show's files (added, renamed, moved, removed)
@@ -853,11 +853,15 @@ the app:
   asked every launch). Home Control = rail + content (`TvHomeControl`), Drive = full-screen
   `TvDrive`; its menu ends with Home Control, and Back from a side's top level returns to the launcher.
 - **TV Drive** (both TV apps alike): always dark, for watching only. A menu at the left edge (Search, Home, Films, Series,
-  Photos, Music, Text files, only those with something in them) and one page beside it. Back: page -> Home -> menu ->
+  Videos, Photos, Music, Text files, only those with something in them) and one page beside it. Back: page -> Home -> menu ->
   launcher. Home = the focused title over its picture and one row of posters at a time: Continue watching, Recently
-  added, You might like, Worth adding to the drive, Series, one row per genre, More films. **Never show folder names.**
+  added, You might like, Worth adding to the drive, Series, one row per genre, More films. Films and Series are the same
+  screen with their own rows (`pageRows`: Continue watching, Recently added, You might like, All films / All series, genres).
+  The shade over the picture keeps the words readable on a white picture: check any change to it on one. **Never show folder names.**
   Holding Select (or Menu) on a film, series or episode opens Play / Like / Dislike. Search looks through titles, episodes,
-  genres, keywords and years on the TV itself. A video the library doesn't list shows under its cleaned file name.
+  genres, keywords and years on the TV itself. **Films holds only what the library's `films` lists; any
+  other video that is no episode goes to Videos** (newest first, under its cleaned file name, found by Search, never on Home,
+  no likes). With no readable library, all of them stay in Films.
 - **TV series** (`data/Series.kt`, `ui/tv/TvSeries.kt`, TV only): episodes on the drive
   group into one series card, from the library's `series` (missing files skipped) or else from S01E02 / s1e2 /
   1x02 names (2+ videos; a "Season N" folder counts toward its parent). The series screen has Resume / Play, Like / Dislike

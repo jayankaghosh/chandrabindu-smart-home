@@ -1,16 +1,17 @@
-import {cardId, describe as say, DriveCard, findCards, genreRows, homeRows, isPersonal, parseLibrary} from '../src/drive/library';
+import {cardId, describe as say, DriveCard, findCards, genreRows, homeRows, isPersonal, pageRows, parseLibrary} from '../src/drive/library';
 import {DriveEntry, DriveKind, titleOf} from '../src/drive/titles';
 
 const e = (path: string, kind: DriveKind = 'video', extra: object = {}): DriveEntry => ({
   path, name: path.slice(path.lastIndexOf('/') + 1), parent: path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '', kind, size: 1, mtime: 0, ...extra,
 });
-const FILES = ['Swan (2010)/s.mp4', 'Menu/m.mkv', 'Loose.2001.mkv', 'Lost/S1/1.mkv', 'Lost/S1/2.mkv', 'Lost/S0/1.mkv'].map(p => e(p));
+const FILES = ['Swan (2010)/s.mp4', 'Menu/m.mkv', 'Loose.2001.mkv', 'Lost/S1/1.mkv', 'Lost/S1/2.mkv', 'Lost/S0/1.mkv', 'Home/VID_1.mp4'].map(p => e(p));
 const LIB = {
   films: [
     {file: 'Swan (2010)/s.mp4', title: 'Black Swan', year: 2010, description: ' A dancer. ', genres: ['Thriller', 'Horror'], keywords: ['ballet'], poster: 'Library/pictures/swan.jpg', backdrop: 'Library/pictures/swan-wide.jpg'},
     {file: 'Menu/m.mkv', title: 'The Menu', year: 2022, genres: ['Thriller'], keywords: ['chef', 'island']},
     {file: 'gone.mkv', title: 'Gone', genres: ['Drama']},
-    {file: 'Loose.2001.mkv'},
+    {file: 'Loose.2001.mkv', title: 'Loose'},
+    {file: 'Home/VID_1.mp4'},
     null,
   ],
   series: [
@@ -25,11 +26,17 @@ const lib = read();
 const ids = (cards: DriveCard[]) => cards.map(cardId);
 
 test('films get their details by path; what has none keeps its cleaned name', () => {
-  const [swan, , loose] = lib.videos;
+  const swan = lib.videos[0];
   expect(swan).toMatchObject({title: 'Black Swan', year: 2010, description: 'A dancer.', genres: ['Thriller', 'Horror'], poster: 'Library/pictures/swan.jpg'});
   expect(titleOf(swan)).toBe('Black Swan');
-  expect(titleOf(loose)).toBe('Loose (2001)');
+  expect(titleOf(parseLibrary(null, [e('Loose.2001.mkv')]).plain[0])).toBe('Loose (2001)');
   expect(lib.plain.map(x => x.path)).toEqual(['Swan (2010)/s.mp4', 'Menu/m.mkv', 'Loose.2001.mkv']);
+});
+
+test('a video that is no listed film or episode is kept apart, and never on Home', () => {
+  expect(lib.others.map(x => x.path)).toEqual(['Home/VID_1.mp4']);
+  const places = {films: {'Home/VID_1.mp4': '60000:100000:5'}, series: {}};
+  expect(homeRows(lib, places, {ratings: {}, suggested: ['Home/VID_1.mp4'], wanted: []}).flatMap(r => ids(r.cards))).not.toContain('Home/VID_1.mp4');
 });
 
 test('a series lists the episodes that exist, in order, specials last, under its folder as the id', () => {
@@ -44,6 +51,7 @@ test('without a readable library everything is still there, series found by thei
   for (const bad of [null, '', '{oops', 'null', '[]', '{"films":3,"series":{}}']) {
     const r = parseLibrary(bad, files);
     expect(r.plain.map(x => x.path)).toEqual(['A.mkv']);
+    expect(r.others).toEqual([]);
     expect(r.series.map(s => s.title)).toEqual(['Show']);
   }
   expect(parseLibrary('\uFEFF' + JSON.stringify(LIB), FILES).series).toHaveLength(1);
@@ -73,6 +81,23 @@ test('home: continue watching, recently added, suggestions, series, then genres'
   expect(new Set(rows.map(r => r.key)).size).toBe(rows.length);
 });
 
+test('Films and Series have rows like Home, of their own kind alone', () => {
+  const taste = {ratings: {}, suggested: ['Lost', 'Menu/m.mkv'], wanted: [{title: 'Heat', year: 1995, kind: 'film' as const, why: 'Tense.'}]};
+  const places = {films: {'Menu/m.mkv': '60000:100000:5'}, series: {Lost: '400:1000:9:Lost/S1/1.mkv'}};
+  const films = pageRows('films', lib, places, taste);
+  expect(films.map(r => [r.label, ids(r.cards)])).toEqual([
+    ['Continue watching', ['Menu/m.mkv']],
+    ['Recently added', ['Swan (2010)/s.mp4', 'Menu/m.mkv', 'Loose.2001.mkv']],
+    ['You might like', ['Menu/m.mkv']],
+    ['All films', ['Swan (2010)/s.mp4', 'Loose.2001.mkv', 'Menu/m.mkv']],
+    ['Thriller', ['Swan (2010)/s.mp4', 'Menu/m.mkv']],
+    ['Horror', ['Swan (2010)/s.mp4']],
+  ]);
+  // One series is not listed again under each of its genres.
+  expect(pageRows('series', lib, places, taste).map(r => [r.label, ids(r.cards)])).toEqual([['Continue watching', ['Lost/S1/1.mkv']], ['All series', ['Lost']]]);
+  expect(pageRows('home', lib, places, taste)).toEqual(homeRows(lib, places, taste));
+});
+
 describe('search', () => {
   const other = {audio: [e('Songs/Blue Swan.mp3', 'audio')], image: [], text: []};
   const find = (q: string) => ids(findCards(q, lib, other));
@@ -93,6 +118,7 @@ describe('search', () => {
     expect(find('walk')).toEqual(['Lost/S1/2.mkv']);
     expect(find('lost pilot')).toEqual(['Lost/S1/1.mkv']);
   });
+  test('other videos by their name', () => expect(find('vid')).toEqual(['Home/VID_1.mp4']));
   test('nothing for no match; without a query the films and series', () => {
     expect(find('zzz')).toEqual([]);
     expect(find(' ')).toEqual(['Swan (2010)/s.mp4', 'Menu/m.mkv', 'Loose.2001.mkv', 'Lost']);
