@@ -13,7 +13,7 @@ import {useToast} from '../ui/Toast';
 import {DriveAuth} from './art';
 import {AudioPlayer} from './AudioPlayer';
 import {CardMenu} from './CardMenu';
-import {COVERS, GridPage, PICTURES, POSTERS} from './Grid';
+import {COVERS, FRAMES, GridPage, PICTURES, POSTERS} from './Grid';
 import {Backdrop, Home} from './Home';
 import {cardId, DriveCard, fileCards, filesOf, Restore, seriesCards} from './library';
 import {PhotoViewer} from './PhotoViewer';
@@ -44,6 +44,7 @@ export function menuItems(d: Drive): MenuItem[] {
     {key: 'home', label: 'Home', icon: 'house'},
     d.library.plain.length > 0 && {key: 'films', label: 'Films', icon: 'film'},
     d.library.series.length > 0 && {key: 'series', label: 'Series', icon: 'tv'},
+    d.library.others.length > 0 && {key: 'videos', label: 'Videos', icon: 'video'},
     d.image.length > 0 && {key: 'photos', label: 'Photos', icon: 'image'},
     d.audio.length > 0 && {key: 'music', label: 'Music', icon: 'music'},
     d.text.length > 0 && {key: 'files', label: 'Text files', icon: 'file-text'},
@@ -108,7 +109,8 @@ export function DriveScreen({session, refreshLan, onHome, onExit}: Props) {
   };
 
   const hold = (card: DriveCard, opener: 'hold' | 'menu') => {
-    if (card.entry.kind === 'video') setHeld({card, opener, from: lastFocused.current});
+    // Someone's own videos are nothing to suggest from.
+    if (card.entry.kind === 'video' && !drive.library.others.includes(card.entry)) setHeld({card, opener, from: lastFocused.current});
   };
   const unhold = () => {
     const from = held?.from;
@@ -145,6 +147,7 @@ export function DriveScreen({session, refreshLan, onHome, onExit}: Props) {
   const pageCards = useMemo((): DriveCard[] => {
     if (page === 'films') return fileCards([...drive.library.plain].sort((a, b) => (titleOf(a).toLowerCase() < titleOf(b).toLowerCase() ? -1 : 1)));
     if (page === 'series') return seriesCards(drive.library.series);
+    if (page === 'videos') return fileCards([...drive.library.others].sort((a, b) => b.mtime - a.mtime));
     if (page === 'photos') return fileCards(drive.image);
     if (page === 'music') return fileCards(drive.audio);
     return page === 'files' ? fileCards(drive.text) : [];
@@ -214,10 +217,10 @@ export function DriveScreen({session, refreshLan, onHome, onExit}: Props) {
               ) : (
                 <GridPage
                   title={items.find(i => i.key === page)!.label}
-                  count={page === 'series' ? `${pageCards.length} series` : count(pageCards.length, {films: 'film', photos: 'photo', music: 'song', files: 'file'}[page])}
+                  count={page === 'series' ? `${pageCards.length} series` : count(pageCards.length, {films: 'film', videos: 'video', photos: 'photo', music: 'song', files: 'file'}[page])}
                   told={page === 'films' || page === 'series'}
                   cards={pageCards}
-                  shape={page === 'photos' || page === 'files' ? PICTURES : page === 'music' ? COVERS : POSTERS}
+                  shape={page === 'videos' ? FRAMES : page === 'photos' || page === 'files' ? PICTURES : page === 'music' ? COVERS : POSTERS}
                   places={places}
                   start={restore?.path ?? null}
                   onOpen={c => open(c, filesOf(pageCards), page)}

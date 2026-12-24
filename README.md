@@ -177,8 +177,8 @@ overwrite a video that is already there.
    - **Keywords**: about ten things someone might search for: subject, place, mood, director, lead actors.
    - Never change a series' `folder`: saved places and likes hang on it. Season 0 is Specials.
 6. **Check.** The checksums match, then `node scripts/check-library.mjs <the drive's folder>` says
-   "The library is complete." It names broken paths, missing details and videos nobody listed (those still
-   show and play, under their file names). The TV reads the library each time Drive opens, so close Drive and
+   "The library is complete." It names broken paths, missing details and videos nobody listed. Those are not
+   among the films: the TV shows them under Videos, by their file names, which is right for family videos. The TV reads the library each time Drive opens, so close Drive and
    open it again to see a new film.
 
 ---

@@ -137,7 +137,7 @@ export function Home({library, taste, hubId, username, restore, onHero, onFocus,
     if (hero) onHero(hero);
   }, [hero, onHero]);
 
-  if (!library.videos.length)
+  if (!library.plain.length && !library.series.length)
     return (
       <View style={styles.center}>
         <Icon name="film" size={40} color={s.muted} />

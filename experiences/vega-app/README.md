@@ -79,15 +79,15 @@ the pages; one with nothing on it is left out.
 - **Home**: the title in focus over its picture, and one row of posters at a time: Continue watching (last watched
   first), Recently added (a series counts as new when its newest episode is), You might like, Worth adding to the
   drive, Series, then one row per genre.
-- **Films**, **Series**, **Photos**, **Music** and **Text files**: everything of that kind on one page.
+- **Films**, **Series**, **Videos**, **Photos**, **Music** and **Text files**: everything of that kind on one page.
 - **Search**: titles, episodes, genres, keywords (people, places, subjects) and years, as you type.
 
 Select plays or opens. **Holding Select** on a film, series or episode offers Like and Dislike; the hub keeps
 them per person, so every TV shares them, and suggests from them. Back goes to Home, then to the menu, then out.
 
 Titles, pictures, genres and descriptions come from the drive's `Library/library.json` (see "Adding films and shows"
-in the main README). A video it doesn't list still shows, under its tidied file name
-("The.Movie.2019.1080p.mkv" shows as "The Movie (2019)").
+in the main README). A video it doesn't list, such as a family video, is under Videos and
+not on Home, by its tidied file name ("The.Movie.2019.1080p.mkv" shows as "The Movie (2019)").
 
 | In a film | |
 |---|---|

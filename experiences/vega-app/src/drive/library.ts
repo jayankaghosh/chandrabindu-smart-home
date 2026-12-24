@@ -9,7 +9,7 @@ export const LIBRARY_FILE = 'Library/library.json';
 export const LIBRARY_MAX_BYTES = 1024 * 1024;
 
 /** `videos` are all of them, with their details; `plain` the ones that are no episode of `series`. */
-export type Library = {videos: DriveEntry[]; plain: DriveEntry[]; series: Series[]};
+export type Library = {videos: DriveEntry[]; /** Films. */ plain: DriveEntry[]; /** Neither a listed film nor an episode: someone's own videos. */ others: DriveEntry[]; series: Series[]};
 
 const str = (x: unknown): string | undefined => (typeof x === 'string' && x.trim() ? x.trim() : undefined);
 const nat = (x: unknown): number | undefined => (typeof x === 'number' && Number.isInteger(x) && x >= 0 ? x : undefined);
@@ -41,7 +41,11 @@ export function parseLibrary(text: string | null, videos: DriveEntry[]): Library
     return episodes.length ? [{folder, id: folder, title, ...details(s), episodes: sorted(episodes)}] : [];
   });
   const series = detectSeries(all, listed);
-  return {videos: all, series, plain: plainVideos(all, series)};
+  const loose = plainVideos(all, series);
+  // Without a readable library nothing says which are films, so all of them stay with the films.
+  const told = Array.isArray(o?.films) || Array.isArray(o?.series);
+  const isFilm = (v: DriveEntry) => !told || films.has(v.path);
+  return {videos: all, series, plain: loose.filter(isFilm), others: loose.filter(v => !isFilm(v))};
 }
 
 /** A photo, song or document of someone's own: not artwork, nor a file that describes the videos. */
@@ -134,7 +138,7 @@ const split = (s: string) => s.toLowerCase().replace(/['’]/g, '').split(/[\s._
 const FOUND = 60;
 
 /**
- * Films, series, episodes, songs, photos and text files for what was typed so far. Every word has to start one of a card's
+ * Films, series, episodes, other videos, songs, photos and text files for what was typed so far. Every word has to start one of a card's
  * words. Titles come first, then genres, keywords and the year; an episode counts only by its own title.
  */
 export function findCards(q: string, lib: Library, other: {audio: DriveEntry[]; image: DriveEntry[]; text: DriveEntry[]}): DriveCard[] {
@@ -153,7 +157,7 @@ export function findCards(q: string, lib: Library, other: {audio: DriveEntry[]; 
     ...films.map(c => ({c, n: score(titleOf(c.entry), tags(c.entry))})),
     ...shows.map(c => ({c, n: score(c.series!.title, tags(c.series!))})),
     ...lib.series.flatMap(s => s.episodes.filter(e => e.title).map(e => ({c: episodeCard(s, e), n: score(`${s.title} ${e.title}`, [], e.title!)}))),
-    ...fileCards([...other.audio, ...other.image, ...other.text]).map(c => ({c, n: score(titleOf(c.entry), [])})),
+    ...fileCards([...lib.others, ...other.audio, ...other.image, ...other.text]).map(c => ({c, n: score(titleOf(c.entry), [])})),
   ];
   return scored
     .filter(x => x.n)

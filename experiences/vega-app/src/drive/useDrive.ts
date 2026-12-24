@@ -51,7 +51,7 @@ export async function loadDrive(lanBase: string, token: string): Promise<Loaded>
   };
 }
 
-const EMPTY: Loaded = {library: {videos: [], plain: [], series: []}, audio: [], image: [], text: []};
+const EMPTY: Loaded = {library: {videos: [], plain: [], others: [], series: []}, audio: [], image: [], text: []};
 
 export function useDrive(lanBase: string | null, token: string, refreshLan: () => void): Drive {
   const [data, setData] = useState<Loaded | null>(null);

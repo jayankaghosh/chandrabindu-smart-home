@@ -14,6 +14,8 @@ const WORDS = 46;
 export type Shape = {columns: number; width: number; height: number; gap: number; /** The title and a line under each card. */ words?: boolean};
 export const POSTERS: Shape = {columns: 6, width: 120, height: 180, gap: 20};
 export const PICTURES: Shape = {columns: 4, width: 188, height: 114, gap: 20};
+/** A frame says nothing about whose video it is, so the name is under it. */
+export const FRAMES: Shape = {...PICTURES, words: true};
 export const COVERS: Shape = {columns: 5, width: 144, height: 144, gap: 22, words: true};
 export const FOUND: Shape = {columns: 3, width: 164, height: 92, gap: 18, words: true};
 
