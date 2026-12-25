@@ -16,10 +16,7 @@ async function loadDrive(): Promise<Drive> {
     fetch(fileUrl(LIBRARY_FILE), { cache: "no-store", headers: { Range: `bytes=0-${LIBRARY_MAX_BYTES - 1}` } }).then((r) => (r.ok ? r.text() : null), () => null),
     videos(),
   ]);
-  const library = parseLibrary(text, video);
-  // Only films and series: everything else is under "All files".
-  const own = new Set(library.others);
-  return { library: { ...library, others: [], videos: library.videos.filter((v) => !own.has(v)) } };
+  return { library: parseLibrary(text, video) };
 }
 
 export function useDrive() {

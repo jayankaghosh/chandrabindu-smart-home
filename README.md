@@ -108,8 +108,8 @@ Wi-Fi only. It is off until `DRIVE_ROOT` is set.
 4. Add `DRIVE_ROOT=/mnt/drive` to the app's `.env` and restart the app.
 5. Optional, for video thumbnails: `sudo apt install ffmpeg`.
 
-**Theatre** (its own tile next to Drive) shows the drive's films and series the way the TV apps do: Home, Films, Series,
-Videos and Photos, with the same player, subtitles and "up next". It works with a mouse, touch or the arrow keys.
+**Theatre** (its own tile next to Drive) shows the drive's films and series the way the TV apps do: Home, Films and
+Series, with the same player, subtitles and "up next"; everything else is behind "All files". It works with a mouse, touch or the arrow keys.
 Continue watching belongs to the person: what they start on one TV goes on on the other TV or here.
 
 Optional env: `HUB_LAN_URL` (the hub's address on the home Wi-Fi, used by "Open on
@@ -192,7 +192,7 @@ overwrite a video that is already there.
    - Never change a series' `folder`: saved places and likes hang on it. Season 0 is Specials.
 6. **Check.** The checksums match, then `node scripts/check-library.mjs <the drive's folder>` says
    "The library is complete." It names broken paths, missing details and videos nobody listed. Those are not
-   among the films: the TV shows them under Videos, by their file names, which is right for family videos. The TV reads the library each time Drive opens, so close Drive and
+   among the films: the TVs and Theatre leave them out, which is right for family videos. The TV reads the library each time Drive opens, so close Drive and
    open it again to see a new film.
 7. **Tidy up.** With the checksums matching, the copy on your computer can go.
 

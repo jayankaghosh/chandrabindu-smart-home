@@ -1,4 +1,4 @@
-import {timeLeft, clock, continueWatching, formatResume, formatSeries, inProgress, isFinished, parseResume, parseSeries, previousAction, placeToKeep, seekStep, seekTarget, seriesResume, shouldOffer} from '../src/drive/resume';
+import {timeLeft, clock, continueWatching, formatResume, formatSeries, inProgress, isFinished, parseResume, parseSeries, placeToKeep, seekStep, seekTarget, seriesResume, shouldOffer} from '../src/drive/resume';
 import {detectSeries} from '../src/drive/series';
 import {DriveEntry} from '../src/drive/titles';
 
@@ -91,12 +91,6 @@ test('seek', () => {
   expect(seekTarget(5000, 60000, -10000)).toBe(0);
   expect(seekTarget(55000, 60000, 10000)).toBe(60000);
   expect(seekTarget(5000, 0, 10000)).toBe(15000);
-});
-
-test('previousAction', () => {
-  expect(previousAction(3001, 2)).toBe('restart');
-  expect(previousAction(3000, 2)).toBe('previous');
-  expect(previousAction(0, 0)).toBe('restart');
 });
 
 test('timeLeft', () => {

@@ -1,4 +1,4 @@
-import {cardId, describe as say, DriveCard, findCards, genreRows, homeRows, isPersonal, pageRows, parseLibrary, withFound} from '../src/drive/library';
+import {cardId, describe as say, DriveCard, findCards, genreRows, homeRows, pageRows, parseLibrary, withFound} from '../src/drive/library';
 import {DriveEntry, DriveKind, titleOf} from '../src/drive/titles';
 
 const e = (path: string, kind: DriveKind = 'video', extra: object = {}): DriveEntry => ({
@@ -33,8 +33,9 @@ test('films get their details by path; what has none keeps its cleaned name', ()
   expect(lib.plain.map(x => x.path)).toEqual(['Swan (2010)/s.mp4', 'Menu/m.mkv', 'Loose.2001.mkv']);
 });
 
-test('a video that is no listed film or episode is kept apart, and never on Home', () => {
-  expect(lib.others.map(x => x.path)).toEqual(['Home/VID_1.mp4']);
+test('a video that is no listed film or episode is left out', () => {
+  for (const l of [lib.videos, lib.plain]) expect(l.map(x => x.path)).not.toContain('Home/VID_1.mp4');
+  expect(lib.videos).toHaveLength(FILES.length - 1);
   const places = {films: {'Home/VID_1.mp4': '60000:100000:5'}, series: {}};
   expect(homeRows(lib, places, {ratings: {}, suggested: ['Home/VID_1.mp4'], wanted: []}).flatMap(r => ids(r.cards))).not.toContain('Home/VID_1.mp4');
 });
@@ -51,7 +52,6 @@ test('without a readable library everything is still there, series found by thei
   for (const bad of [null, '', '{oops', 'null', '[]', '{"films":3,"series":{}}']) {
     const r = parseLibrary(bad, files);
     expect(r.plain.map(x => x.path)).toEqual(['A.mkv']);
-    expect(r.others).toEqual([]);
     expect(r.series.map(s => s.title)).toEqual(['Show']);
   }
   expect(parseLibrary('\uFEFF' + JSON.stringify(LIB), FILES).series).toHaveLength(1);
@@ -99,10 +99,9 @@ test('Films and Series have rows like Home, of their own kind alone', () => {
 });
 
 describe('search', () => {
-  const other = {audio: [e('Songs/Blue Swan.mp3', 'audio')], image: [], text: []};
-  const find = (q: string) => ids(findCards(q, lib, other));
+  const find = (q: string) => ids(findCards(q, lib));
   test('by title, the start of the title first', () => {
-    expect(find('sw')).toEqual(['Swan (2010)/s.mp4', 'Songs/Blue Swan.mp3']);
+    expect(find('sw')).toEqual(['Swan (2010)/s.mp4']);
     expect(find('menu')).toEqual(['Menu/m.mkv']);
     expect(find('the m')).toEqual(['Menu/m.mkv']);
   });
@@ -118,16 +117,11 @@ describe('search', () => {
     expect(find('walk')).toEqual(['Lost/S1/2.mkv']);
     expect(find('lost pilot')).toEqual(['Lost/S1/1.mkv']);
   });
-  test('other videos by their name', () => expect(find('vid')).toEqual(['Home/VID_1.mp4']));
+  test('never someone\'s own video', () => expect(find('vid')).toEqual([]));
   test('nothing for no match; without a query the films and series', () => {
     expect(find('zzz')).toEqual([]);
     expect(find(' ')).toEqual(['Swan (2010)/s.mp4', 'Menu/m.mkv', 'Loose.2001.mkv', 'Lost']);
   });
-});
-
-test('the library\'s own files, artwork and info files are nobody\'s photos or documents', () => {
-  for (const p of ['Library/pictures/swan.jpg', 'Library/library.json', 'Films/poster.jpg', 'Films/film.json', 'Lost/series.json']) expect(isPersonal(e(p, 'image'))).toBe(false);
-  for (const p of ['Gallery/beach.jpg', 'notes.txt', 'Library of us/a.jpg']) expect(isPersonal(e(p, 'image'))).toBe(true);
 });
 
 test('what a card says: year and genres, the time left, or the episode to carry on with', () => {
@@ -140,7 +134,7 @@ test('what a card says: year and genres, the time left, or the episode to carry 
 });
 
 test('what the AI search found is found by itself afterwards, and never shown', () => {
-  const find = (l: typeof lib, q: string) => ids(findCards(q, l, {audio: [], image: [], text: []}));
+  const find = (l: typeof lib, q: string) => ids(findCards(q, l));
   expect(find(lib, 'aronofsky')).toEqual([]);
   const once = withFound(lib, {ids: ['Swan (2010)/s.mp4', 'Lost'], words: ['aronofski', 'darren aronofsky']});
   for (const q of ['aronofski', 'darren aronofsky']) expect(find(once, q)).toEqual(['Swan (2010)/s.mp4', 'Lost']);
@@ -152,5 +146,5 @@ test('what the AI search found is found by itself afterwards, and never shown', 
   // The same from the file.
   const read = parseLibrary(JSON.stringify({...LIB, films: [{...LIB.films[0], found: ['aronofski']}]}), FILES);
   expect(find(read, 'aronofski')).toEqual(['Swan (2010)/s.mp4']);
-  expect(JSON.stringify(say(findCards('aronofski', read, {audio: [], image: [], text: []})[0], {films: {}, series: {}}))).not.toContain('aronofski');
+  expect(JSON.stringify(say(findCards('aronofski', read)[0], {films: {}, series: {}}))).not.toContain('aronofski');
 });

@@ -27,7 +27,6 @@ export type House = { rooms: Room[]; statusByDevice: Record<string, DeviceStatus
 type Page = Exclude<TheatrePage, "show" | "play">;
 type Playing = { entry: DriveEntry; title: FilmTitle; row: DriveEntry[]; series?: Series; startAtMs: number | null };
 
-const NOTHING = { audio: [], image: [], text: [] };
 const filmTitle = (e: DriveEntry): FilmTitle => ({ name: titleOf(e), description: e.description });
 
 export default function Theatre({ username, house, onClose }: { username: string; house: House; onClose: () => void }) {
@@ -83,7 +82,7 @@ export default function Theatre({ username, house, onClose }: { username: string
 
   const rows = useMemo(() => (drive && page !== "search" ? pageRows(page, drive.library, places, taste) : null), [drive, page, places, taste]);
   const hero = useMemo(() => pickIn(rows ?? [], settled)?.card ?? null, [rows, settled]);
-  const cards = useMemo((): DriveCard[] => (drive && page === "search" ? findCards(q, drive.library, NOTHING) : []), [drive, page, q]);
+  const cards = useMemo((): DriveCard[] => (drive && page === "search" ? findCards(q, drive.library) : []), [drive, page, q]);
   const menu = useMemo(() => {
     const items: ({ key: Page; label: string; icon: LucideIcon } | false)[] = [
       { key: "search", label: "Search", icon: SearchIcon },

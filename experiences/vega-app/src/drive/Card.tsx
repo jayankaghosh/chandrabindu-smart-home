@@ -2,12 +2,11 @@
 import React, {useContext, useState} from 'react';
 import {Image, StyleSheet, Text, View} from 'react-native';
 import {Focusable} from '../ui/Focusable';
-import {Icon, IconName} from '../ui/Icon';
+import {Icon} from '../ui/Icon';
 import {Tw, useTheme} from '../ui/theme';
 import {cardPictures, DriveAuth, useArt} from './art';
 import {authImageSource} from './authImage';
 import {cardTitle, DriveCard} from './library';
-import {DriveKind} from './titles';
 
 const PALETTE = ['#4F46E5', '#0369A1', '#059669', '#E11D48', '#B45309', '#7C3AED', '#14B8A6', '#C026D3'];
 
@@ -17,18 +16,6 @@ export function tileColor(title: string): string {
   for (let i = 0; i < title.length; i++) h = (Math.imul(31, h) + title.charCodeAt(i)) | 0;
   return PALETTE[((h % 8) + 8) % 8];
 }
-
-const KIND_ICON: Record<DriveKind, IconName> = {
-  folder: 'folder',
-  image: 'image',
-  video: 'film',
-  audio: 'music',
-  pdf: 'file-text',
-  text: 'file-text',
-  other: 'file',
-};
-
-
 
 type Props = {
   ref?: React.Ref<any>;
@@ -53,17 +40,16 @@ export function Card({ref, card, width, height, under, progress, onPress, onHold
   const [failed, setFailed] = useState<string[]>([]);
   const url = cardPictures(lanBase, card, tall, art).find(u => !failed.includes(u));
   const poster = !!url && !!art?.poster && url.includes(encodeURIComponent(art.poster));
-  const {kind} = card.entry;
   const title = cardTitle(card);
   // A frame of the film, or a plain tile, doesn't say what it is; a poster does.
-  const named = kind === 'video' ? tall && !!art && !poster : kind !== 'image' && (kind !== 'audio' || !url);
+  const named = tall && !!art && !poster;
   return (
     <View style={{width}}>
       <Focusable ref={ref} label={under ? `${title}. ${under}` : title} onPress={onPress} onHold={onHold} onFocus={onFocus} preferred={preferred} radius={10}>
         <View style={[styles.pic, {height, backgroundColor: tileColor(title)}]}>
           {!url && (
             <View style={styles.tile}>
-              <Icon name={card.series && !card.episode ? 'tv' : KIND_ICON[kind]} size={28} color="rgba(255,255,255,0.7)" />
+              <Icon name={card.series && !card.episode ? 'tv' : 'film'} size={28} color="rgba(255,255,255,0.7)" />
             </View>
           )}
           {/* 404 when the file has none (the hub has no ffmpeg): the tile underneath stays. */}

@@ -101,7 +101,3 @@ export function seekTarget(posMs: number, durMs: number, deltaMs: number): numbe
   const t = Math.max(posMs + deltaMs, 0);
   return durMs > 0 ? Math.min(t, durMs) : t;
 }
-
-/** Up on a song: past 3 s (or on the first song) it restarts the song, else it goes back one. */
-export const previousAction = (posMs: number, index: number): 'restart' | 'previous' =>
-  posMs > 3000 || index === 0 ? 'restart' : 'previous';

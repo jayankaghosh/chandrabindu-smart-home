@@ -1,4 +1,4 @@
-// Home Drive on the TV, full screen and for watching only: a menu at the left edge, and one page at a time beside it.
+// Home Drive on the TV, its films and series, full screen and for watching only: a menu at the left edge, and one page at a time beside it.
 // Back goes to Home, then to the menu, then to the launcher. Always dark. Port of TvDrive.kt.
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {ActivityIndicator, AppState, StyleSheet, Text, View} from 'react-native';
@@ -11,17 +11,13 @@ import {Icon} from '../ui/Icon';
 import {dark, ThemeContext, Tw, VideoActiveContext} from '../ui/theme';
 import {useToast} from '../ui/Toast';
 import {DriveAuth} from './art';
-import {AudioPlayer} from './AudioPlayer';
 import {CardMenu} from './CardMenu';
-import {COVERS, FRAMES, GridPage, PICTURES} from './Grid';
 import {Backdrop, Home} from './Home';
-import {cardId, DriveCard, fileCards, filesOf, Restore} from './library';
-import {PhotoViewer} from './PhotoViewer';
+import {cardId, DriveCard, filesOf, Restore} from './library';
 import {Search} from './Search';
 import {Episode, Series} from './series';
 import {SeriesScreen} from './SeriesScreen';
 import {MenuItem, Page, SideMenu} from './SideMenu';
-import {TextViewer} from './TextViewer';
 import {DriveEntry, nextInRow, titleOf} from './titles';
 import {LAN_ONLY, Opened, openWith, useDrive, useTaste} from './useDrive';
 import {usePlaces} from './usePlaces';
@@ -31,11 +27,9 @@ type Drive = ReturnType<typeof useDrive>;
 /** What is open over the page. `from` is the card it came from, which gets the focus back. */
 type Over =
   | {kind: 'video'; opened: Opened; from: Restore}
-  | {kind: 'file'; entry: DriveEntry; row: DriveEntry[]; from: Restore}
   | {kind: 'series'; series: Series; playNow?: Episode; from: Restore};
 
 const filmTitle = (e: DriveEntry) => ({name: titleOf(e), description: e.description});
-const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 
 /** Every page there is something to show on. */
 export function menuItems(d: Drive): MenuItem[] {
@@ -44,10 +38,6 @@ export function menuItems(d: Drive): MenuItem[] {
     {key: 'home', label: 'Home', icon: 'house'},
     d.library.plain.length > 0 && {key: 'films', label: 'Films', icon: 'film'},
     d.library.series.length > 0 && {key: 'series', label: 'Series', icon: 'tv'},
-    d.library.others.length > 0 && {key: 'videos', label: 'Videos', icon: 'video'},
-    d.image.length > 0 && {key: 'photos', label: 'Photos', icon: 'image'},
-    d.audio.length > 0 && {key: 'music', label: 'Music', icon: 'music'},
-    d.text.length > 0 && {key: 'files', label: 'Text files', icon: 'file-text'},
     {key: 'control', label: 'Home Control', icon: 'lightbulb'},
   ];
   return items.filter(i => i !== false);
@@ -75,7 +65,7 @@ export function DriveScreen({session, refreshLan, onHome, onExit}: Props) {
   const menu = useRef<{focus: () => void}>(null);
   const items = useMemo(() => menuItems(drive), [drive]);
   const auth = useMemo(() => ({lanBase, token}), [lanBase, token]);
-  const hasRows = page === 'home' || page === 'films' || page === 'series';
+  const hasRows = page !== 'search';
   const ready = drive.status === 'ready';
 
   const show = (p: Page) => {
@@ -115,22 +105,18 @@ export function DriveScreen({session, refreshLan, onHome, onExit}: Props) {
     const from = {row: key, path: cardId(card), series: series?.id};
     if (card.wanted) toast('Not on the drive yet');
     else if (series) setOver({kind: 'series', series, playNow: episode, from});
-    else if (entry.kind === 'video') {
+    else {
       const opened = openWith(entry, row, lanBase);
       if (opened) setOver({kind: 'video', opened, from});
       else toast(LAN_ONLY);
-    } else if (lanBase) setOver({kind: 'file', entry, row, from});
-    else toast(LAN_ONLY);
+    }
   };
   const close = (at: Restore) => {
     setRestore(at);
     setOver(null);
   };
 
-  const hold = (card: DriveCard, opener: 'hold' | 'menu') => {
-    // Someone's own videos are nothing to suggest from.
-    if (card.entry.kind === 'video' && !drive.library.others.includes(card.entry)) setHeld({card, opener, from: lastFocused.current});
-  };
+  const hold = (card: DriveCard, opener: 'hold' | 'menu') => setHeld({card, opener, from: lastFocused.current});
   const unhold = () => {
     const from = held?.from;
     setHeld(null);
@@ -163,22 +149,9 @@ export function DriveScreen({session, refreshLan, onHome, onExit}: Props) {
     />
   ) : null;
 
-  const pageCards = useMemo((): DriveCard[] => {
-    if (page === 'videos') return fileCards([...drive.library.others].sort((a, b) => b.mtime - a.mtime));
-    if (page === 'photos') return fileCards(drive.image);
-    if (page === 'music') return fileCards(drive.audio);
-    return page === 'files' ? fileCards(drive.text) : [];
-  }, [page, drive]);
-
   const content = () => {
     if (over?.kind === 'series')
       return <SeriesScreen series={over.series} playNow={over.playNow} session={session} ratings={taste.ratings} onRate={onRate} onClose={() => close(over.from)} />;
-    if (over?.kind === 'file') {
-      const {entry, row, from} = over;
-      const props = {row, entry, session, onClose: () => close(from)};
-      if (entry.kind === 'audio') return <AudioPlayer {...props} />;
-      return entry.kind === 'image' ? <PhotoViewer {...props} /> : <TextViewer entry={entry} session={session} onClose={props.onClose} />;
-    }
     if (over) {
       const {opened, from} = over;
       return (
@@ -190,8 +163,7 @@ export function DriveScreen({session, refreshLan, onHome, onExit}: Props) {
             username={username}
             startAtMs={null}
             title={filmTitle(opened.entry)}
-            // Someone's own videos are nothing to suggest from.
-            rateId={e => (drive.library.others.some(o => o.path === e.path) ? null : e.path)}
+            rateId={e => e.path}
             ratings={taste.ratings}
             onRate={onRate}
             onNext={e => {
@@ -235,22 +207,7 @@ export function DriveScreen({session, refreshLan, onHome, onExit}: Props) {
           </>
         ) : (
           <Listed key={visit} session={session}>
-            {places =>
-              page === 'search' ? (
-                <Search q={q} onQ={setQ} drive={drive} places={places} start={restore?.path ?? null} onOpen={(c, cards) => open(c, filesOf(cards), page)} onHold={hold} />
-              ) : (
-                <GridPage
-                  title={items.find(i => i.key === page)!.label}
-                  count={count(pageCards.length, {videos: 'video', photos: 'photo', music: 'song', files: 'file'}[page])}
-                  cards={pageCards}
-                  shape={page === 'videos' ? FRAMES : page === 'photos' || page === 'files' ? PICTURES : COVERS}
-                  places={places}
-                  start={restore?.path ?? null}
-                  onOpen={c => open(c, filesOf(pageCards), page)}
-                  onHold={hold}
-                />
-              )
-            }
+            {places => <Search q={q} onQ={setQ} drive={drive} places={places} start={restore?.path ?? null} onOpen={(c, cards) => open(c, filesOf(cards), page)} onHold={hold} />}
           </Listed>
         )}
         <SideMenu

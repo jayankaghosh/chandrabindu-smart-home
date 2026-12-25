@@ -548,7 +548,7 @@ real time when the gateway is up.
        backdrop, rating and warnings; for a series the same, plus `seasons` with every episode's number, file, title and
        description. Copy the old `library.json` aside before replacing it.
     9. **Check:** `node scripts/check-library.mjs <the drive's folder>` on the hub, until no film or show is named (someone's
-       own videos may be: they belong in Videos, so leave them unlisted).
+       own videos may be: they stay out of Theatre and the TVs, so leave them unlisted).
     10. **Delete it from the Mac:** once the checksums match, the download and anything made from it go to the Mac's Trash.
         Emptying the Trash is the user's.
   - **Thousands of films:** `GET /api/drive/search` gives at most 1,000 at a time and the `total`; ask again with `&offset=`
@@ -609,9 +609,10 @@ real time when the gateway is up.
 - **Theatre** (`components/theatre/`, the "Theatre" tile in Sleek and the dock in Nebula, `TheatreOverlay.tsx`): the TV
   apps' Drive in the browser, full screen and always dark, for watching only. **Films and series only** (Joy, 2026-12-26: no
   videos of one's own, photos, music or text files, not in its search either); those are in the Drive, behind "All files".
+  The TVs too, though they have no "All files": other files open on the web and the phones.
   Same pages, rows and player as the TVs (section 11c, "TV Drive"), so **a change to the TVs' Drive goes here too**.
   - **The rules are the Vega app's own code**, imported as `@tv/*` (`tsconfig.json` -> `experiences/vega-app/src`):
-    `drive/library.ts` (rows, search, Videos), `series.ts`, `resume.ts`, `scan.ts`, `subtitles.ts` and the MKV reader
+    `drive/library.ts` (rows, search), `series.ts`, `resume.ts`, `scan.ts`, `subtitles.ts` and the MKV reader
     `drive/mkv/`. Only files with no React Native in them can be imported. Change a rule there, never copy it here.
   - **Player** (`Player.tsx`, `panels.tsx`): an MKV goes through the reader into MediaSource (`ManagedMediaSource` on
     iPhones), so it can jump and change sound track; anything else, or an MKV the reader refuses, is given to the browser
@@ -959,7 +960,7 @@ the app:
   asked every launch). Home Control = rail + content (`TvHomeControl`), Drive = full-screen
   `TvDrive`; its menu ends with Home Control, and Back from a side's top level returns to the launcher.
 - **TV Drive** (both TV apps alike): always dark, for watching only. A menu at the left edge (Search, Home, Films, Series,
-  Videos, Photos, Music, Text files, only those with something in them) and one page beside it. Back: page -> Home -> menu ->
+  only those with something in them; **no videos of one's own, photos, music or documents**) and one page beside it. Back: page -> Home -> menu ->
   launcher. Home = the focused title over its picture and one row of posters at a time: Continue watching, Recently
   added, You might like, Worth adding to the drive, Series, one row per genre, More films. Films and Series are the same
   screen with their own rows (`pageRows`: Continue watching, Recently added, You might like, All films / All series, genres).
@@ -967,8 +968,7 @@ the app:
   Holding Select (or Menu) on a film, series or episode opens Play / Like / Dislike. The pause screen has Like / Dislike under
   the description too (Up reaches them; pressing the chosen one again takes it back; an episode's goes to its series). Search looks through titles, episodes,
   genres, keywords, years and earlier AI searches (`found`) on the TV itself; "Search with AI" asks the hub (Drive section). **Films holds only what the library's `films` lists; any
-  other video that is no episode goes to Videos** (newest first, under its cleaned file name, found by Search, never on Home,
-  no likes). With no readable library, all of them stay in Films.
+  other video that is no episode shows nowhere** (not in Search either), so a new film shows once the library lists it. With no readable library, all of them stay in Films.
 - **TV series** (`data/Series.kt`, `ui/tv/TvSeries.kt`, TV only): episodes on the drive
   group into one series card, from the library's `series` (missing files skipped) or else from S01E02 / s1e2 /
   1x02 names (2+ videos; a "Season N" folder counts toward its parent). The series screen has Resume / Play, Like / Dislike

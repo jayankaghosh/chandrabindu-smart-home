@@ -2,14 +2,14 @@
 // make of it: Home's rows, the genres and the search. Its paths start from the top of the drive (README, "Adding films
 // and shows"). Port of DriveLibrary.kt.
 import {continueWatching, inProgress, parseResume, seriesResume, shouldOffer, timeLeft} from './resume';
-import {detectSeries, Episode, episodeCode, episodeLabel, isInfoFile, plainVideos, Series, seriesInfo, sorted} from './series';
-import {DriveEntry, isArtwork, titleOf} from './titles';
+import {detectSeries, Episode, episodeCode, episodeLabel, plainVideos, Series, seriesInfo, sorted} from './series';
+import {DriveEntry, titleOf} from './titles';
 
 export const LIBRARY_FILE = 'Library/library.json';
 export const LIBRARY_MAX_BYTES = 16 * 1024 * 1024;
 
 /** `videos` are all of them, with their details; `plain` the ones that are no episode of `series`. */
-export type Library = {videos: DriveEntry[]; /** Films. */ plain: DriveEntry[]; /** Neither a listed film nor an episode: someone's own videos. */ others: DriveEntry[]; series: Series[]};
+export type Library = {/** Every film and episode. */ videos: DriveEntry[]; /** Films. */ plain: DriveEntry[]; series: Series[]};
 
 const str = (x: unknown): string | undefined => (typeof x === 'string' && x.trim() ? x.trim() : undefined);
 const nat = (x: unknown): number | undefined => (typeof x === 'number' && Number.isInteger(x) && x >= 0 ? x : undefined);
@@ -45,7 +45,9 @@ export function parseLibrary(text: string | null, videos: DriveEntry[]): Library
   // Without a readable library nothing says which are films, so all of them stay with the films.
   const told = Array.isArray(o?.films) || Array.isArray(o?.series);
   const isFilm = (v: DriveEntry) => !told || films.has(v.path);
-  return {videos: all, series, plain: loose.filter(isFilm), others: loose.filter(v => !isFilm(v))};
+  // Someone's own videos are nobody's film: they are watched from the Drive on the web and the phones.
+  const own = new Set(loose.filter(v => !isFilm(v)));
+  return {videos: all.filter(v => !own.has(v)), series, plain: loose.filter(isFilm)};
 }
 
 /** A long list from the hub, part by part. An older hub gives no total, and only the first part. */
@@ -59,9 +61,6 @@ export async function allParts(part: (offset: number) => Promise<{entries?: Driv
     if (!entries.length || offset >= total) return [...all.values()];
   }
 }
-
-/** A photo, song or document of someone's own: not artwork, nor a file that describes the videos. */
-export const isPersonal = (e: DriveEntry) => !e.path.startsWith('Library/') && !isArtwork(e.name) && !isInfoFile(e.name);
 
 /** One card: a file, a whole series (with its first episode as `entry`), one episode of it, or something `wanted` that isn't on the drive. */
 export type DriveCard = {entry: DriveEntry; series?: Series; episode?: Episode; wanted?: boolean};
@@ -170,7 +169,7 @@ export function pageRows(page: RowsPage, lib: Library, places: Places, taste: Ta
 const split = (s: string) => s.toLowerCase().replace(/['’]/g, '').split(/[\s._,;:!?()[\]{}&/"-]+/).filter(Boolean);
 const FOUND = 60;
 
-/** The words each film, series, episode or file is found by, split once: thousands of them are looked through at every key. */
+/** The words each film, series or episode is found by, split once: thousands of them are looked through at every key. */
 type Words = {title: string[]; more: string[]; own: string[]};
 const wordsBy = new WeakMap<object, Words>();
 function wordsOf(x: object, title: string, more: string[], own = title): Words {
@@ -183,7 +182,7 @@ function wordsOf(x: object, title: string, more: string[], own = title): Words {
  * Films, series, episodes, other videos, songs, photos and text files for what was typed so far. Every word has to start one of a card's
  * words. Titles come first, then genres, keywords, the year and what the AI search found it by; an episode counts only by its own title.
  */
-export function findCards(q: string, lib: Library, other: {audio: DriveEntry[]; image: DriveEntry[]; text: DriveEntry[]}): DriveCard[] {
+export function findCards(q: string, lib: Library): DriveCard[] {
   const asked = split(q);
   const films = fileCards(lib.plain), shows = seriesCards(lib.series);
   if (!asked.length) return [...films, ...shows];
@@ -199,7 +198,6 @@ export function findCards(q: string, lib: Library, other: {audio: DriveEntry[]; 
     ...films.map(c => ({c, n: score(wordsOf(c.entry, titleOf(c.entry), tags(c.entry)))})),
     ...shows.map(c => ({c, n: score(wordsOf(c.series!, c.series!.title, tags(c.series!)))})),
     ...lib.series.flatMap(s => s.episodes.filter(e => e.title).map(e => ({c: episodeCard(s, e), n: score(wordsOf(e, `${s.title} ${e.title}`, [], e.title!))}))),
-    ...fileCards([...lib.others, ...other.audio, ...other.image, ...other.text]).map(c => ({c, n: score(wordsOf(c.entry, titleOf(c.entry), []))})),
   ];
   return scored
     .filter(x => x.n)

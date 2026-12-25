@@ -1,11 +1,9 @@
 // The whole house drive for the Drive screen, loaded once per Drive session from lanBase. Port of TvDrive.kt's loading.
 import {useCallback, useEffect, useState} from 'react';
 import {errorText, fileUrl, HubError, request, requestText} from '../api/hub';
-import {AI_SEARCH, allParts, Found, isPersonal, Library, LIBRARY_FILE, LIBRARY_MAX_BYTES, NO_TASTE, parseLibrary, Taste, withFound} from './library';
-import {DriveEntry, DriveKind, isSubtitleFile} from './titles';
+import {AI_SEARCH, allParts, Found, Library, LIBRARY_FILE, LIBRARY_MAX_BYTES, NO_TASTE, parseLibrary, Taste, withFound} from './library';
+import {DriveEntry} from './titles';
 
-/** What this TV can open. */
-const KINDS = ['video', 'audio', 'image', 'text'] as const;
 /** How many the hub gives at a time. */
 const PART = 1000;
 export const LAN_WAIT_MS = 4000;
@@ -14,7 +12,7 @@ export const LAN_ONLY = 'Only available on the home Wi-Fi';
 const ASK_MS = 60000;
 
 export type DriveError = {kind: 'lanOnly' | 'notConnected' | 'other'; message: string};
-type Loaded = {library: Library; audio: DriveEntry[]; image: DriveEntry[]; text: DriveEntry[]};
+type Loaded = {library: Library};
 export type Drive = Loaded & {status: 'waiting' | 'loading' | 'ready' | 'error'; error?: DriveError; retry(): void; /** Asks the hub's AI what fits; `library` then finds it too. */ askAi(q: string): Promise<Found>};
 
 export function driveError(e: unknown): DriveError {
@@ -36,25 +34,19 @@ export function openWith(entry: DriveEntry, row: DriveEntry[], lanBase: string |
   return lanBase ? {entry, row, lanBase} : null;
 }
 
-const list = (lanBase: string, token: string, kind: DriveKind) =>
-  allParts(offset => request(lanBase, `/api/drive/search?scope=shared&own=1&q=&kind=${kind}&limit=${PART}&offset=${offset}`, {token}));
+const listVideos = (lanBase: string, token: string) =>
+  allParts(offset => request(lanBase, `/api/drive/search?scope=shared&own=1&q=&kind=video&limit=${PART}&offset=${offset}`, {token}));
 
 export async function loadDrive(lanBase: string, token: string): Promise<Loaded> {
-  const [text, ...lists] = await Promise.all([
+  const [text, videos] = await Promise.all([
     // Without the library the films still show, by their file names.
     requestText(fileUrl(lanBase, LIBRARY_FILE), {token, range: `bytes=0-${LIBRARY_MAX_BYTES - 1}`}).catch(() => null),
-    ...KINDS.map(k => list(lanBase, token, k)),
+    listVideos(lanBase, token),
   ]);
-  const [video, audio, image, texts] = lists;
-  return {
-    library: parseLibrary(text, video),
-    audio,
-    image: image.filter(isPersonal),
-    text: texts.filter(e => isPersonal(e) && !isSubtitleFile(e.name)),
-  };
+  return {library: parseLibrary(text, videos)};
 }
 
-const EMPTY: Loaded = {library: {videos: [], plain: [], others: [], series: []}, audio: [], image: [], text: []};
+const EMPTY: Loaded = {library: {videos: [], plain: [], series: []}};
 
 export function useDrive(lanBase: string | null, token: string, refreshLan: () => void): Drive {
   const [data, setData] = useState<Loaded | null>(null);

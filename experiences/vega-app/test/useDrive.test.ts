@@ -33,25 +33,21 @@ test('drive errors', () => {
   expect(driveError(new HubError('unreachable', 'unreachable'))).toEqual({kind: 'other', message: "That didn't reach the hub. Try again."});
 });
 
-test('reads the library file and four lists from the shared scope, and leaves out what belongs to a film', async () => {
+test('asks for the library file and the videos in the shared scope, and for no other files', async () => {
   const lists: Record<string, DriveEntry[]> = {
     video: [e('Films/A.mp4', 'video')],
-    audio: [e('Songs/a.mp3', 'audio')],
-    image: [e('Films/poster.jpg', 'image'), e('Library/pictures/a.jpg', 'image'), e('Pics/beach.jpg', 'image')],
-    text: [e('Docs/new.md', 'text'), e('Films/film.json', 'text'), e('Library/library.json', 'text'), e('Films/A.srt', 'text')],
   };
   const f = jest.fn((url: string, _o?: any) =>
     url.includes('/api/drive/file') ? reply(206, {films: [{file: 'Films/A.mp4', title: 'Alpha'}]}) : reply(200, {entries: lists[/kind=(\w+)/.exec(url)![1]]}),
   );
   (globalThis as any).fetch = f;
   const d = await loadDrive('http://h', 't');
-  expect(f).toHaveBeenCalledTimes(5);
+  expect(f).toHaveBeenCalledTimes(2);
   const read = f.mock.calls.find(c => c[0].includes('/file'))!;
   expect(read[0]).toBe('http://h/api/drive/file?path=Library%2Flibrary.json');
   expect(read[1].headers).toMatchObject({Range: expect.stringMatching(/^bytes=0-/), Authorization: 'Bearer t'});
   expect(f.mock.calls.filter(c => c[0].includes('/search')).every(c => c[0].includes('scope=shared') && c[0].includes('limit=1000'))).toBe(true);
   expect(d.library.plain[0].title).toBe('Alpha');
-  expect([d.audio, d.image, d.text].map(l => l.map(x => x.name))).toEqual([['a.mp3'], ['beach.jpg'], ['new.md']]);
 });
 
 test('a list longer than one part is loaded to its end, and an older hub gives only the first', async () => {
