@@ -70,20 +70,23 @@ class RuleEngine {
     // Re-read rules when the file changes (admin saved via the web UI).
     fs.watchFile(AUTOMATIONS_PATH, { interval: 2000 }, () => this.reload());
     this.gateway.on("change", () => this.onChange());
+    // A panel that connects (after a restart or a dropped connection) brings values nobody just changed.
+    this.gateway.on("state", (s) => {
+      if (s.connected) this.prime((r) => (r.conditions || []).some((c) => c.deviceId === s.deviceId));
+    });
     console.log(`Rule engine started (${this.rules.length} automation(s)).`);
   }
 
   reload() {
     this.rules = loadAutomations();
-    this.protectedSet = loadProtected();
     // Prime prevMatch to the CURRENT truth of each rule so we only fire on
     // transitions that happen from now on (never retroactively on load).
-    const seen = new Set();
-    for (const rule of this.rules) {
-      seen.add(rule.id);
-      this.prevMatch.set(rule.id, this.evaluate(rule));
-    }
-    for (const id of [...this.prevMatch.keys()]) if (!seen.has(id)) this.prevMatch.delete(id);
+    this.prevMatch.clear();
+    this.prime(() => true);
+  }
+
+  prime(which) {
+    for (const rule of this.rules.filter(which)) this.prevMatch.set(rule.id, this.evaluate(rule));
   }
 
   // Current value of a device control from the gateway cache (or undefined).
@@ -130,6 +133,7 @@ class RuleEngine {
   }
 
   async fire(rule) {
+    this.protectedSet = loadProtected(); // read now: a switch may have been protected since the rules were
     console.log(`[automation] "${rule.name}" triggered — running ${rule.actions.length} action(s)`);
     for (const action of rule.actions) {
       if (action && action.type === "routine") {
@@ -152,6 +156,7 @@ class RuleEngine {
   // Run a saved routine's actions (in order, honoring delays), skipping
   // protected controls — used by a "run routine" automation action.
   async runRoutine(routineId) {
+    this.protectedSet = loadProtected();
     const routine = loadRoutine(routineId);
     if (!routine || !Array.isArray(routine.actions)) {
       console.log(`[automation]   routine ${routineId} not found`);

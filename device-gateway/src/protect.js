@@ -97,6 +97,7 @@ class ProtectedGuard {
     // control via the web UI (both live in config.json).
     fs.watchFile(CONFIG_PATH, { interval: 2000 }, () => this.reload());
     this.gateway.on("change", (e) => this.onChange(e));
+    this.gateway.on("state", (s) => s.connected && this.onConnect(s.deviceId));
     console.log(
       `Protected guard started — auto-restore ${this.enabled ? "ON" : "OFF"} (${this.protectedSet.size} protected control(s)).`,
     );
@@ -109,6 +110,17 @@ class ProtectedGuard {
     this.superKeys = superKeys;
     // Hand the always-on switches to the gateway so it refuses any off command.
     this.gateway.alwaysOn = alwaysOn;
+  }
+
+  // A panel that connects may have gone off meanwhile (a restart, a power cut), and that is no "change".
+  // Not the mains plug: the superadmin may have switched it off, which a restart forgets.
+  onConnect(deviceId) {
+    const conn = this.gateway.get(deviceId);
+    const mains = this.gateway.alwaysOn.filter((a) => a.kind === "mains").map((a) => `${a.deviceId}::${a.code}`);
+    for (const [code, value] of Object.entries((conn && conn.status) || {})) {
+      if (!isOff(value) || mains.includes(`${deviceId}::${code}`)) continue;
+      this.onChange({ deviceId, deviceName: conn.meta && conn.meta.cloudName, code, value, source: "connect" });
+    }
   }
 
   onChange(e) {

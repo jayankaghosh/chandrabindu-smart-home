@@ -8,22 +8,26 @@ import { getCatalogDevice, getRoutine } from "./store";
 import { isControlProtected } from "./config";
 import { setCommandLocal } from "./local";
 import { logAction } from "./logger";
+import type { RoutineAction } from "./types";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export interface RoutineRunResult {
   ran: number;
   failed: number;
+  /** The ones that couldn't be sent, so a caller nobody is waiting on can try again. */
+  failedActions: RoutineAction[];
   skippedProtected: number;
 }
 
 /** Run a routine's actions in order (honoring delays), skipping protected controls. */
 export async function runRoutineActions(routineId: string): Promise<RoutineRunResult> {
   const routine = await getRoutine(routineId);
-  if (!routine) return { ran: 0, failed: 0, skippedProtected: 0 };
+  if (!routine) return { ran: 0, failed: 0, failedActions: [], skippedProtected: 0 };
 
   let ran = 0;
   let failed = 0;
+  const failedActions: RoutineAction[] = [];
   let skippedProtected = 0;
 
   for (const a of routine.actions) {
@@ -43,9 +47,10 @@ export async function runRoutineActions(routineId: string): Promise<RoutineRunRe
       ran++;
     } catch {
       failed++;
+      failedActions.push(a);
     }
   }
 
   logAction("ROUTINE_RUN", { name: routine.name, ran, failed, skippedProtected, via: "automation" });
-  return { ran, failed, skippedProtected };
+  return { ran, failed, failedActions, skippedProtected };
 }

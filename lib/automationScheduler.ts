@@ -10,23 +10,23 @@
 import fs from "fs";
 import path from "path";
 import { listAutomations } from "./automations";
-import { listProtectedControls } from "./config";
+import { isControlProtected } from "./config";
 import { getStatusLocal, setCommandLocal } from "./local";
 import { getCatalogDevice } from "./store";
-import { getSunTimes, type SunTimes } from "./sunTimes";
-import { isTriggerCondition, isRoutineAction, type Automation, type AutomationCondition, type DeviceCondition } from "./types";
+import { getSunTimes } from "./sunTimes";
+import { localDate, retryFailed, runDueAutomations } from "./automationTriggers";
+import { isTriggerCondition, isRoutineAction, type Automation, type DeviceAction, type DeviceCondition } from "./types";
 import { runRoutineActions } from "./runRoutine";
 import { logAction } from "./logger";
 
 const TICK_MS = 30_000;
-// A trigger is eligible from its target minute up to GRACE_MIN later, so a
-// still-false guard can be re-checked for a few ticks and a brief app restart
-// near the target still catches the fire. Fires at most once/day per trigger.
-const GRACE_MIN = 5;
+/** Give the gateway time to reach the panels after a restart. */
+const SETTLE_MS = 20_000;
 
+const AUTOMATIONS_PATH = path.join(process.cwd(), "data", "automations.json");
 const FIRED_PATH = path.join(process.cwd(), "data", "automationFired.json");
 
-// key `${automationId}#${conditionIndex}` -> local YYYY-MM-DD it last fired.
+// key `${automationId}#${trigger}` -> local YYYY-MM-DD it last fired.
 // Persisted so a server restart within a trigger's grace window doesn't re-fire.
 const firedOn = new Map<string, string>();
 
@@ -49,32 +49,6 @@ function saveFired(): void {
   } catch {
     /* best-effort */
   }
-}
-
-function localDate(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
-
-function nowMinutes(): number {
-  const d = new Date();
-  return d.getHours() * 60 + d.getMinutes();
-}
-
-function hhmmToMinutes(hhmm: string): number {
-  const [h, m] = hhmm.split(":").map(Number);
-  return h * 60 + m;
-}
-
-/** Target minute-of-day for a trigger, or null if it can't be resolved today. */
-function triggerTarget(cond: AutomationCondition, sun: SunTimes | null): number | null {
-  if (cond.type === "time") return hhmmToMinutes(cond.time);
-  if (cond.type === "sun") {
-    if (!sun) return null;
-    const base = hhmmToMinutes(cond.event === "sunrise" ? sun.sunrise : sun.sunset);
-    return Math.max(0, Math.min(1439, base + (cond.offsetMin ?? 0)));
-  }
-  return null;
 }
 
 /** Does a device guard hold for these live values? (Shared with lib/shortcuts.ts.) */
@@ -116,65 +90,42 @@ async function guardsPass(guards: DeviceCondition[], match: "all" | "any"): Prom
 }
 
 async function fire(automation: Automation): Promise<void> {
-  const protectedSet = new Set(listProtectedControls().map((p) => `${p.deviceId}:${p.code}`));
+  const failed: DeviceAction[] = [];
   let ran = 0;
   let skippedProtected = 0;
+  const send = async (action: DeviceAction) => {
+    const meta = await getCatalogDevice(action.deviceId);
+    if (!meta) return;
+    await setCommandLocal(meta, [{ code: action.code, value: action.value }]);
+    ran++;
+  };
   for (const action of automation.actions) {
     if (isRoutineAction(action)) {
       try {
-        await runRoutineActions(action.routineId);
+        failed.push(...(await runRoutineActions(action.routineId)).failedActions);
         ran++;
       } catch {
         /* a failed routine shouldn't stop the rest */
       }
       continue;
     }
-    if (protectedSet.has(`${action.deviceId}:${action.code}`)) {
+    if (isControlProtected(action.deviceId, action.code)) {
       skippedProtected++;
       continue;
     }
-    const meta = await getCatalogDevice(action.deviceId);
-    if (!meta) continue;
-    try {
-      await setCommandLocal(meta, [{ code: action.code, value: action.value }]);
-      ran++;
-    } catch {
-      /* a single failed action shouldn't stop the rest */
-    }
+    await send(action).catch(() => failed.push(action));
   }
-  logAction("AUTOMATION_RUN", { id: automation.id, name: automation.name, ran, skippedProtected, via: "scheduler" });
+  const gaveUp = await retryFailed(failed, send);
+  logAction("AUTOMATION_RUN", { id: automation.id, name: automation.name, ran, failed: gaveUp.length, skippedProtected, via: "scheduler" });
 }
 
-async function runTick(): Promise<void> {
+async function runTick(startup = false): Promise<void> {
   const autos = listAutomations().filter((a) => a.enabled && a.conditions.some(isTriggerCondition));
   if (autos.length === 0) return;
-
-  const date = localDate();
-  const now = nowMinutes();
   const needSun = autos.some((a) => a.conditions.some((c) => c.type === "sun"));
   const sun = needSun ? await getSunTimes() : null;
-
-  for (const a of autos) {
-    // Which triggers are due right now (and not yet fired today)?
-    const dueKeys: string[] = [];
-    a.conditions.forEach((c, i) => {
-      if (!isTriggerCondition(c)) return;
-      const target = triggerTarget(c, sun);
-      if (target == null) return;
-      const key = `${a.id}#${i}`;
-      if (now >= target && now <= target + GRACE_MIN && firedOn.get(key) !== date) dueKeys.push(key);
-    });
-    if (dueKeys.length === 0) continue;
-
-    // Guards are the device conditions; re-checked each tick until they pass.
-    const guards = a.conditions.filter((c): c is DeviceCondition => c.type === "device") as DeviceCondition[];
-    const ok = await guardsPass(guards, a.match);
-    if (!ok) continue;
-
-    await fire(a);
-    for (const key of dueKeys) firedOn.set(key, date);
-    saveFired();
-  }
+  const savedAt = fs.statSync(AUTOMATIONS_PATH).mtimeMs;
+  await runDueAutomations({ autos, sun, now: new Date(), fired: firedOn, startup, savedAt, save: saveFired, guardsPass, fire });
 }
 
 /** Start the single 30s scheduler loop. Safe to call more than once. */
@@ -183,8 +134,7 @@ export function startAutomationScheduler(): void {
   if (g.__shcAutomationScheduler) return;
   g.__shcAutomationScheduler = true;
   loadFired();
-  // A short delayed first run, then every 30s. Errors are swallowed per-tick.
-  setTimeout(() => void runTick().catch(() => {}), 5_000);
+  setTimeout(() => void runTick(true).catch(() => {}), SETTLE_MS);
   setInterval(() => void runTick().catch(() => {}), TICK_MS);
   logAction("AUTOMATION_SCHEDULER_START", {});
 }
