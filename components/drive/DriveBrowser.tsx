@@ -13,6 +13,7 @@ import {
 import { createQueue, type UploadItem } from "./uploadQueue";
 import { More, useSome } from "../More";
 import { driveUrl, fileKey, go, leave, readDrive, type DriveFolder } from "../pages";
+import { usePageTitle } from "../pageTitle";
 import DriveSheet from "./DriveSheet";
 import DriveViewer, { fmtSize } from "./DriveViewer";
 import FolderPicker from "./FolderPicker";
@@ -102,6 +103,7 @@ export default function DriveBrowser({ username, isAdmin }: { username: string; 
   const goTo = (s: Scope, p: string) => { go(driveUrl(s, p)); setQ(""); };
   const viewer = view === null ? undefined : data?.entries.find((e) => e.kind !== "folder" && fileKey(e.path) === view);
   const here = data?.path ?? path;
+  usePageTitle(readDrive(pathname) ? viewer?.name ?? (path.split("/").pop() || "Drive") : undefined);
   const canEdit = (e: DriveEntry) => isAdmin || e.owner === username;
   // The root and each person's top-level folder can't be renamed, moved or deleted.
   const structural = (e: DriveEntry) => !e.path.includes("/") && e.owner !== "house";

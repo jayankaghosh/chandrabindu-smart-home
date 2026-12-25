@@ -737,6 +737,11 @@ real time when the gateway is up.
 
 ---
 
+**Browser tab title:** "Chandrabindu | <page, room, folder or film>", just "Chandrabindu" at home. Client pages call
+`usePageTitle` (`components/pageTitle.ts`); pages with a `page.tsx` of their own export `metadata.title`. A new page needs one.
+
+---
+
 ## 9. Themes — Classic, Sleek and Nebula
 
 Three UIs, per-device selectable in Settings (Appearance, `ThemeSelect.tsx`).

@@ -4,6 +4,7 @@ import { getSession } from "@/lib/auth";
 import Settings from "@/components/Settings";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Settings" };
 
 export default function Page() {
   if (!isOnboarded()) redirect("/onboarding");

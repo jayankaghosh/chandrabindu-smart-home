@@ -5,6 +5,7 @@ import LoginForm from "@/components/LoginForm";
 import { safeNext } from "@/components/pages";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Sign in" };
 
 export default function Page({ searchParams }: { searchParams: { next?: string | string[] } }) {
   const next = safeNext(typeof searchParams.next === "string" ? searchParams.next : null);

@@ -40,6 +40,7 @@ import SleekScreensaver from "./SleekScreensaver";
 import { screenTransition, screenVariants } from "./motion";
 import { greeting, houseStats, roomPills, screenTitle, type Screen } from "./nav";
 import { go, homeUrl, leave, parentOf, placeUrl, readPlace, setHomeUrl, swap, up } from "../pages";
+import { usePageTitle } from "../pageTitle";
 
 const screenKey = (s: Screen) => (s.k === "room" ? `room:${s.roomId}` : s.k);
 const depth = (s: Screen) => (s.k === "home" ? 0 : s.k === "room" ? 2 : 1);
@@ -122,6 +123,8 @@ export default function SleekApp({ role, username }: { role: "admin" | "user"; u
   const currentRoom = screen.k === "room" ? (rooms ?? []).find((r) => r.id === screen.roomId) : undefined;
 
   const title = screenTitle(screen, data.houseName, currentRoom?.name);
+  // Theatre and the Drive name the film or folder themselves.
+  usePageTitle(over === "goodnight" ? "Goodnight" : over || screen.k === "drive" ? undefined : atHome ? "" : title);
 
   async function logout() {
     await fetch("/api/auth/logout", { method: "POST" });

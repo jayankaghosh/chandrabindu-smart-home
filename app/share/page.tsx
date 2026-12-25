@@ -2,6 +2,7 @@ import { getSession } from "@/lib/auth";
 import NearbyShare from "@/components/share/NearbyShare";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Nearby Share" };
 
 // Open to guests on the home Wi-Fi: no sign-in redirect. A session, when there is one, names the peer.
 export default function Page() {
