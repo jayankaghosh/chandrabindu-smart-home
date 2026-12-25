@@ -218,16 +218,28 @@ real time when the gateway is up.
     ("WHEN"), fired once/day by the **app-side scheduler**
     (`lib/automationScheduler.ts`), NOT the gateway. A rule reads as "WHEN a
     trigger is due, IF the device guards pass (per match), THEN run actions".
+  - The gateway re-primes a device rule when its panel connects, so a switch that was
+    already on never looks like a press after a restart or a dropped connection. In the
+    same way `ProtectedGuard` checks a panel when it connects and turns on a protected
+    switch that went off meanwhile (not the mains plug: a deliberate off isn't remembered).
   - **Ownership split (no double-fire):** any rule that contains a trigger is
     evaluated solely by the app scheduler; `device-gateway/src/rules.js`
     `loadAutomations()` skips those rules. Device-only rules stay in the gateway.
 - **Automation scheduler** (`lib/automationScheduler.ts`): an in-process 30s
-  loop started once per server from `app/layout.tsx` (a Node server component —
-  NOT via `instrumentation.ts`, whose Edge compile can't resolve `crypto`/`net`).
+  loop started by **`instrumentation.ts`** when the server starts, before any page is
+  opened, and never during `next build`. ⚠️ Start background work only there: it used
+  to start from `app/layout.tsx`, so after a restart (a deploy, or Ubuntu's automatic
+  updates around 6-7 am) nothing ran until someone opened the web page. Its imports
+  sit inside `if (process.env.NEXT_RUNTIME === "nodejs")`, or the Edge build fails on
+  `crypto`/`net`. The one-time schedules (`lib/schedules.ts`) start there too.
   Each tick fires due time/sun triggers, checks guards via `getStatusLocal`, and
   runs actions with `setCommandLocal` (skipping protected controls, like the
-  gateway). Fired-state is persisted to `data/automationFired.json` so a restart
-  within a trigger's 5-min grace window doesn't re-fire. Sun times come from
+  gateway). When a trigger is due is decided in `lib/automationTriggers.ts` (no server
+  imports, tested): up to 5 min late, or up to 30 min on the first check after a start
+  if the rule has no IF and wasn't saved after its time. A rule is marked as run before
+  its actions, so a slow one never runs twice (`data/automationFired.json`, by trigger
+  time, so a trigger moved later runs again that day). Actions that fail are tried 4 more
+  times, 30s apart, since a panel may not be connected yet after a restart. Sun times come from
   `lib/sunTimes.ts` (fetches `api.sunrisesunset.io` once/day using the config
   `location` lat/lng, cached to `data/suntimes.json`; no location → sun triggers
   are skipped). Location is set in Settings → **Location** (`/api/location`,

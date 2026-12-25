@@ -89,8 +89,8 @@ export function startScheduleRunner(): void {
       busy = false;
     }
   };
-  void tick();
-  setInterval(() => void tick(), TICK_MS);
+  // The gateway needs a moment to reach the panels, and a schedule that fails isn't tried again.
+  setTimeout(() => setInterval(() => void tick(), TICK_MS), 20_000);
 }
 
 // Loaded lazily so the tests can import this file with plain Node.

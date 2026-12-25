@@ -96,7 +96,7 @@ async function discoverAll(): Promise<void> {
     });
     let found: Array<{ id?: string; ip?: string }> = [];
     try {
-      found = await finder.find({ all: true, timeout: FIND_TIMEOUT });
+      found = (await finder.find({ all: true, timeout: FIND_TIMEOUT })) as unknown as typeof found; // the library's types miss { all }
     } catch {
       found = [];
     }
@@ -232,7 +232,7 @@ function probe(
     (async () => {
       try {
         await dev.connect();
-        const st = await dev.get({ schema: true });
+        const st = (await dev.get({ schema: true })) as any;
         clearTimeout(timer);
         const n = st?.dps ? Object.keys(st.dps).length : 0;
         finish(n > 0 ? n : null); // require real data to avoid false matches
