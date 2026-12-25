@@ -208,7 +208,7 @@ export default function Theatre({ username, house, onClose }: { username: string
     } else if (photo) {
       const by = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
       if (by) turn(by);
-    } else if (e.key.startsWith("Arrow") && !(typing && (e.key === "ArrowLeft" || e.key === "ArrowRight") && el.value)) {
+    } else if (e.key.startsWith("Arrow") && !(typing && el.value && (e.key === "ArrowLeft" || (e.key === "ArrowRight" && el.selectionStart !== el.value.length)))) {
       if (moveFocus(root.current!, e.key as Way)) e.preventDefault();
     } else if (e.key === "Enter" && el.dataset.hold !== undefined) {
       e.preventDefault();
@@ -275,10 +275,10 @@ export default function Theatre({ username, house, onClose }: { username: string
     }
     if (page === "search")
       return (
-        <div className={s.page}>
-          <header><h1>Search</h1></header>
-          <div className={s.ask}>
-            <input className={s.query} autoFocus value={q} maxLength={40} onChange={(e) => setQ(e.target.value)} placeholder="Title, genre, person or year" aria-label="Search the drive" autoComplete="off" spellCheck={false} />
+        <div className={cx(s.page, s.search)}>
+          <div className={s.searchLeft}>
+            <h1>Search</h1>
+            <input className={s.query} autoFocus value={q} maxLength={40} onChange={(e) => setQ(e.target.value)} placeholder="Title, genre or year" aria-label="Search the drive" autoComplete="off" spellCheck={false} />
             {q.trim() && (
               <button className={cx(s.button, s.ai)} aria-busy={asking} onClick={searchWithAi}>
                 {asking ? <Loader2 className="animate-spin" /> : <Sparkles />}<span>{asking ? "Searching…" : "Search with AI"}</span>
