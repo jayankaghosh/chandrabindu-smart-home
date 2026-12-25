@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { leaveIfSignedOut } from "./signedOut";
 import { usePathname, useRouter } from "next/navigation";
-import { go, readPlace, setHomeUrl } from "./pages";
+import { go, readPlace, setHomeUrl, up } from "./pages";
 import { usePageTitle } from "./pageTitle";
 import { screenTitle } from "./sleek/nav";
 import Link from "next/link";
@@ -82,9 +82,9 @@ export default function Dashboard({
   const pathname = usePathname();
   const place = readPlace(pathname);
   const view: View = VIEWS.find((v) => v === place?.k) ?? "rooms";
-  usePageTitle(pathname === "/" ? "" : screenTitle({ k: view }, ""));
-  const selectView = (v: View) => go(v === "rooms" ? "/" : `/${v}`);
-  useEffect(() => setHomeUrl(view === "rooms" ? "/" : `/${view}`), [view]);
+  usePageTitle(pathname === "/home" ? "" : screenTitle({ k: view }, ""));
+  const selectView = (v: View) => go(v === "rooms" ? "/home" : `/${v}`);
+  useEffect(() => setHomeUrl(view === "rooms" ? "/home" : `/${view}`), [view]);
   const [aiAvailable, setAiAvailable] = useState(false);
   const scheduleCount = useSchedules().length;
   // True while the live SSE stream is connected (gateway present). When live,
@@ -132,7 +132,7 @@ export default function Dashboard({
 
   function switchToSleek() {
     setUiTheme("sleek");
-    window.location.assign("/"); // re-enter the home experience as Sleek
+    window.location.assign("/home"); // re-enter the home experience as Sleek
   }
   function remindLater() {
     try {
@@ -467,12 +467,14 @@ export default function Dashboard({
       <header className="sticky top-0 z-10 border-b border-white/40 bg-white/40 backdrop-blur-2xl backdrop-saturate-150 dark:border-white/10 dark:bg-white/[0.04]">
         <div className="mx-auto flex w-full max-w-[1700px] items-center justify-between gap-3 px-4 py-3.5 sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-3">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/logo.png"
-              alt="Logo"
-              className="h-11 w-11 shrink-0 rounded-2xl object-cover shadow-[0_8px_22px_-6px_rgba(16,24,40,0.35)]"
-            />
+            <button onClick={() => up("/")} aria-label="Home Control or Drive" title="Home Control or Drive" className="shrink-0 rounded-2xl transition active:scale-95">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/logo.png"
+                alt=""
+                className="h-11 w-11 rounded-2xl object-cover shadow-[0_8px_22px_-6px_rgba(16,24,40,0.35)]"
+              />
+            </button>
             <div className="min-w-0">
               <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
                 {greet || " "}

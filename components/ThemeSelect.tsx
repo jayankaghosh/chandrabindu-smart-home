@@ -23,7 +23,7 @@ export default function ThemeSelect() {
     setUiTheme(t);
     setTheme(t);
     // Apply immediately by re-entering the home experience.
-    window.location.assign("/");
+    window.location.assign("/home");
   }
 
   return (

@@ -763,6 +763,10 @@ Persisted in `localStorage["ui-theme"]` per browser, **not** server-side.
   - **Phase A (touch) is done.** Phase B (TV remote / d-pad focus nav) and
     Phase C (smartwatch subset) are **deferred** — do not start without explicit
     user confirmation.
+- **Start screen** (`components/StartScreen.tsx`, address `/`, every theme): Home Control (`/home`, the theme's own home) or
+  Drive (`/theatre`), like the TV apps' first screen. The logo on each theme's home goes back to it. Theatre's "All files"
+  opens the full Drive (`/drive`), and Back there returns to Theatre (`back` in `pages.ts`). Classic has no Drive or Theatre,
+  so `HomeRoot` shows those two in Sleek.
 - **Addresses** (`components/pages.ts`, `app/[[...path]]/page.tsx`): every page has its own URL in all three themes, so a
   refresh stays put and the browser's Back works: `/rooms/<id>`, `/usage`, `/drive/<mine|shared>/<folders>?v=<key of the open file>`,
   `/nearby-share` (`/share` is the public page), `/goodnight`, `/theatre/<page>`, `/theatre/show|play|photo|file?v=<key>` (`fileKey(path)`: a file's name

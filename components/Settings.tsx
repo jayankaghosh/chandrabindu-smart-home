@@ -1050,7 +1050,7 @@ function SettingsShell({
   const [query, setQuery] = useState("");
   const [wide, setWide] = useState(false);
   // Back to the page Settings was opened from.
-  const [homeHref, setHomeHref] = useState("/");
+  const [homeHref, setHomeHref] = useState("/home");
   useEffect(() => setHomeHref(homeUrl()), []);
 
   useEffect(() => {

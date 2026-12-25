@@ -25,7 +25,8 @@ export function readPlace(pathname: string): Place | null {
   const p = parts(pathname);
   if (!p) return null;
   const [first, second] = p;
-  if (!first) return { k: "home" };
+  // "/" is the first screen, Home Control or Drive (StartScreen.tsx); HomeRoot shows it before asking for a page.
+  if (!first || (first === "home" && p.length === 1)) return { k: "home" };
   if (first === "drive") return p.length === 1 || second === "mine" || second === "shared" ? { k: "drive" } : null;
   if (p.length > 2) return null;
   if (first === "theatre") {
@@ -43,7 +44,7 @@ export function readDrive(pathname: string): DriveFolder | null {
 }
 
 export function placeUrl(s: Screen | { k: "goodnight" }): string {
-  if (s.k === "home") return "/";
+  if (s.k === "home") return "/home";
   if (s.k === "room") return `/rooms/${encodeURIComponent(s.roomId)}`;
   return `/${s.k === "drive" ? "drive" : Object.keys(SECTIONS).find((slug) => SECTIONS[slug] === s.k)}`;
 }
@@ -70,11 +71,11 @@ export const theatreUrl = (page: TheatrePage, path?: string) => `/theatre${page 
 export function parentOf(pathname: string): string {
   if (readPlace(pathname)?.k === "room") return "/rooms";
   const d = readDrive(pathname);
-  if (!d) return "/";
+  if (!d) return "/home";
   const up = d.path.split("/").slice(0, -1).join("/");
   // "My Drive" is the person's own top folder.
   if (d.path && !(d.scope === "mine" && !up)) return driveUrl(d.scope, up);
-  return "/";
+  return "/home";
 }
 
 /** Where to go after signing in: a page of this app and nothing else. */
@@ -90,9 +91,11 @@ export function safeNext(v: string | null | undefined): string {
 export const signInUrl = (url: string) => (url === "/" ? "/login" : `/login?${new URLSearchParams({ next: url })}`);
 
 const here = () => location.pathname + location.search;
-let home = "/";
+let home = "/home";
 /** The home page last shown: what is under Theatre and Goodnight, and where Settings goes back to. */
 export const homeUrl = () => home;
+/** Where Theatre's "Home Control" goes: the page of the house it was opened over, never the Drive. */
+export const controlUrl = () => (readDrive(home) ? "/home" : home);
 export const setHomeUrl = (url: string) => { home = url; };
 
 /** Open a page. The browser's Back returns from it. */
@@ -114,3 +117,5 @@ const stepBack = () => {
 export const leave = (parent: string) => (history.state?.from ? stepBack() : swap(parent));
 /** One level up, which is the same as Back when that is where this page was opened from. */
 export const up = (parent: string) => (history.state?.from === parent ? stepBack() : go(parent));
+/** The Back button of a page: one level up, or back to Theatre when its menu opened the page. */
+export const back = (parent: string) => (history.state?.from?.startsWith("/theatre") ? stepBack() : up(parent));

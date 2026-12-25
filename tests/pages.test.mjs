@@ -1,12 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { driveUrl, fileKey, go, leave, parentOf, placeUrl, readDrive, readPlace, safeNext, signInUrl, swap, theatreUrl, up } from "../components/pages.ts";
+import { back, controlUrl, driveUrl, fileKey, go, leave, parentOf, placeUrl, readDrive, readPlace, safeNext, setHomeUrl, signInUrl, swap, theatreUrl, up } from "../components/pages.ts";
 
 test("every page's address reads back as that page", () => {
   for (const k of ["home", "favourites", "rooms", "routines", "automations", "shortcuts", "switchGroups", "schedules", "usage", "screensaver", "insights", "voice", "learn", "drive", "share", "goodnight"])
     assert.deepEqual(readPlace(placeUrl({ k })), { k }, k);
   for (const page of ["home", "search", "films", "series", "videos", "photos", "music", "files", "show", "play", "photo", "file"])
     assert.deepEqual(readPlace(new URL(theatreUrl(page, "A/b c.mkv"), "http://h").pathname), { k: "theatre", page }, page);
+  assert.equal(placeUrl({ k: "home" }), "/home");
+  assert.deepEqual(readPlace("/"), { k: "home" });
   assert.deepEqual(readPlace(placeUrl({ k: "room", roomId: "a/b %" })), { k: "room", roomId: "a/b %" });
 });
 
@@ -18,7 +20,7 @@ test("an address says which film without naming it, and no two share a key", () 
 });
 
 test("an address with no page behind it is refused", () => {
-  for (const bad of ["/nope", "/rooms/a/b", "/theatre/nope", "/routines/x", "/drive/other", "/%E0%A4%A", "/constructor", "/share", "/room"]) assert.equal(readPlace(bad), null, bad);
+  for (const bad of ["/nope", "/home/x", "/rooms/a/b", "/theatre/nope", "/routines/x", "/drive/other", "/%E0%A4%A", "/constructor", "/share", "/room"]) assert.equal(readPlace(bad), null, bad);
 });
 
 test("a folder keeps its odd characters, and up stops at the top", () => {
@@ -29,9 +31,9 @@ test("a folder keeps its odd characters, and up stops at the top", () => {
   assert.equal(parentOf(driveUrl("shared", "Films/A")), "/drive/shared/Films");
   assert.equal(parentOf("/drive/shared/Films"), "/drive/shared");
   assert.equal(parentOf("/drive/mine/joy/Trip"), "/drive/mine/joy");
-  assert.equal(parentOf("/drive/mine/joy"), "/");
+  assert.equal(parentOf("/drive/mine/joy"), "/home");
   assert.equal(parentOf("/rooms/a"), "/rooms");
-  assert.equal(parentOf("/usage"), "/");
+  assert.equal(parentOf("/usage"), "/home");
 });
 
 test("signing in returns to the page asked for, and never to another site", () => {
@@ -69,4 +71,15 @@ test("pages push, and closing goes back only to where it was opened from", (t) =
   history.state = null;
   leave("/theatre");
   assert.equal(location.pathname, "/theatre");
+  t.mock.timers.tick(1000);
+  go("/drive");
+  back("/home");
+  assert.equal(backs, 3, "Back returns to Theatre when its menu opened the Drive");
+  setHomeUrl("/drive/mine/joy");
+  assert.equal(controlUrl(), "/home");
+  setHomeUrl("/rooms/a");
+  assert.equal(controlUrl(), "/rooms/a");
+  history.state = null;
+  back("/home");
+  assert.equal(location.pathname, "/home");
 });
