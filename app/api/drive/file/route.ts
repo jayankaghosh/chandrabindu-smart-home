@@ -1,11 +1,10 @@
 import fs from "node:fs";
-import { Readable } from "node:stream";
 import { NextResponse } from "next/server";
 import { contentDisposition } from "@/lib/drive";
 import { fail, readableBy, requireDrive } from "@/lib/driveApi";
 import { DrivePathError, mimeOf } from "@/lib/drivePaths";
 import { parseRange } from "@/lib/httpRange";
-import { mp4Body, storedHead } from "@/lib/mkvHeads";
+import { fileBody, storedHead } from "@/lib/mkvHeads";
 
 export const dynamic = "force-dynamic";
 
@@ -39,10 +38,7 @@ export async function GET(req: Request) {
     const { start, end } = range ?? { start: 0, end: size - 1 };
     headers["Content-Length"] = String(end - start + 1);
     if (range) headers["Content-Range"] = `bytes ${start}-${end}/${size}`;
-    const body = head
-      ? mp4Body(head, abs, st, start, end)
-      : (Readable.toWeb(fs.createReadStream(abs, { start, end })) as ReadableStream);
-    return new Response(body, { status: range ? 206 : 200, headers });
+    return new Response(fileBody(head, abs, st, start, end), { status: range ? 206 : 200, headers });
   } catch (e) {
     return fail(e);
   }

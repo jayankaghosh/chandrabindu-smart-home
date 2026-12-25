@@ -109,13 +109,15 @@ test("a player that hangs up mid-film stops the read cleanly", async () => {
   const caught = (e) => errors.push(e);
   process.on("uncaughtException", caught);
   for (let i = 0; i < 20; i++) {
-    const r = (await get("Films/long.mkv")).body.getReader();
-    for (let k = 0; k < i % 6; k++) await r.read();
+    // Both ways of asking: as MP4, and the plain file.
+    const r = (await (i % 2 ? get("Films/long.mkv") : file(req("file", { path: "Films/long.mkv" })))).body.getReader();
+    for (let k = 0; k < (i >> 1) % 6; k++) await r.read();
+    await tick(); // the file is paused by now, so the next read has to start it again
     const pending = r.read();
     await r.cancel();
     await pending;
+    await tick();
   }
-  await tick();
   process.off("uncaughtException", caught);
   assert.deepEqual(errors, []);
 });
