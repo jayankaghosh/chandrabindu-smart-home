@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Smart Home",
+  title: { default: "Chandrabindu", template: "Chandrabindu | %s" },
   description: "Control your home",
 };
 

@@ -13,7 +13,8 @@ import LockedOverlay from "../LockedOverlay";
 import PowerQualityBanner from "../PowerQualityBanner";
 import SuperProtectedGate from "../SuperProtectedGate";
 import { readEditMode, setEditMode as persistEditMode } from "../sleek/editMode";
-import { greeting, houseStats } from "../sleek/nav";
+import { greeting, houseStats, screenTitle } from "../sleek/nav";
+import { usePageTitle } from "../pageTitle";
 import { OfflineSheet, WhatsOnSheet } from "../sleek/StatusSheets";
 import SleekGoodnight from "../sleek/SleekGoodnight";
 import SleekScreensaver from "../sleek/SleekScreensaver";
@@ -84,6 +85,10 @@ export default function NebulaApp({ role, username }: { role: "admin" | "user"; 
     if (room !== shown.current.room || panel !== shown.current.panel) shown.current = { room, panel };
   }
   const view = shown.current;
+  // Theatre and the Drive name the film or folder themselves.
+  const roomName = rooms?.find((r) => r.id === view.room)?.name;
+  usePageTitle(over === "goodnight" ? "Goodnight" : over || view.panel === "drive" ? undefined
+    : view.panel ? screenTitle({ k: view.panel }, "") : view.room ? screenTitle({ k: "room", roomId: view.room }, "", roomName) : "");
   useEffect(() => {
     if (place && !over) setHomeUrl(pathname);
   }, [pathname, place, over]);

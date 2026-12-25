@@ -4,6 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { leaveIfSignedOut } from "./signedOut";
 import { usePathname, useRouter } from "next/navigation";
 import { go, readPlace, setHomeUrl } from "./pages";
+import { usePageTitle } from "./pageTitle";
+import { screenTitle } from "./sleek/nav";
 import Link from "next/link";
 import {
   LogOut,
@@ -80,6 +82,7 @@ export default function Dashboard({
   const pathname = usePathname();
   const place = readPlace(pathname);
   const view: View = VIEWS.find((v) => v === place?.k) ?? "rooms";
+  usePageTitle(pathname === "/" ? "" : screenTitle({ k: view }, ""));
   const selectView = (v: View) => go(v === "rooms" ? "/" : `/${v}`);
   useEffect(() => setHomeUrl(view === "rooms" ? "/" : `/${view}`), [view]);
   const [aiAvailable, setAiAvailable] = useState(false);

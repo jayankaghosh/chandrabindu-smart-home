@@ -17,6 +17,7 @@ import DriveViewer from "../drive/DriveViewer";
 import { DriveError, fileUrl } from "../drive/driveApi";
 import { moveFocus, type Way } from "./keys";
 import { fileKey, go, leave, readPlace, swap, theatreUrl, up, type TheatrePage } from "../pages";
+import { usePageTitle } from "../pageTitle";
 import { forgetFolders, readPlaces, savePlace, syncPlaces, useDrive, useTaste } from "./media";
 import { Backdrop, Button, CardMenu, cx, Grid, Rated, RowView, type Shape } from "./parts";
 import Player from "./Player";
@@ -131,6 +132,10 @@ export default function Theatre({ username, house, onClose }: { username: string
   }, [gone, say, page]);
   // The player saves its place as it goes; the rows then show it.
   const inPlayer = at === "play";
+  const shot = photo?.row[photo.i];
+  const viewed = file ?? shot;
+  const watching = playing && [playing.title.name, playing.title.episode?.code].filter(Boolean).join(" ");
+  usePageTitle(watching ?? series?.title ?? (viewed ? titleOf(viewed) : page === "home" ? "Theatre" : menu.find((m) => m.key === page)?.label ?? "Theatre"));
   useEffect(() => {
     if (inPlayer) return () => { setPlaces(readPlaces(username)); refresh().catch(() => {}); };
   }, [inPlayer, username, refresh]);
@@ -291,7 +296,6 @@ export default function Theatre({ username, house, onClose }: { username: string
     );
   };
 
-  const shot = photo?.row[photo.i];
   return createPortal(
     <div ref={root} className={cx(s.root, "dark")} tabIndex={-1} role="dialog" aria-label="Theatre" data-theatre onKeyDown={keys} onKeyUp={keyUp}>
       {playing ? (
