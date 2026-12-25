@@ -536,6 +536,9 @@ real time when the gateway is up.
        disk is failing, so only copy to it.
     4. **Pictures:** poster and fanart in the drive's `Library/pictures`.
     5. **Description** in our own words, never copied, giving nothing away.
+       **Groups** go in the same `genres` list, after the real genres: every one already in the file that fits ("Anime",
+       "Based on a book", "Under 100 minutes" by its real running time), so each row on Home stays complete. Start a new group
+       once three titles share it ("Hitchcock classics", "Disney classics"), and never one whose name gives a story away.
     6. **Rating and warnings:** `rating` is its age certificate (India's CBFC first: U, UA 13+, A...; else the UK's or the
        US's), from a source that says so, never guessed. **If it is for adults** (A, 18, R18, NC-17, TV-MA), add `warnings`,
        the reasons in a few plain words each ("strong violence", "drug use"): together they make the "For adults only"
@@ -559,8 +562,9 @@ real time when the gateway is up.
     subtitles. Older `film.json`, `series.json`, `poster.jpg` and `fanart.jpg` files are no longer read when
     a film is in the library; they stay only until every TV has an app that reads the library.
   - **Search with AI** (`lib/driveAiSearch.ts`, `POST /api/drive/ai-search {q}` -> `{ids, words}`, allowed for a paired TV): a
-    button beside the web Theatre's search box and under both TVs' keyboards. The LLM set in Settings gets what was typed and the
-    numbered titles and years (400 at a time) and says which fit: an actor, a director, a plot. The hub keeps the typed words,
+    button beside the web Theatre's search box and under both TVs' keyboards. The LLM set in Settings picks from the numbered
+    titles, years and keywords (400 at a time), names titles from memory beside that, and then **checks its own picks**, since small
+    models invent roles: an actor, a director, a plot. About 2,500 tokens a search for 36 titles. The hub keeps the typed words,
     and the right name if it was misspelled, on those titles in `library.json` as `found`, which the ordinary search
     (`findCards`, `DriveLibrary.find`) also looks through and **nothing shows**. Pressing it again asks again and replaces what was
     kept for those words; an empty or broken answer changes nothing. **Keep every `found` when editing `library.json` by hand**, and

@@ -23,7 +23,7 @@ export async function POST(req: Request) {
   if (!llm) return no("Turn on AI features in Settings first", 503);
   if (asking() >= 3) return no("Other searches are still running. Try again in a moment", 429);
   try {
-    return NextResponse.json(await aiSearch(root, q, (m) => callLlm(llm, m, { maxTokens: 2000, temperature: 0, jsonObject: true, feature: "drive" })));
+    return NextResponse.json(await aiSearch(root, q, (m) => callLlm(llm, m, { maxTokens: 6000, temperature: 0, jsonObject: true, feature: "drive" })));
   } catch (e) {
     console.error("[drive] AI search failed:", (e as Error).message);
     return no("The AI couldn't answer. Try again", 502);
