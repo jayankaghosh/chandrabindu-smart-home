@@ -20,6 +20,7 @@ import {
   getSessionSecret,
   type Role,
 } from "./config";
+import { deviceId, isRevoked, seenDevice } from "./linkedDevices";
 
 export const COOKIE_NAME = "shc_session";
 // Per-session record of which locked rooms the user has unlocked.
@@ -32,6 +33,8 @@ export interface Session {
   issuedAt: number;
   /** Signed in with a pairing code: always standard access, whatever the account's role. */
   paired?: boolean;
+  /** A paired device's place in the list of linked devices. */
+  deviceId?: string;
 }
 
 /**
@@ -101,7 +104,8 @@ export function createSessionToken(identity: {
     JSON.stringify({
       sub: identity.username,
       role: identity.role,
-      ...(identity.paired ? { paired: true } : {}),
+      // The random part keeps two devices linked in the same second apart.
+      ...(identity.paired ? { paired: true, jti: crypto.randomUUID() } : {}),
       cs,
       iat: now,
       exp: now + SESSION_MAX_AGE, // 1 year
@@ -171,11 +175,13 @@ function readJwt(header: string, payload: string, sig: string): Session | null {
 
   const iat = Number(parsed.iat);
   const paired = parsed.paired === true;
+  const id = paired ? deviceId(payload) : undefined;
+  if (id && isRevoked(id)) return null;
   return {
     username: current.username,
     role: paired ? "user" : current.role,
     issuedAt: Number.isFinite(iat) ? iat * 1000 : Date.now(),
-    ...(paired ? { paired } : {}),
+    ...(paired ? { paired, deviceId: id } : {}),
   };
 }
 
@@ -215,18 +221,44 @@ function readLegacyToken(payload: string, sig: string): Session | null {
   return { username: current.username, role: current.role, issuedAt: issuedMs };
 }
 
+/** What the current request signs itself in with. */
+function requestToken(): string | undefined {
+  // A native client names its person in the header. That comes first: its cookie store may still hold someone else's
+  // sign-in from the same device. Browsers send only the HttpOnly cookie.
+  const auth = headers().get("authorization");
+  if (auth && auth.startsWith("Bearer ")) return auth.slice(7).trim();
+  return cookies().get(COOKIE_NAME)?.value;
+}
+
+/** Puts a paired device on its person's list, or notes that it was used. */
+export function noteDevice(session: Session | null, client?: string): void {
+  if (!session?.deviceId) return;
+  const from = headers();
+  seenDevice(
+    {
+      ip: from.get("x-real-ip")?.trim() || undefined,
+      agent: from.get("user-agent")?.slice(0, 200) || undefined,
+      id: session.deviceId,
+      username: session.username,
+      linkedAt: session.issuedAt,
+      expiresAt: session.issuedAt + SESSION_MAX_AGE * 1000,
+      stamp: currentIdentity(session.username)?.stamp ?? "",
+    },
+    client,
+  );
+}
+
 /** The current request's session, or null if absent/invalid/expired. */
 export function getSession(): Session | null {
-  // Web clients send the signed token in an HttpOnly cookie.
-  const fromCookie = readSessionToken(cookies().get(COOKIE_NAME)?.value);
-  if (fromCookie) return fromCookie;
-  // Native mobile clients can't rely on a persistent cookie jar, so they send
-  // the same signed token as a bearer header. The signature check is identical.
-  const auth = headers().get("authorization");
-  if (auth && auth.startsWith("Bearer ")) {
-    return readSessionToken(auth.slice(7).trim());
-  }
-  return null;
+  const session = readSessionToken(requestToken());
+  noteDevice(session);
+  return session;
+}
+
+/** For a stream that outlives its request: whether this sign-in still counts, asked again later. */
+export function sessionWatch(): () => boolean {
+  const token = requestToken();
+  return () => readSessionToken(token) !== null;
 }
 
 /** True if the current request carries a valid session cookie. */
@@ -270,12 +302,13 @@ export function guard(opts?: { admin?: boolean; account?: boolean }): NextRespon
 // ── Room unlocks (per-session) ───────────────────────────────────────────────
 // A signed cookie mapping roomId → that room's lock fingerprint. An entry is
 // only honored while it matches the room's current lock stamp, so an admin
-// changing the room password (new stamp) re-locks it for everyone. The cookie
+// changing the room password (new stamp) re-locks it for everyone, and only for
+// the person who unlocked it: several can be signed in on one TV. The cookie
 // is cleared on login/logout, so unlocks last only for the session.
 
 /** Sign + encode an unlocks map into a cookie value. */
 export function serializeUnlocks(rooms: Record<string, string>): string {
-  const payload = Buffer.from(JSON.stringify({ rooms })).toString("base64url");
+  const payload = Buffer.from(JSON.stringify({ rooms, user: getSession()?.username })).toString("base64url");
   return `${payload}.${sign(payload)}`;
 }
 
@@ -298,7 +331,7 @@ function parseUnlocks(token: string | undefined | null): Record<string, string> 
   try {
     const parsed = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
     const rooms = parsed?.rooms;
-    if (!rooms || typeof rooms !== "object") return {};
+    if (!rooms || typeof rooms !== "object" || !parsed.user || parsed.user !== getSession()?.username) return {};
     const out: Record<string, string> = {};
     for (const [k, v] of Object.entries(rooms)) {
       if (typeof v === "string") out[k] = v;

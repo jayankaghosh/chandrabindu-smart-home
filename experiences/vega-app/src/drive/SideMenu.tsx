@@ -1,7 +1,8 @@
 // Drive's menu at the left edge: icons that open into names while the focus is on them. Port of TvMenu in TvDrive.kt.
 import React, {useEffect, useRef, useState} from 'react';
 import {TVFocusGuideView} from '@amazon-devices/react-native-kepler';
-import {Image, StyleSheet, Text, View} from 'react-native';
+import {StyleSheet, Text, View} from 'react-native';
+import {Avatar, useMe} from '../session/me';
 import {useRemote} from '../tv/keys';
 import {Focusable, lastInPage} from '../ui/Focusable';
 import {Icon, IconName} from '../ui/Icon';
@@ -26,6 +27,7 @@ type Props = {
 };
 
 export function SideMenu({items, page, ref, onFocused, onPick}: Props) {
+  const me = useMe();
   const [open, setOpen] = useState(false);
   const nodes = useRef<Record<string, any>>({});
   const guide = useRef<Guide>(null);
@@ -59,9 +61,23 @@ export function SideMenu({items, page, ref, onFocused, onPick}: Props) {
         <Fade source={FADE} />
       </View>
       <TVFocusGuideView ref={guide} trapFocusUp trapFocusDown trapFocusLeft style={styles.list}>
+        {/* Who is watching: a press goes back to "Who's watching?". */}
         <View style={styles.mark}>
-          <Image source={require('../../assets/image/icon.png')} style={styles.logo} aria-label="Chandrabindu" />
-          {open ? <Text style={styles.name}>Drive</Text> : null}
+          <Focusable label={`${me.name}, switch user`} aside radius={14} scale={1} onPress={me.switchUser} onFocus={() => show(true)} onBlur={() => show(false)}>
+            {focused => (
+              <View style={[styles.person, focused && styles.on]}>
+                <Avatar address={me.address} id={me.avatar} name={me.name} size={36} />
+                {open ? (
+                  <View style={styles.who}>
+                    <Text style={[styles.name, focused && styles.nameOn]} numberOfLines={1}>
+                      {me.name}
+                    </Text>
+                    <Text style={[styles.hint, focused && styles.nameOn]}>Switch user</Text>
+                  </View>
+                ) : null}
+              </View>
+            )}
+          </Focusable>
         </View>
         {items.map(({key, label, icon}) => {
           const here = key === page;
@@ -103,9 +119,12 @@ const styles = StyleSheet.create({
   shade: {position: 'absolute', left: 0, top: 0, bottom: 0, width: 110},
   wide: {width: 420},
   list: {flex: 1, paddingHorizontal: 14, paddingVertical: SAFE.v, gap: 6},
-  mark: {flexDirection: 'row', alignItems: 'center', gap: 10, height: 52, paddingLeft: 6, paddingBottom: 12},
-  logo: {width: 36, height: 36, borderRadius: 9},
+  mark: {height: 56, paddingBottom: 8},
+  person: {flexDirection: 'row', alignItems: 'center', gap: 12, height: 48, paddingHorizontal: 6, borderRadius: 14, overflow: 'hidden'},
+  who: {flex: 1},
   name: {color: Tw.white, fontSize: 18, fontWeight: '700'},
+  nameOn: {color: Tw.slate900},
+  hint: {color: '#A3AEBD', fontSize: 13},
   item: {flexDirection: 'row', alignItems: 'center', gap: 16, height: 44, paddingHorizontal: 12, borderRadius: 14, overflow: 'hidden'},
   here: {backgroundColor: 'rgba(255,255,255,0.1)'},
   on: {backgroundColor: Tw.white},

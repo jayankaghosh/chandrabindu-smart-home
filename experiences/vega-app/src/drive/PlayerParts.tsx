@@ -124,6 +124,10 @@ type ControlsProps = Source & {
   mark: ScanView | null;
   note: string | null;
   buttons: BarButton[];
+  /** Like and dislike, on the pause screen. None for someone's own video. */
+  rates: (BarButton & {picked: boolean})[];
+  /** The remote is on them. */
+  rating: boolean;
   /** The remote is on the row of buttons. */
   row: boolean;
   /** A side panel is open: only the title stays. */
@@ -181,10 +185,22 @@ export function Controls(p: ControlsProps) {
           </Text>
           {title.episode && <Text style={styles.restLine} numberOfLines={title.description ? 1 : 2}>{`${title.episode.long}: ${title.episode.label}`}</Text>}
           {title.description ? (
-            <Text style={styles.restAbout} numberOfLines={4}>
+            <Text style={styles.restAbout} numberOfLines={3}>
               {title.description}
             </Text>
           ) : null}
+          <View style={styles.rates}>
+            {p.rates.map(b =>
+              p.rating ? (
+                <Focusable key={b.id} label={b.label} preferred={b.preferred} radius={22} scale={1.04} onPress={b.onPress}>
+                  {on => <Pill icon={b.icon} label={b.label} on={on} picked={b.picked} />}
+                </Focusable>
+              ) : (
+                <Pill key={b.id} icon={b.icon} label={b.label} on={false} picked={b.picked} />
+              ),
+            )}
+            {p.rates.length > 0 && !p.rating && <Text style={styles.rateHint}>Press Up to choose</Text>}
+          </View>
           <Text style={styles.restFoot} numberOfLines={1}>
             {[durMs > 0 && `${Math.ceil(left / 60000)} min left`, p.nextLabel && `Next: ${p.nextLabel}`].filter(Boolean).join('  ·  ')}
           </Text>
@@ -248,8 +264,8 @@ export function Controls(p: ControlsProps) {
   );
 }
 
-const Pill = ({icon, label, on}: {icon?: IconName; label: string; on: boolean}) => (
-  <View style={[styles.pill, on && styles.pillOn]}>
+const Pill = ({icon, label, on, picked}: {icon?: IconName; label: string; on: boolean; picked?: boolean}) => (
+  <View style={[styles.pill, picked && styles.pillPicked, on && styles.pillOn]}>
     {icon && <Icon name={icon} size={20} color={on ? Tw.slate900 : Tw.white} />}
     <Text style={[styles.pillText, on && styles.pillTextOn]}>{label}</Text>
   </View>
@@ -290,11 +306,12 @@ export const NextCard = ({entry, title, left, lanBase, token}: Source & {entry: 
 );
 
 /** A question or a message over the picture. Its first button has the focus unless another asks for it. */
-export const Ask = ({title, message, solid, buttons}: {title: string; message?: string; /** No film behind it. */ solid?: boolean; buttons: {label: string; onPress: () => void; preferred?: boolean}[]}) => (
+export const Ask = ({title, message, solid, plain, children, buttons}: {title: string; message?: string; /** No film behind it. */ solid?: boolean; /** Without the logo. */ plain?: boolean; children?: React.ReactNode; buttons: {label: string; onPress: () => void; preferred?: boolean}[]}) => (
   <ThemeContext.Provider value={dark}>
     <View style={[styles.fill, styles.ask, solid && styles.solid]}>
-      <Logo size={72} />
+      {!plain && <Logo size={72} />}
       <Text style={styles.askTitle}>{title}</Text>
+      {children}
       {message ? <Text style={styles.askText}>{message}</Text> : null}
       <View style={styles.askButtons}>
         {buttons.map((b, i) => (
@@ -331,7 +348,9 @@ const styles = StyleSheet.create({
   restTold: {top: 92},
   restNameTold: {fontSize: 44, lineHeight: 50},
   restAbout: {color: Tw.slate200, fontSize: 18, lineHeight: 24, marginTop: 10},
-  restFoot: {color: Tw.slate300, fontSize: 18, marginTop: 14},
+  rates: {flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12},
+  rateHint: {color: Tw.slate300, fontSize: 15},
+  restFoot: {color: Tw.slate300, fontSize: 18, marginTop: 10},
   foot: {position: 'absolute', left: SAFE.h, right: SAFE.h, bottom: SAFE.v},
   times: {flexDirection: 'row', justifyContent: 'space-between', marginBottom: 12},
   time: {color: Tw.slate300, fontSize: 17},
@@ -351,6 +370,7 @@ const styles = StyleSheet.create({
   buttons: {height: 44, marginTop: 20, flexDirection: 'row', gap: 10},
   pushed: {marginLeft: 'auto'},
   pill: {height: 44, borderRadius: 22, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: 'rgba(255,255,255,0.12)'},
+  pillPicked: {backgroundColor: 'rgba(76,148,255,0.4)'},
   pillOn: {backgroundColor: Tw.white},
   pillText: {color: Tw.white, fontSize: 16, fontWeight: '500'},
   pillTextOn: {color: Tw.slate900},

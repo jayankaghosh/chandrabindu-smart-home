@@ -112,7 +112,7 @@ test("the check names broken paths, missing details and unlisted videos", () => 
   const root = path.join(dir, "drive");
   const put = (p, s = "x") => { fs.mkdirSync(path.dirname(path.join(root, p)), { recursive: true }); fs.writeFileSync(path.join(root, p), s); };
   for (const p of ["Good/Good.mp4", "Good/Good.en.srt", "New/New.mkv", "Library/pictures/g.jpg", "mia/home.mp4", ".uploads/x.mp4"]) put(p);
-  const good = { ...film("Good", ["Drama"], ["calm"]), description: "Quiet.", poster: "Library/pictures/g.jpg", backdrop: "Library/pictures/g.jpg" };
+  const good = { ...film("Good", ["Drama"], ["calm"]), description: "Quiet.", rating: "U", poster: "Library/pictures/g.jpg", backdrop: "Library/pictures/g.jpg" };
   const save = (o) => put("Library/library.json", typeof o === "string" ? o : JSON.stringify(o));
   save({ films: [good], series: [] });
   assert.deepEqual(checkLibrary(root, ["mia"]), ["Not in the library: New/New.mkv"]);
@@ -121,6 +121,8 @@ test("the check names broken paths, missing details and unlisted videos", () => 
   assert.match(said, /Missing file: Gone\/Gone\.mp4/);
   assert.match(said, /Missing file: Library\/pictures\/no\.jpg/);
   assert.match(said, /Gone\/Gone\.mp4 has no genres/);
+  save({ films: [{ ...good, rating: undefined }] });
+  assert.match(checkLibrary(root, ["mia"]).join("\n"), /Good\/Good\.mp4 has no rating/);
   save("{oops");
   assert.match(checkLibrary(root, [])[0], /can't be read/);
 });

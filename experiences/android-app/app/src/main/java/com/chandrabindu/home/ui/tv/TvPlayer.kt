@@ -120,6 +120,10 @@ internal fun TvPlayer(
     series: Series? = null,
     startAt: Long? = null,
     onProgress: (DriveEntry, Long, Long) -> Unit = { _, _, _ -> },
+    /** What a like of this one goes to: the film, or the whole series. Null for someone's own video. */
+    rateId: (DriveEntry) -> String? = { null },
+    ratings: Map<String, Int> = emptyMap(),
+    onRate: (String, Int) -> Unit = { _, _ -> },
     onClose: (DriveEntry) -> Unit,
 ) {
     var entry by remember { mutableStateOf(start) }
@@ -131,7 +135,15 @@ internal fun TvPlayer(
                 DriveKind.IMAGE -> TvImage(repo, entry, row) { dir -> DriveNav.neighbour(row, entry.path, dir)?.let { entry = it } }
                 DriveKind.VIDEO -> key(entry.path) {
                     // The app's usual spacing between letters would push the last button off the row.
-                    ProvideTextStyle(LocalTextStyle.current.copy(letterSpacing = 0.sp)) { TvVideo(repo, folders, entry, MediaTitles.nextInRow(row, entry.path), series, startAt.takeIf { entry.path == start.path }, kept, onProgress, { entry = it }) { onClose(entry) } }
+                    ProvideTextStyle(LocalTextStyle.current.copy(letterSpacing = 0.sp)) {
+                        TvGate(repo, entry.path, onLeave = { onClose(entry) }) {
+                            val id = rateId(entry)
+                            TvVideo(
+                                repo, folders, entry, MediaTitles.nextInRow(row, entry.path), series, startAt.takeIf { entry.path == start.path }, kept, onProgress,
+                                id?.let { ratings[it] ?: 0 }, { r -> id?.let { onRate(it, r) } }, { entry = it },
+                            ) { onClose(entry) }
+                        }
+                    }
                 }
                 DriveKind.AUDIO -> TvAudio(repo, entry, row)
                 else -> TvDocument(repo, entry)
@@ -269,6 +281,8 @@ private fun TvVideo(
     startAt: Long?,
     kept: Kept,
     onProgress: (DriveEntry, Long, Long) -> Unit,
+    rating: Int?,
+    onRate: (Int) -> Unit,
     onPlay: (DriveEntry) -> Unit,
     onClose: () -> Unit,
 ) {
@@ -483,8 +497,10 @@ private fun TvVideo(
         noJump = false
     }
     // Paused and left alone: the pause screen.
-    val idle = opened && !playing && !over && mark == null && row == null && panel == null && !asking && trouble == null
-    LaunchedEffect(idle, poke) {
+    val idle = opened && !playing && !over && mark == null && (row == null || row == RATE) && panel == null && !asking && trouble == null
+    val onRates = row == RATE
+    LaunchedEffect(idle, poke, onRates) {
+        if (idle && onRates) return@LaunchedEffect
         resting = false
         if (!idle) return@LaunchedEffect
         delay(REST_MS)
@@ -593,6 +609,10 @@ private fun TvVideo(
             }
             if (row != null) {
                 if (down) poke++
+                if (row == RATE && e.key == Key.DirectionDown) {
+                    if (down && e.repeat() == 0) row = if (series != null) "episodes" else "sound"
+                    return@onKeyEvent true
+                }
                 if (e.key != Key.DirectionUp) return@onKeyEvent false
                 if (down && e.repeat() == 0) row = null
                 return@onKeyEvent true
@@ -636,7 +656,8 @@ private fun TvVideo(
                 dir != 0 -> { scan.down(e.key.keyCode, dir, e.repeat(), SystemClock.uptimeMillis()); showScan(); true }
                 e.key == Key.DirectionUp || e.key == Key.DirectionDown -> {
                     if (e.repeat() == 0 && !scan.active && !scan.holding) {
-                        if (e.key == Key.DirectionUp) open(PanelName.SOUND) else row = if (series != null) "episodes" else "sound"
+                        if (e.key == Key.DirectionUp && resting && rating != null) row = RATE
+                        else if (e.key == Key.DirectionUp) open(PanelName.SOUND) else row = if (series != null) "episodes" else "sound"
                     }
                     true
                 }
@@ -691,7 +712,7 @@ private fun TvVideo(
                 repo, entry.path, title,
                 ControlsView(
                     mark?.fromMs ?: pos, dur, loaded, speed, mark, if (noJump) "Can't jump in this film" else null, row, panel != null, resting,
-                    if (series != null) next?.let { titleOf(it).episode?.label } else null,
+                    if (series != null) next?.let { titleOf(it).episode?.label } else null, rating, onRate,
                 ),
                 buttons,
             )

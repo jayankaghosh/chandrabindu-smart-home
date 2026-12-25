@@ -272,7 +272,7 @@ class HomeControlsService : ControlsProviderService() {
     /** House-wide reasons nothing can be controlled right now. */
     private fun notice(s: HomeState): String? = when (s.phase) {
         Phase.UNREACHABLE, Phase.NOT_HUB -> "Away from home"
-        Phase.NEEDS_LOGIN, Phase.SERVER, Phase.ONBOARDING -> "Open Chandrabindu to connect"
+        Phase.NEEDS_LOGIN, Phase.SERVER, Phase.ONBOARDING, Phase.WHO, Phase.PROFILE -> "Open Chandrabindu to connect"
         Phase.CHECKING -> if (s.rooms.isEmpty()) "Connecting…" else null
         Phase.READY -> when {
             s.appLocked -> "App locked"

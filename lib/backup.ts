@@ -20,13 +20,15 @@ const FILES = [
   "shortcuts.json",
   "schedules.json",
   "driveShares.json", // which Home Drive items are visible to the whole house
+  "linkedDevices.json", // which linked devices were signed out: without it they would count again
+  "confirmations.json", // what is asked before a film or series starts
   "wattage.json", // learned switch wattages take weeks of switching to rebuild
 ];
 
 // Directories of per-user JSON files to include recursively.
 // homekit/ holds the Apple Home bridge identity + pairings, so a restored hub
 // stays paired with every iPhone.
-const DIRS = ["favourites", "chatbot", "homekit", "driveTaste", "drivePlaces"];
+const DIRS = ["favourites", "chatbot", "homekit", "driveTaste", "drivePlaces", "profiles", "confirmed"];
 
 export interface BackupBundle {
   format: "cnbdu";

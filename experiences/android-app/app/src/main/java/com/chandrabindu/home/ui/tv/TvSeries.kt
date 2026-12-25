@@ -90,7 +90,7 @@ internal fun TvSeriesScreen(
     Box(Modifier.fillMaxSize().background(DriveBg))
     playing?.let { (ep, at) ->
         fun save(e: DriveEntry, pos: Long, dur: Long) = repo.places.saveSeries(series.id, SeriesProgress(e.path, pos, dur, System.currentTimeMillis()).format())
-        TvPlayer(repo, folders, ep.entry, series.entries, series, at, ::save) { last ->
+        TvPlayer(repo, folders, ep.entry, series.entries, series, at, ::save, { series.id }, ratings, onRate) { last ->
             if (playNow != null) onClose()
             else {
                 watched = last.path

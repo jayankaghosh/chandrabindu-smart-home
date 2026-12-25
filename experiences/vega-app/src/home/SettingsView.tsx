@@ -1,8 +1,9 @@
 // This TV's own settings. The TV part of SleekSettings.kt; everything else is set on the phone or the web app.
-import React, {useContext, useEffect, useState} from 'react';
+import React, {useContext, useEffect, useRef, useState} from 'react';
 import {ScrollView, StyleSheet, Text, View} from 'react-native';
 import {get, set} from '../api/storage';
 import {Session} from '../api/types';
+import {Avatar, useMe} from '../session/me';
 import {hostOf} from '../session/useSession';
 import {Button} from '../ui/Button';
 import {IDLE_CHOICES, PHOTO_CHOICES, setSaverTime, timeLabel, useSaverTimes} from './saverTimes';
@@ -14,10 +15,13 @@ import {SetThemeContext, useTheme} from '../ui/theme';
 /** Kept equal to manifest.toml by a test. */
 export const VERSION = '1.0.0';
 
-type Props = {session: Session; rooms: Room[]; isAdmin: boolean; onChangeHub: () => void; onSignOut: () => Promise<void>; firstRef: React.Ref<any>};
+type Props = {session: Session; rooms: Room[]; isAdmin: boolean; onChangeHub: () => void; onSignOut: () => Promise<void>; onEdit: (what: 'name' | 'avatar', opener: any) => void; firstRef: React.Ref<any>};
 
-export function SettingsView({session, rooms, isAdmin, onChangeHub, onSignOut, firstRef}: Props) {
+export function SettingsView({session, rooms, isAdmin, onChangeHub, onSignOut, onEdit, firstRef}: Props) {
   const s = useTheme();
+  const me = useMe();
+  const nameButton = useRef<any>(null);
+  const pictureButton = useRef<any>(null);
   const setDark = useContext(SetThemeContext);
   const [saver, setSaver] = useState(true);
   const times = useSaverTimes();
@@ -57,7 +61,32 @@ export function SettingsView({session, rooms, isAdmin, onChangeHub, onSignOut, f
   return (
     <ScrollView contentContainerStyle={styles.list}>
       <Text style={[styles.title, {color: s.title}]}>Settings</Text>
-      {section('Home hub', hostOf(session.address), 'Only reachable on your home network.', <Button ref={firstRef} label="Change" ghost onPress={onChangeHub} />)}
+      <Text style={[styles.label, {color: s.faint}]}>YOU</Text>
+      <View style={[styles.card, styles.more, {backgroundColor: s.glassBg, borderColor: s.glassBorder}]}>
+        <View style={styles.me}>
+          <Avatar address={me.address} id={me.avatar} name={me.name} size={56} />
+          <View>
+            <Text style={[styles.head, {color: s.title}]}>{me.name}</Text>
+            {isAdmin ? <Text style={[styles.note, {color: s.muted}]}>Admin</Text> : null}
+          </View>
+        </View>
+        <View style={styles.rooms}>
+          <Button ref={firstRef} label="Switch user" onPress={me.switchUser} />
+          <Button ref={nameButton} label="Change name" ghost onPress={() => onEdit('name', nameButton.current)} />
+          <Button ref={pictureButton} label="Change avatar" ghost onPress={() => onEdit('avatar', pictureButton.current)} />
+          <Button
+            label="Sign out"
+            ghost
+            busy={leaving}
+            onPress={() => {
+              setLeaving(true);
+              onSignOut();
+            }}
+          />
+        </View>
+        <Text style={[styles.note, {color: s.muted}]}>Signing out takes only you off this TV.</Text>
+      </View>
+      {section('Home hub', hostOf(session.address), 'Only reachable on your home network.', <Button label="Change" ghost onPress={onChangeHub} />)}
       {section(
         'Appearance',
         s.dark ? 'Dark' : 'Light',
@@ -92,20 +121,6 @@ export function SettingsView({session, rooms, isAdmin, onChangeHub, onSignOut, f
           ))}
         </View>
       </View>
-      {section(
-        'Account',
-        `Signed in as ${session.username}${isAdmin ? ' (admin)' : ''}`,
-        null,
-        <Button
-          label="Sign out"
-          ghost
-          busy={leaving}
-          onPress={() => {
-            setLeaving(true);
-            onSignOut();
-          }}
-        />,
-      )}
       <Text style={[styles.note, styles.foot, {color: s.muted}]}>Settings for the house, rules, the assistant and voice are on your phone and the web app.</Text>
       <Text style={[styles.version, {color: s.faint}]}>{`Chandrabindu ${VERSION}`}</Text>
     </ScrollView>
@@ -122,6 +137,7 @@ const styles = StyleSheet.create({
   head: {fontSize: 18, fontWeight: '500'},
   note: {fontSize: 15},
   pair: {flexDirection: 'row', gap: 8},
+  me: {flexDirection: 'row', alignItems: 'center', gap: 16},
   rooms: {flexDirection: 'row', flexWrap: 'wrap', gap: 8},
   foot: {marginTop: 14},
   version: {fontSize: 14, marginTop: 4},

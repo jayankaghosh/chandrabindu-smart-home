@@ -126,8 +126,8 @@ class TvTest {
     @Test fun errorsReadPlainly() {
         assertEquals("That code didn't work. Codes last 5 minutes and work once; make a new one.", Pairing.error(401, "Invalid or expired pairing code"))
         assertEquals("Too many attempts. Wait a minute and try again.", Pairing.error(429, "Too many attempts. Wait a minute and try again."))
-        assertEquals("This hub doesn't take pairing codes from a TV yet. Sign in with your password instead.", Pairing.error(503, "Device pairing is not configured on the server."))
-        assertEquals("This hub doesn't take pairing codes from a TV yet. Sign in with your password instead.", Pairing.error(403, "Forbidden"))
+        assertEquals("This hub doesn't take pairing codes from a TV yet. Update the hub first.", Pairing.error(503, "Device pairing is not configured on the server."))
+        assertEquals("This hub doesn't take pairing codes from a TV yet. Update the hub first.", Pairing.error(403, "Forbidden"))
         assertEquals("Boom", Pairing.error(500, "Boom"))
     }
 

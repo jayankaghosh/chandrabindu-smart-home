@@ -16,12 +16,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -139,7 +139,7 @@ fun TvApp(repo: HomeRepository, api: SleekApi, s: HomeState, theme: ThemeStore) 
         val safe = if (side == TvSides.Side.DRIVE) Modifier else Modifier.padding(horizontal = SafeX, vertical = SafeY)
         Box(Modifier.fillMaxSize().then(if (modalOpen) Modifier.blur(10.dp) else Modifier).then(safe)) {
             when (side) {
-                null -> TvLauncher(s, driveEnabled, lastSide) { go(it) }
+                null -> TvLauncher(s, driveEnabled, lastSide, repo::switchUser) { go(it) }
                 TvSides.Side.HOME -> TvHomeControl(
                     repo, api, s, theme, rules, showDrive = driveEnabled == true, offlineCount = offlineCount,
                     request = { pendingProtected = it }, openWhatsOn = { whatsOn = true }, openOffline = { offline = true }, requestAllOff = { allOff = true },
@@ -169,7 +169,7 @@ fun TvApp(repo: HomeRepository, api: SleekApi, s: HomeState, theme: ThemeStore) 
 
 /** The first screen after sign-in: two big choices. Focus starts on the side last left (Home Control at launch). */
 @Composable
-private fun TvLauncher(s: HomeState, driveEnabled: Boolean?, last: TvSides.Side, pick: (TvSides.Side) -> Unit) {
+private fun TvLauncher(s: HomeState, driveEnabled: Boolean?, last: TvSides.Side, switchUser: () -> Unit, pick: (TvSides.Side) -> Unit) {
     val sk = LocalSleek.current
     val home = remember { FocusRequester() }
     val drive = remember { FocusRequester() }
@@ -187,6 +187,16 @@ private fun TvLauncher(s: HomeState, driveEnabled: Boolean?, last: TvSides.Side,
         Row(horizontalArrangement = Arrangement.spacedBy(32.dp)) {
             LauncherChoice(Lucide.House, "Home Control", "Rooms, favourites, routines and the rest of the house", true, Modifier.focusRequester(home)) { pick(TvSides.Side.HOME) }
             LauncherChoice(Lucide.HardDrive, "Drive", TvSides.driveNote(driveEnabled), driveEnabled == true, Modifier.focusRequester(drive)) { pick(TvSides.Side.DRIVE) }
+        }
+        s.session?.let { me ->
+            Spacer(Modifier.height(28.dp))
+            TvPress("${me.label}, switch user", 16.dp, onClick = switchUser) {
+                Row(Modifier.padding(start = 8.dp, end = 18.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    TvAvatar(s.serverAddress, me.avatar, me.label, 40.dp)
+                    Text(me.label, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = sk.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 260.dp))
+                    Text("Switch user", fontSize = 17.sp, color = sk.muted)
+                }
+            }
         }
     }
 }

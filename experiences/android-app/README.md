@@ -243,9 +243,12 @@ The app appears in the TV's apps row with its banner.
 **Signing in.** Enter the hub address first. Then the TV asks for a 6-digit pairing
 code: on your phone or the web app open Settings, Link a device, Generate pairing
 code, and type the digits with the remote. A code works once, for 5 minutes, and no
-password is typed on the TV. "Use username and password" is there as a fallback.
-The hub only hands out sessions for pairing codes when its pairing secret allows
-it; if it refuses, the TV says so and the password route still works.
+password is typed on the TV: a code is the only way in, and it gives standard access.
+
+**Several people.** Every time the app opens it asks "Who's watching?". Choose **Add user** and enter a code made in that
+person's own account; the TV then asks what to call them and for an avatar. Each has their own places, likes and
+favourites. Change the name or avatar, switch user or sign out (only the one watching) in Settings. On the web, Settings,
+Link a device lists the TVs you are signed in on, and can sign each of them out.
 
 **Using it.** Every launch opens on two big choices: **Home Control** and **Drive**
 (Drive can be picked only when the hub has a drive; otherwise the card says why). Each
@@ -304,7 +307,7 @@ hub (they need ffmpeg there; without it a card is a coloured tile with the title
   | Hold Left / Right | Scans: the film pauses and a marker runs along the bar with a small picture of that moment, faster the longer you hold (2x, 3x, 4x) |
   | While scanning | **Select plays from the marker**, **Back returns** to where the film was, a tap moves the marker 10 seconds |
   | Down | The buttons: Episodes (series), Audio and subtitles, Lights, Speed, Next episode, Start over. Up or Back leaves them |
-  | Up | Audio and subtitles |
+  | Up | Audio and subtitles (on the pause screen: Like and Dislike) |
   | Back | One step at a time: the open panel, the buttons, the controls, then the film |
 
   - **Lights** switches the house without leaving the film: this TV's room, then your favourites from other
@@ -313,7 +316,9 @@ hub (they need ffmpeg there; without it a card is a coloured tile with the title
     rooms with a password never show there.
   - **Speed** (0.75x to 2x) and the sound you chose carry over to the next film.
   - **Paused** for a few seconds, the film shows what is on, what it is about, how much is
-    left and what comes next.
+    left and what comes next. **Up** then goes to Like and Dislike; press the one you chose again to take it back.
+  - **A question first.** Some films, such as those for adults, ask something before they start and play only after a yes. It is
+    asked once per person and film or series ("Asking before a film starts" in the main README).
 
   A file with no seek index can't be jumped in: it plays on and says so. Jumping asks the hub for just that
   part of the file, so a long film doesn't download from the start. mp4, m4v, mov, mkv and webm usually play;

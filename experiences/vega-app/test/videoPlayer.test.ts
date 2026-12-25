@@ -1072,3 +1072,116 @@ test('a film left off later on another device offers that place, and one started
   const two = await open(null, MP4);
   expect(two.view.queryByText(/^Resume from/)).toBeNull();
 });
+
+describe('what the hub wants agreed first', () => {
+  const ask = (id: string, more: any = {}) => ({
+    id, title: `Title ${id}`, accept: `Yes ${id}`, deny: `No ${id}`,
+    blocks: [{type: 'image', src: '/confirmations/18.png', width: 96, align: 'center', alt: '18+'}, {type: 'text', size: 'normal', align: 'left', runs: [{text: `About ${id} `}, {text: 'gore', bold: true}]}], ...more,
+  });
+  const answer = (status: number, body: any) => ({status, json: async () => body, text: async () => JSON.stringify(body)});
+  let sent: any[];
+  const hub = (asks: any, post = 200) => {
+    sent = [];
+    (globalThis as any).fetch = jest.fn(async (url: string, o: any) => {
+      if (!url.includes('/api/drive/confirm')) return answer(200, {entries: []});
+      if (o.method === 'POST') return sent.push(JSON.parse(o.body)), answer(post, {});
+      return typeof asks === 'number' ? answer(asks, {}) : answer(200, {confirmations: asks});
+    });
+  };
+  const press = async (view: any, label: string) => {
+    fireEvent.press(view.getByLabelText(label));
+    await pass(0);
+  };
+
+  it('is asked one after another, and only then does the film open', async () => {
+    hub([ask('a'), ask('b')]);
+    const {view, p} = await open();
+    expect(p).toBeUndefined();
+    expect(view.getByText('gore')).toBeTruthy();
+    await press(view, 'Yes a');
+    expect(view.getByText('Title b')).toBeTruthy();
+    expect(MockPlayer.last).toBeUndefined();
+    await press(view, 'Yes b');
+    expect(MockPlayer.last).toBeTruthy();
+    expect(sent).toEqual([{path: entry.path, id: 'a'}, {path: entry.path, id: 'b'}]);
+  });
+
+  it.each(['the button', 'Back'])('a no by %s leaves without playing or keeping an answer', async how => {
+    hub([ask('a')]);
+    const {view, onClose} = await open();
+    if (how === 'Back') act(() => void backs[backs.length - 1]());
+    else await press(view, 'No a');
+    expect(onClose).toHaveBeenCalledWith(entry);
+    expect(MockPlayer.last).toBeUndefined();
+    expect(sent).toEqual([]);
+  });
+
+  it('a yes the hub did not keep does not start the film', async () => {
+    hub([ask('a')], 500);
+    const {view} = await open();
+    await press(view, 'Yes a');
+    expect(view.getByText("That couldn't be saved. Try again.")).toBeTruthy();
+    expect(MockPlayer.last).toBeUndefined();
+  });
+
+  it('a hub that fails to answer opens nothing, and trying again does', async () => {
+    hub(500);
+    const {view} = await open();
+    expect(view.getByText("This couldn't be opened")).toBeTruthy();
+    expect(MockPlayer.last).toBeUndefined();
+    hub([]);
+    await press(view, 'Try again');
+    expect(MockPlayer.last).toBeTruthy();
+  });
+
+  it('a hub from before this asks nothing', async () => {
+    hub(404);
+    await open();
+    expect(MockPlayer.last).toBeTruthy();
+  });
+
+  it('is asked about the film that plays next by itself', async () => {
+    const two: any = {...entry, path: 'Films/Two.mp4', name: 'Two.mp4'};
+    const {view, p} = await open(0, MP4, jest.fn(() => ({entry: two, title: {name: 'Two'}, startAtMs: null})));
+    await pass(60);
+    hub([ask('a')]);
+    act(() => p.finish());
+    await pass(11);
+    await pass(0);
+    expect(view.getByText('Title a')).toBeTruthy();
+    expect(MockPlayer.last).toBe(p);
+  });
+});
+
+describe('like and dislike on the pause screen', () => {
+  const rest = async (ratings: any = {}, rateId: any = (e: any) => e.path) => {
+    const onRate = jest.fn();
+    const o = await open(0, MP4, undefined, {ratings, onRate, rateId});
+    await pass(10);
+    await tap('select');
+    await pass(4);
+    return {...o, onRate};
+  };
+  it('Up goes to them, and they stay while they are used', async () => {
+    const {view, onRate} = await rest();
+    await tap('up');
+    await pass(5);
+    expect(view.getByText("You're watching")).toBeTruthy();
+    fireEvent.press(view.getByLabelText('Dislike'));
+    fireEvent.press(view.getByLabelText('Like'));
+    expect(onRate.mock.calls).toEqual([[MP4.path, -1], [MP4.path, 1]]);
+    await tap('down');
+    expect(view.queryByText("You're watching")).toBeNull();
+    expect(view.getByLabelText('Speed')).toBeTruthy();
+  });
+  it('the one already chosen is taken back', async () => {
+    const {view, onRate} = await rest({[MP4.path]: 1});
+    await tap('up');
+    fireEvent.press(view.getByLabelText('Liked'));
+    expect(onRate).toHaveBeenCalledWith(MP4.path, 0);
+  });
+  it('are not there for a video of one\'s own', async () => {
+    const {view} = await rest({}, () => null);
+    expect(view.queryByText('Like')).toBeNull();
+  });
+});

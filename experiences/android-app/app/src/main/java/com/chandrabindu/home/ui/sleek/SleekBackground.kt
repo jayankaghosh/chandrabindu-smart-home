@@ -83,6 +83,16 @@ object HubImages {
         decodeSmall(file, 192)?.asImageBitmap()?.also { memo = HashMap(memo).apply { put(key, it) } }
     }
 
+    /** A person's picture. The hub's pictures never change under the same name, so the copy here is kept. */
+    suspend fun avatar(context: Context, base: String, id: String): ImageBitmap? = withContext(Dispatchers.IO) {
+        val key = "avatar:$base:$id"
+        memo[key]?.let { return@withContext it }
+        val file = cacheFile(context, base, "avatar-$id")
+        if (!file.exists()) download(base, "/avatars/$id.png", file)
+        if (!file.exists()) return@withContext null
+        decodeSmall(file, 256)?.asImageBitmap()?.also { memo = HashMap(memo).apply { put(key, it) } }
+    }
+
     private fun decodeSmall(file: File, targetWidth: Int): Bitmap? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(file.path, bounds)

@@ -58,7 +58,7 @@ abstract class HomeTileService : TileService() {
     /** Subtitle for states where no control is possible, or null when everything is fine. */
     protected fun awaySubtitle(s: HomeState): String? = when (s.phase) {
         Phase.UNREACHABLE, Phase.NOT_HUB -> "Away from home"
-        Phase.NEEDS_LOGIN, Phase.SERVER, Phase.ONBOARDING -> "Open the app"
+        Phase.NEEDS_LOGIN, Phase.SERVER, Phase.ONBOARDING, Phase.WHO, Phase.PROFILE -> "Open the app"
         Phase.CHECKING -> if (s.rooms.isEmpty()) "Connecting…" else null
         Phase.READY -> when {
             s.appLocked -> "App locked"

@@ -352,7 +352,7 @@ fun TvScreensaverToggle() {
 /** Which room this TV is in, for the player's Lights. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun TvRoomPicker(s: HomeState) {
+fun TvRoomPicker(s: HomeState, onPicked: () -> Unit) {
     val context = LocalContext.current
     var picked by remember(s.hubId) { mutableStateOf(TvRoomPref.get(context, s.hubId)) }
     Text("Its lights and fans are in the player's Lights, so you can switch them without leaving a film.", fontSize = 13.sp, color = LocalSleek.current.muted)
@@ -361,6 +361,7 @@ fun TvRoomPicker(s: HomeState) {
             val pick = {
                 TvRoomPref.set(context, s.hubId, r.id)
                 picked = r.id
+                onPicked()
             }
             if (r.id == picked) BtnPrimary(onClick = pick) { BtnText(r.name) } else BtnGhost(onClick = pick) { BtnText(r.name) }
         }

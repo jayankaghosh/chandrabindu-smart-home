@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { createSessionToken } from "@/lib/auth";
-import { isOnboarded } from "@/lib/config";
+import { createSessionToken, noteDevice, readSessionToken } from "@/lib/auth";
+import { currentIdentity, isOnboarded } from "@/lib/config";
 import { consumePairingCode } from "@/lib/pairing";
 import { logAction } from "@/lib/logger";
 
@@ -66,7 +66,8 @@ export async function POST(req: Request) {
   await new Promise((r) => setTimeout(r, 250));
 
   const identity = consumePairingCode(code);
-  if (!identity) {
+  // The account may have been turned off or removed since the code was made.
+  if (!identity || !currentIdentity(identity.username)) {
     recentFailures++;
     return NextResponse.json(
       { error: "Invalid or expired pairing code" },
@@ -77,6 +78,7 @@ export async function POST(req: Request) {
   // Standard access only, even for an admin's code: a paired device can't manage the house.
   const role = "user";
   const token = createSessionToken({ username: identity.username, role, paired: true });
+  noteDevice(readSessionToken(token), client);
   logAction("DEVICE_PAIRED", {
     username: identity.username,
     role,

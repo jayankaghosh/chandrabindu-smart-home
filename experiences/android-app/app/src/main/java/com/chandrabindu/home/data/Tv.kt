@@ -88,7 +88,7 @@ object Pairing {
 
     fun error(status: Int, message: String?): String = when (status) {
         401 -> "That code didn't work. Codes last 5 minutes and work once; make a new one."
-        403, 503 -> "This hub doesn't take pairing codes from a TV yet. Sign in with your password instead."
+        403, 503 -> "This hub doesn't take pairing codes from a TV yet. Update the hub first."
         else -> message?.takeIf { it.isNotBlank() } ?: "Something went wrong."
     }
 }

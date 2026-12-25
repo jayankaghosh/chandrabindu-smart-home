@@ -77,19 +77,33 @@ class SecureStore(context: Context) : KeyValue {
     }
 }
 
-/** A sign-in on one hub. Stored per hub (see ServerStore), so it carries no address. */
-data class StoredSession(val token: String, val username: String, val role: String) {
+/**
+ * A sign-in on one hub. Stored per hub (see ServerStore), so it carries no address. On a TV there can be
+ * several, each with the name and picture that person chose and when they last watched.
+ */
+data class StoredSession(
+    val token: String, val username: String, val role: String,
+    val name: String? = null, val avatar: String? = null, val usedAt: Long = 0,
+) {
     val isAdmin: Boolean get() = role == "admin"
 
-    fun toJson(): String = JSONObject()
+    /** What the TV calls them: their own choice, and the username only until they made one. */
+    val label: String get() = name ?: username
+
+    fun json(): JSONObject = JSONObject()
         .put("token", token).put("username", username).put("role", role)
-        .toString()
+        .putOpt("name", name).putOpt("avatar", avatar).apply { if (usedAt > 0) put("usedAt", usedAt) }
+
+    fun toJson(): String = json().toString()
 
     companion object {
         fun fromJson(s: String?): StoredSession? = try {
             s?.let {
                 val o = JSONObject(it)
-                StoredSession(o.getString("token"), o.getString("username"), o.getString("role"))
+                StoredSession(
+                    o.getString("token"), o.getString("username"), o.getString("role"),
+                    o.optString("name").ifEmpty { null }, o.optString("avatar").ifEmpty { null }, o.optLong("usedAt"),
+                )
             }
         } catch (_: Exception) {
             null

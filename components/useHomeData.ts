@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Room } from "@/lib/types";
 import { favKey } from "./favKey";
+import { leaveIfSignedOut } from "./signedOut";
 import type { QualityState } from "./PowerQualityBanner";
 
 export interface DeviceStatusState {
@@ -155,6 +156,7 @@ export function useHomeData() {
         setLive(false);
         setQuality(null); // unknown until the stream is back
         es?.close();
+        leaveIfSignedOut();
         if (!closed) retry = setTimeout(connect, 8000);
       };
     }

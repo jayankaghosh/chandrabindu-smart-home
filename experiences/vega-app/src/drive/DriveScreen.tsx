@@ -190,6 +190,10 @@ export function DriveScreen({session, refreshLan, onHome, onExit}: Props) {
             username={username}
             startAtMs={null}
             title={filmTitle(opened.entry)}
+            // Someone's own videos are nothing to suggest from.
+            rateId={e => (drive.library.others.some(o => o.path === e.path) ? null : e.path)}
+            ratings={taste.ratings}
+            onRate={onRate}
             onNext={e => {
               const n = nextInRow(opened.row, e.path);
               return n ? {entry: n, title: filmTitle(n), startAtMs: null} : null;

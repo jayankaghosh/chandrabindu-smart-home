@@ -61,6 +61,31 @@ class ServerStore(private val plain: KeyValue, private val secret: KeyValue) {
         return session("hub:$hubId")
     }
 
+    /** Everyone signed in on this TV. The one session a TV had before there could be several is the first of them. */
+    fun people(key: String): List<StoredSession> {
+        val raw = secret.get("people:$key") ?: return listOfNotNull(session(key))
+        return try {
+            val a = JSONArray(raw)
+            (0 until a.length()).mapNotNull { StoredSession.fromJson(a.optJSONObject(it)?.toString()) }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    private fun setPeople(key: String, list: List<StoredSession>) {
+        secret.put("people:$key", if (list.isEmpty()) null else JSONArray(list.map { it.json() }).toString())
+        setSession(key, null)
+    }
+
+    /** Adds this person, or replaces what is kept of them, in their place. */
+    fun savePerson(key: String, p: StoredSession) {
+        val all = people(key)
+        setPeople(key, if (all.any { it.username.equals(p.username, true) }) all.map { if (it.username.equals(p.username, true)) p else it } else all + p)
+    }
+
+    /** By token: the same person may have signed in again meanwhile. */
+    fun removePerson(key: String, token: String) = setPeople(key, people(key).filter { it.token != token })
+
     private companion object {
         const val CURRENT = "server"
         const val HISTORY = "servers"

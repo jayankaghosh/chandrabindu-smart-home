@@ -167,6 +167,7 @@ overwrite a video that is already there.
    { "films": [ { "file": "Corpse Bride (2005)/film.mp4", "title": "Corpse Bride", "year": 2005,
                   "description": "What it is about.", "genres": ["Animation", "Romance"],
                   "keywords": ["stop motion", "wedding", "Tim Burton"],
+                  "rating": "PG",
                   "poster": "Library/pictures/corpse-bride-poster.jpg",
                   "backdrop": "Library/pictures/corpse-bride-fanart.jpg" } ],
      "series": [ { "folder": "Lost", "title": "Lost", "year": 2004, "description": "What the show is about.",
@@ -179,11 +180,43 @@ overwrite a video that is already there.
    - **Descriptions**: one to three short sentences in your own words, about 200 characters, with nothing given away.
    - **Genres**: two or three, the main one first, in words already used in the file where they fit. Each genre is a row.
    - **Keywords**: about ten things someone might search for: subject, place, mood, director, lead actors.
+   - **Rating**: its age certificate, from a source that says so: India's (U, UA 13+, A) if you can find it, else the UK's
+     or the US's. For one meant for adults also `"warnings": ["strong violence", "drug use"]`, the reasons in a few words
+     each: it then asks before it starts (below).
    - Never change a series' `folder`: saved places and likes hang on it. Season 0 is Specials.
 6. **Check.** The checksums match, then `node scripts/check-library.mjs <the drive's folder>` says
    "The library is complete." It names broken paths, missing details and videos nobody listed. Those are not
    among the films: the TV shows them under Videos, by their file names, which is right for family videos. The TV reads the library each time Drive opens, so close Drive and
    open it again to see a new film.
+7. **Tidy up.** With the checksums matching, the copy on your computer can go.
+
+### Asking before a film starts
+
+The web's Theatre and both TVs can ask something before a film or series plays, and play it only after a yes. All of it
+is in `data/confirmations.json` on the hub, read each time something is about to play: change the file and the next film
+follows it, with nothing to restart or update. The hub writes the file with one question in it, for titles rated for adults:
+
+```json
+{ "confirmations": [ {
+  "id": "adult-18",
+  "when": { "ratings": ["A", "18", "18+", "R18", "NC-17", "X", "TV-MA"] },
+  "title": "For adults only",
+  "html": "<p style='text-align:center'><img src='/confirmations/18.png' width='96' alt='18+'></p><p><b>{title}</b> is rated <b>{rating}</b> because of {warnings}.</p>",
+  "accept": "I am 18 or older",
+  "deny": "Go back" } ] }
+```
+
+- **`when`** picks the films and series, by `ratings`, `titles`, `genres`, `keywords` and `kinds` (`"film"`, `"series"`), as
+  `library.json` has them. One match in each list you give is enough; `{}` means everything in the library.
+- **`html`**: headings, paragraphs, lists, bold, italic, underline, `<small>`, `style="text-align:center"`,
+  `style="color:#ff8800"` and pictures. `{title}`, `{rating}` and `{warnings}` are filled in. Put your own picture (png, jpg
+  or webp) in `data/confirmations/` and name it: `<img src="quiet.png" width="200">`. Pictures from the internet don't show.
+- Several questions for one film come one after another, in the file's order.
+- A yes is remembered for that person and that film, or the whole series. **Give a question a new `id` to ask everyone again.**
+- A mistake in the file changes nothing: the last good questions stay. `node scripts/check-library.mjs <the drive's folder>`,
+  run from the app's folder, says what is wrong.
+
+It asks, it doesn't lock: the Drive screens, where files are managed, still open every file.
 
 ---
 

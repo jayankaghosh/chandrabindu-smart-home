@@ -33,6 +33,8 @@ interface StoredUser {
   /** Missing means a standard user (accounts made before roles existed). */
   role?: Role;
   totp?: TotpRecord;
+  /** Turned off by an admin: can't sign in, and every sign-in of theirs is refused. All they saved stays. */
+  disabled?: true;
 }
 
 /** Someone's authenticator app: the shared secret, the last code step used, backup code hashes. */
@@ -127,12 +129,15 @@ export interface PublicUser {
   role: Role;
   /** Has an authenticator app set up. */
   twoFactor: boolean;
+  disabled: boolean;
 }
 
 /** Result of a successful credential check. */
 export interface AuthResult {
   username: string;
   role: Role;
+  /** The password is right, but the account is turned off: don't sign them in. */
+  disabled?: true;
 }
 
 // Always read fresh from disk. An in-memory cache risks one process/hot-reload
@@ -266,14 +271,14 @@ export function authenticate(username: string, password: string): AuthResult | n
   );
   if (!user) return null;
   return verifyHash(password, user.passwordSalt, user.passwordHash)
-    ? { username: user.username, role: user.role === "admin" ? "admin" : "user" }
+    ? { username: user.username, role: user.role === "admin" ? "admin" : "user", ...(user.disabled ? { disabled: true as const } : {}) }
     : null;
 }
 
 /**
  * Who a session belongs to right now: the account's current role (read live, so a
  * role change applies on the next request without signing anyone out) and its
- * credential stamp, or null if the account no longer exists. The stamp is a
+ * credential stamp, or null if the account no longer exists or is turned off. The stamp is a
  * non-reversible fingerprint of the password hash, plus the session epoch and the
  * authenticator secret when those exist; it is embedded in the session token and
  * re-checked on every request, so changing the password, resetting someone's
@@ -289,7 +294,7 @@ export function currentIdentity(username: string): { username: string; role: Rol
     identity = { username: SUPERADMIN_USERNAME, role: "admin", hash: config.passwordHash, totp: config.totp };
   } else {
     const user = (config.users ?? []).find((u) => u.username.toLowerCase() === name);
-    if (user) identity = { username: user.username, role: user.role === "admin" ? "admin" : "user", hash: user.passwordHash, totp: user.totp };
+    if (user && !user.disabled) identity = { username: user.username, role: user.role === "admin" ? "admin" : "user", hash: user.passwordHash, totp: user.totp };
   }
   if (!identity?.hash) return null;
   const parts = [identity.hash];
@@ -306,6 +311,7 @@ export function listUsers(): PublicUser[] {
       createdAt: u.createdAt,
       role: (u.role === "admin" ? "admin" : "user") as Role,
       twoFactor: Boolean(u.totp),
+      disabled: u.disabled === true,
     }))
     .sort((a, b) => a.username.localeCompare(b.username));
 }
@@ -400,6 +406,19 @@ export function setUserRole(username: string, role: Role, by?: string): void {
   if (!user) throw new Error("User not found");
   if (role === "admin") user.role = "admin";
   else delete user.role;
+  write({ ...config, users });
+}
+
+/** Turn a user off or on again (`by`: who is asking; not yourself, not the super admin). */
+export function setUserDisabled(username: string, disabled: boolean, by?: string): void {
+  checkTarget(username, by, "You can't turn yourself off");
+  const config = read();
+  if (!config) throw new Error("App is not onboarded yet");
+  const users = config.users ?? [];
+  const user = users.find((u) => u.username.toLowerCase() === username.trim().toLowerCase());
+  if (!user) throw new Error("User not found");
+  if (disabled) user.disabled = true;
+  else delete user.disabled;
   write({ ...config, users });
 }
 

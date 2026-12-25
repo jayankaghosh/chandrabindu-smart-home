@@ -11,9 +11,11 @@ import {Screensaver} from './home/Screensaver';
 import {HouseContext} from './home/lights';
 import {useHouse} from './home/useHouse';
 import {AddressScreen} from './session/AddressScreen';
+import {MeContext, useDescribeTv} from './session/me';
+import {ProfileSetup} from './session/ProfileScreen';
 import {SignInScreen} from './session/SignInScreen';
-import {TwoFactorScreen, TwoFactorSetupNote} from './session/TwoFactorScreen';
-import {hostOf, useSession} from './session/useSession';
+import {hostOf, nameOf, useSession} from './session/useSession';
+import {WhoScreen} from './session/WhoScreen';
 import {Launcher, Side} from './shell/Launcher';
 import {useBack, useRemoteRoot} from './tv/keys';
 import {Button} from './ui/Button';
@@ -47,7 +49,7 @@ function Shell() {
   const s = useTheme();
   const hub = useSession();
   const [busy, setBusy] = useState(false);
-  const run = (f: () => Promise<void>) => {
+  const run = (f: () => Promise<unknown>) => {
     setBusy(true);
     f().finally(() => setBusy(false));
   };
@@ -86,6 +88,34 @@ function Shell() {
     case 'notOnboarded':
       screen = <Note text="Finish setting up your hub on the web app first." onRetry={back} onChangeHub={hub.changeHub} />;
       break;
+    case 'who':
+      screen = (
+        <WhoScreen
+          people={hub.people}
+          address={address}
+          host={hostOf(address)}
+          busy={busy}
+          error={error}
+          onPick={u => run(() => hub.pick(u))}
+          onAdd={hub.addUser}
+          onChangeHub={hub.changeHub}
+        />
+      );
+      break;
+    case 'profile':
+      screen = (
+        <ProfileSetup
+          address={address}
+          avatars={hub.avatars}
+          name={hub.session?.name}
+          avatar={hub.session?.avatar}
+          busy={busy}
+          error={error}
+          onDone={p => run(() => hub.saveProfile(p))}
+          onBack={hub.switchUser}
+        />
+      );
+      break;
     case 'signIn':
       screen = (
         <SignInScreen
@@ -93,16 +123,10 @@ function Shell() {
           busy={busy}
           error={error}
           onCode={c => run(() => hub.signInWithCode(c))}
-          onPassword={(u, p) => run(() => hub.signIn(u, p))}
+          onCancel={hub.people.length ? hub.cancelSignIn : undefined}
           onChangeHub={hub.changeHub}
         />
       );
-      break;
-    case 'twoFactor':
-      screen = <TwoFactorScreen busy={busy} error={error} onVerify={c => run(() => hub.verify(c))} onBack={hub.cancelTwoFactor} />;
-      break;
-    case 'twoFactorSetup':
-      screen = <TwoFactorSetupNote onBack={hub.cancelTwoFactor} />;
       break;
   }
   return <View style={[styles.fill, {backgroundColor: s.bg}]}>{screen}</View>;
@@ -127,7 +151,8 @@ type Hub = ReturnType<typeof useSession>;
 /** Signed in: the launcher, Home Control or Drive. The side last left is remembered for this run only. */
 function SignedIn({hub}: {hub: Hub}) {
   const {address, hubId, lanBase, refreshLan} = hub;
-  const {token, username, role} = hub.session!;
+  const {token, username, role, avatar} = hub.session!;
+  const name = nameOf(hub.session!);
   const [side, setSide] = useState<Side | null>(null);
   const [lastSide, setLastSide] = useState<Side>('home');
   const [driveEnabled, setDriveEnabled] = useState<boolean | null>(null);
@@ -150,6 +175,8 @@ function SignedIn({hub}: {hub: Hub}) {
     [address, lanBase, token, hubId, username, role],
   );
   const house = useHouse(session);
+  useDescribeTv(session, house.rooms);
+  const {avatars, error, switchUser, saveProfile: save, clearError} = hub;
   const go = (to: Side | null) => {
     if (side) setLastSide(side);
     if (to === 'drive') refreshLan();
@@ -177,12 +204,12 @@ function SignedIn({hub}: {hub: Hub}) {
     );
   else screen = <Launcher houseName={house.houseName} driveEnabled={driveEnabled} lastSide={lastSide} onPick={go} />;
   return (
-    <>
+    <MeContext.Provider value={{name, avatar, address, avatars, error, switchUser, save, clearError}}>
       <HouseOverlays house={house} inDrive={side === 'drive'}>
         {screen}
       </HouseOverlays>
       <Screensaver house={house} session={session} />
-    </>
+    </MeContext.Provider>
   );
 }
 

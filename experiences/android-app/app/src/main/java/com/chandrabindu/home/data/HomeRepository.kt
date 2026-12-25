@@ -38,7 +38,8 @@ import java.util.concurrent.atomic.AtomicLong
  * Internal bookkeeping runs on the main thread; public suspend functions hop
  * there themselves, so they're safe to call from any coroutine.
  */
-class HomeRepository(context: Context) {
+class HomeRepository(private val context: Context) {
+    private val tv = Tv.isTv(context)
     val prefs = Prefs(context)
     private val secure = SecureStore(context)
     val cookieJar = PersistentCookieJar(secure)
@@ -91,7 +92,8 @@ class HomeRepository(context: Context) {
     init {
         val hubId = servers.hubIdFor(client.base)
         _state.update { it.copy(history = servers.history, hubId = hubId, editMode = prefs.get(EDIT_MODE) == "1", phase = if (servers.current == null) Phase.SERVER else Phase.CHECKING) }
-        servers.session(servers.sessionKey(client.base, hubId))?.let { saved ->
+        // A TV asks who is watching first, every time it opens.
+        if (!tv) servers.session(servers.sessionKey(client.base, hubId))?.let { saved ->
             client.token = saved.token
             _state.update { it.copy(session = saved) }
         }
@@ -197,7 +199,7 @@ class HomeRepository(context: Context) {
                 startPolling()
                 if (wasEmpty && System.currentTimeMillis() - lastLoad > 20_000) scope.launch { reloadQuietly() }
             }
-            Phase.NEEDS_LOGIN, Phase.SERVER, Phase.ONBOARDING -> Unit
+            in NEEDS_APP -> Unit
             else -> reconnect()
         }
         if (s.isAway) scheduleRetry()
@@ -242,7 +244,7 @@ class HomeRepository(context: Context) {
         val s = current
         val fresh = s.phase == Phase.READY &&
             (s.live || (s.statusLoadedAt?.let { System.currentTimeMillis() - it < maxAgeMs } ?: false))
-        if (!fresh && s.phase !in setOf(Phase.NEEDS_LOGIN, Phase.SERVER, Phase.ONBOARDING)) checkAndLoad()
+        if (!fresh && s.phase !in NEEDS_APP) checkAndLoad()
     }
 
     /** Ping, load, and start live updates. Concurrent callers share one run. */
@@ -255,6 +257,8 @@ class HomeRepository(context: Context) {
 
     private suspend fun doCheckAndLoad() {
         if (servers.current == null || current.phase == Phase.SERVER) return
+        // Someone is choosing, typing a code or a name: a network change must not take that screen away.
+        if (tv && current.phase in setOf(Phase.WHO, Phase.PROFILE, Phase.NEEDS_LOGIN)) return
         // While away, keep saying so until a knock actually succeeds (no "Connecting…" flicker).
         if (current.phase != Phase.READY && !current.isAway) _state.update { it.copy(phase = Phase.CHECKING) }
         var probe = client.probe()
@@ -283,7 +287,10 @@ class HomeRepository(context: Context) {
         retryJob = null
         val address = client.base
         servers.setHubId(address, meta.hubId)
-        val session = meta.hubId?.let { servers.adopt(address, it) } ?: servers.session(servers.sessionKey(address, null))
+        val saved = meta.hubId?.let { servers.adopt(address, it) } ?: servers.session(servers.sessionKey(address, null))
+        val people = if (tv) servers.people(servers.sessionKey(address, meta.hubId)) else emptyList()
+        // On a TV only the person picked since it opened, and never on another hub.
+        val session = if (tv) people.firstOrNull { it.token == current.session?.token } else saved
         if (meta.hubId != current.hubId || session?.token != client.token) {
             stopEvents()
             pollJob?.cancel()
@@ -291,15 +298,16 @@ class HomeRepository(context: Context) {
             if (meta.hubId != current.hubId) resetHouse()
         }
         client.token = session?.token
-        _state.update { it.copy(session = session, hubId = meta.hubId) }
+        _state.update { it.copy(session = session, hubId = meta.hubId, people = people) }
         refreshLan()
         when {
             !meta.onboarded -> return _state.update { it.copy(phase = Phase.ONBOARDING) }
-            session == null -> return _state.update { it.copy(phase = Phase.NEEDS_LOGIN) }
+            session == null -> return _state.update { it.copy(phase = if (people.isEmpty()) Phase.NEEDS_LOGIN else Phase.WHO) }
         }
         try {
             loadAll()
             _state.update { it.copy(phase = Phase.READY) }
+            describeTv()
             if (isWatched) {
                 if (eventSource == null) {
                     noLiveStream = false
@@ -353,7 +361,7 @@ class HomeRepository(context: Context) {
         prefs.cachedRooms = roomsJson.toString()
         // The hub reads roles live: a role changed by an admin shows here without a sign-out.
         SettingsLogic.liveRole(current.session, roomsJson)?.let { session ->
-            servers.setSession(key(), session)
+            keep(session)
             _state.update { it.copy(session = session) }
         }
         val favs = scope.async {
@@ -593,6 +601,7 @@ class HomeRepository(context: Context) {
         val token = r.optString("token")
         if (token.isEmpty()) throw HubException.BadResponse()
         val session = StoredSession(token, r.optString("username", username), r.optString("role", "user"))
+        if (tv) return adoptPerson(session)
         servers.setSession(key(), session)
         client.token = token
         _state.update { it.copy(session = session, signingIn = false) }
@@ -602,7 +611,7 @@ class HomeRepository(context: Context) {
     /** A fresh token for this device (after a password change or an authenticator change). */
     fun replaceToken(token: String) {
         val session = current.session?.copy(token = token) ?: return
-        servers.setSession(key(), session)
+        keep(session)
         client.token = token
         _state.update { it.copy(session = session) }
     }
@@ -643,30 +652,162 @@ class HomeRepository(context: Context) {
         val token = client.token
         if (token != null) scope.launch { runCatching { client.send("/api/auth/logout") } }
         clearSession()
-        _state.update { it.copy(phase = Phase.NEEDS_LOGIN, loginError = null) }
+        _state.update { it.copy(phase = signedOutPhase(), loginError = null) }
     }
+
+    private fun signedOutPhase() = if (current.people.isEmpty()) Phase.NEEDS_LOGIN else Phase.WHO
 
     /** For screens calling the hub directly: a 401 there means the session is gone. */
     fun sessionExpired() = expireSession()
 
     private fun expireSession() {
+        if (tv) return expirePerson()
         clearSession()
         _state.update { it.copy(phase = Phase.NEEDS_LOGIN, loginError = "Your session ended. Please sign in again.") }
     }
 
-    private fun clearSession() {
+    /** [forget] off: they stop watching but stay signed in on this TV. */
+    private fun clearSession(forget: Boolean = true) {
         // Never let a queued upload go out later with the next person's token.
         DriveUploads.cancelAll()
         share.leave()
         stopEvents()
         pollJob?.cancel()
         noLiveStream = false
-        servers.setSession(key(), null)
+        checkJob?.cancel()
+        if (forget) current.session?.let { if (tv) servers.removePerson(key(), it.token) else servers.setSession(key(), null) }
         client.token = null
         cookieJar.clear()
         resetHouse()
-        _state.update { it.copy(session = null) }
+        _state.update { it.copy(session = null, people = if (tv) servers.people(key()) else it.people) }
     }
+
+    private fun keep(session: StoredSession) {
+        if (!tv) return servers.setSession(key(), session)
+        servers.savePerson(key(), session)
+        _state.update { it.copy(people = servers.people(key())) }
+    }
+
+    // region Several people on one TV
+
+    /** "Who's watching?": this one. */
+    fun pick(username: String) {
+        val p = current.people.firstOrNull { it.username == username } ?: return
+        enter(p, ask = false)
+    }
+
+    private suspend fun adoptPerson(p: StoredSession) {
+        // Their last sign-in here would stay in their list of linked devices for a year.
+        current.people.firstOrNull { it.username.equals(p.username, true) }?.let { old ->
+            client.token = old.token
+            withTimeoutOrNull(3_000) { runCatching { client.send("/api/auth/logout") } }
+        }
+        enter(p, ask = true)
+    }
+
+    /** This person watches now. The name and picture are asked for after every sign-in, and for as long as either is missing. */
+    private fun enter(person: StoredSession, ask: Boolean) {
+        val p = person.copy(usedAt = System.currentTimeMillis())
+        client.token = p.token
+        keep(p)
+        val known = !ask && p.name != null && p.avatar != null
+        _state.update { it.copy(session = p, signingIn = false, loginError = null, phase = if (known) Phase.CHECKING else it.phase) }
+        if (known) reconnect()
+        scope.launch {
+            val mine = try {
+                client.get("/api/profile", timeoutSec = 8)
+            } catch (e: HubException.Unauthorized) {
+                if (current.session?.token == p.token) expireSession()
+                return@launch
+            } catch (_: Exception) {
+                null // an older hub without profiles, or none at all: the house's own check says so
+            }
+            if (current.session?.token != p.token) return@launch
+            val avatars = mine?.optJSONArray("avatars")
+            if (mine != null && avatars != null) {
+                val name = mine.text("name")
+                val avatar = mine.text("avatar")
+                // The role may have been read live meanwhile.
+                val now = (current.session ?: p).copy(name = name, avatar = avatar)
+                keep(now)
+                _state.update {
+                    it.copy(session = now, avatars = (0 until avatars.length()).mapNotNull { i -> avatars.optJSONObject(i)?.let { a -> AvatarChoice(a.optString("id"), a.optString("name")) } })
+                }
+                if (!known && (ask || name == null || avatar == null)) return@launch _state.update { it.copy(phase = Phase.PROFILE) }
+            }
+            if (!known) open()
+        }
+    }
+
+    private fun JSONObject.text(key: String) = if (isNull(key)) null else optString(key).ifEmpty { null }
+
+    private fun open() {
+        _state.update { it.copy(phase = Phase.CHECKING) }
+        reconnect()
+    }
+
+    /** Saves a new name, picture or both on the hub, for every TV. Returns an error to show, or null. */
+    suspend fun saveProfile(name: String? = null, avatar: String? = null): String? = main {
+        val token = client.token
+        try {
+            client.send("/api/profile", "PUT", JSONObject().putOpt("name", name).putOpt("avatar", avatar))
+            val s = current.session?.takeIf { it.token == token } ?: return@main null
+            val now = s.copy(name = name ?: s.name, avatar = avatar ?: s.avatar)
+            keep(now)
+            _state.update { it.copy(session = now) }
+            if (current.phase == Phase.PROFILE) open()
+            null
+        } catch (e: Exception) {
+            if (e is HubException.Unauthorized) expireSession()
+            e.message ?: "Something went wrong."
+        }
+    }
+
+    /** Back to "Who's watching?". Nobody is signed out. */
+    fun switchUser() {
+        clearSession(forget = false)
+        _state.update { it.copy(phase = signedOutPhase(), loginError = null) }
+    }
+
+    fun addUser() = _state.update { it.copy(phase = Phase.NEEDS_LOGIN, loginError = null) }
+    fun cancelAddUser() = _state.update { it.copy(phase = signedOutPhase(), loginError = null) }
+
+    private var hiddenAt = 0L
+
+    fun appHidden() {
+        hiddenAt = System.currentTimeMillis()
+    }
+
+    /** The app came back: ask who is watching when it was opened anew, or was away for half an hour. */
+    fun appShown(opened: Boolean) {
+        if (!tv || current.session == null) return
+        if (opened || (hiddenAt > 0 && System.currentTimeMillis() - hiddenAt >= ASK_AGAIN_MS)) switchUser()
+    }
+
+    /** Checks first: a late 401 for whoever watched before must not sign out the one watching now. */
+    private fun expirePerson() {
+        val p = current.session ?: return
+        scope.launch {
+            val gone = runCatching { client.get("/api/profile", timeoutSec = 8) }.exceptionOrNull() is HubException.Unauthorized
+            if (!gone || current.session?.token != p.token) return@launch
+            clearSession()
+            _state.update {
+                it.copy(phase = signedOutPhase(), loginError = if (it.people.isEmpty()) "Your session ended. Please sign in again." else "${p.label}'s session ended. Add them again with a new code.")
+            }
+        }
+    }
+
+    /** Tells the hub which TV this is, so its person can tell it apart in their list of linked devices on the web. */
+    fun describeTv() {
+        if (!tv) return
+        val room = TvRoomPref.get(context, current.hubId)?.let { id -> current.allRooms.firstOrNull { it.id == id }?.name }.orEmpty()
+        val maker = android.os.Build.MANUFACTURER.replaceFirstChar(Char::uppercase)
+        val model = android.os.Build.MODEL.let { if (it.startsWith(maker, true)) it else "$maker $it" }
+        // Refused for a password sign-in from before, which is in no list.
+        scope.launch { runCatching { client.send("/api/pairing/devices", "PUT", JSONObject().put("client", "android-tv").put("model", model).put("room", room)) } }
+    }
+
+    // endregion
 
     /** Forget the house on screen (another hub, or signed out); stored sessions stay. */
     private fun resetHouse() {
@@ -1117,6 +1258,7 @@ class HomeRepository(context: Context) {
 
     private companion object {
         const val EDIT_MODE = "sleek-edit-mode"
+        const val ASK_AGAIN_MS = 30 * 60_000L
         const val POWER_WATCH = "power_watch"
     }
 }

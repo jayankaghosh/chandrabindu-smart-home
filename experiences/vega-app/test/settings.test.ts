@@ -7,6 +7,7 @@ jest.mock(
 import React from 'react';
 import {act, fireEvent, render, waitFor} from '@testing-library/react-native';
 import {SettingsView, VERSION} from '../src/home/SettingsView';
+import {MeContext} from '../src/session/me';
 import {duration, UsageView} from '../src/home/UsageView';
 import {dark, SetThemeContext, ThemeContext} from '../src/ui/theme';
 
@@ -23,15 +24,23 @@ test('settings show the hub and account, and save the theme and the screensaver 
   const setDark = jest.fn();
   const onChangeHub = jest.fn();
   const onSignOut = jest.fn(async () => {});
+  const onEdit = jest.fn();
+  const switchUser = jest.fn();
   const view = render(
     React.createElement(
       ThemeContext.Provider,
       {value: dark},
-      React.createElement(SetThemeContext.Provider, {value: setDark}, React.createElement(SettingsView, {session, rooms: [{id: 'liv', name: 'Living Room', devices: [{}]}, {id: 'empty', name: 'Attic', devices: []}] as any, isAdmin: true, onChangeHub, onSignOut, firstRef})),
+      React.createElement(SetThemeContext.Provider, {value: setDark}, React.createElement(MeContext.Provider, {value: {name: 'Mia R', address: 'http://hub.local', avatars: [], switchUser, save: async () => true, clearError: () => {}}}, React.createElement(SettingsView, {session, rooms: [{id: 'liv', name: 'Living Room', devices: [{}]}, {id: 'empty', name: 'Attic', devices: []}] as any, isAdmin: true, onChangeHub, onSignOut, onEdit, firstRef}))),
     ),
   );
   expect(view.getByText('hub.local')).toBeTruthy();
-  expect(view.getByText('Signed in as mia (admin)')).toBeTruthy();
+  // Their chosen name, never the username.
+  expect(view.getByText('Mia R')).toBeTruthy();
+  expect(view.queryByText(/\bmia\b/)).toBeNull();
+  fireEvent.press(view.getByLabelText('Change avatar'));
+  expect(onEdit).toHaveBeenCalledWith('avatar', expect.anything());
+  fireEvent.press(view.getByLabelText('Switch user'));
+  expect(switchUser).toHaveBeenCalledTimes(1);
   await waitFor(() => expect(view.getByLabelText('Screensaver on this TV: Off')).toBeTruthy());
   await act(async () => fireEvent.press(view.getByLabelText('Screensaver on this TV: Off')));
   expect(store['screensaver-on']).toBe('true');

@@ -95,6 +95,7 @@ fun SleekSettings(repo: HomeRepository, s: HomeState, theme: ThemeStore, onSaved
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (isTv() && s.session != null) SettingsSection("You") { com.chandrabindu.home.ui.tv.TvYou(repo, s) }
         SettingsSection("Home hub") {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -138,7 +139,7 @@ fun SleekSettings(repo: HomeRepository, s: HomeState, theme: ThemeStore, onSaved
 
         val tv = isTv()
         if (tv && s.session != null) SettingsSection("Screensaver") { TvScreensaverToggle() }
-        if (tv && s.session != null) SettingsSection("This TV's room") { TvRoomPicker(s) }
+        if (tv && s.session != null) SettingsSection("This TV's room") { TvRoomPicker(s) { repo.describeTv() } }
         if (s.session != null) {
             if (!tv) SettingsSection("Quick Settings tiles") {
                 Text(
@@ -152,14 +153,15 @@ fun SleekSettings(repo: HomeRepository, s: HomeState, theme: ThemeStore, onSaved
             if (s.mains != null && !tv) SettingsSection("Power cuts") { PowerWatchToggle(repo) }
 
             SettingsSection("Account") {
-                Text(
+                // A TV shows the person's own name, above.
+                if (!tv) Text(
                     "Signed in as ${s.session.username}${if (s.isAdmin) " (admin)" else ""}", fontSize = 15.sp,
                     fontWeight = FontWeight.Medium, color = sk.title,
                 )
                 Spacer(Modifier.height(4.dp))
                 for (p in accountPanels) PanelRow(p.icon, p.title) { panel = p.key }
                 Spacer(Modifier.height(8.dp))
-                BtnGhost(onClick = { repo.signOut() }) {
+                if (!tv) BtnGhost(onClick = { repo.signOut() }) {
                     BtnIcon(Lucide.LogOut)
                     Text("Sign out", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = Tw.red500)
                 }

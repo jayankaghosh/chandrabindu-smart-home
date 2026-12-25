@@ -1,14 +1,14 @@
 import { NextResponse } from "next/server";
 import { getSession, guard } from "@/lib/auth";
-import { removeUser, setUserPassword, setUserRole, SUPERADMIN_USERNAME } from "@/lib/config";
+import { removeUser, setUserDisabled, setUserPassword, setUserRole, SUPERADMIN_USERNAME } from "@/lib/config";
 import { dropUserShares } from "@/lib/driveShares";
 import { logAction } from "@/lib/logger";
 
 export const dynamic = "force-dynamic";
 
-// Reset a user's password and/or change their role (admins only). Body:
-// `{password?}` and/or `{role?: "admin" | "user"}`. Nobody changes their own role
-// or the super admin here. A role change applies on the user's next request.
+// Reset a user's password, change their role and/or turn them off or on (admins only). Body:
+// `{password?, role?: "admin" | "user", disabled?: boolean}`. Nobody changes their own role, turns
+// themselves off or touches the super admin here. All of it applies on the user's next request.
 export async function PUT(
   req: Request,
   { params }: { params: { username: string } },
@@ -25,7 +25,7 @@ export async function PUT(
     );
   }
 
-  let body: { password?: unknown; role?: unknown } = {};
+  let body: { password?: unknown; role?: unknown; disabled?: unknown } = {};
   try {
     body = await req.json();
   } catch {
@@ -33,18 +33,21 @@ export async function PUT(
   }
   const password = typeof body.password === "string" ? body.password : undefined;
   const role = body.role === "admin" || body.role === "user" ? body.role : undefined;
-  if (password === undefined && role === undefined) {
+  const disabled = typeof body.disabled === "boolean" ? body.disabled : undefined;
+  if (password === undefined && role === undefined && disabled === undefined) {
     return NextResponse.json({ error: "Nothing to change" }, { status: 400 });
   }
 
   try {
     if (role !== undefined) setUserRole(username, role, by);
     if (password !== undefined) setUserPassword(username, password);
+    if (disabled !== undefined) setUserDisabled(username, disabled, by);
   } catch (err) {
     return NextResponse.json({ error: (err as Error).message }, { status: 400 });
   }
   if (role !== undefined) logAction("USER_ROLE", { username, role, by });
   if (password !== undefined) logAction("USER_PASSWORD_RESET", { username, by });
+  if (disabled !== undefined) logAction(disabled ? "USER_DISABLE" : "USER_ENABLE", { username, by });
   return NextResponse.json({ ok: true });
 }
 

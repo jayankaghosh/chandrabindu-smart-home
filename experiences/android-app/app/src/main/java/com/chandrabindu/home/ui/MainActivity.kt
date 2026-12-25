@@ -67,6 +67,9 @@ import com.chandrabindu.home.ui.sleek.SleekSettings
 import com.chandrabindu.home.ui.sleek.SleekOnboarding
 import com.chandrabindu.home.ui.sleek.SleekServerScreen
 import com.chandrabindu.home.ui.sleek.ThemeStore
+import com.chandrabindu.home.ui.tv.TvNotSetUp
+import com.chandrabindu.home.ui.tv.TvProfile
+import com.chandrabindu.home.ui.tv.TvWho
 
 class MainActivity : ComponentActivity() {
     private val repo get() = App.repo
@@ -101,7 +104,10 @@ class MainActivity : ComponentActivity() {
         val theme = ThemeStore(this)
         val api = SleekApi(repo)
         setContent { AppRoot(repo, api, theme) }
-        if (savedInstanceState == null) takeLaunchAction(intent)
+        if (savedInstanceState == null) {
+            repo.appShown(opened = true)
+            takeLaunchAction(intent)
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -118,12 +124,14 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        repo.appShown(opened = false)
         repo.acquire(TAG)
         repo.share.onForeground()
         (application as com.chandrabindu.home.App).syncPowerWatch()
     }
 
     override fun onStop() {
+        repo.appHidden()
         repo.release(TAG)
         super.onStop()
     }
@@ -176,7 +184,10 @@ fun AppRoot(repo: HomeRepository, api: SleekApi, theme: ThemeStore) {
                         }
                     }
                     s.phase == Phase.SERVER || s.isAway -> SleekServerScreen(repo, s)
+                    s.phase == Phase.ONBOARDING && tv -> TvNotSetUp(repo, s)
                     s.phase == Phase.ONBOARDING -> SleekOnboarding(repo, s)
+                    s.phase == Phase.WHO -> TvWho(repo, s)
+                    s.phase == Phase.PROFILE -> TvProfile(repo, s)
                     s.phase == Phase.NEEDS_LOGIN && s.twoFactor != null -> SleekTwoFactorScreen(repo, s, s.twoFactor!!)
                     s.phase == Phase.NEEDS_LOGIN && tv -> TvSignIn(repo, s)
                     s.phase == Phase.NEEDS_LOGIN -> SleekLogin(repo, s) { repo.showServerScreen() }

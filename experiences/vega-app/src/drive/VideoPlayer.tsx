@@ -12,6 +12,7 @@ import {places} from './usePlaces';
 import {HouseContext} from '../home/lights';
 import {createRepeatCounter, useBack, useKeepAwake, useRemote} from '../tv/keys';
 import {dark, ThemeContext} from '../ui/theme';
+import {Gate} from './Gate';
 import {Feed, openFeed} from './mkv/feed';
 import {Track} from './mkv/mkv';
 import {createPlaceGuard, createStallWatchdog, formatRisk} from './playability';
@@ -37,6 +38,10 @@ type Props = {
   onNext?: (entry: DriveEntry) => Next | null;
   /** The series this is an episode of: its episodes can be chosen while one plays. */
   series?: Series;
+  /** Likes: what this film's goes to (the whole series, for an episode), or null for someone's own video. */
+  rateId?: (entry: DriveEntry) => string | null;
+  ratings?: Record<string, number>;
+  onRate?: (id: string, rating: 1 | -1 | 0) => void;
   onClose: (lastEntry: DriveEntry) => void;
 };
 
@@ -59,6 +64,8 @@ const SUBS_KEY = 'drive-subs';
 const SIZE_KEY = 'drive-cue-size';
 const FOLDER_WAIT_MS = 2000;
 const NO_JUMP = "Can't jump in this film";
+/** `row` while the remote is on the pause screen's like and dislike. */
+const RATE = 'rate';
 const SEEK_KEYS: Record<string, 1 | -1> = {left: -1, skip_backward: -1, right: 1, skip_forward: 1};
 const ms = (sec: number) => (Number.isFinite(sec) && sec > 0 ? Math.round(sec * 1000) : 0);
 
@@ -74,13 +81,15 @@ export function VideoPlayer(props: Props) {
   }, true);
   return (
     <ThemeContext.Provider value={dark}>
-      <Film key={cur.entry.path} {...props} {...cur} kept={kept} onAdvance={setCur} />
+      <Gate key={cur.entry.path} path={cur.entry.path} lanBase={props.lanBase} token={props.token} onLeave={() => props.onClose(cur.entry)}>
+        <Film {...props} {...cur} kept={kept} onAdvance={setCur} />
+      </Gate>
     </ThemeContext.Provider>
   );
 }
 
 function Film(props: Props & {kept: Kept; onAdvance: (next: Next) => void}) {
-  const {entry, lanBase, token, hubId, username, startAtMs, title, series, kept, onProgress, onNext, onAdvance, onClose} = props;
+  const {entry, lanBase, token, hubId, username, startAtMs, title, series, kept, rateId, ratings, onRate, onProgress, onNext, onAdvance, onClose} = props;
   const key = resumeKey(hubId, username, entry.path);
   const mkv = /\.mkv$/i.test(entry.name);
   const risks = useRef(formatRisk(entry.name)).current;
@@ -541,13 +550,15 @@ function Film(props: Props & {kept: Kept; onAdvance: (next: Next) => void}) {
   }, [poke, opened, row, panel]);
 
   // Paused and left alone: the pause screen.
-  const idle = opened && !playing && !over && !mark && !row && !panel;
+  const rating = row === RATE;
+  const idle = opened && !playing && !over && !mark && (!row || rating) && !panel;
   useEffect(() => {
+    if (idle && rating) return;
     setResting(false);
     if (!idle) return;
     const t = setTimeout(() => setResting(true), REST_MS);
     return () => clearTimeout(t);
-  }, [idle, poke]);
+  }, [idle, poke, rating]);
 
   useEffect(() => {
     if (!puff) return;
@@ -650,6 +661,15 @@ function Film(props: Props & {kept: Kept; onAdvance: (next: Next) => void}) {
       b.onPress();
     }}));
 
+  const rated = onRate && rateId?.(entry);
+  const rates = rated
+    ? ([1, -1] as const).map(v => {
+        const picked = ratings?.[rated] === v;
+        const label = v > 0 ? (picked ? 'Liked' : 'Like') : picked ? 'Disliked' : 'Dislike';
+        return {...button(`${v}`, v > 0 ? 'thumbs-up' : 'thumbs-down', label, () => onRate(rated, picked ? 0 : v)), picked, preferred: v > 0};
+      })
+    : [];
+
   useRemote(e => {
     // Back is BackHandler's alone: cancelling up next here too would let it close the player as well.
     if (e.type === 'back') return;
@@ -669,6 +689,7 @@ function Film(props: Props & {kept: Kept; onAdvance: (next: Next) => void}) {
     }
     if (row) {
       if (e.type === 'up' && n === 0) setRow(null);
+      if (e.type === 'down' && n === 0 && rating) setRow(buttons[0].id);
       return setPoke(x => x + 1);
     }
     if (upNext) {
@@ -687,7 +708,8 @@ function Film(props: Props & {kept: Kept; onAdvance: (next: Next) => void}) {
     }
     else if (e.type === 'up' || e.type === 'down') {
       if (n === 0 && !scan.active() && !scan.holding()) {
-        if (e.type === 'up') openPanel('sound');
+        if (e.type === 'up' && resting && rates.length) setRow(RATE);
+        else if (e.type === 'up') openPanel('sound');
         else setRow(buttons[0].id);
       }
     } else return;
@@ -759,7 +781,9 @@ function Film(props: Props & {kept: Kept; onAdvance: (next: Next) => void}) {
           mark={mark}
           note={note}
           buttons={buttons}
-          row={!!row}
+          rates={rates}
+          rating={rating}
+          row={!!row && !rating}
           panel={!!panel}
           resting={resting}
           nextLabel={next?.title.episode?.label ?? null}
