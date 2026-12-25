@@ -7,6 +7,7 @@ import type { UiDevice } from "@/lib/types";
 import { formatReading, READING_TYPE } from "@/lib/powerReadings";
 import { usingNow } from "@/lib/switchCost";
 import { useWattage } from "../useWattage";
+import { timeText } from "../clock";
 
 // Energy is a per-report increment, not a running total, so it isn't shown yet.
 export const readingsOf = (device: UiDevice) =>
@@ -218,7 +219,7 @@ function UsingNow({ info }: { info: MainsInfo }) {
 
 function MainsPopup({ info, onClose }: { info: MainsInfo; onClose: () => void }) {
   const [confirm, setConfirm] = useState(false);
-  const at = info.since ? new Date(info.since).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "";
+  const at = info.since ? timeText(info.since) : "";
   const on = info.state !== "off";
   return (
     <ReadingsPopup
@@ -322,7 +323,7 @@ export function MainsButton({ info, className }: { info: MainsInfo; className: s
 export function MainsBanner({ info, className = "" }: { info: MainsInfo; className?: string }) {
   const [open, setOpen] = useState(false);
   if (info.state !== "out" && info.state !== "off") return null;
-  const at = info.since ? new Date(info.since).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "";
+  const at = info.since ? timeText(info.since) : "";
   return (
     <>
       <button

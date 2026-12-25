@@ -17,6 +17,7 @@ import type {
 import { isRoutineAction } from "@/lib/types";
 import { valueLabel } from "./labels";
 import SleekActionPicker from "./SleekActionPicker";
+import { ruleTime } from "../clock";
 
 type AnyCondition = AutomationCondition | ShortcutCondition;
 type CondKind = "device" | "time" | "sun" | "group" | "window";
@@ -43,7 +44,7 @@ interface Clause {
 }
 
 function pointLabel(p: WindowPoint): string {
-  if (p.kind === "time") return p.time;
+  if (p.kind === "time") return ruleTime(p.time);
   const off = p.offsetMin ?? 0;
   return `${p.event}${off === 0 ? "" : off > 0 ? ` +${off}m` : ` ${off}m`}`;
 }
@@ -54,7 +55,7 @@ function describeCondition(
   byId: Map<string, Room["devices"][number]>,
   roomName: (id: string) => string,
 ): string {
-  if (c.type === "time") return `At ${c.time}`;
+  if (c.type === "time") return `At ${ruleTime(c.time)}`;
   if (c.type === "window") return `Between ${pointLabel(c.from)} and ${pointLabel(c.to)}`;
   if (c.type === "group") {
     const where = c.scope === "house" ? "the house" : roomName(c.scope);

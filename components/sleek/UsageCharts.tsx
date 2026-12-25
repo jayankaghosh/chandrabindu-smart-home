@@ -1,14 +1,14 @@
 "use client";
 
 import { useRef, useState, type ReactNode } from "react";
+import { dayTimeText, timeText } from "../clock";
 
 // Small hand-drawn SVG charts for the Usage screen: one series each (so no
 // legend), recessive grid, a hover readout on every chart.
 
 const H = 140; // plot height in px
 const fmtTime = (t: number, span: number) =>
-  new Date(t).toLocaleString([], span > 2 * 86_400_000 ? { day: "numeric", month: "short" } : { hour: "numeric", minute: "2-digit" });
-const fmtWhen = (t: number) => new Date(t).toLocaleString([], { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+  span > 2 * 86_400_000 ? new Date(t).toLocaleString([], { day: "numeric", month: "short" }) : timeText(t);
 
 function niceMax(v: number) {
   if (v <= 0) return 1;
@@ -127,7 +127,7 @@ export function TimeChart({ points, unit, area, label, shade = [] }: { points: P
         </svg>
         {h && (
           <Tip x={x(i!)}>
-            {fmtWhen(h.at)} · {h.value != null ? `${h.value} ${unit}` : "no reading"}
+            {dayTimeText(h.at)} · {h.value != null ? `${h.value} ${unit}` : "no reading"}
             {h.low != null && h.high != null && ` (${area ? "peak" : "range"} ${area ? h.high : `${h.low}–${h.high}`} ${unit})`}
           </Tip>
         )}
@@ -172,7 +172,7 @@ export function PowerStrip({ from, to, cuts }: { from: number; to: number; cuts:
               key={c.start}
               className="absolute inset-y-0 bg-amber-500 dark:bg-amber-400"
               style={{ left: `${a}%`, width: `max(${b - a}%, 3px)` }}
-              title={`Power cut ${fmtWhen(c.start)}${c.end ? ` to ${fmtWhen(c.end)}` : ", still out"}`}
+              title={`Power cut ${dayTimeText(c.start)}${c.end ? ` to ${dayTimeText(c.end)}` : ", still out"}`}
             />
           );
         })}

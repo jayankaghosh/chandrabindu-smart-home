@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { ChevronLeft, Home as HomeIcon, LogOut, Settings as SettingsIcon, Loader2, CloudDownload } from "lucide-react";
 import { useHomeData } from "../useHomeData";
@@ -30,8 +30,6 @@ import SleekLearn from "./SleekLearn";
 import DriveBrowser from "../drive/DriveBrowser";
 import TheatreOverlay from "../theatre/TheatreOverlay";
 import NearbyShare from "../share/NearbyShare";
-import { takeDriveLink } from "../drive/driveLink";
-import type { Scope } from "../drive/driveApi";
 import ProtectedAlert from "../ProtectedAlert";
 import LockedOverlay from "../LockedOverlay";
 import PowerQualityBanner from "../PowerQualityBanner";
@@ -40,9 +38,11 @@ import SleekMasterControl from "./SleekMasterControl";
 import { MainsBanner, MainsButton, useMains } from "./SleekReadings";
 import SleekScreensaver from "./SleekScreensaver";
 import { screenTransition, screenVariants } from "./motion";
-import { greeting, houseStats, loadNav, roomPills, saveNav, screenTitle, type Screen } from "./nav";
+import { greeting, houseStats, roomPills, screenTitle, type Screen } from "./nav";
+import { go, homeUrl, leave, parentOf, placeUrl, readPlace, setHomeUrl, swap, up } from "../pages";
 
-const NAV_KEY = "sleek-nav";
+const screenKey = (s: Screen) => (s.k === "room" ? `room:${s.roomId}` : s.k);
+const depth = (s: Screen) => (s.k === "home" ? 0 : s.k === "room" ? 2 : 1);
 
 export default function SleekApp({ role, username }: { role: "admin" | "user"; username: string }) {
   const isAdmin = role === "admin";
@@ -54,30 +54,27 @@ export default function SleekApp({ role, username }: { role: "admin" | "user"; u
     sendCommand: data.sendCommand,
   });
 
-  const [stack, setStack] = useState<Screen[]>(() => loadNav(NAV_KEY));
-  const [dir, setDir] = useState(1);
-  const screen = stack[stack.length - 1];
+  // The address says which screen shows. Theatre and Goodnight lie over the screen they were opened from.
+  const pathname = usePathname();
+  const place = readPlace(pathname);
+  const over = place?.k === "theatre" || place?.k === "goodnight" ? place.k : null;
+  const shown = useRef<{ screen: Screen; dir: number }>({ screen: { k: "home" }, dir: 1 });
+  const was = shown.current.screen;
+  if (place && place.k !== "theatre" && place.k !== "goodnight" && screenKey(place) !== screenKey(was)) {
+    const at = (s: Screen) => (rooms ?? []).findIndex((r) => s.k === "room" && r.id === s.roomId);
+    const deeper = depth(place) - depth(was) || at(place) - at(was);
+    shown.current = { screen: place, dir: deeper < 0 ? -1 : 1 };
+  }
+  const { screen, dir } = shown.current;
   const atHome = screen.k === "home";
-
-  // A link from off the home Wi-Fi opens the Drive at its folder, once.
-  const [driveInit, setDriveInit] = useState<{ scope: Scope; path: string } | null>(null);
   useEffect(() => {
-    const l = takeDriveLink();
-    if (l) {
-      setDriveInit(l);
-      setStack([{ k: "home" }, { k: "drive" }]);
-    }
-  }, []);
+    if (place && !over) setHomeUrl(pathname);
+  }, [pathname, place, over]);
 
-  // Persist the nav stack so a refresh returns to the same screen.
-  useEffect(() => saveNav(NAV_KEY, stack), [stack]);
-
-  // If a restored room no longer exists, drop that screen gracefully.
+  // A room that no longer exists gives way to the list.
   useEffect(() => {
-    if (screen.k === "room" && rooms && !rooms.find((r) => r.id === screen.roomId)) {
-      setStack((st) => (st.length > 1 ? st.slice(0, -1) : [{ k: "home" }]));
-    }
-  }, [screen, rooms]);
+    if (!over && screen.k === "room" && rooms && !rooms.find((r) => r.id === screen.roomId)) swap("/rooms");
+  }, [screen, rooms, over]);
 
   const [greet, setGreet] = useState("");
   useEffect(() => setGreet(greeting()), []);
@@ -92,10 +89,6 @@ export default function SleekApp({ role, username }: { role: "admin" | "user"; u
   useEffect(() => {
     if (isAdmin) setEditModeState(readEditMode());
   }, [isAdmin]);
-  // Goodnight round: a full-screen overlay, not a nav-stack screen (a refresh
-  // lands back on home, which is fine for a bedtime ritual).
-  const [goodnightOpen, setGoodnightOpen] = useState(false);
-  const [theatreOpen, setTheatreOpen] = useState(false);
   const [statusSheet, setStatusSheet] = useState<"on" | "offline" | null>(null);
 
   const toggleEditMode = (on: boolean) => {
@@ -118,29 +111,7 @@ export default function SleekApp({ role, username }: { role: "admin" | "user"; u
     }
   }
 
-  const go = (s: Screen) => {
-    setDir(1);
-    setStack((st) => [...st, s]);
-  };
-  const back = () => {
-    setDir(-1);
-    setStack((st) => (st.length > 1 ? st.slice(0, -1) : st));
-  };
-  const goHome = () => {
-    setDir(-1);
-    setStack([{ k: "home" }]);
-  };
-  // Jump to another room in place (replaces the current room screen), so Back
-  // still returns to the Rooms list rather than through every room peeked at.
-  const switchRoom = (roomId: string) => {
-    setStack((st) => {
-      const top = st[st.length - 1];
-      if (top.k !== "room" || top.roomId === roomId) return st;
-      const list = rooms ?? [];
-      setDir(list.findIndex((r) => r.id === roomId) >= list.findIndex((r) => r.id === top.roomId) ? 1 : -1);
-      return [...st.slice(0, -1), { k: "room", roomId }];
-    });
-  };
+  const openRoom = (roomId: string) => go(placeUrl({ k: "room", roomId }));
 
   // Home status strip figures (+ a few extras for the screensaver stats).
   const { onCount, offline, roomCount, deviceCount, protectedCount } = useMemo(
@@ -171,7 +142,7 @@ export default function SleekApp({ role, username }: { role: "admin" | "user"; u
               // eslint-disable-next-line @next/next/no-img-element
               <img src="/logo.png" alt="Logo" className="h-12 w-12 shrink-0 rounded-2xl object-cover shadow-md" />
             ) : (
-              <motion.button whileTap={{ scale: 0.92 }} onClick={back} aria-label="Back" className={iconBtn}>
+              <motion.button whileTap={{ scale: 0.92 }} onClick={() => up(parentOf(pathname))} aria-label="Back" className={iconBtn}>
                 <ChevronLeft size={26} />
               </motion.button>
             )}
@@ -209,7 +180,7 @@ export default function SleekApp({ role, username }: { role: "admin" | "user"; u
               <>
                 {mainsInfo && <MainsButton info={mainsInfo} className={iconBtn} />}
                 <ThemeToggle className={iconBtn} />
-                <motion.button whileTap={{ scale: 0.92 }} onClick={goHome} aria-label="Home" className={iconBtn}>
+                <motion.button whileTap={{ scale: 0.92 }} onClick={() => go("/")} aria-label="Home" className={iconBtn}>
                   <HomeIcon size={22} />
                 </motion.button>
               </>
@@ -224,7 +195,7 @@ export default function SleekApp({ role, username }: { role: "admin" | "user"; u
         <SleekRoomSwitcher
           rooms={roomPills(rooms, statusByDevice)}
           activeId={screen.roomId}
-          onSwitch={switchRoom}
+          onSwitch={openRoom}
         />
       )}
 
@@ -239,7 +210,7 @@ export default function SleekApp({ role, username }: { role: "admin" | "user"; u
         ) : (
           <AnimatePresence mode="wait" custom={dir} initial={false}>
             <motion.div
-              key={screen.k === "room" ? `room:${screen.roomId}` : screen.k}
+              key={screenKey(screen)}
               custom={dir}
               variants={screenVariants}
               initial="enter"
@@ -252,7 +223,7 @@ export default function SleekApp({ role, username }: { role: "admin" | "user"; u
                   isAdmin={isAdmin}
                   onCount={onCount}
                   offline={offline}
-                  onOpen={(s: Section) => (s === "goodnight" ? setGoodnightOpen(true) : s === "theatre" ? setTheatreOpen(true) : go({ k: s } as Screen))}
+                  onOpen={(s: Section) => go(s === "theatre" ? "/theatre" : placeUrl({ k: s } as Screen))}
                   onShowOn={() => setStatusSheet("on")}
                   onShowOffline={() => setStatusSheet("offline")}
                 />
@@ -268,7 +239,7 @@ export default function SleekApp({ role, username }: { role: "admin" | "user"; u
                 />
               )}
               {screen.k === "rooms" && (
-                <SleekRoomList rooms={rooms ?? []} statusByDevice={statusByDevice} onOpenRoom={(roomId) => go({ k: "room", roomId })} />
+                <SleekRoomList rooms={rooms ?? []} statusByDevice={statusByDevice} onOpenRoom={openRoom} />
               )}
               {screen.k === "room" && currentRoom && (
                 <SleekRoomDetail
@@ -301,7 +272,7 @@ export default function SleekApp({ role, username }: { role: "admin" | "user"; u
               {screen.k === "screensaver" && <SleekScreensaverSettings isAdmin={isAdmin} />}
               {screen.k === "voice" && <SleekVoice />}
               {screen.k === "learn" && isAdmin && <SleekLearn />}
-              {screen.k === "drive" && <DriveBrowser key={driveInit ? `${driveInit.scope}:${driveInit.path}` : "drive"} username={username} isAdmin={isAdmin} initial={driveInit} />}
+              {screen.k === "drive" && <DriveBrowser username={username} isAdmin={isAdmin} />}
               {screen.k === "share" && <NearbyShare account={username} />}
               {screen.k === "insights" && <Insights isAdmin={isAdmin} />}
             </motion.div>
@@ -323,15 +294,15 @@ export default function SleekApp({ role, username }: { role: "admin" | "user"; u
       {/* Small Run / Edit button bottom-left under Master on every screen; it
           opens the toggle on tap. */}
       {isAdmin && <SleekModeFab editMode={editMode} onChange={toggleEditMode} />}
-      {theatreOpen && <TheatreOverlay username={username} data={data} onClose={() => setTheatreOpen(false)} />}
-      {goodnightOpen && rooms && (
+      {over === "theatre" && <TheatreOverlay username={username} data={data} onClose={() => up(homeUrl())} />}
+      {over === "goodnight" && rooms && (
         <SleekGoodnight
           rooms={rooms}
           statusByDevice={data.statusByDevice}
           live={data.live}
           sendCommand={data.sendCommand}
           fetchDeviceStatus={data.fetchDeviceStatus}
-          onClose={() => setGoodnightOpen(false)}
+          onClose={() => leave(homeUrl())}
         />
       )}
       {statusSheet === "offline" && (

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
 import {
   ArrowDownAZ, ArrowUpAZ, ChevronRight, Download, File as FileIcon, FileText, Film, Folder, FolderPlus, Image as ImageIcon,
   LayoutGrid, List, Loader2, Music, MoreVertical, Pencil, Search, Trash2, Upload, Users, FolderInput, HardDrive,
@@ -10,6 +11,7 @@ import {
   type DriveEntry, type DriveKind, type Scope, type Sort,
 } from "./driveApi";
 import { createQueue, type UploadItem } from "./uploadQueue";
+import { driveUrl, go, leave, readDrive, type DriveFolder } from "../pages";
 import DriveSheet from "./DriveSheet";
 import DriveViewer, { fmtSize } from "./DriveViewer";
 import FolderPicker from "./FolderPicker";
@@ -37,9 +39,13 @@ function Thumb({ entry, big }: { entry: DriveEntry; big: boolean }) {
 
 type Sheet = { type: "rename" | "delete" | "move"; entry: DriveEntry } | { type: "folder" } | null;
 
-export default function DriveBrowser({ username, isAdmin, initial }: { username: string; isAdmin: boolean; initial?: { scope: Scope; path: string } | null }) {
-  const [scope, setScope] = useState<Scope>(initial?.scope ?? "mine");
-  const [path, setPath] = useState(initial?.path ?? "");
+export default function DriveBrowser({ username, isAdmin }: { username: string; isAdmin: boolean }) {
+  // The address names the folder. The last one stays while this fades out for another page.
+  const pathname = usePathname();
+  const folder = useRef<DriveFolder>({ scope: "mine", path: "" });
+  folder.current = readDrive(pathname) ?? folder.current;
+  const { scope, path } = folder.current;
+  const view = useSearchParams().get("v");
   const [kind, setKind] = useState("all");
   const [sort, setSort] = useState<Sort>("name");
   const [order, setOrder] = useState<"asc" | "desc">("asc");
@@ -52,7 +58,6 @@ export default function DriveBrowser({ username, isAdmin, initial }: { username:
   const [loading, setLoading] = useState(true);
   const [tick, setTick] = useState(0);
   const [menu, setMenu] = useState<string | null>(null);
-  const [viewer, setViewer] = useState<DriveEntry | null>(null);
   const [sheet, setSheet] = useState<Sheet>(null);
   const [uploads, setUploads] = useState<UploadItem[]>([]);
   const [drag, setDrag] = useState(false);
@@ -77,6 +82,7 @@ export default function DriveBrowser({ username, isAdmin, initial }: { username:
     const t = setTimeout(() => setDq(q.trim()), 250);
     return () => clearTimeout(t);
   }, [q]);
+  useEffect(() => { setQ(""); setDq(""); }, [scope, path]);
 
   useEffect(() => {
     let live = true;
@@ -90,7 +96,8 @@ export default function DriveBrowser({ username, isAdmin, initial }: { username:
   }, [scope, path, kind, sort, order, dq, tick]);
 
   const reload = () => { setActionError(null); setTick((t) => t + 1); };
-  const switchScope = (s: Scope) => { setScope(s); setPath(""); setQ(""); };
+  const goTo = (s: Scope, p: string) => { go(driveUrl(s, p)); setQ(""); };
+  const viewer = view === null ? undefined : data?.entries.find((e) => e.path === view && e.kind !== "folder");
   const here = data?.path ?? path;
   const canEdit = (e: DriveEntry) => isAdmin || e.owner === username;
   // The root and each person's top-level folder can't be renamed, moved or deleted.
@@ -100,7 +107,8 @@ export default function DriveBrowser({ username, isAdmin, initial }: { username:
   const toggleShare = (e: DriveEntry) =>
     setShared(e.path, !e.shared).then(reload).catch((err) => setActionError(err instanceof DriveError ? err.message : "Something went wrong"));
   const open = (e: DriveEntry) => {
-    if (e.kind === "folder") { setPath(e.path); setQ(""); } else setViewer(e);
+    if (e.kind === "folder") goTo(scope, e.path);
+    else go(`${driveUrl(scope, path)}?${new URLSearchParams({ v: e.path })}`);
   };
   const addFiles = (files: FileList | File[]) => {
     if (data?.canWrite && files.length) queue.add(Array.from(files), here);
@@ -132,8 +140,8 @@ export default function DriveBrowser({ username, isAdmin, initial }: { username:
       className={`space-y-4 rounded-3xl ${drag ? "ring-2 ring-brand-500" : ""}`}
     >
       <div className="flex flex-wrap items-center gap-2">
-        <button className={chip(scope === "mine")} onClick={() => switchScope("mine")}>My Drive</button>
-        <button className={chip(scope === "shared")} onClick={() => switchScope("shared")}>Shared Drive</button>
+        <button className={chip(scope === "mine")} onClick={() => goTo("mine", "")}>My Drive</button>
+        <button className={chip(scope === "shared")} onClick={() => goTo("shared", "")}>Shared Drive</button>
         <div className="relative ml-auto min-w-[10rem] flex-1 sm:max-w-xs">
           <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Search ${rootLabel}`} aria-label="Search" className="field pl-9" />
@@ -142,11 +150,11 @@ export default function DriveBrowser({ username, isAdmin, initial }: { username:
 
       <div className="flex flex-wrap items-center gap-2">
         <nav aria-label="Folder" className="flex min-w-0 flex-1 flex-wrap items-center gap-1 text-sm text-slate-600 dark:text-slate-300">
-          <button onClick={() => { setPath(""); setQ(""); }} className="font-medium hover:underline">{rootLabel}</button>
+          <button onClick={() => goTo(scope, "")} className="font-medium hover:underline">{rootLabel}</button>
           {crumbs.map((c) => (
             <span key={c.path} className="flex items-center gap-1">
               <ChevronRight size={14} className="text-slate-400" />
-              <button onClick={() => { setPath(c.path); setQ(""); }} className="hover:underline">{c.name}</button>
+              <button onClick={() => goTo(scope, c.path)} className="hover:underline">{c.name}</button>
             </span>
           ))}
         </nav>
@@ -250,7 +258,7 @@ export default function DriveBrowser({ username, isAdmin, initial }: { username:
         ))}
       </div>
 
-      {viewer && <DriveViewer entry={viewer} onClose={() => setViewer(null)} />}
+      {viewer && <DriveViewer entry={viewer} onClose={() => leave(driveUrl(scope, path))} />}
       {sheet && (
         <EntrySheet
           sheet={sheet}

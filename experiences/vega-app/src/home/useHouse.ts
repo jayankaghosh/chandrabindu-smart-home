@@ -6,6 +6,7 @@ import {openEvents} from '../api/sse';
 import {Session} from '../api/types';
 import type {Room} from '../shared';
 import {useToast} from '../ui/Toast';
+import {setTimeFormat} from './timeFormat';
 import {houseBlocked, lanDevice, roomLocked} from './controls';
 
 export type DeviceStatus = {reachable?: boolean | null; values: Record<string, unknown>};
@@ -113,6 +114,7 @@ export function useHouse(session: Session) {
       if (run !== epoch.current) return true;
       // The mains plug is the power-cut sensor, never a control in a room (Power.withoutMains on Android).
       setRooms(asArray(r.rooms).map((room: Room) => ({...room, devices: asArray(room.devices).filter(d => !d.mains)})));
+      setTimeFormat(r.timeFormat);
       if (typeof r.houseName === 'string' && r.houseName.trim()) setHouseName(r.houseName);
       if (lockAsked === lockRun.current) {
         setAppLocked(!!r.locked);

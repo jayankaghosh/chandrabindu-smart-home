@@ -1,6 +1,7 @@
 // Plain-words descriptions of rule conditions and actions for Nebula's panels.
 import type { AutomationAction, AutomationCondition, Room, ShortcutCondition, WindowPoint } from "@/lib/types";
 import { valueLabel } from "../../sleek/labels";
+import { ruleTime } from "../../clock";
 
 export type Lookup = (deviceId: string, code: string) => { label: string; fn?: Room["devices"][number]["functions"][number] };
 
@@ -23,13 +24,13 @@ function sun(event: "sunrise" | "sunset", offsetMin?: number): string {
 }
 
 function point(p: WindowPoint): string {
-  return p.kind === "time" ? p.time : sun(p.event, p.offsetMin);
+  return p.kind === "time" ? ruleTime(p.time) : sun(p.event, p.offsetMin);
 }
 
 export function describeCondition(c: AutomationCondition | ShortcutCondition, look: Lookup, roomName: (id: string) => string): string {
   switch (c.type) {
     case "time":
-      return `At ${c.time}`;
+      return `At ${ruleTime(c.time)}`;
     case "sun":
       return `At ${sun(c.event, c.offsetMin)}`;
     case "group": {

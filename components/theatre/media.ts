@@ -111,7 +111,7 @@ export function folder(path: string): Promise<DriveEntry[]> {
 export const forgetFolders = () => folders.clear();
 
 const wide = (path: string) => `${thumbUrl(path)}&size=backdrop`;
-export const frameUrl = (path: string, sec: number) => `/api/drive/frame?${new URLSearchParams({ path, t: String(sec) })}`;
+export const frameUrl = (path: string, sec: number, whole = false) => `/api/drive/frame?${new URLSearchParams({ path, t: String(sec), ...(whole && { size: "screen" }) })}`;
 
 /** A card's pictures, best first. The library names them; a video it doesn't list may have its own beside it. */
 export function usePictures(card: DriveCard | null, shape: "tall" | "lying" | "screen"): string[] {

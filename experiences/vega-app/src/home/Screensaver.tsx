@@ -13,6 +13,7 @@ import {SAFE, Tw} from '../ui/theme';
 import {houseBlocked} from './controls';
 import {useSaverTimes} from './saverTimes';
 import type {House} from './Tile';
+import {timeFormat} from './timeFormat';
 
 type Config = {idleSec: number; imageSec: number; images: string[]};
 
@@ -23,8 +24,9 @@ const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 
 
 export function clockText(d: Date): {time: string; date: string} {
   const h = d.getHours();
+  const min = String(d.getMinutes()).padStart(2, '0');
   return {
-    time: `${h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`,
+    time: timeFormat() === '24' ? `${String(h).padStart(2, '0')}:${min}` : `${h % 12 || 12}:${min} ${h < 12 ? 'AM' : 'PM'}`,
     date: `${DAYS[d.getDay()]}, ${MONTHS[d.getMonth()]} ${d.getDate()}`,
   };
 }

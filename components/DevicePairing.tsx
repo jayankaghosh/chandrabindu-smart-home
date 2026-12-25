@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Loader2, MonitorSmartphone, Copy, Check, Tv, Send } from "lucide-react";
+import { dayTimeText } from "./clock";
 
 interface Device {
   id: string;
@@ -14,7 +15,7 @@ interface Device {
 
 const day = (t: number) => new Date(t).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 /** The hub notes a device's use every 10 minutes. */
-const lastUsed = (t: number) => (Date.now() - t < 11 * 60_000 ? "in use now" : `last used ${new Date(t).toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}`);
+const lastUsed = (t: number) => (Date.now() - t < 11 * 60_000 ? "in use now" : `last used ${dayTimeText(t)}`);
 
 // Mints a short-lived pairing code (POST /api/pairing/code) the user enters on
 // an external client (the Telegram bot, a TV app, a POS terminal, …) to link it

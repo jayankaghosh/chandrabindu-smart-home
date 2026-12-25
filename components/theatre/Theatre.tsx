@@ -4,6 +4,7 @@
 // player. Works with a mouse, touch, or the arrow keys. Uploading, moving and sharing files stay in the Drive section.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { usePathname, useSearchParams } from "next/navigation";
 import { ArrowLeft, ArrowRight, FileText, Film, HardDrive, House, Image as ImageIcon, Lightbulb, Loader2, Music, RefreshCw, Search as SearchIcon, Tv, Video, X, type LucideIcon } from "lucide-react";
 import { cardId, describe, fileCards, filesOf, findCards, pageRows, pickIn, type DriveCard, type Places, type Row } from "@tv/drive/library";
 import { formatSeries } from "@tv/drive/resume";
@@ -15,6 +16,7 @@ import LanOnly from "../drive/LanOnly";
 import DriveViewer from "../drive/DriveViewer";
 import { fileUrl } from "../drive/driveApi";
 import { moveFocus, type Way } from "./keys";
+import { go, leave, readPlace, swap, theatreUrl, up, type TheatrePage } from "../pages";
 import { forgetFolders, readPlaces, savePlace, syncPlaces, useDrive, useTaste } from "./media";
 import { Backdrop, Button, CardMenu, cx, Grid, Rated, RowView, type Shape } from "./parts";
 import Player from "./Player";
@@ -22,7 +24,7 @@ import SeriesPage from "./SeriesPage";
 import s from "./theatre.module.css";
 
 export type House = { rooms: Room[]; statusByDevice: Record<string, DeviceStatusState>; favourites: Set<string>; locked: boolean; sendCommand: (deviceId: string, code: string, value: unknown) => void };
-type Page = "search" | "home" | "films" | "series" | "videos" | "photos" | "music" | "files";
+type Page = Exclude<TheatrePage, "show" | "play" | "photo" | "file">;
 type Playing = { entry: DriveEntry; title: FilmTitle; row: DriveEntry[]; series?: Series; startAtMs: number | null };
 
 const SHAPES: Partial<Record<Page, Shape>> = { videos: "found", photos: "pictures", files: "pictures", music: "covers" };
@@ -32,16 +34,24 @@ export default function Theatre({ username, house, onClose }: { username: string
   const root = useRef<HTMLDivElement>(null);
   const { drive, error, retry } = useDrive();
   const { taste, rate } = useTaste();
-  const [page, setPage] = useState<Page>("home");
+  // The address says which page shows, and which film, series, photo or file (`v`) is open over it.
+  const place = readPlace(usePathname());
+  const at: TheatrePage = place?.k === "theatre" ? place.page : "home";
+  const v = useSearchParams().get("v") ?? "";
+  const under = useRef<Page>("home");
+  if (at !== "show" && at !== "play" && at !== "photo" && at !== "file") under.current = at;
+  const page = under.current;
   const [q, setQ] = useState("");
   const [places, setPlaces] = useState<Places>(() => readPlaces(username));
   const [aim, setAim] = useState<{ row: string; path: string; series?: string } | null>(null);
   const [settled, setSettled] = useState(aim);
   const [held, setHeld] = useState<{ card: DriveCard; from: HTMLElement | null } | null>(null);
-  const [series, setSeries] = useState<{ series: Series; at: string | null } | null>(null);
-  const [playing, setPlaying] = useState<Playing | null>(null);
-  const [photo, setPhoto] = useState<{ row: DriveEntry[]; i: number } | null>(null);
-  const [file, setFile] = useState<DriveEntry | null>(null);
+  /** The files beside the one opened, for next and previous, and where a film was told to start. */
+  const opened = useRef<{ row: DriveEntry[]; path: string; startAtMs: number | null }>({ row: [], path: "", startAtMs: null });
+  const lastPlayed = useRef<string | null>(null);
+  if (at === "play") lastPlayed.current = v;
+  /** The places from this person's other devices have been asked for, so a film opened by its address knows where to resume. */
+  const [synced, setSynced] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const say = useCallback((t: string) => setToast(t), []);
 
@@ -49,7 +59,7 @@ export default function Theatre({ username, house, onClose }: { username: string
   // What was watched on another device: now, when a player closes, and on coming back to this tab.
   const refresh = useCallback(() => syncPlaces(username).then((p) => { setPlaces(p); }), [username]);
   useEffect(() => {
-    refresh();
+    refresh().catch(() => {}).then(() => setSynced(true));
     const seen = () => { if (document.visibilityState === "visible") refresh(); };
     document.addEventListener("visibilitychange", seen);
     return () => document.removeEventListener("visibilitychange", seen);
@@ -93,20 +103,56 @@ export default function Theatre({ username, house, onClose }: { username: string
     return items.filter((i) => i !== false);
   }, [drive]);
 
-  const playEpisode = (sr: Series, ep: Episode, startAtMs: number | null) => setPlaying({ entry: ep.entry, title: episodeTitle(sr, ep), row: [], series: sr, startAtMs });
+  const series = useMemo(() => (at === "show" && drive?.library.series.find((x) => x.id === v)) || null, [at, v, drive]);
+  const playing = useMemo((): Playing | null => {
+    if (at !== "play" || !drive || !synced) return null;
+    const { row, path, startAtMs } = opened.current;
+    for (const sr of drive.library.series) {
+      const ep = sr.episodes.find((e) => e.entry.path === v);
+      if (ep) return { entry: ep.entry, title: episodeTitle(sr, ep), row: [], series: sr, startAtMs: path === v ? startAtMs : null };
+    }
+    const entry = [...drive.library.plain, ...drive.library.others].find((e) => e.path === v);
+    return entry ? { entry, title: filmTitle(entry), row: row.some((e) => e.path === v) ? row : [entry], startAtMs: null } : null;
+  }, [at, v, drive, synced]);
+  const photo = useMemo(() => {
+    if (at !== "photo" || !drive) return null;
+    const row = opened.current.row.some((e) => e.path === v) ? opened.current.row : drive.image;
+    const i = row.findIndex((e) => e.path === v);
+    return i < 0 ? null : { row, i };
+  }, [at, v, drive]);
+  const file = useMemo(() => (at === "file" && drive ? [...drive.text, ...drive.audio].find((e) => e.path === v) ?? null : null), [at, v, drive]);
+  // An address for something no longer on the drive.
+  const gone = !!drive && ((at === "show" && !series) || (at === "play" && synced && !playing) || (at === "photo" && !photo) || (at === "file" && !file));
+  useEffect(() => {
+    if (!gone) return;
+    say("That isn't on the drive any more");
+    swap(theatreUrl(page));
+  }, [gone, say, page]);
+  // The player saves its place as it goes; the rows then show it.
+  const inPlayer = at === "play";
+  useEffect(() => {
+    if (inPlayer) return () => { setPlaces(readPlaces(username)); refresh().catch(() => {}); };
+  }, [inPlayer, username, refresh]);
+
+  const openFile = (to: "play" | "photo" | "file", path: string, row: DriveEntry[] = [], startAtMs: number | null = null) => {
+    opened.current = { row, path, startAtMs };
+    go(theatreUrl(to, path));
+  };
   const open = useCallback((card: DriveCard, row: DriveCard[]) => {
     const { entry, series: sr, episode } = card;
     if (card.wanted) say("Not on the drive yet");
-    else if (sr && episode) playEpisode(sr, episode, null);
+    else if (sr && episode) openFile("play", episode.entry.path);
     else if (sr) {
       refresh();
-      setSeries({ series: sr, at: null });
+      go(theatreUrl("show", sr.id));
     }
-    else if (entry.kind === "video") refresh().then(() => setPlaying({ entry, title: filmTitle(entry), row: filesOf(row), startAtMs: null }));
-    else if (entry.kind === "image") {
-      const pics = filesOf(row).filter((e) => e.kind === "image");
-      setPhoto({ row: pics, i: Math.max(0, pics.findIndex((e) => e.path === entry.path)) });
-    } else setFile(entry);
+    else if (entry.kind === "video") {
+      const from = location.href;
+      // Unless they have gone elsewhere meanwhile.
+      refresh().catch(() => {}).then(() => { if (location.href === from) openFile("play", entry.path, filesOf(row)); });
+    }
+    else if (entry.kind === "image") openFile("photo", entry.path, filesOf(row).filter((e) => e.kind === "image"));
+    else openFile("file", entry.path);
   }, [say, refresh]);
   const openInRow = useCallback((c: DriveCard, row: Row) => open(c, row.cards), [open]);
   const openInPage = useCallback((c: DriveCard) => open(c, cards), [open, cards]);
@@ -123,17 +169,24 @@ export default function Theatre({ username, house, onClose }: { username: string
     rate(id, r).then(() => say(r > 0 ? "Liked" : r < 0 ? "You will see less like this" : "Taken back"), () => say("That couldn't be saved. Try again."));
 
   const show = (p: Page) => {
-    setPage(p);
+    go(theatreUrl(p));
     setQ("");
+  };
+  useEffect(() => {
     setAim(null);
     setSettled(null);
-  };
+  }, [page]);
+  const close = () => leave(theatreUrl(page));
   const back = () => {
     if (held) unhold();
-    else if (photo) setPhoto(null);
-    else if (series) setSeries(null);
-    else if (page !== "home") show("home");
+    else if (photo || series) close();
+    else if (page !== "home") up("/theatre");
     else onClose();
+  };
+
+  const turn = (by: 1 | -1) => {
+    const e = photo?.row[photo.i + by];
+    if (e) swap(theatreUrl("photo", e.path));
   };
 
   // Enter opens on release, as holding it opens the card's menu. The player has keys of its own, and so has a file's sheet.
@@ -148,7 +201,7 @@ export default function Theatre({ username, house, onClose }: { username: string
       back();
     } else if (photo) {
       const by = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
-      if (by) setPhoto({ ...photo, i: Math.min(photo.row.length - 1, Math.max(0, photo.i + by)) });
+      if (by) turn(by);
     } else if (e.key.startsWith("Arrow") && !(typing && (e.key === "ArrowLeft" || e.key === "ArrowRight") && el.value)) {
       if (moveFocus(root.current!, e.key as Way)) e.preventDefault();
     } else if (e.key === "Enter" && el.dataset.hold !== undefined) {
@@ -185,7 +238,7 @@ export default function Theatre({ username, house, onClose }: { username: string
           <Button icon={RefreshCw} focus onClick={() => { retry(); refresh(); }}>Retry</Button>
         </div>
       );
-    if (!drive) return <div className={s.center}><Loader2 className="animate-spin" aria-label="Loading" /></div>;
+    if (!drive || at === "play") return <div className={s.center}><Loader2 className="animate-spin" aria-label="Loading" /></div>;
     if (rows) {
       if (!hero || !about) return <div className={s.center}><Film /><h2>No films yet</h2><p>Films and series added to the drive show here.</p></div>;
       return (
@@ -244,15 +297,11 @@ export default function Theatre({ username, house, onClose }: { username: string
           onProgress={(e, pos, dur) => {
             if (playing.series) savePlace(username, "series", playing.series.id, formatSeries({ path: e.path, pos, dur, at: Date.now() }));
           }}
-          onClose={(last) => {
-            setPlaces(readPlaces(username));
-            refresh();
-            if (series) setSeries({ ...series, at: last.path });
-            setPlaying(null);
-          }}
+          onTurn={(e) => swap(theatreUrl("play", e.path))}
+          onClose={close}
         />
       ) : series ? (
-        <SeriesPage series={series.series} at={series.at} places={places} ratings={taste.ratings} onPlay={(ep, at) => playEpisode(series.series, ep, at)} onHold={hold} onRate={onRate} onClose={() => setSeries(null)} />
+        <SeriesPage key={series.id} series={series} at={lastPlayed.current} places={places} ratings={taste.ratings} onPlay={(ep, from) => openFile("play", ep.entry.path, [], from)} onHold={hold} onRate={onRate} onClose={close} />
       ) : (
         <>
           {body()}
@@ -277,12 +326,12 @@ export default function Theatre({ username, house, onClose }: { username: string
       {photo && shot && (
         <div className={s.photo} data-dialog>
           <img src={fileUrl(shot.path)} alt={shot.name} />
-          <button className={s.photoClose} aria-label="Close" onClick={() => setPhoto(null)}><X /></button>
-          {photo.i > 0 && <button className={s.photoLeft} aria-label="Previous photo" onClick={() => setPhoto({ ...photo, i: photo.i - 1 })}><ArrowLeft /></button>}
-          {photo.i < photo.row.length - 1 && <button className={s.photoRight} aria-label="Next photo" onClick={() => setPhoto({ ...photo, i: photo.i + 1 })}><ArrowRight /></button>}
+          <button className={s.photoClose} aria-label="Close" onClick={close}><X /></button>
+          {photo.i > 0 && <button className={s.photoLeft} aria-label="Previous photo" onClick={() => turn(-1)}><ArrowLeft /></button>}
+          {photo.i < photo.row.length - 1 && <button className={s.photoRight} aria-label="Next photo" onClick={() => turn(1)}><ArrowRight /></button>}
         </div>
       )}
-      {file && <DriveViewer entry={{ owner: "house", ...file }} onClose={() => setFile(null)} />}
+      {file && <DriveViewer entry={{ owner: "house", ...file }} onClose={close} />}
       {toast && <div className={s.toast} role="status">{toast}</div>}
     </div>,
     document.body,

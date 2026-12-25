@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Loader2, RefreshCw, RotateCcw } from "lucide-react";
+import { dayTimeText } from "./clock";
 
 interface Bucket {
   calls: number;
@@ -95,7 +96,7 @@ export default function AiUsageSettings() {
         <Stat label="Completion tokens" value={tokens(t.completionTokens)} />
       </div>
       <p className="text-xs text-slate-500 dark:text-slate-400">
-        {app.since ? `Tracked since ${new Date(app.since).toLocaleString()}` : "No OpenRouter calls tracked yet."}
+        {app.since ? `Tracked since ${dayTimeText(app.since, true)}` : "No OpenRouter calls tracked yet."}
       </p>
 
       <div>

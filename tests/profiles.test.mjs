@@ -55,6 +55,18 @@ test("an empty or overlong name, an unknown picture or nothing at all is refused
   assert.equal((await put({ name: "x" })).status, 401);
 });
 
+test("each person picks how they read the time, and it keeps their name", async () => {
+  as("ravi");
+  const { name } = await mine();
+  assert.equal((await (await GET()).json()).timeFormat, "12");
+  assert.equal((await put({ timeFormat: "24" })).status, 200);
+  for (const bad of ["13", 24, null, true]) assert.equal((await put({ timeFormat: bad })).status, 400, String(bad));
+  const now = await (await GET()).json();
+  assert.deepEqual([now.timeFormat, now.name], ["24", name]);
+  as("admin");
+  assert.equal((await (await GET()).json()).timeFormat, "12");
+});
+
 test("every picture offered is there: a square PNG with a see-through background, and nothing lies around unused", async () => {
   assert.ok(AVATARS.length >= 50, `${AVATARS.length}`);
   assert.equal(new Set(AVATARS.map((a) => a.id)).size, AVATARS.length);

@@ -7,6 +7,7 @@ import type { DeviceFunction, Room } from "@/lib/types";
 import type { DeviceStatusState } from "../useHomeData";
 import { countsAsOn, isFanLevel } from "@/lib/onCount";
 import { isChildLock } from "@/lib/panelLock";
+import { timeText } from "../clock";
 
 // Goodnight round: a calm, dark full-screen walk through the house, one room at a
 // time, in the order set in Settings. Turning the dial (drag, scroll wheel or
@@ -42,10 +43,6 @@ function inRound(fn: DeviceFunction): boolean {
 
 function roundDevices(room: Room) {
   return room.devices.filter((d) => !d.bluetooth && d.functions.some(inRound));
-}
-
-function fmtTime(at: number): string {
-  return new Date(at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 }
 
 export default function SleekGoodnight({
@@ -269,7 +266,7 @@ export default function SleekGoodnight({
       for (const e of cfg.changes) if (fnByKey.has(`${e.deviceId}:${e.code}`)) lastEvent.set(`${e.deviceId}:${e.code}`, e);
       for (const [k, e] of lastEvent) {
         seen.add(k);
-        lines.push(`${label(k)} turned ${e.value ? "on" : "off"} at ${fmtTime(e.at)}`);
+        lines.push(`${label(k)} turned ${e.value ? "on" : "off"} at ${timeText(e.at)}`);
       }
     }
     // Anything on now that wasn't then (fans aren't in the history, and without
@@ -279,7 +276,7 @@ export default function SleekGoodnight({
       if (seen.has(k) || last.on.includes(k)) continue;
       if (countsAsOn(x.fn, statusByDevice[deviceId]?.values?.[x.fn.code])) lines.push(`${label(k)} is on now`);
     }
-    const t = fmtTime(last.checkedAt);
+    const t = timeText(last.checkedAt);
     if (lines.length) return { lead: `Since your last check at ${t}:`, lines };
     if (!live) return { lead: `Everything is the same as at ${t}, when you last checked.`, lines };
     return {
@@ -388,7 +385,7 @@ export default function SleekGoodnight({
               <Moon size={44} className="text-indigo-200" />
             </motion.div>
             <h2 className="text-2xl font-semibold text-slate-100">The house is asleep.</h2>
-            <p className="text-slate-400">Every room checked at {fmtTime(finishedAt)}.</p>
+            <p className="text-slate-400">Every room checked at {timeText(finishedAt)}.</p>
             <div className="mt-4 flex gap-3">
               <button onClick={again} className="rounded-2xl bg-white/[0.06] px-5 py-3 font-medium text-slate-200">
                 Go round again
@@ -552,7 +549,7 @@ export default function SleekGoodnight({
                   </button>
                 )}
                 {!isChecking && confirmed && on.length === 0 && lost.length === 0 && accessible(room) && (
-                  <p className="text-center text-sm text-slate-500">Confirmed by the switches at {fmtTime(confirmed)}.</p>
+                  <p className="text-center text-sm text-slate-500">Confirmed by the switches at {timeText(confirmed)}.</p>
                 )}
               </div>
             )}

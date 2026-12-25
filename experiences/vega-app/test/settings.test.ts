@@ -6,6 +6,7 @@ jest.mock(
 );
 import React from 'react';
 import {act, fireEvent, render, waitFor} from '@testing-library/react-native';
+import {setTimeFormat} from '../src/home/timeFormat';
 import {SettingsView, VERSION} from '../src/home/SettingsView';
 import {MeContext} from '../src/session/me';
 import {duration, UsageView} from '../src/home/UsageView';
@@ -57,6 +58,23 @@ test('settings show the hub and account, and save the theme and the screensaver 
   expect(onChangeHub).toHaveBeenCalledTimes(1);
   await act(async () => fireEvent.press(view.getByLabelText('Sign out')));
   expect(onSignOut).toHaveBeenCalledTimes(1);
+});
+
+test('the time format is saved on the hub, and goes back when that fails', async () => {
+  let status = 200;
+  const fetched = jest.fn(async (_url: string, _init: any) => ({status, json: async () => ({}), text: async () => '{}'}));
+  (globalThis as any).fetch = fetched;
+  const view = render(
+    React.createElement(ThemeContext.Provider, {value: dark}, React.createElement(MeContext.Provider, {value: {name: 'Mia', address: 'http://hub.local', avatars: [], switchUser: () => {}, save: async () => true, clearError: () => {}}}, React.createElement(SettingsView, {session, rooms: [], isAdmin: false, onChangeHub: () => {}, onSignOut: async () => {}, onEdit: () => {}, firstRef}))),
+  );
+  await act(async () => fireEvent.press(view.getByLabelText('24-hour')));
+  expect(fetched.mock.calls[0][0]).toContain('/api/profile');
+  expect(JSON.parse(fetched.mock.calls[0][1].body)).toEqual({timeFormat: '24'});
+  expect(view.getByText('24-hour, like 18:30')).toBeTruthy();
+  status = 500;
+  await act(async () => fireEvent.press(view.getByLabelText('12-hour')));
+  expect(view.getByText('24-hour, like 18:30')).toBeTruthy();
+  setTimeFormat('12');
 });
 
 test('duration reads in hours and minutes', () => {

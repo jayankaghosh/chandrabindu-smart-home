@@ -2,9 +2,9 @@
 
 import { Zap } from "lucide-react";
 import type { QualityEvent } from "@/lib/energyMath";
+import { dayTimeText } from "../clock";
 
 const TYPE = { low: "Low voltage", high: "High voltage", sag: "Sudden dip" };
-const when = (t: number) => new Date(t).toLocaleString([], { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 function lasted(ms: number) {
   const s = Math.max(1, Math.round(ms / 1000));
   if (s < 60) return `${s} s`;
@@ -36,7 +36,7 @@ export default function PowerQualityList({ events }: { events: QualityEvent[] })
         {events.map((e) => (
           <tr key={`${e.type}-${e.start}`} className="border-t border-slate-400/15 dark:border-white/10">
             <td className="py-1.5">{TYPE[e.type]}</td>
-            <td className="py-1.5">{when(e.start)}</td>
+            <td className="py-1.5">{dayTimeText(e.start)}</td>
             <td className="py-1.5">{lasted(e.end - e.start)}</td>
             <td className="py-1.5 text-right">{Math.round(e.extremeV)} V</td>
           </tr>

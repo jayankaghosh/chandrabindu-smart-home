@@ -5,7 +5,7 @@ export type SettingsGroupId = "account" | "home" | "power" | "safety" | "assista
 export type SettingsGroup = { id: SettingsGroupId; label: string; blurb: string; adminOnly: boolean };
 
 export const SETTINGS_GROUPS: SettingsGroup[] = [
-  { id: "account", label: "Account", blurb: "Password, two-step sign-in, theme, linked devices", adminOnly: false },
+  { id: "account", label: "Account", blurb: "Password, two-step sign-in, theme, time format, linked devices", adminOnly: false },
   { id: "home", label: "Home", blurb: "Name, location, goodnight round, users", adminOnly: true },
   { id: "power", label: "Power & energy", blurb: "Main switch, mains, tariff, power quality", adminOnly: true },
   { id: "safety", label: "Safety", blurb: "Protected controls, loop protection", adminOnly: true },
@@ -37,6 +37,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   { title: "Change password", group: "account", keywords: "login" },
   { title: "Sign-in security", group: "account", keywords: "two-factor 2fa authenticator otp backup codes" },
   { title: "Appearance", group: "account", keywords: "theme sleek classic nebula dark" },
+  { title: "Time format", group: "account", keywords: "clock 12 24 hour am pm" },
   { title: "Link a device", group: "account", keywords: "pair pairing code tv telegram" },
   { title: "Home name", group: "home", keywords: "house title" },
   { title: "Location", group: "home", keywords: "latitude longitude sunrise sunset" },

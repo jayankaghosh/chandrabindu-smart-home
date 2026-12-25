@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getSession, guard, isRoomAccessible } from "@/lib/auth";
 import { getModel, updateOverrides } from "@/lib/store";
 import { getHouseName, getLockInfo, getMains, getSuperProtected, isAiEnabled, isAppLocked, isRoomLocked, isSuperProtectedConfigured } from "@/lib/config";
+import { readProfile } from "@/lib/profiles";
 import { logAction } from "@/lib/logger";
 
 export const dynamic = "force-dynamic";
@@ -31,6 +32,8 @@ export async function GET() {
     mains: getMains(),
     // Who is asking, as the account is now: native apps refresh their saved role from it.
     me: { username: session.username, role: session.role },
+    // How this person reads the time, "12" or "24".
+    timeFormat: readProfile(session.username).timeFormat,
   });
 }
 

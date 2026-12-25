@@ -6,6 +6,7 @@ import { DayBars, PowerStrip, TimeChart, TopBars } from "./UsageCharts";
 import SleekSwitchCost from "./SleekSwitchCost";
 import PowerQualityList from "./PowerQualityList";
 import type { QualityEvent } from "@/lib/energyMath";
+import { dayTimeText } from "../clock";
 
 // One screen for usage over a range, as charts: power used and its cost,
 // power cuts (when the power went and came back, time on grid and on battery),
@@ -139,7 +140,6 @@ export default function SleekUsage() {
   const spanDays = Math.max((to - from) / DAY, 1 / 24);
   const cuts = r?.power.cuts ?? [];
   const hm = (sec: number) => minutes(Math.round(sec / 60));
-  const when = (t: number) => new Date(t).toLocaleString([], { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
   const switches = (rooms ?? [])
     .flatMap((room) => room.devices.flatMap((d) => d.controls.map((c) => ({ key: `${d.id}:${c.code}`, label: `${room.name} · ${d.name} · ${c.name}`, c }))))
     .filter((x) => x.c.onMs > 0)
@@ -216,8 +216,8 @@ export default function SleekUsage() {
                     <tbody>
                       {(allCuts ? cuts : cuts.slice(0, 6)).map((c) => (
                         <tr key={c.start} className="border-t border-slate-400/15 dark:border-white/10">
-                          <td className="py-1.5">{when(c.start)}</td>
-                          <td className="py-1.5">{c.end ? when(c.end) : <span className="text-amber-600 dark:text-amber-400">still out</span>}</td>
+                          <td className="py-1.5">{dayTimeText(c.start)}</td>
+                          <td className="py-1.5">{c.end ? dayTimeText(c.end) : <span className="text-amber-600 dark:text-amber-400">still out</span>}</td>
                           <td className="py-1.5 text-right">{minutes(c.minutes)}</td>
                         </tr>
                       ))}
@@ -264,7 +264,7 @@ export default function SleekUsage() {
                 {energy.isMains
                   ? "Measured by the mains plug feeding the inverter: backed-up circuits plus battery charging, not loads wired straight to the board."
                   : "Measured by the first power-monitoring plug; choose the mains plug in Settings to track the house supply."}
-                {energy.recordingSince && energy.recordingSince > from && ` Recording started ${when(energy.recordingSince)}, so earlier time shows nothing.`}
+                {energy.recordingSince && energy.recordingSince > from && ` Recording started ${dayTimeText(energy.recordingSince)}, so earlier time shows nothing.`}
               </p>
             </>
           )}
@@ -289,8 +289,8 @@ export default function SleekUsage() {
                   <tbody>
                     {hubDown.map((o) => (
                       <tr key={o.down} className="border-t border-slate-400/15 dark:border-white/10">
-                        <td className="py-1.5">{when(o.down)}</td>
-                        <td className="py-1.5">{when(o.up)}</td>
+                        <td className="py-1.5">{dayTimeText(o.down)}</td>
+                        <td className="py-1.5">{dayTimeText(o.up)}</td>
                         <td className="py-1.5 text-right">{minutes(o.minutes)}</td>
                       </tr>
                     ))}

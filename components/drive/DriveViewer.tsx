@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Download, Loader2 } from "lucide-react";
 import { fileUrl, type DriveEntry } from "./driveApi";
 import DriveSheet from "./DriveSheet";
+import { dayTimeText } from "../clock";
 
 const MB = 1024 * 1024;
 export const fmtSize = (n: number) => (n < 1024 ? `${n} B` : n < MB ? `${(n / 1024).toFixed(0)} KB` : n < 1024 * MB ? `${(n / MB).toFixed(1)} MB` : `${(n / MB / 1024).toFixed(2)} GB`);
@@ -53,7 +54,7 @@ export default function DriveViewer({ entry, onClose }: { entry: DriveEntry; onC
         {body}
         <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500 dark:text-slate-400">
           <span>
-            {fmtSize(entry.size)} · {new Date(entry.mtime).toLocaleString()} · {entry.owner === "house" ? "House" : entry.owner}
+            {fmtSize(entry.size)} · {dayTimeText(entry.mtime, true)} · {entry.owner === "house" ? "House" : entry.owner}
           </span>
           <a href={fileUrl(entry.path, true)} download={entry.name} className="btn-primary inline-flex items-center gap-1.5">
             <Download size={15} /> Download

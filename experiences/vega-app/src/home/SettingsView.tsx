@@ -1,6 +1,7 @@
 // This TV's own settings. The TV part of SleekSettings.kt; everything else is set on the phone or the web app.
 import React, {useContext, useEffect, useRef, useState} from 'react';
 import {ScrollView, StyleSheet, Text, View} from 'react-native';
+import {request} from '../api/hub';
 import {get, set} from '../api/storage';
 import {Session} from '../api/types';
 import {Avatar, useMe} from '../session/me';
@@ -9,7 +10,9 @@ import {Button} from '../ui/Button';
 import {IDLE_CHOICES, PHOTO_CHOICES, setSaverTime, timeLabel, useSaverTimes} from './saverTimes';
 import type {Room} from '../shared';
 import {pickableRooms} from './lights';
+import {setTimeFormat, TimeFormat, useTimeFormat} from './timeFormat';
 import {useTvRoom} from './tvRoom';
+import {useToast} from '../ui/Toast';
 import {SetThemeContext, useTheme} from '../ui/theme';
 
 /** Kept equal to manifest.toml by a test. */
@@ -25,6 +28,17 @@ export function SettingsView({session, rooms, isAdmin, onChangeHub, onSignOut, o
   const setDark = useContext(SetThemeContext);
   const [saver, setSaver] = useState(true);
   const times = useSaverTimes();
+  const format = useTimeFormat();
+  const toast = useToast();
+  const pickFormat = async (f: TimeFormat) => {
+    setTimeFormat(f);
+    try {
+      await request(session.address, '/api/profile', {method: 'PUT', token: session.token, body: {timeFormat: f}});
+    } catch {
+      setTimeFormat(format);
+      toast("That couldn't be saved. Try again.");
+    }
+  };
   const [room, setRoom] = useTvRoom(session.hubId);
   const [leaving, setLeaving] = useState(false);
   useEffect(() => {
@@ -94,6 +108,15 @@ export function SettingsView({session, rooms, isAdmin, onChangeHub, onSignOut, o
         <View style={styles.pair}>
           <Button label="Light" ghost={s.dark} onPress={() => setDark(false)} />
           <Button label="Dark" ghost={!s.dark} onPress={() => setDark(true)} />
+        </View>,
+      )}
+      {section(
+        'Time format',
+        format === '24' ? '24-hour, like 18:30' : '12-hour, like 6:30 PM',
+        'For you, on every TV and on the web.',
+        <View style={styles.pair}>
+          <Button label="12-hour" ghost={format !== '12'} onPress={() => pickFormat('12')} />
+          <Button label="24-hour" ghost={format !== '24'} onPress={() => pickFormat('24')} />
         </View>,
       )}
       {section(

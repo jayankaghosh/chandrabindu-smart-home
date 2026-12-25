@@ -139,7 +139,7 @@ to the browser), `app/api/gateway/route.ts` + `app/api/gateway/reinit/route.ts`
 | `history/YYYY-MM-DD.jsonl` | Boolean on/off transitions `{deviceId,code,value,at}` for the Usage report | **gateway** `device-gateway/src/history.js` |
 | `screensaver/<id>.<ext>` | Admin-uploaded screensaver images | `/api/screensaver/images` |
 | `driveTaste/<username>.json` | That person's likes and dislikes on the drive and the last suggestions of what to add | `lib/driveTaste.ts` |
-| `profiles/<username>.json` | The name and avatar that person goes by on the TVs: `{name, avatar}` | `lib/profiles.ts` |
+| `profiles/<username>.json` | The name and avatar that person goes by on the TVs, and how they read the time: `{name, avatar, timeFormat: "12"\|"24"}` | `lib/profiles.ts` |
 | `linkedDevices.json` | Devices signed in with a code: whose, what they are, when linked and last seen (never the token) | `lib/linkedDevices.ts` |
 | `confirmations.json` | What to ask before a film or series starts. Written once with the 18+ question, then **edited by hand** (README, "Asking before a film starts") | `lib/confirmations.ts` |
 | `confirmations/` | Pictures for those questions, put there by hand (not in backups) | by hand |
@@ -524,7 +524,7 @@ real time when the gateway is up.
     in `lib/mkvHeads.ts`, and the Vega app no longer asks for them (it reads MKVs itself, section 11e).
     Don't turn it back on before the disk is replaced.
   - **Scan pictures** (`GET /api/drive/frame?path=&t=`): one 320 px JPEG of the keyframe before `t` seconds, for
-    the TV players' scan. Made on request by ffmpeg, never stored, in the thumbnails' two slots.
+    the TV players' scan; `&size=screen` gives 1280 px, behind the resume question. Made on request by ffmpeg, never stored, in the thumbnails' two slots.
   - **Adding a film or show to the drive.** "Put this film / episode / season in the hub" is the whole request. **Every
     time, do all of these steps, in this order, without asking first** (the details are in README, "Adding films and shows"):
     1. **Look it up online:** real title, year, genres, director, lead actors; for a series also every season's episode
@@ -580,8 +580,8 @@ real time when the gateway is up.
     `DRIVE_DELETE`, `DRIVE_SHARE`, `DRIVE_UNSHARE`.
   - **UI:** Sleek "Drive" tile + screen (`DriveBrowser`), Nebula dock panel. Off the
     LAN both show "Only available on the home Wi-Fi" (`LanOnly.tsx`) with an "Open
-    on home Wi-Fi" link to `<lanUrl>/?drive=<scope>:<path>`; the target is kept
-    through sign-in (`driveLink.ts`) and opens the folder once. The native apps
+    on home Wi-Fi" link to `<lanUrl>/?drive=<scope>:<path>`; the page route turns it into the
+    folder's own address, which is kept through sign-in. The native apps
     (Android phone and TV, iOS, macOS) have their own Drive surfaces, below.
   - **iOS app:** `experiences/ios-app/Chandrabindu/UI/Drive/` (screen, viewer,
     upload tray) on `Hub/DriveClient.swift`, talking only to the probed LAN
@@ -736,13 +736,23 @@ Persisted in `localStorage["ui-theme"]` per browser, **not** server-side.
   original tabbed dashboard.
 - **Sleek** (`components/sleek/`): guided, POS-style, big-button, touch-first,
   framer-motion animated. Home = section tiles (Favourites, Rooms, Routines,
-  Automations, Insights, **Voice**). `SleekApp.tsx` is a nav-stack navigator; the
-  stack persists to `localStorage["sleek-nav"]` so a refresh lands on the same
-  screen (e.g. Kitchen under Rooms). `useHomeData.ts` is the shared live-data
+  Automations, Insights, **Voice**). `SleekApp.tsx` shows the screen the address
+  names (see Addresses below). `useHomeData.ts` is the shared live-data
   hook (rooms, `statusByDevice`, SSE, `sendCommand`, favourites, `protectedOff`).
   - **Phase A (touch) is done.** Phase B (TV remote / d-pad focus nav) and
     Phase C (smartwatch subset) are **deferred** — do not start without explicit
     user confirmation.
+- **Addresses** (`components/pages.ts`, `app/[[...path]]/page.tsx`): every page has its own URL in all three themes, so a
+  refresh stays put and the browser's Back works: `/rooms/<id>`, `/usage`, `/drive/<mine|shared>/<folders>?v=<open file>`,
+  `/nearby-share` (`/share` is the public page), `/goodnight`, `/theatre/<page>`, `/theatre/show|play|photo|file?v=…`. The
+  address is the state: never keep a second copy of "which page". Move with `go` (new step), `swap` (same step: next
+  episode, next photo), `up` (one level up) and `leave` (close what was opened); they use `history` directly, which Next
+  keeps `usePathname()` in step with, without asking the server. A new page needs an entry in `SECTIONS` or `THEATRE`, or
+  it is a 404. Signing in returns to the page asked for (`/login?next=`, checked by `safeNext`).
+- **Time format** (Settings > Time format; `profiles/<user>.json#timeFormat`, set through `PUT /api/profile`, sent with
+  `/api/rooms`): 12-hour (default) or 24-hour, per person, for the website (`components/clock.ts`: use its functions for
+  every time shown) and both TV apps (Vega `src/home/timeFormat.ts`, Android `data/HourClock.kt`). The phone and Mac apps
+  follow the device on purpose.
 - **Sleek Edit Mode** (`components/sleek/editMode.ts`, `SleekModeToggle.tsx`):
   an **admin-only** Run/Edit mode on **every** Sleek screen: a small floating
   icon bottom-left under the Master button (`SleekModeFab`, rendered in `SleekApp`
@@ -807,8 +817,8 @@ Persisted in `localStorage["ui-theme"]` per browser, **not** server-side.
     routine/shortcut, open a system, master all-on/off (via `requestMaster`, the
     confirm stays in `NebulaMasterControl`), or flip a switch ("kitchen light
     off"). On phones it also holds sound / settings / sign-out (HUD is slimmer).
-  - **Shell (`NebulaApp`):** view `{room, panel}` persisted to
-    `localStorage["nebula-view"]`; fly-in/out scale from the tapped planet;
+  - **Shell (`NebulaApp`):** view `{room, panel}` comes from the address (a
+    panel keeps the room it was opened over); fly-in/out scale from the tapped planet;
     Escape closes popover → panel (not in Manage) → room. `Hud` has Run/Edit.
   - **Effects:** `NebulaBackground` (WebGL fbm nebula + stars; reacts to
     `energy` = share on, the pointer, `fx.ts` pulses and warps; half resolution,

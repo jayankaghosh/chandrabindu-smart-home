@@ -108,6 +108,7 @@ data class RoomsResponse(
     val lockReason: String?,
     val setupConfigured: Boolean,
     val aiAvailable: Boolean = false,
+    val hours24: Boolean = false,
     /** The mains power plug's switch, null when none is chosen. */
     val mains: Favourite? = null,
 )
@@ -196,6 +197,7 @@ object Parse {
             lockReason = o.optJSONObject("lockInfo")?.optStringOrNull("reason"),
             setupConfigured = o.optJSONObject("superProtected")?.optBoolean("configured", true) ?: true,
             aiAvailable = o.optBoolean("aiAvailable", false),
+            hours24 = o.optString("timeFormat") == "24",
             mains = o.optJSONObject("mains")?.let { m ->
                 val d = m.optStringOrNull("deviceId") ?: return@let null
                 Favourite(d, m.optStringOrNull("code") ?: return@let null)

@@ -51,7 +51,8 @@ unlocking the app. There is no password sign-in on the TV.
 
 **Several people.** Every time the app opens it asks "Who's watching?". Choose **Add user** and enter a code made in that
 person's own account; the TV then asks what to call them and for an avatar. Each has their own places, likes and
-favourites. Change the name or avatar, switch user or sign out (only the one watching) in Settings. On the web, Settings,
+favourites. Change the name or avatar, switch user or sign out (only the one watching) in Settings. A 12-hour or
+24-hour clock is chosen there too, and follows that person to every TV and the web. On the web, Settings,
 Link a device lists the TVs you are signed in on, and can sign each of them out.
 
 ## Using it

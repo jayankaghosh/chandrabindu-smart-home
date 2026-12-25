@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { Loader2, Settings as SettingsIcon, LogOut, Volume2, VolumeX } from "lucide-react";
 import { useHomeData } from "../useHomeData";
@@ -23,8 +23,6 @@ import SleekLearn from "../sleek/SleekLearn";
 import DriveBrowser from "../drive/DriveBrowser";
 import TheatreOverlay from "../theatre/TheatreOverlay";
 import NearbyShare from "../share/NearbyShare";
-import { takeDriveLink } from "../drive/driveLink";
-import type { Scope } from "../drive/driveApi";
 import { useDriveEnabled } from "../drive/useDriveEnabled";
 import SleekRoutines from "../sleek/SleekRoutines";
 import SleekAutomations from "../sleek/SleekAutomations";
@@ -47,9 +45,9 @@ import SleekUsage from "../sleek/SleekUsage";
 import RoutinesPanel from "./panels/RoutinesPanel";
 import { AutomationsPanel, ShortcutsPanel } from "./panels/RulesPanels";
 import { FavouritesPanel, GroupsPanel } from "./panels/ControlPanels";
+import { go, homeUrl, leave, placeUrl, readPlace, setHomeUrl, swap, up } from "../pages";
 import { SOUND_EVENT, emitWarp, setSoundOn, sfx, soundOn } from "./fx";
 
-const VIEW_KEY = "nebula-view";
 const PANELS: PanelKind[] = ["favourites", "routines", "automations", "shortcuts", "switchGroups", "schedules", "usage", "insights", "voice", "screensaver", "learn", "drive", "share"];
 /** Panels whose authoring (admin, Edit Mode) reuses the shared editors. */
 const MANAGED: PanelKind[] = ["routines", "automations", "shortcuts", "switchGroups"];
@@ -57,17 +55,7 @@ const MANAGED: PanelKind[] = ["routines", "automations", "shortcuts", "switchGro
 type View = { room: string | null; panel: PanelKind | null };
 type Anchor = { x: number; y: number };
 
-function loadView(): View {
-  try {
-    const v = JSON.parse(localStorage.getItem(VIEW_KEY) || "{}");
-    return {
-      room: typeof v.room === "string" ? v.room : null,
-      panel: PANELS.includes(v.panel) ? v.panel : null,
-    };
-  } catch {
-    return { room: null, panel: null };
-  }
-}
+const viewUrl = (v: View) => (v.panel ? placeUrl({ k: v.panel }) : v.room ? placeUrl({ k: "room", roomId: v.room }) : "/");
 
 // Nebula: an orbital deck. Home is a solar system (rooms as planets round the
 // energy core); tapping a planet flies into that room. Everything else lives
@@ -77,7 +65,6 @@ function loadView(): View {
 export default function NebulaApp({ role, username }: { role: "admin" | "user"; username: string }) {
   const isAdmin = role === "admin";
   const driveOn = useDriveEnabled();
-  const [driveInit, setDriveInit] = useState<{ scope: Scope; path: string } | null>(null);
   const router = useRouter();
   const data = useHomeData();
   const { rooms, statusByDevice, favourites } = data;
@@ -86,30 +73,25 @@ export default function NebulaApp({ role, username }: { role: "admin" | "user"; 
     sendCommand: data.sendCommand,
   });
 
-  const [view, setView] = useState<View>(loadView);
-  // A link from off the home Wi-Fi opens the Drive panel at its folder, once.
+  // The address says which room or panel shows. A panel keeps the room it was opened over; so do Theatre and Goodnight.
+  const pathname = usePathname();
+  const place = readPlace(pathname);
+  const over = place?.k === "theatre" || place?.k === "goodnight" ? place.k : null;
+  const shown = useRef<View>({ room: null, panel: null });
+  if (place && !over) {
+    const panel = PANELS.find((p) => p === place.k) ?? null;
+    const room = place.k === "room" ? place.roomId : panel ? shown.current.room : null;
+    if (room !== shown.current.room || panel !== shown.current.panel) shown.current = { room, panel };
+  }
+  const view = shown.current;
   useEffect(() => {
-    const l = takeDriveLink();
-    if (l) {
-      setDriveInit(l);
-      setView({ room: null, panel: "drive" });
-    }
-  }, []);
+    if (place && !over) setHomeUrl(pathname);
+  }, [pathname, place, over]);
   const [origin, setOrigin] = useState<Anchor>({ x: 0, y: 0 });
   const [commandOpen, setCommandOpen] = useState(false);
   const [manage, setManage] = useState(false);
-  const [goodnightOpen, setGoodnightOpen] = useState(false);
-  const [theatreOpen, setTheatreOpen] = useState(false);
   const [statusSheet, setStatusSheet] = useState<"on" | "offline" | null>(null);
   const [protDismissed, setProtDismissed] = useState(false);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(VIEW_KEY, JSON.stringify(view));
-    } catch {
-      /* ignore */
-    }
-  }, [view]);
 
   // Nebula is always dark, whatever this device's light/dark choice is.
   useEffect(() => {
@@ -118,10 +100,10 @@ export default function NebulaApp({ role, username }: { role: "admin" | "user"; 
     setOrigin({ x: innerWidth / 2, y: innerHeight / 2 });
   }, []);
 
-  // A restored room that no longer exists drops back to the orbit.
+  // A room that no longer exists drops back to the orbit.
   useEffect(() => {
-    if (view.room && rooms && !rooms.find((r) => r.id === view.room)) setView((v) => ({ ...v, room: null }));
-  }, [view.room, rooms]);
+    if (place?.k === "room" && rooms && !rooms.find((r) => r.id === place.roomId)) swap("/");
+  }, [place, rooms]);
 
   const [greet, setGreet] = useState("");
   useEffect(() => setGreet(greeting()), []);
@@ -177,21 +159,21 @@ export default function NebulaApp({ role, username }: { role: "admin" | "user"; 
     emitWarp(1);
     sfx("nav");
     window.scrollTo({ top: 0 });
-    setView((v) => ({ ...v, room: roomId }));
+    go(placeUrl({ k: "room", roomId }));
   }, []);
   const leaveRoom = useCallback(() => {
     emitWarp(-1);
     sfx("back");
-    setView((v) => ({ ...v, room: null }));
+    up("/");
   }, []);
+  const closePanel = useCallback(() => up(viewUrl({ ...shown.current, panel: null })), []);
   const openPanel = useCallback((k: DockKey) => {
     if (k === "search") return setCommandOpen(true);
-    if (k === "goodnight") return setGoodnightOpen(true);
-    if (k === "theatre") return setTheatreOpen(true);
-    setManage(false);
-    setView((v) => ({ ...v, panel: v.panel === k ? null : k }));
-  }, []);
-  const closePanel = useCallback(() => setView((v) => ({ ...v, panel: null })), []);
+    if (k === "theatre") return go("/theatre");
+    if (k === shown.current.panel) return closePanel();
+    go(placeUrl({ k }));
+  }, [closePanel]);
+  useEffect(() => setManage(false), [view.panel]);
 
   // Keyboard: Cmd/Ctrl+K opens the command bar; Escape closes the panel, then
   // leaves the room. Popovers and the command bar catch their own Escape.
@@ -203,7 +185,7 @@ export default function NebulaApp({ role, username }: { role: "admin" | "user"; 
         sfx("nav");
         return;
       }
-      if (e.key !== "Escape" || commandOpen || goodnightOpen || statusSheet) return;
+      if (e.key !== "Escape" || commandOpen || over || statusSheet) return;
       if (view.panel) {
         // Manage hosts editors with their own dialogs; don't close under them.
         if (!manage) closePanel();
@@ -211,7 +193,7 @@ export default function NebulaApp({ role, username }: { role: "admin" | "user"; 
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [commandOpen, goodnightOpen, statusSheet, view.panel, view.room, manage, closePanel, leaveRoom]);
+  }, [commandOpen, over, statusSheet, view.panel, view.room, manage, closePanel, leaveRoom]);
 
   const stats = useMemo(() => houseStats(rooms, statusByDevice), [rooms, statusByDevice]);
   const scheduleCount = useSchedules().length;
@@ -277,7 +259,7 @@ export default function NebulaApp({ role, username }: { role: "admin" | "user"; 
       case "learn":
         return isAdmin ? <SleekLearn /> : null;
       case "drive":
-        return <DriveBrowser key={driveInit ? `${driveInit.scope}:${driveInit.path}` : "drive"} username={username} isAdmin={isAdmin} initial={driveInit} />;
+        return <DriveBrowser username={username} isAdmin={isAdmin} />;
       case "share":
         return <NearbyShare account={username} />;
     }
@@ -399,10 +381,7 @@ export default function NebulaApp({ role, username }: { role: "admin" | "user"; 
               statusByDevice={statusByDevice}
               isAdmin={isAdmin}
               onClose={() => setCommandOpen(false)}
-              onEnterRoom={(id) => {
-                setView((v) => ({ ...v, panel: null }));
-                enterRoom(id);
-              }}
+              onEnterRoom={(id) => enterRoom(id)}
               onOpen={openPanel}
               onCommand={data.sendCommand}
               actions={shellActions}
@@ -429,15 +408,15 @@ export default function NebulaApp({ role, username }: { role: "admin" | "user"; 
             onClose={() => setStatusSheet(null)}
           />
         )}
-        {theatreOpen && <TheatreOverlay username={username} data={data} onClose={() => setTheatreOpen(false)} />}
-        {goodnightOpen && rooms && (
+        {over === "theatre" && <TheatreOverlay username={username} data={data} onClose={() => up(homeUrl())} />}
+        {over === "goodnight" && rooms && (
           <SleekGoodnight
             rooms={rooms}
             statusByDevice={data.statusByDevice}
             live={data.live}
             sendCommand={data.sendCommand}
             fetchDeviceStatus={data.fetchDeviceStatus}
-            onClose={() => setGoodnightOpen(false)}
+            onClose={() => leave(homeUrl())}
           />
         )}
         <SleekScreensaver

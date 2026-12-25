@@ -138,6 +138,7 @@ fun SleekSettings(repo: HomeRepository, s: HomeState, theme: ThemeStore, onSaved
         }
 
         val tv = isTv()
+        if (tv && s.session != null) SettingsSection("Time format") { com.chandrabindu.home.ui.tv.TvTimeFormat(repo) }
         if (tv && s.session != null) SettingsSection("Screensaver") { TvScreensaverToggle() }
         if (tv && s.session != null) SettingsSection("This TV's room") { TvRoomPicker(s) { repo.describeTv() } }
         if (s.session != null) {

@@ -1,5 +1,6 @@
 package com.chandrabindu.home.ui.sleek
 
+import com.chandrabindu.home.data.HourClock
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -193,7 +194,7 @@ private fun ScreensaverOverlay(repo: HomeRepository, s: HomeState, config: Scree
         }
         Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.7f)))))
         Column(Modifier.align(Alignment.BottomEnd).padding(32.dp), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(now)), color = Color.White, fontSize = 72.sp, fontWeight = FontWeight.Bold)
+            Text(if (isTv()) HourClock.time(now) else DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(now)), color = Color.White, fontSize = 72.sp, fontWeight = FontWeight.Bold)
             Text(SimpleDateFormat("EEEE, MMMM d", Locale.getDefault()).format(Date(now)), color = Color.White.copy(alpha = 0.8f), fontSize = 20.sp, fontWeight = FontWeight.Medium)
             val devices = s.rooms.sumOf { it.devices.size }
             val on = s.rooms.sumOf { r -> r.devices.sumOf { d -> d.functions.count { Controls.countsAsOn(it, s.value(d.id, it.code)) } } }

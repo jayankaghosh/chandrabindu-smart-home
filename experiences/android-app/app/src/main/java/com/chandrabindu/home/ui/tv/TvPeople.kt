@@ -1,5 +1,6 @@
 package com.chandrabindu.home.ui.tv
 
+import com.chandrabindu.home.data.HourClock
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -232,6 +233,20 @@ fun TvYou(repo: HomeRepository, s: HomeState) {
             else AvatarStep(s.serverAddress, s.avatars, me.avatar, saver.busy, saver.error, onBack = { edit = null }) { a -> saver.save(null, a) { edit = null } }
         }
     }
+}
+
+/** Settings > Time format: this person's clock, on every TV and on the web. */
+@Composable
+fun TvTimeFormat(repo: HomeRepository) {
+    val scope = rememberCoroutineScope()
+    var error by remember { mutableStateOf<String?>(null) }
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        for ((h24, label) in listOf(false to "12-hour, 6:30 PM", true to "24-hour, 18:30")) {
+            val press: () -> Unit = { scope.launch { error = repo.saveProfile(hours24 = h24) } }
+            if (HourClock.h24 == h24) BtnPrimary(onClick = press) { BtnText(label, 16) } else BtnGhost(onClick = press) { BtnText(label, 16) }
+        }
+    }
+    Text(error ?: "For you, on every TV and on the web.", fontSize = 14.sp, color = if (error != null) Tw.red500 else LocalSleek.current.muted, modifier = Modifier.padding(top = 10.dp))
 }
 
 /** A hub nobody has set up yet: that takes a phone or a computer. */

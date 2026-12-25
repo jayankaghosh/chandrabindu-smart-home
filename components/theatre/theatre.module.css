@@ -208,6 +208,17 @@
 .cueAside { left: 4%; right: calc(var(--u) * 420); }
 .ask { position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(var(--u) * 14); padding: 0 8%; background: rgb(5 5 9 / 0.78); text-align: center; }
 .solid { background: var(--ink); }
+.left { position: absolute; inset: 0; z-index: 3; background: var(--ink); animation: leftIn 0.35s ease-out; }
+.left::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgb(5 5 9 / 0.75), rgb(5 5 9 / 0.15) 60%), linear-gradient(0deg, rgb(5 5 9 / 0.8), transparent 55%); }
+.leftFrame { animation: leftIn 0.5s ease-out; }
+.left > .openBack { position: absolute; top: calc(var(--u) * 27); left: calc(var(--u) * 48); z-index: 1; }
+.leftCard { position: absolute; z-index: 1; left: calc(var(--u) * 48); bottom: calc(var(--u) * 48); width: min(calc(var(--u) * 420), 100% - 32px); max-height: calc(100% - 90px); overflow-y: auto; display: flex; flex-direction: column; gap: calc(var(--u) * 10); padding: calc(var(--u) * 26); border: 1px solid rgb(255 255 255 / 0.14); border-radius: calc(var(--u) * 24); background: rgb(13 13 19 / 0.72); backdrop-filter: blur(24px); }
+.leftCard small { color: #cbd5e1; font-size: calc(var(--u) * 15); }
+.leftCard h2 { font-size: calc(var(--u) * 32); font-weight: 800; line-height: 1.12; }
+.leftCard p { color: #cbd5e1; font-size: calc(var(--u) * 16); }
+.leftAt { display: flex; justify-content: space-between; margin-bottom: calc(var(--u) * 6); }
+.leftAt b { color: #fff; }
+@keyframes leftIn { from { opacity: 0; } }
 .askLogo { width: calc(var(--u) * 72); height: calc(var(--u) * 77); }
 .ask h2 { font-size: calc(var(--u) * 30); font-weight: 700; line-height: 1.17; }
 .ask p { color: #cbd5e1; font-size: calc(var(--u) * 18); max-width: calc(var(--u) * 560); }
@@ -294,7 +305,8 @@
   .cueRaised { bottom: 130px; }
   .rest { left: 16px; right: 16px; top: 76px; }
   .rest h1, .opening h1 { font-size: 30px; }
-  .opening > .openBack { top: 16px; left: 16px; }
+  .opening > .openBack, .left > .openBack { top: 16px; left: 16px; }
+  .leftCard { left: 16px; right: 16px; bottom: 16px; width: auto; }
   .next { right: 16px; bottom: 16px; }
 }
 @media (prefers-reduced-motion: reduce) {

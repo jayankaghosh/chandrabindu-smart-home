@@ -9,6 +9,7 @@ jest.mock(
   {virtual: true},
 );
 jest.mock('@amazon-devices/react-native-w3cmedia', () => ({}));
+import {setTimeFormat} from '../src/home/timeFormat';
 import {clockText, nextPicture, Screensaver} from '../src/home/Screensaver';
 import {setSaverTime} from '../src/home/saverTimes';
 import {HouseOverlays} from '../src/home/Overlays';
@@ -62,6 +63,14 @@ afterEach(() => {
 test('clockText reads like a clock', () => {
   expect(clockText(new Date(2026, 11, 22, 0, 5))).toEqual({time: '12:05 AM', date: 'Tuesday, December 22'});
   expect(clockText(new Date(2026, 0, 4, 18, 30))).toEqual({time: '6:30 PM', date: 'Sunday, January 4'});
+});
+
+test('clockText follows the 24-hour choice, and anything else is 12-hour', () => {
+  setTimeFormat('24');
+  expect(clockText(new Date(2026, 11, 22, 0, 5)).time).toBe('00:05');
+  expect(clockText(new Date(2026, 0, 4, 18, 30)).time).toBe('18:30');
+  setTimeFormat(undefined);
+  expect(clockText(new Date(2026, 0, 4, 18, 30)).time).toBe('6:30 PM');
 });
 
 test('nextPicture goes round, passes over the one on screen and copes with a changed list', () => {

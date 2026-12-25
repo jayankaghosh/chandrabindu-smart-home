@@ -7,6 +7,7 @@ import { Search, Settings as SettingsIcon, LogOut, Volume2, VolumeX, CloudDownlo
 import { MainsButton, type MainsInfo } from "../sleek/SleekReadings";
 import ScrambleText from "./ScrambleText";
 import { sfx } from "./fx";
+import { timeText } from "../clock";
 
 function useClock() {
   const [now, setNow] = useState<Date | null>(null);
@@ -54,7 +55,7 @@ export default function Hud({
   mains?: MainsInfo | null;
 }) {
   const now = useClock();
-  const time = now ? now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }) : "--:--:--";
+  const time = now ? timeText(now, true) : "--:--:--";
   const btn =
     "flex h-10 w-10 items-center justify-center rounded-full border border-white/[0.08] bg-[rgba(6,8,22,0.55)] text-slate-300 backdrop-blur-xl transition hover:border-cyan-300/50 hover:text-white hover:shadow-[0_0_20px_-6px_rgba(34,211,238,0.8)] active:scale-90 disabled:opacity-50";
 

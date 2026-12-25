@@ -8,7 +8,7 @@ import {Focusable} from '../ui/Focusable';
 import {Icon, IconName} from '../ui/Icon';
 import {dark, SAFE, ThemeContext, Tw} from '../ui/theme';
 import {authImageSource} from './authImage';
-import {clock} from './resume';
+import {clock, timeLeft} from './resume';
 import {ScanView} from './scan';
 import type {FilmTitle} from './series';
 import type {DriveEntry} from './titles';
@@ -305,6 +305,39 @@ export const NextCard = ({entry, title, left, lanBase, token}: Source & {entry: 
   </>
 );
 
+/** The film's own picture where it was left, with where that is and the way on. */
+export const ResumeAsk = ({entry, title, posMs, durMs, lanBase, token, onResume, onAgain}: Source & {entry: DriveEntry; title: FilmTitle; posMs: number; durMs: number; onResume: () => void; onAgain: () => void}) => (
+  <ThemeContext.Provider value={dark}>
+    <View style={[styles.fill, styles.solid]}>
+      <Picture source={authImageSource(thumbUrl(lanBase, entry.path, true), token)} style={StyleSheet.absoluteFill} />
+      <Picture source={authImageSource(frameUrl(lanBase, entry.path, Math.floor(posMs / 1000), true), token)} style={StyleSheet.absoluteFill} />
+      <Picture source={SCRIM_BOTTOM} stretch style={styles.scrimBottom} />
+      <View style={styles.left}>
+        <Text style={styles.sub}>You stopped here</Text>
+        <Text style={styles.leftTitle} numberOfLines={2}>
+          {title.name}
+        </Text>
+        {title.episode && <Text style={styles.sub} numberOfLines={1}>{`${title.episode.long}: ${title.episode.label}`}</Text>}
+        <View style={styles.track}>
+          <View style={[styles.line, styles.done, {width: `${Math.min(100, (posMs / durMs) * 100)}%`}]} />
+        </View>
+        <View style={styles.leftAt}>
+          <Text style={[styles.time, styles.timeNow]}>{clock(posMs)}</Text>
+          <Text style={styles.time}>{timeLeft(posMs, durMs)}</Text>
+        </View>
+        {[
+          {icon: 'play' as const, label: `Resume from ${clock(posMs)}`, onPress: onResume},
+          {icon: 'rotate-ccw' as const, label: 'Start over', onPress: onAgain},
+        ].map((b, i) => (
+          <Focusable key={b.label} label={b.label} radius={22} scale={1.03} preferred={i === 0} onPress={b.onPress}>
+            {on => <Pill icon={b.icon} label={b.label} on={on} />}
+          </Focusable>
+        ))}
+      </View>
+    </View>
+  </ThemeContext.Provider>
+);
+
 /** A question or a message over the picture. Its first button has the focus unless another asks for it. */
 export const Ask = ({title, message, solid, plain, children, buttons}: {title: string; message?: string; /** No film behind it. */ solid?: boolean; /** Without the logo. */ plain?: boolean; children?: React.ReactNode; buttons: {label: string; onPress: () => void; preferred?: boolean}[]}) => (
   <ThemeContext.Provider value={dark}>
@@ -407,6 +440,9 @@ const styles = StyleSheet.create({
   nextTitle: {color: Tw.white, fontSize: 21, lineHeight: 25, fontWeight: '700', marginTop: 2, marginBottom: 4},
   ask: {backgroundColor: 'rgba(5,5,9,0.78)', alignItems: 'center', justifyContent: 'center', gap: 14, paddingHorizontal: 200},
   solid: {backgroundColor: INK},
+  left: {position: 'absolute', left: SAFE.h, bottom: SAFE.v, width: 420, padding: 24, gap: 10, borderRadius: 24, borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)', backgroundColor: 'rgba(13,13,19,0.86)'},
+  leftTitle: {color: Tw.white, fontSize: 30, lineHeight: 35, fontWeight: '800'},
+  leftAt: {flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4},
   askTitle: {color: Tw.white, fontSize: 30, lineHeight: 35, fontWeight: '700', textAlign: 'center'},
   askText: {color: Tw.slate300, fontSize: 18, lineHeight: 25, textAlign: 'center'},
   askButtons: {flexDirection: 'row', gap: 14, marginTop: 8},

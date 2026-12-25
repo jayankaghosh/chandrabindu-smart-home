@@ -1,0 +1,101 @@
+// Every page of the app has an address, and the address alone says which page shows. Next.js keeps usePathname() in step
+// with these history calls without asking the server again.
+import type { Screen } from "./sleek/nav";
+
+export type TheatrePage = "home" | "search" | "films" | "series" | "videos" | "photos" | "music" | "files" | "show" | "play" | "photo" | "file";
+export type Place = Screen | { k: "goodnight" } | { k: "theatre"; page: TheatrePage };
+export type DriveFolder = { scope: "mine" | "shared"; path: string };
+
+const SECTIONS: Record<string, Exclude<Screen["k"], "home" | "room" | "drive"> | "goodnight"> = {
+  favourites: "favourites", rooms: "rooms", routines: "routines", automations: "automations", shortcuts: "shortcuts", "switch-groups": "switchGroups",
+  schedules: "schedules", usage: "usage", screensaver: "screensaver", insights: "insights", voice: "voice", learn: "learn", "nearby-share": "share", goodnight: "goodnight",
+};
+const THEATRE: TheatrePage[] = ["search", "films", "series", "videos", "photos", "music", "files", "show", "play", "photo", "file"];
+
+const parts = (pathname: string): string[] | null => {
+  try {
+    return pathname.split("/").filter(Boolean).map(decodeURIComponent);
+  } catch {
+    return null;
+  }
+};
+
+/** The page an address names, or null when there is no such page. */
+export function readPlace(pathname: string): Place | null {
+  const p = parts(pathname);
+  if (!p) return null;
+  const [first, second] = p;
+  if (!first) return { k: "home" };
+  if (first === "drive") return p.length === 1 || second === "mine" || second === "shared" ? { k: "drive" } : null;
+  if (p.length > 2) return null;
+  if (first === "theatre") {
+    const page = second === undefined ? "home" : THEATRE.find((t) => t === second);
+    return page ? { k: "theatre", page } : null;
+  }
+  if (second !== undefined) return first === "rooms" ? { k: "room", roomId: second } : null;
+  return Object.hasOwn(SECTIONS, first) ? ({ k: SECTIONS[first] } as Place) : null;
+}
+
+/** The Drive folder an address names; null for any other page. */
+export function readDrive(pathname: string): DriveFolder | null {
+  const p = parts(pathname);
+  return p?.[0] === "drive" ? { scope: p[1] === "shared" ? "shared" : "mine", path: p.slice(2).join("/") } : null;
+}
+
+export function placeUrl(s: Screen | { k: "goodnight" }): string {
+  if (s.k === "home") return "/";
+  if (s.k === "room") return `/rooms/${encodeURIComponent(s.roomId)}`;
+  return `/${s.k === "drive" ? "drive" : Object.keys(SECTIONS).find((slug) => SECTIONS[slug] === s.k)}`;
+}
+export const driveUrl = (scope: DriveFolder["scope"], path: string) => ["/drive", scope, ...path.split("/").filter(Boolean).map(encodeURIComponent)].join("/");
+/** `v` is the film, series, photo or file it is about. */
+export const theatreUrl = (page: TheatrePage, v?: string) => `/theatre${page === "home" ? "" : `/${page}`}${v === undefined ? "" : `?${new URLSearchParams({ v })}`}`;
+
+/** One level up: a room's list, the folder around, or home. */
+export function parentOf(pathname: string): string {
+  if (readPlace(pathname)?.k === "room") return "/rooms";
+  const d = readDrive(pathname);
+  if (!d) return "/";
+  const up = d.path.split("/").slice(0, -1).join("/");
+  // "My Drive" is the person's own top folder.
+  if (d.path && !(d.scope === "mine" && !up)) return driveUrl(d.scope, up);
+  return "/";
+}
+
+/** Where to go after signing in: a page of this app and nothing else. */
+export function safeNext(v: string | null | undefined): string {
+  if (!v || !/^\/(?![/\\])/.test(v)) return "/";
+  try {
+    const u = new URL(v, "http://hub");
+    return u.origin === "http://hub" && readPlace(u.pathname) ? u.pathname + u.search : "/";
+  } catch {
+    return "/";
+  }
+}
+export const signInUrl = (url: string) => (url === "/" ? "/login" : `/login?${new URLSearchParams({ next: url })}`);
+
+const here = () => location.pathname + location.search;
+let home = "/";
+/** The home page last shown: what is under Theatre and Goodnight, and where Settings goes back to. */
+export const homeUrl = () => home;
+export const setHomeUrl = (url: string) => { home = url; };
+
+/** Open a page. The browser's Back returns from it. */
+export function go(url: string) {
+  if (url !== here()) history.pushState({ from: here() }, "", url);
+}
+/** Change the address without a step to go back over. */
+export function swap(url: string) {
+  if (url !== here()) history.replaceState({ from: history.state?.from }, "", url);
+}
+let left = 0;
+const stepBack = () => {
+  // Going back takes a moment: a second press meanwhile must not go back twice.
+  if (Date.now() - left < 400) return;
+  left = Date.now();
+  history.back();
+};
+/** Close what was opened over a page: back to where it was opened, or to `parent` when it was opened by its address. */
+export const leave = (parent: string) => (history.state?.from ? stepBack() : swap(parent));
+/** One level up, which is the same as Back when that is where this page was opened from. */
+export const up = (parent: string) => (history.state?.from === parent ? stepBack() : go(parent));

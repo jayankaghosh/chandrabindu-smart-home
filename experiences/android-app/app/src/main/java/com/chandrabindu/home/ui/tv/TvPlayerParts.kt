@@ -1,7 +1,6 @@
 package com.chandrabindu.home.ui.tv
 
 import android.graphics.Bitmap
-import android.text.format.DateFormat
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -75,6 +74,7 @@ import com.chandrabindu.home.data.DriveEntry
 import com.chandrabindu.home.data.DriveMedia
 import com.chandrabindu.home.data.Episode
 import com.chandrabindu.home.data.HomeRepository
+import com.chandrabindu.home.data.HourClock
 import com.chandrabindu.home.data.Resume
 import com.chandrabindu.home.data.TvScan
 import com.chandrabindu.home.ui.sleek.FocusRing
@@ -342,7 +342,6 @@ private fun BottomScrim(modifier: Modifier) =
 /** The time of day, which goes on while the film is paused, and when the film ends. */
 @Composable
 private fun Clock(durMs: Long, leftMs: Long, speed: Float) {
-    val context = LocalContext.current
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -350,10 +349,9 @@ private fun Clock(durMs: Long, leftMs: Long, speed: Float) {
             delay(10_000)
         }
     }
-    val format = remember { DateFormat.getTimeFormat(context) }
     Column(horizontalAlignment = Alignment.End) {
-        Text(format.format(Date(now)), color = Color.White, fontSize = 22.sp, lineHeight = 26.sp, fontWeight = FontWeight.Bold)
-        if (durMs > 0) Text("Ends at ${format.format(Date(now + (leftMs / speed).toLong()))}", color = Tw.slate300, fontSize = 16.sp, lineHeight = 21.sp)
+        Text(HourClock.time(now), color = Color.White, fontSize = 22.sp, lineHeight = 26.sp, fontWeight = FontWeight.Bold)
+        if (durMs > 0) Text("Ends at ${HourClock.time(now + (leftMs / speed).toLong())}", color = Tw.slate300, fontSize = 16.sp, lineHeight = 21.sp)
     }
 }
 
@@ -388,6 +386,32 @@ internal fun BoxScope.NextCard(repo: HomeRepository, entry: DriveEntry, title: F
             )
             Text("Select to play now, Back to stay", color = Tw.slate300, fontSize = 15.sp)
         }
+    }
+}
+
+/** Over the film, paused where it was left: where that is, and the way on. */
+@Composable
+internal fun BoxScope.ResumeAsk(title: FilmTitle, posMs: Long, durMs: Long, onResume: () -> Unit, onAgain: () -> Unit) {
+    val first = rememberKeyFocus()
+    Box(Modifier.fillMaxSize().background(Color(0x59050509)))
+    BottomScrim(Modifier.align(Alignment.BottomCenter))
+    Column(
+        Modifier.align(Alignment.BottomStart).padding(horizontal = SafeX, vertical = SafeY).width(420.dp).clip(RoundedCornerShape(24.dp))
+            .background(Color(0xDB0D0D13)).border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(24.dp)).padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text("You stopped here", color = Tw.slate300, fontSize = 16.sp)
+        Text(title.name, color = Color.White, fontSize = 30.sp, lineHeight = 35.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        title.episode?.let { Text("${it.long}: ${it.label}", color = Tw.slate300, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.22f))) {
+            Box(Modifier.fillMaxWidth((posMs.toFloat() / durMs).coerceIn(0f, 1f)).height(4.dp).background(Accent))
+        }
+        Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(Resume.clock(posMs), color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+            Text(Resume.timeLeft(posMs, durMs), color = Tw.slate300, fontSize = 17.sp)
+        }
+        PlayerPress(22.dp, Modifier.fillMaxWidth().focusRequester(first), onResume) { Pill(Lucide.Play, "Resume from ${Resume.clock(posMs)}", it) }
+        PlayerPress(22.dp, Modifier.fillMaxWidth(), onAgain) { Pill(Lucide.RotateCcw, "Start over", it) }
     }
 }
 
