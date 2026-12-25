@@ -5,19 +5,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.size
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
-import kotlinx.coroutines.delay
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.RequestBody.Companion.toRequestBody
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,35 +13,49 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.chandrabindu.home.data.HomeRepository
-import com.chandrabindu.home.data.Quality
 import com.chandrabindu.home.data.HomeState
 import com.chandrabindu.home.data.HubException
 import com.chandrabindu.home.data.HubUser
-import com.chandrabindu.home.data.SettingsLogic
 import com.chandrabindu.home.data.Power
+import com.chandrabindu.home.data.Quality
+import com.chandrabindu.home.data.SettingsGroup
+import com.chandrabindu.home.data.SettingsLogic
 import com.chandrabindu.home.data.Tariff
-import androidx.compose.runtime.key
 import com.chandrabindu.home.data.TwoFactorStep
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 
 // The Settings panels (components/Settings.tsx and its children), each a page inside Settings.
@@ -82,14 +83,14 @@ fun PanelRow(icon: ImageVector, title: String, onClick: () -> Unit) {
     }
 }
 
-/** A panel page: back to Settings, its title, then its cards. */
+/** A panel page: back to where it was opened from, its title, then its cards. */
 @Composable
-fun PanelPage(title: String, onBack: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+fun PanelPage(title: String, from: String, onBack: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     val sk = LocalSleek.current
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.pressable(onClick = onBack).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             SIcon(Lucide.ChevronLeft, 18.dp, if (sk.dark) Tw.slate200 else Tw.brand600)
-            Text("Settings", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = if (sk.dark) Tw.slate200 else Tw.brand600)
+            Text(from, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = if (sk.dark) Tw.slate200 else Tw.brand600)
         }
         Text(title, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = sk.title, letterSpacing = (-0.4).sp)
         content()
@@ -119,10 +120,10 @@ fun InfoRow(label: String, value: String) {
     }
 }
 
-/** A Settings panel; [admin] ones are hidden from standard users. */
+/** A Settings panel. Only [accountPanels] are for everyone. */
 class SettingsPanel(val key: String, val title: String, val icon: ImageVector)
 
-/** Settings.tsx order: your own account first, then the house, then the hub. */
+/** The TV's order: your own account first, then the house, then the hub. The phone groups them ([SettingsGroup]). */
 val accountPanels = listOf(
     SettingsPanel("password", "Change password", Lucide.KeyRound),
     SettingsPanel("security", "Sign-in security", Lucide.Shield),
@@ -152,6 +153,8 @@ val hubPanels = listOf(
     SettingsPanel("voice", "Voice (Realtime)", Lucide.Mic),
     SettingsPanel("manual", "Add a device manually", Lucide.Plus),
 )
+
+fun panelsFor(isAdmin: Boolean) = accountPanels + if (isAdmin) housePanels + hubPanels else emptyList()
 
 @Composable
 fun PanelContent(key: String, repo: HomeRepository, s: HomeState) {

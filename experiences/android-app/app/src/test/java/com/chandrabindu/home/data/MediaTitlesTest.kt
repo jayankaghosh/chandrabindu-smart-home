@@ -46,16 +46,6 @@ class MediaTitlesTest {
         assertEquals("b-fanart.jpeg", MediaTitles.artwork("b.mkv", folder).backdrop?.path)
     }
 
-    @Test fun artworkIsHiddenFromPhotos() {
-        assertTrue(MediaTitles.isArtwork("Poster.png"))
-        assertTrue(MediaTitles.isArtwork("cover.jpeg"))
-        assertTrue(MediaTitles.isArtwork("Film-fanart.webp"))
-        assertTrue(MediaTitles.isArtwork("Film-Poster.JPG"))
-        assertFalse(MediaTitles.isArtwork("David Lynch.png"))
-        assertFalse(MediaTitles.isArtwork("poster.mkv"))
-        assertFalse(MediaTitles.isArtwork("Posters of 1999.jpg"))
-    }
-
     @Test fun keepsTheNameWhenCleaningLeavesNothing() {
         assertEquals("1080p", MediaTitles.cleanTitle("1080p.mkv"))
         assertEquals("2019", MediaTitles.cleanTitle("2019.mp4"))

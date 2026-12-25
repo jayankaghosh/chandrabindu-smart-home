@@ -1,8 +1,6 @@
 package com.chandrabindu.home.data
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SubtitlesTest {
@@ -55,12 +53,5 @@ class SubtitlesTest {
         assertEquals("text/x-ssa", Subtitles.mime("a.ass"))
         assertEquals("text/x-ssa", Subtitles.mime("a.ssa"))
         assertEquals(null, Subtitles.mime("a.sub"))
-    }
-
-    @Test fun hidesSubtitleFiles() {
-        assertTrue(Subtitles.isSubtitle("a.srt"))
-        assertTrue(Subtitles.isSubtitle("a.SUB"))
-        assertFalse(Subtitles.isSubtitle("a.mkv"))
-        assertFalse(Subtitles.isSubtitle("srt"))
     }
 }

@@ -11,13 +11,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -51,6 +49,7 @@ import com.chandrabindu.home.data.DriveException
 import com.chandrabindu.home.data.DriveKind
 import com.chandrabindu.home.data.DriveList
 import com.chandrabindu.home.data.DriveMedia
+import com.chandrabindu.home.data.DriveRules
 import com.chandrabindu.home.data.DriveUploads
 import com.chandrabindu.home.data.UploadTray
 import com.chandrabindu.home.data.HomeRepository
@@ -63,6 +62,7 @@ import java.util.Date
 
 private val KINDS = listOf("all" to "All", "folder" to "Folders", "image" to "Images", "video" to "Video", "audio" to "Audio", "pdf" to "PDF", "text" to "Text", "other" to "Other")
 private val SORTS = listOf("name" to "Name", "date" to "Date", "size" to "Size", "type" to "Type")
+private val SCOPES = listOf("mine" to "My Drive", "others" to "Shared by others", "theatre" to "Theatre")
 private const val PAGE = 60
 private const val VIEW_PREF = "drive-view"
 
@@ -91,7 +91,7 @@ private fun kindIcon(k: DriveKind): ImageVector = when (k) {
     DriveKind.OTHER -> Lucide.File
 }
 
-/** Home Drive: My Drive and Shared Drive, on the home Wi-Fi only (components/drive/DriveBrowser.tsx). */
+/** Home Drive: My Drive, what others share, and Theatre, on the home Wi-Fi only (components/drive/DriveBrowser.tsx). */
 @Composable
 fun SleekDrive(repo: HomeRepository, s: HomeState) {
     val sk = LocalSleek.current
@@ -151,22 +151,16 @@ fun SleekDrive(repo: HomeRepository, s: HomeState) {
     }
 
     val here = data?.path ?: path
-    val rootLabel = if (driveScope == "mine") "My Drive" else "Shared Drive"
-    val crumbs = remember(here, driveScope) {
-        val segs = if (here.isEmpty()) emptyList() else here.split("/")
-        val skip = if (driveScope == "mine") 1 else 0
-        segs.drop(skip).mapIndexed { i, name -> name to segs.take(skip + i + 1).joinToString("/") }
-    }
+    val rootLabel = SCOPES.toMap()[driveScope].orEmpty()
+    val crumbs = remember(here, driveScope) { DriveRules.crumbs(here, driveScope) }
     BackHandler(enabled = dq.isNotEmpty() || q.isNotEmpty() || crumbs.isNotEmpty()) {
-        if (q.isNotEmpty()) q = "" else path = here.substringBeforeLast('/', "")
+        if (q.isNotEmpty()) q = "" else path = crumbs.dropLast(1).lastOrNull()?.second.orEmpty()
     }
 
     fun switchScope(sc: String) { driveScope = sc; path = ""; q = "" }
     val canEdit = { e: DriveEntry -> isAdmin || e.owner == username }
-    // The root and each person's top-level folder can't be renamed, moved or deleted.
-    val structural = { e: DriveEntry -> !e.path.contains('/') && e.owner != "house" }
-    // Sharing: the owner or admin, inside a user's folder (not the top-level folder, not house items).
-    val canShare = { e: DriveEntry -> canEdit(e) && e.owner != "house" && e.path.contains('/') }
+    // Everyone sees Theatre already.
+    val canShare = { e: DriveEntry -> canEdit(e) && e.owner != "house" }
     fun open(e: DriveEntry) { if (e.kind == DriveKind.FOLDER) { path = e.path; q = "" } else viewer = e }
     fun download(e: DriveEntry) {
         val ok = DriveMedia.download(context, repo.drive.fileUrl(e.path, true), repo.client.token, e.name)
@@ -189,7 +183,7 @@ fun SleekDrive(repo: HomeRepository, s: HomeState) {
     if (error?.notConnected == true) { CenterNote(Lucide.HardDrive, "The drive isn't connected"); return }
 
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Segments(listOf("mine" to "My Drive", "shared" to "Shared Drive"), driveScope) { switchScope(it) }
+        Segments(SCOPES, driveScope) { switchScope(it) }
         GlassField(q, { q = it }, "Search $rootLabel")
 
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -240,7 +234,7 @@ fun SleekDrive(repo: HomeRepository, s: HomeState) {
         when {
             loading && data == null -> Loading()
             entries.isEmpty() && !loading -> Text(
-                if (dq.isNotEmpty()) "Nothing found" else "This folder is empty", fontSize = 14.sp, color = sk.muted,
+                if (dq.isNotEmpty()) "Nothing found" else if (driveScope == "others" && path.isEmpty()) "Nobody has shared anything yet" else "This folder is empty", fontSize = 14.sp, color = sk.muted,
                 modifier = Modifier.fillMaxWidth().padding(vertical = 40.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             )
         }
@@ -249,7 +243,7 @@ fun SleekDrive(repo: HomeRepository, s: HomeState) {
         val cell: @Composable (DriveEntry, Modifier) -> Unit = { e, m ->
             DriveItem(
                 repo, e, big = grid, showParent = dq.isNotEmpty(), modifier = m,
-                canModify = canEdit(e) && !structural(e), canShare = canShare(e),
+                canModify = canEdit(e), canShare = canShare(e),
                 setShared = { on -> scope.launch { try { repo.drive.setShared(e.path, on) } catch (x: DriveException) { repo.show(x.message ?: "Couldn't change sharing", error = true) }; tick++ } },
                 open = { open(e) }, download = { download(e) },
                 rename = { sheet = DriveSheet.Rename(e) }, move = { sheet = DriveSheet.Move(e) }, delete = { sheet = DriveSheet.Delete(e) },
@@ -272,9 +266,8 @@ fun SleekDrive(repo: HomeRepository, s: HomeState) {
             sheet = null; tick++
         }
         is DriveSheet.Move -> {
-            // Everyone moves within their own space; admins may use the whole drive.
-            val start = if (isAdmin) (if (driveScope == "shared") "" else username) else username
-            FolderPicker(repo, if (isAdmin) "shared" else "mine", start, sh.entry.path, { sheet = null }) { dir ->
+            // Everyone moves within their own folder; admins also to Theatre.
+            FolderPicker(repo, if (isAdmin) "shared" else "mine", here, sh.entry.path, { sheet = null }) { dir ->
                 repo.drive.move(sh.entry.path, dir)
                 sheet = null; tick++
             }
@@ -406,27 +399,25 @@ private fun NameSheet(title: String, primary: String, initial: String, dismiss: 
 private fun FolderPicker(repo: HomeRepository, scopeName: String, start: String, exclude: String, onClose: () -> Unit, onPick: suspend (String) -> Unit) {
     val sk = LocalSleek.current
     var path by remember { mutableStateOf(start) }
-    var dirs by remember { mutableStateOf<List<DriveEntry>?>(null) }
+    var at by remember { mutableStateOf<DriveList?>(null) }
+    val dirs = at?.entries?.filter { it.path != exclude }
     var err by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     LaunchedEffect(path) {
-        dirs = null
-        try { dirs = repo.drive.list(scopeName, path, "folder", "name", "asc").entries.filter { it.path != exclude } } catch (e: DriveException) { err = e.message }
+        at = null
+        try { at = repo.drive.list(scopeName, path, "folder", "name", "asc") } catch (e: DriveException) { err = e.message }
     }
-    val up = when {
-        path.contains('/') -> path.substringBeforeLast('/')
-        scopeName == "shared" -> ""
-        else -> null
-    }
+    val here = at?.path ?: path
+    val up = here.split('/').dropLast(1).takeIf { scopeName == "shared" || it.size > 1 }?.joinToString("/")
     FormSheet("Move to", onDismiss = { if (!busy) onClose() }, footer = {
-        SheetFooter("Move here", busy, true, onClose) {
+        SheetFooter("Move here", busy, at?.canWrite == true, onClose) {
             busy = true; err = null
-            scope.launch { try { onPick(path) } catch (e: DriveException) { err = e.message; busy = false } }
+            scope.launch { try { onPick(here) } catch (e: DriveException) { err = e.message; busy = false } }
         }
     }) {
-        Text("/$path", fontSize = 12.sp, color = sk.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (up != null && path != "") BtnGhost(onClick = { path = up }) { BtnIcon(Lucide.ChevronLeft); BtnText("Up") }
+        Text("/$here", fontSize = 12.sp, color = sk.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (up != null && here != "") BtnGhost(onClick = { path = up }) { BtnIcon(Lucide.ChevronLeft); BtnText("Up") }
         ErrorNote(err)
         if (dirs == null && err == null) Loading()
         dirs?.forEach { d ->

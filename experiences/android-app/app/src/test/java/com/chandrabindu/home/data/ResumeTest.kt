@@ -40,14 +40,6 @@ class ResumeTest {
 
     private fun e(name: String) = DriveEntry("f/$name", name, "f", "joy", kindOf(name, false), 1, 0)
 
-    @Test fun nextImageSkipsOtherFilesAndStopsAtTheEnds() {
-        val list = listOf(e("a.jpg"), e("b.mp4"), e("c.png"), e("d.txt"))
-        assertEquals("f/c.png", DriveNav.neighbour(list, "f/a.jpg", 1)?.path)
-        assertEquals("f/a.jpg", DriveNav.neighbour(list, "f/c.png", -1)?.path)
-        assertNull(DriveNav.neighbour(list, "f/c.png", 1))
-        assertNull(DriveNav.neighbour(list, "f/a.jpg", -1))
-    }
-
     @Test fun aFilmThatCannotSeekRefusesAJumpOnlyOnceThatIsKnown() {
         assertTrue(TvSeek.refuses(loaded = true, seekable = false))
         assertFalse(TvSeek.refuses(loaded = true, seekable = true))

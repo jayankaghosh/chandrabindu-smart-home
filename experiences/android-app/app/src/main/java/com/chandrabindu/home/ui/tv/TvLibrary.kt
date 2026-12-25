@@ -1,9 +1,7 @@
 package com.chandrabindu.home.ui.tv
 
-import android.graphics.Bitmap
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
@@ -27,18 +25,14 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -55,39 +49,29 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.compositeOver
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.chandrabindu.home.data.Act
 import com.chandrabindu.home.data.CardWords
 import com.chandrabindu.home.data.DriveAt
 import com.chandrabindu.home.data.DriveCard
-import com.chandrabindu.home.data.DriveEntry
-import com.chandrabindu.home.data.DriveException
-import com.chandrabindu.home.data.DriveKind
 import com.chandrabindu.home.data.DriveLibrary
-import com.chandrabindu.home.data.DriveMedia
 import com.chandrabindu.home.data.DriveRow
 import com.chandrabindu.home.data.DriveSearch
 import com.chandrabindu.home.data.HomeRepository
-import com.chandrabindu.home.data.MediaTitles
 import com.chandrabindu.home.data.Places
 import com.chandrabindu.home.data.TvKeys
 import com.chandrabindu.home.ui.sleek.LocalSleek
@@ -96,9 +80,10 @@ import com.chandrabindu.home.ui.sleek.SIcon
 import com.chandrabindu.home.ui.sleek.Spinner
 import com.chandrabindu.home.ui.sleek.Tw
 import com.chandrabindu.home.ui.sleek.focusRing
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Deferred
-import kotlinx.coroutines.async
+import com.chandrabindu.home.ui.theatre.CardPicture
+import com.chandrabindu.home.ui.theatre.DriveFolders
+import com.chandrabindu.home.ui.theatre.isSelect
+import com.chandrabindu.home.ui.theatre.repeat
 import kotlinx.coroutines.delay
 
 /** Where rows and pages start: clear of the menu. */
@@ -111,100 +96,6 @@ internal val RowPage = 244.dp
 internal val RowNext = 24.dp
 private val RowPad = 8.dp
 private val RowLabel = 28.dp
-
-// region Places, folders and pictures
-
-/** Where this person left the films, episodes and series. Null for a moment: read once shown, so what a player saves as it closes is in. */
-@Composable
-internal fun rememberPlaces(repo: HomeRepository): Places? {
-    val lan by repo.lanBase.collectAsState()
-    val places by produceState<Places?>(null, lan) { value = repo.places.sync() }
-    return places
-}
-
-/**
- * Folder listings for subtitle files and the pictures of videos the library doesn't list, each folder listed at most
- * once while Drive is open and only when something from it is on screen. Used from the main thread only.
- */
-internal class TvFolders(private val repo: HomeRepository, private val scope: CoroutineScope) {
-    private val lists = HashMap<String, Deferred<List<DriveEntry>?>>()
-
-    suspend fun get(folder: String): List<DriveEntry>? {
-        val d = lists.getOrPut(folder) { scope.async { try { repo.drive.list("shared", folder).entries } catch (_: DriveException) { null } } }
-        return d.await().also { if (it == null) lists.remove(folder) } // a failed listing is tried again next time
-    }
-
-    /** The poster and backdrop beside a video, or in a series' folder. */
-    suspend fun art(card: DriveCard): Art {
-        val folder = card.series?.folder ?: card.entry.parent
-        // A flattened listing can hold deeper shared items; only siblings count.
-        val found = get(folder)?.let { l -> MediaTitles.artwork(if (card.series != null) "" else card.entry.name, l.filter { it.parent == folder }) }
-        return Art(found?.poster?.path, found?.backdrop?.path)
-    }
-}
-
-/** The paths of a card's own pictures. */
-internal data class Art(val poster: String?, val backdrop: String?)
-
-/** The library names a card's pictures; a video it doesn't list may have its own beside it. */
-internal suspend fun artOf(folders: TvFolders, card: DriveCard): Art = knownArt(card) ?: folders.art(card)
-
-private fun knownArt(card: DriveCard): Art? {
-    val poster = if (card.series != null) card.series.poster else card.entry.poster
-    val backdrop = if (card.series != null) card.series.backdrop else card.entry.backdrop
-    return if (card.wanted || card.entry.kind != DriveKind.VIDEO || poster != null || backdrop != null) Art(poster, backdrop ?: poster) else null
-}
-
-/** A picture to try, and whether it is the card's poster: that one says what the card is. */
-private data class Pic(val url: String, val poster: Boolean)
-
-/**
- * A card's pictures, best first: a poster when it stands [tall]; lying down, an episode's own frame or the wide picture.
- * Each is the hub's small copy, then the file itself. A frame of a video, or a song's cover, is a thumbnail too.
- */
-private fun pictures(repo: HomeRepository, card: DriveCard, tall: Boolean, art: Art): List<Pic> {
-    if (card.wanted) return emptyList()
-    val path = if (tall) art.poster else art.backdrop
-    val own = path?.let { p -> listOfNotNull(repo.drive.thumbUrl(p), repo.drive.fileUrl(p)).map { Pic(it, p == art.poster) } }.orEmpty()
-    val frame = if (card.entry.kind == DriveKind.TEXT || card.entry.kind == DriveKind.PDF) emptyList() else listOfNotNull(repo.drive.thumbUrl(card.entry.path)).map { Pic(it, false) }
-    return if (card.episode != null) frame + own else own + frame
-}
-
-private val Palette = listOf(Tw.brand600, Tw.sky700, Tw.emerald600, Tw.rose600, Tw.amber700, Tw.violet600, Tw.teal500, Tw.fuchsia600)
-
-/** The tile colour when there's no picture: the same title always gets the same colour. */
-internal fun tileColor(title: String): Color = Palette[Math.floorMod(title.hashCode(), Palette.size)]
-
-private fun kindIcon(k: DriveKind): ImageVector = when (k) {
-    DriveKind.FOLDER -> Lucide.Folder
-    DriveKind.IMAGE -> Lucide.Image
-    DriveKind.VIDEO -> Lucide.Film
-    DriveKind.AUDIO -> Lucide.Music
-    DriveKind.PDF, DriveKind.TEXT -> Lucide.FileText
-    DriveKind.OTHER -> Lucide.File
-}
-
-/** A coloured stand-in for a missing cover: the kind's icon and the title. */
-@Composable
-internal fun TitleTile(title: String, kind: DriveKind, modifier: Modifier = Modifier) {
-    val c = tileColor(title)
-    Box(modifier.background(Brush.linearGradient(listOf(c, c.copy(alpha = 0.55f).compositeOver(Color.Black)))), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(12.dp)) {
-            SIcon(kindIcon(kind), 64.dp, Color.White.copy(alpha = 0.7f))
-            Text(title, color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        }
-    }
-}
-
-/** A thin progress line, as on a part-watched card or in the players. */
-@Composable
-internal fun ProgressLine(fraction: Float, modifier: Modifier = Modifier, height: Dp = 6.dp, fill: Color = Tw.sky500) {
-    Box(modifier.fillMaxWidth().height(height).clip(CircleShape).background(Color.White.copy(alpha = 0.25f))) {
-        Box(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).height(height).background(fill))
-    }
-}
-
-// endregion
 
 // region Focus
 
@@ -262,7 +153,7 @@ private val AlongRow = FocusAt { it * 0.3f }
 @Composable
 internal fun TvCard(
     repo: HomeRepository,
-    folders: TvFolders,
+    folders: DriveFolders,
     card: DriveCard,
     width: Dp,
     height: Dp,
@@ -276,42 +167,9 @@ internal fun TvCard(
     onClick: () -> Unit,
 ) {
     val sk = LocalSleek.current
-    val tall = height > width
-    val kind = card.entry.kind
-    val art by produceState(knownArt(card), card) { value = artOf(folders, card) }
-    val pics = remember(card, art) { art?.let { pictures(repo, card, tall, it) } }
-    // The one being loaded or shown. Past the last one, the coloured tile stays (404 when the hub has no ffmpeg).
-    var at by remember(pics) { mutableIntStateOf(0) }
-    var bmp by remember(pics) { mutableStateOf<Bitmap?>(null) }
-    LaunchedEffect(pics) {
-        val token = repo.client.token
-        while (pics != null && at < pics.size) {
-            bmp = DriveMedia.bitmap(pics[at].url, token, 480)
-            if (bmp != null) break
-            at++
-        }
-    }
-    val pic = pics?.getOrNull(at)
-    // A frame of the film, or a plain tile, doesn't say what it is; a poster does.
-    val named = when (kind) {
-        DriveKind.VIDEO -> tall && pics != null && pic?.poster != true
-        DriveKind.IMAGE -> false
-        DriveKind.AUDIO -> pic == null
-        else -> true
-    }
     Column(modifier.width(width)) {
         TvPress(if (under.isNullOrEmpty()) card.title else "${card.title}. $under", 10.dp, grow = 1.05f, onHold = onHold, onFocus = onFocus, onClick = onClick) {
-            Box(Modifier.size(width, height).clip(RoundedCornerShape(10.dp)).background(tileColor(card.title))) {
-                if (pic == null) SIcon(if (card.series != null && card.episode == null) Lucide.Tv else kindIcon(kind), 28.dp, Color.White.copy(alpha = 0.7f), Modifier.align(Alignment.Center).padding(bottom = 24.dp).size(28.dp))
-                bmp?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
-                if (named) {
-                    Text(
-                        card.title, color = Color.White, fontSize = 15.sp, lineHeight = 18.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 3, overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(if (bmp != null) Color(0xB8050509) else Color.Transparent).padding(start = 8.dp, end = 8.dp, top = 6.dp, bottom = 10.dp),
-                    )
-                }
-                progress?.let { ProgressLine(it, Modifier.align(Alignment.BottomCenter).padding(start = 8.dp, end = 8.dp, bottom = 7.dp), 4.dp, Accent) }
-            }
+            CardPicture(repo, folders, card, height > width, progress, Modifier.size(width, height))
         }
         if (under != null) {
             Text(card.title, fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold, color = sk.title, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
@@ -330,7 +188,7 @@ private class Spot(val row: String, val r: Int, val id: String, val i: Int)
 @Composable
 internal fun TvRows(
     repo: HomeRepository,
-    folders: TvFolders,
+    folders: DriveFolders,
     rows: List<DriveRow>,
     places: Places,
     restore: DriveAt?,
@@ -379,7 +237,7 @@ internal fun TvRows(
 
 @Composable
 private fun TvRow(
-    repo: HomeRepository, folders: TvFolders, row: DriveRow, places: Places, active: Boolean, want: String?,
+    repo: HomeRepository, folders: DriveFolders, row: DriveRow, places: Places, active: Boolean, want: String?,
     onHold: (DriveCard) -> Unit, onOpen: (DriveCard) -> Unit, onFocus: (DriveCard, Int) -> Unit,
 ) {
     val at = row.cards.indexOfFirst { it.id == want }
@@ -415,19 +273,13 @@ private fun TvRow(
 
 // endregion
 
-// region Pages and search
+// region Search
 
-/** How a page's cards lie. [words]: the title and a line under each card. */
-internal data class Shape(val columns: Int, val width: Dp, val height: Dp, val gap: Dp, val words: Boolean = false) {
-    companion object {
-        val Pictures = Shape(4, 188.dp, 114.dp, 20.dp)
-        /** A frame says nothing about whose video it is, so the name is under it. */
-        val Frames = Pictures.copy(words = true)
-        val Covers = Shape(5, 144.dp, 144.dp, 22.dp, words = true)
-        val Found = Shape(3, 164.dp, 92.dp, 18.dp, words = true)
-    }
-}
-
+// What search found: cards lying down, with the title and a line under each.
+private const val GridColumns = 3
+private val GridCardW = 164.dp
+private val GridCardH = 92.dp
+private val GridGap = 18.dp
 private val GridPad = 12.dp
 private val GridWords = 46.dp
 
@@ -435,14 +287,14 @@ private val GridWords = 46.dp
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun TvGrid(
-    repo: HomeRepository, folders: TvFolders, cards: List<DriveCard>, shape: Shape, places: Places, start: String?, above: Int,
+    repo: HomeRepository, folders: DriveFolders, cards: List<DriveCard>, places: Places, start: String?, above: Int,
     onHold: (DriveCard) -> Unit, onOpen: (DriveCard) -> Unit,
 ) {
-    val rows = remember(cards) { cards.chunked(shape.columns) }
-    val step = shape.height + shape.gap + if (shape.words) GridWords else 0.dp
+    val rows = remember(cards) { cards.chunked(GridColumns) }
+    val step = GridCardH + GridGap + GridWords
     val target = remember { start?.let { s -> (cards.firstOrNull { it.id == s } ?: cards.firstOrNull())?.id } }
     val again = remember { FocusRequester() }
-    val state = rememberLazyListState((cards.indexOfFirst { it.id == target }.coerceAtLeast(0) / shape.columns - above).coerceAtLeast(0))
+    val state = rememberLazyListState((cards.indexOfFirst { it.id == target }.coerceAtLeast(0) / GridColumns - above).coerceAtLeast(0))
     LaunchedEffect(Unit) {
         if (target == null) return@LaunchedEffect
         withFrameNanos { }
@@ -455,34 +307,16 @@ private fun TvGrid(
             state = state, contentPadding = PaddingValues(start = GridPad, top = GridPad, bottom = 48.dp),
         ) {
             itemsIndexed(rows, key = { _, row -> row.first().id }) { _, row ->
-                Row(Modifier.height(step), horizontalArrangement = Arrangement.spacedBy(shape.gap)) {
+                Row(Modifier.height(step), horizontalArrangement = Arrangement.spacedBy(GridGap)) {
                     for (c in row) key(c.id) {
                         val d = remember(c, places) { CardWords.of(c, places) }
                         TvCard(
-                            repo, folders, c, shape.width, shape.height, if (c.id == target) Modifier.focusRequester(again) else Modifier,
-                            under = if (shape.words) d.under else null, progress = d.progress, onHold = { onHold(c) },
+                            repo, folders, c, GridCardW, GridCardH, if (c.id == target) Modifier.focusRequester(again) else Modifier,
+                            under = d.under, progress = d.progress, onHold = { onHold(c) },
                         ) { onOpen(c) }
                     }
                 }
             }
-        }
-    }
-}
-
-/** A page of the menu: its name, how many there are, and the grid. */
-@Composable
-internal fun TvGridPage(
-    repo: HomeRepository, folders: TvFolders, title: String, count: String, cards: List<DriveCard>, shape: Shape, places: Places, start: String?,
-    onHold: (DriveCard) -> Unit, onOpen: (DriveCard) -> Unit,
-) {
-    val sk = LocalSleek.current
-    Column(Modifier.fillMaxSize()) {
-        Row(Modifier.height(72.dp).padding(start = DriveLeft, top = 31.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Text(title, fontSize = 30.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold, color = sk.title, modifier = Modifier.alignByBaseline())
-            Text(count, fontSize = 17.sp, color = sk.muted, modifier = Modifier.alignByBaseline())
-        }
-        Box(Modifier.weight(1f).padding(start = DriveLeft - GridPad)) {
-            TvGrid(repo, folders, cards, shape, places, start ?: cards.firstOrNull()?.id, 1, onHold, onOpen)
         }
     }
 }
@@ -493,10 +327,10 @@ internal fun TvGridPage(
  */
 @Composable
 internal fun TvSearch(
-    repo: HomeRepository, folders: TvFolders, q: String, onQ: (String) -> Unit, asking: Boolean, onAi: () -> Unit, library: DriveLibrary, other: List<DriveEntry>, places: Places, start: String?,
+    repo: HomeRepository, folders: DriveFolders, q: String, onQ: (String) -> Unit, asking: Boolean, onAi: () -> Unit, library: DriveLibrary, places: Places, start: String?,
     onHold: (DriveCard) -> Unit, onOpen: (DriveCard, List<DriveCard>) -> Unit,
 ) {
-    val cards = remember(q, library, other) { library.find(q, other) }
+    val cards = remember(q, library) { library.find(q) }
     // Only as the page shows: typing afterwards keeps the focus on the keyboard.
     var from by remember { mutableStateOf(start) }
     val first = remember { FocusRequester() }
@@ -535,7 +369,7 @@ internal fun TvSearch(
         }
         Box(Modifier.weight(1f).padding(top = 84.dp)) {
             if (cards.isEmpty()) Text("Nothing on the drive matches that", color = Tw.slate400, fontSize = 19.sp, modifier = Modifier.padding(start = 12.dp, top = 12.dp))
-            else key(q) { TvGrid(repo, folders, cards, Shape.Found, places, from, 1, onHold = onHold) { onOpen(it, cards) } }
+            else key(q) { TvGrid(repo, folders, cards, places, from, 1, onHold = onHold) { onOpen(it, cards) } }
         }
     }
 }

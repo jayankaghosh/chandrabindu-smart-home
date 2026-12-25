@@ -52,7 +52,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.chandrabindu.home.data.DriveCard
-import com.chandrabindu.home.data.DriveEntry
 import com.chandrabindu.home.data.DriveMedia
 import com.chandrabindu.home.data.Episode
 import com.chandrabindu.home.data.HomeRepository
@@ -63,6 +62,16 @@ import com.chandrabindu.home.data.SeriesProgress
 import com.chandrabindu.home.ui.sleek.Lucide
 import com.chandrabindu.home.ui.sleek.SIcon
 import com.chandrabindu.home.ui.sleek.Tw
+import com.chandrabindu.home.ui.theatre.Accent
+import com.chandrabindu.home.ui.theatre.Backdrop
+import com.chandrabindu.home.ui.theatre.CardMenu
+import com.chandrabindu.home.ui.theatre.DriveBg
+import com.chandrabindu.home.ui.theatre.DriveFolders
+import com.chandrabindu.home.ui.theatre.LAN_ONLY
+import com.chandrabindu.home.ui.theatre.ProgressLine
+import com.chandrabindu.home.ui.theatre.SeriesFade
+import com.chandrabindu.home.ui.theatre.rememberPlaces
+import com.chandrabindu.home.ui.theatre.seriesSaver
 import kotlinx.coroutines.launch
 
 /** An episode and the gap under it. */
@@ -77,7 +86,7 @@ private val Selected = Accent.copy(alpha = 0.25f)
  */
 @Composable
 internal fun TvSeriesScreen(
-    repo: HomeRepository, folders: TvFolders, series: Series, playNow: Episode?, ratings: Map<String, Int>, onRate: (String, Int) -> Unit, onClose: () -> Unit,
+    repo: HomeRepository, folders: DriveFolders, series: Series, playNow: Episode?, ratings: Map<String, Int>, onRate: (String, Int) -> Unit, onClose: () -> Unit,
 ) {
     var playing by remember {
         mutableStateOf(playNow?.let { ep ->
@@ -89,8 +98,7 @@ internal fun TvSeriesScreen(
     var watched by remember { mutableStateOf<String?>(null) }
     Box(Modifier.fillMaxSize().background(DriveBg))
     playing?.let { (ep, at) ->
-        fun save(e: DriveEntry, pos: Long, dur: Long) = repo.places.saveSeries(series.id, SeriesProgress(e.path, pos, dur, System.currentTimeMillis()).format())
-        TvPlayer(repo, folders, ep.entry, series.entries, series, at, ::save, { series.id }, ratings, onRate) { last ->
+        TvPlayer(repo, folders, ep.entry, series.entries, series, at, remember { seriesSaver(repo, series) }, { series.id }, ratings, onRate) { last ->
             if (playNow != null) onClose()
             else {
                 watched = last.path
@@ -109,7 +117,7 @@ internal fun TvSeriesScreen(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun SeriesPage(
-    repo: HomeRepository, folders: TvFolders, series: Series, places: Places, watched: String?, ratings: Map<String, Int>, onRate: (String, Int) -> Unit,
+    repo: HomeRepository, folders: DriveFolders, series: Series, places: Places, watched: String?, ratings: Map<String, Int>, onRate: (String, Int) -> Unit,
     play: (Episode, Long?) -> Unit,
 ) {
     val progress = remember { SeriesProgress.parse(places.series[series.id]) }
@@ -219,7 +227,7 @@ private fun SeriesPage(
         }
     }
     held?.let { ep ->
-        TvCardMenu(DriveCard(ep.entry, series, ep), ratings[ep.entry.path] ?: 0, onOpen = { held = null; play(ep, null) }, onRate = { held = null; onRate(ep.entry.path, it) }) { held = null }
+        CardMenu(DriveCard(ep.entry, series, ep), ratings[ep.entry.path] ?: 0, onOpen = { held = null; play(ep, null) }, onRate = { held = null; onRate(ep.entry.path, it) }) { held = null }
     }
 }
 

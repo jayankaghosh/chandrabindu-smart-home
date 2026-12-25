@@ -28,6 +28,16 @@ data class DriveEntry(val path: String, val name: String, val parent: String, va
 
 data class DriveStatus(val enabled: Boolean, val connected: Boolean, val lanUrl: String?)
 
+/** What the Drive screen works out from a path. */
+object DriveRules {
+    /** The folders above and at [path] with their paths, without those where [scope] starts: Drive/<person>, Drive, Theatre. */
+    fun crumbs(path: String, scope: String): List<Pair<String, String>> {
+        val segs = path.split('/').filter { it.isNotEmpty() }
+        val skip = if (scope == "mine") 2 else 1
+        return segs.drop(skip).mapIndexed { i, name -> name to segs.take(skip + i + 1).joinToString("/") }
+    }
+}
+
 data class DriveList(val entries: List<DriveEntry>, val path: String, val canWrite: Boolean)
 
 /**
@@ -126,6 +136,7 @@ class DriveApi(
         DriveStatus(it.optBoolean("enabled"), it.optBoolean("connected"), it.optString("lanUrl").ifEmpty { null })
     }
 
+    /** [scope]: "mine", "others" (what other people share), "theatre", or "shared", everything one may see. */
     suspend fun list(scope: String, path: String, kind: String? = null, sort: String = "name", order: String = "asc"): DriveList =
         DriveParse.list(run(req(url("/api/drive/list", "scope" to scope, "path" to path.ifEmpty { null }, "kind" to kind?.takeIf { it != "all" }, "sort" to sort, "order" to order))))
 
@@ -133,9 +144,9 @@ class DriveApi(
     suspend fun search(q: String, scope: String, kind: String? = null): List<DriveEntry> =
         DriveParse.entries(run(req(url("/api/drive/search", "scope" to scope, "q" to q, "kind" to kind?.takeIf { it != "all" }))))
 
-    /** Every file of [kind] in the house, part by part, without what only belongs to the films (artwork, subtitles). */
-    suspend fun all(kind: String): List<DriveEntry> = allParts { offset ->
-        run(req(url("/api/drive/search", "scope" to "shared", "own" to "1", "q" to "", "kind" to kind, "limit" to "1000", "offset" to "$offset")))
+    /** Every video in Theatre, part by part. */
+    suspend fun videos(): List<DriveEntry> = allParts { offset ->
+        run(req(url("/api/drive/search", "scope" to "theatre", "own" to "1", "q" to "", "kind" to "video", "limit" to "1000", "offset" to "$offset")))
             .let { DriveParse.entries(it) to it.optInt("total") }
     }
 

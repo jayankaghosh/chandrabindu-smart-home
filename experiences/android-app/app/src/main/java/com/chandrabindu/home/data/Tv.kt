@@ -100,11 +100,11 @@ object Pairing {
 object TvSides {
     enum class Side { HOME, DRIVE }
 
-    /** Drive can be picked only once the hub says it's set up; [enabled] is null while that's being asked. */
-    fun driveNote(enabled: Boolean?): String = when (enabled) {
+    /** Drive can be picked only once the hub says it's set up; [enabled] is null while that's being asked. A phone's Drive also has the file browser. */
+    fun driveNote(enabled: Boolean?, phone: Boolean = false): String = when (enabled) {
         null -> "Checking the drive"
         false -> "The drive isn't set up on this hub"
-        true -> "Films, music, photos and documents"
+        true -> if (phone) "Films, series and your files" else "Films and series"
     }
 
     enum class HomeBack { TO_RAIL, TO_HOME_VIEW, TO_LAUNCHER }

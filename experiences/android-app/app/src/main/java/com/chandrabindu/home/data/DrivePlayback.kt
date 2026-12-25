@@ -141,15 +141,6 @@ enum class TvBack {
     }
 }
 
-object DriveNav {
-    /** The next ([dir] 1) or previous (-1) image in the folder after [path], or null at either end. */
-    fun neighbour(entries: List<DriveEntry>, path: String, dir: Int): DriveEntry? {
-        val images = entries.filter { it.kind == DriveKind.IMAGE }
-        val i = images.indexOfFirst { it.path == path }
-        return if (i < 0) null else images.getOrNull(i + dir)
-    }
-}
-
 /** Why a film stopped for good, from the player's error code (PlaybackException's numbers). */
 enum class Trouble {
     FORMAT, HUB, OTHER;

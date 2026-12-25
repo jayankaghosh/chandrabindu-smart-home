@@ -15,6 +15,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DriveTest {
+    @Test fun aPathsFoldersStartWhereItsScopeDoes() {
+        assertEquals(listOf("Trip" to "Drive/Joy/Trip", "Day 1" to "Drive/Joy/Trip/Day 1"), DriveRules.crumbs("Drive/Joy/Trip/Day 1", "mine"))
+        assertEquals(listOf("indu" to "Drive/indu", "Trip" to "Drive/indu/Trip"), DriveRules.crumbs("Drive/indu/Trip", "others"))
+        assertEquals(listOf("Lost" to "Theatre/Lost"), DriveRules.crumbs("Theatre/Lost", "theatre"))
+        for ((path, scope) in listOf("" to "mine", "Drive/Joy" to "mine", "" to "others", "Theatre" to "theatre")) assertEquals(emptyList<Pair<String, String>>(), DriveRules.crumbs(path, scope))
+    }
+
     @Test fun kindFollowsTheHubTable() {
         assertEquals(DriveKind.VIDEO, kindOf("a.MKV", false))
         assertEquals(DriveKind.FOLDER, kindOf("a.mkv", true))

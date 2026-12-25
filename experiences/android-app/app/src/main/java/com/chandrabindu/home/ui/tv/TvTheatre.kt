@@ -1,10 +1,5 @@
 package com.chandrabindu.home.ui.tv
 
-import android.graphics.Bitmap
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,20 +18,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.graphics.scale
 import com.chandrabindu.home.data.CardWords
 import com.chandrabindu.home.data.DriveAt
 import com.chandrabindu.home.data.DriveCard
 import com.chandrabindu.home.data.DriveLibrary
-import com.chandrabindu.home.data.DriveMedia
 import com.chandrabindu.home.data.DriveRow
 import com.chandrabindu.home.data.HomeRepository
 import com.chandrabindu.home.data.Places
@@ -45,10 +34,10 @@ import com.chandrabindu.home.ui.sleek.CenterNote
 import com.chandrabindu.home.ui.sleek.Lucide
 import com.chandrabindu.home.ui.sleek.SIcon
 import com.chandrabindu.home.ui.sleek.Tw
+import com.chandrabindu.home.ui.theatre.DriveFolders
+import com.chandrabindu.home.ui.theatre.Film
+import com.chandrabindu.home.ui.theatre.fade
 import kotlinx.coroutines.delay
-
-/** What Drive is painted on. */
-internal val DriveBg = Color(0xFF0B0B0F)
 
 /**
  * Drive's Home, and Films and Series, which look the same: what the focused film or series is about, over its picture ([Backdrop], drawn behind this), and one row
@@ -58,7 +47,7 @@ internal val DriveBg = Color(0xFF0B0B0F)
 @Composable
 internal fun TvTheatre(
     repo: HomeRepository,
-    folders: TvFolders,
+    folders: DriveFolders,
     rowsOf: (Places, Taste) -> List<DriveRow>,
     taste: Taste,
     places: Places,
@@ -104,66 +93,6 @@ internal fun TvTheatre(
         TvRows(repo, folders, rows, places, restore, { card, row -> DriveAt(row.key, card.id, card.series?.id).let { focused = it; onFocus(it) } }, onHold, onOpen)
     }
 }
-
-/**
- * What fills the screen behind Home and a series: the card's wide picture (or poster), else a frame of the film, else its
- * tile colour, faded under the words by [fade]. A tall poster shows its top part.
- * One full-size picture is held at a time: while the next one loads, a tiny copy of the last stands in for it.
- */
-@Composable
-internal fun Backdrop(repo: HomeRepository, folders: TvFolders, card: DriveCard?, fade: List<Brush> = HomeFade) {
-    val screen = LocalWindowInfo.current.containerSize.width.coerceIn(640, 1920)
-    var picture by remember { mutableStateOf<Bitmap?>(null) }
-    var tile by remember { mutableStateOf(DriveBg) }
-    // Under the picture while it fades in: the one before it.
-    var lastPicture by remember { mutableStateOf<Bitmap?>(null) }
-    var lastTile by remember { mutableStateOf(DriveBg) }
-    val shown = remember { Animatable(0f) }
-    LaunchedEffect(card?.id) {
-        if (card == null) return@LaunchedEffect
-        if (shown.value > 0f) {
-            lastPicture = picture?.let { it.scale(160, (160 * it.height / it.width).coerceAtLeast(1)) }
-            lastTile = tile
-            shown.snapTo(0f)
-        }
-        picture = null
-        val token = repo.client.token
-        val drive = repo.drive
-        // The hub's 1280-wide copy, that file itself, then a frame.
-        suspend fun load(url: String?) = DriveMedia.bitmap(url, token, screen, cache = false)
-        if (!card.wanted) {
-            val art = artOf(folders, card)
-            picture = (art.backdrop ?: art.poster)?.let { load(drive.thumbUrl(it, backdrop = true)) ?: load(drive.fileUrl(it)) }
-                ?: load(drive.thumbUrl(card.entry.path, backdrop = true))
-        }
-        tile = tileColor(card.title)
-        shown.animateTo(1f, tween(250))
-        lastPicture = null
-    }
-    Box(Modifier.fillMaxSize().background(DriveBg)) {
-        Backing(lastPicture, lastTile)
-        Box(Modifier.fillMaxSize().graphicsLayer { alpha = shown.value }) { Backing(picture, tile) }
-        for (b in fade) Box(Modifier.fillMaxSize().background(b))
-    }
-}
-
-@Composable
-private fun Backing(picture: Bitmap?, tile: Color) {
-    if (picture != null) Image(picture.asImageBitmap(), null, Modifier.fillMaxSize(), alignment = Alignment.TopCenter, contentScale = ContentScale.Crop)
-    else Box(Modifier.fillMaxSize().background(tile))
-}
-
-/** [DriveBg] going from [from] to [to] opacity between two points, eased at both ends so no line shows where it starts or stops. */
-private fun fade(from: Float, to: Float, start: Float, end: Float) = Array(17) {
-    val t = it / 16f
-    start + (end - start) * t to DriveBg.copy(alpha = from + (to - from) * t * t * (3 - 2 * t))
-}
-
-/** The words end at 69 % of the width and have to be readable over a white picture. */
-private val HomeFade = listOf(Brush.horizontalGradient(*fade(0.92f, 0.3f, 0.4f, 1f)), Brush.verticalGradient(*fade(0f, 1f, 0.22f, 0.72f)))
-
-/** A series has words all over the screen: its picture only glows through. */
-internal val SeriesFade = listOf(Brush.horizontalGradient(listOf(DriveBg.copy(alpha = 0.95f), DriveBg.copy(alpha = 0.82f))))
 
 /** Behind the menu, so that cards that scroll past the edge go dark under its icons. */
 internal val MenuFade = Brush.horizontalGradient(*fade(1f, 0f, 0.5f, 1f))

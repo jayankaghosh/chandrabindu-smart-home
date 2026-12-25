@@ -4,7 +4,6 @@ import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DriveLibraryTest {
@@ -36,11 +35,10 @@ class DriveLibraryTest {
         assertEquals("Loose (2001)", MediaTitles.titleOf(e("Loose.2001.mkv")))
     }
 
-    @Test fun aVideoThatIsNoListedFilmOrEpisodeIsKeptApartAndNeverOnHome() {
-        assertEquals(listOf("Home/VID_1.mp4"), lib.others.map { it.path })
+    @Test fun aVideoThatIsNoListedFilmOrEpisodeIsNowhere() {
         val rows = lib.homeRows(Places(mapOf("Home/VID_1.mp4" to "60000:100000:5"), emptyMap()), Taste(suggested = listOf("Home/VID_1.mp4")))
         assertFalse("Home/VID_1.mp4" in rows.flatMap { ids(it.cards) })
-        assertEquals(listOf("Home/VID_1.mp4"), ids(lib.find("vid", emptyList())))
+        assertEquals(emptyList<String>(), ids(lib.find("vid")))
     }
 
     @Test fun aSeriesListsTheEpisodesThatExistInOrderSpecialsLast() {
@@ -57,7 +55,6 @@ class DriveLibraryTest {
         for (bad in listOf(null, "", "{oops", "null", "[]", """{"films":3,"series":{}}""")) {
             val r = DriveLibrary.parse(bad, some)
             assertEquals(listOf("A.mkv"), r.plain.map { it.path })
-            assertTrue(r.others.isEmpty())
             assertEquals(listOf("Show"), r.series.map { it.title })
         }
         assertEquals(1, DriveLibrary.parse("\uFEFF" + json, files).series.size)
@@ -118,19 +115,18 @@ class DriveLibraryTest {
     }
 
     @Test fun search() {
-        val other = listOf(e("Songs/Blue Swan.mp3", DriveKind.AUDIO))
         val (swan, menu, lost) = listOf("Swan (2010)/s.mp4", "Menu/m.mkv", "Lost")
         for ((q, found) in listOf(
-            "sw" to listOf(swan, "Songs/Blue Swan.mp3"), "menu" to listOf(menu), "the m" to listOf(menu),
+            "sw" to listOf(swan), "menu" to listOf(menu), "the m" to listOf(menu),
             "thriller" to listOf(swan, menu, lost), "ballet" to listOf(swan), "island" to listOf(menu), "2022" to listOf(menu), "horror 2010" to listOf(swan),
             "lost" to listOf(lost), "walk" to listOf("Lost/S1/2.mkv"), "lost pilot" to listOf("Lost/S1/1.mkv"),
             "zzz" to emptyList(), " " to listOf(swan, menu, "Loose.2001.mkv", lost),
-        )) assertEquals(q, found, ids(lib.find(q, other)))
+        )) assertEquals(q, found, ids(lib.find(q)))
     }
 
     @Test fun whatTheAiSearchFoundIsFoundByItselfAfterwards() {
         val (swan, lost) = listOf("Swan (2010)/s.mp4", "Lost")
-        fun DriveLibrary.of(q: String) = ids(find(q, emptyList()))
+        fun DriveLibrary.of(q: String) = ids(find(q))
         assertEquals(emptyList<String>(), lib.of("aronofsky"))
         val words = listOf("aronofski", "darren aronofsky")
         val once = lib.with(Found.parse(org.json.JSONObject("{\"ids\":[\"$swan\",\"$lost\"],\"words\":[\"aronofski\",\"darren aronofsky\"]}")))
@@ -140,11 +136,6 @@ class DriveLibraryTest {
         assertEquals(listOf(swan), again.with(Found(emptySet(), words)).of("aronofski"))
         val read = DriveLibrary.parse("{\"films\":[{\"file\":\"$swan\",\"title\":\"Black Swan\",\"found\":[\"aronofski\"]}]}", listOf(e(swan)))
         assertEquals(listOf(swan), read.of("aronofski"))
-    }
-
-    @Test fun theLibrarysOwnFilesArtworkAndInfoFilesAreNobodysPhotosOrDocuments() {
-        for (p in listOf("Library/pictures/swan.jpg", "Library/library.json", "Films/poster.jpg", "Films/film.json", "Lost/series.json")) assertFalse(p, DriveLibrary.isPersonal(e(p, DriveKind.IMAGE)))
-        for (p in listOf("Gallery/beach.jpg", "notes.txt", "Library of us/a.jpg")) assertTrue(p, DriveLibrary.isPersonal(e(p, DriveKind.IMAGE)))
     }
 
     @Test fun whatACardSays() {

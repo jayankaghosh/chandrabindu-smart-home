@@ -1,8 +1,9 @@
 package com.chandrabindu.home.ui.sleek
 
-import androidx.compose.runtime.collectAsState
-import com.chandrabindu.home.data.RulesStore
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -32,6 +33,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,22 +44,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.chandrabindu.home.data.HomeRepository
-import android.Manifest
-import android.content.pm.PackageManager
-import android.os.Build
 import androidx.core.content.ContextCompat
-import kotlinx.coroutines.delay
-import com.chandrabindu.home.data.Phase
-import com.chandrabindu.home.data.LaunchAction
 import com.chandrabindu.home.data.Alerts
+import com.chandrabindu.home.data.HomeRepository
 import com.chandrabindu.home.data.HomeState
+import com.chandrabindu.home.data.LaunchAction
+import com.chandrabindu.home.data.Phase
+import com.chandrabindu.home.data.RulesStore
 import com.chandrabindu.home.data.SleekApi
 import java.util.Calendar
+import kotlinx.coroutines.delay
 
 /** Navigation stack entries (SleekApp.tsx Screen). */
 sealed class Screen(val key: String) {
@@ -97,15 +99,10 @@ sealed class Screen(val key: String) {
             Section.SHARE -> Share
             Section.INSIGHTS -> Insights
             Section.SCREENSAVER -> Screensaver
-            // Overlays, opened by SleekApp.
-            Section.ASSISTANT, Section.GOODNIGHT -> Home
+            // Overlays, opened by SleekApp, and the Drive side.
+            Section.ASSISTANT, Section.GOODNIGHT, Section.THEATRE -> Home
         }
     }
-}
-
-/** The protected-off popup stays dismissed until the next launch (process lifetime). */
-private object LaunchFlags {
-    var protectedDismissed = false
 }
 
 private const val NAV_KEY = "sleek-nav"
@@ -130,9 +127,12 @@ private fun greeting(): String {
     }
 }
 
-/** The signed-in app: header, nav stack with slide transitions, and the global overlays. */
+/**
+ * Home Control: header, nav stack with slide transitions, and its overlays. [toStart] goes to the start screen (Back or
+ * the logo on Home), [toTheatre] to the Drive side. What covers the whole house (lock, setup gate) is PhoneApp's.
+ */
 @Composable
-fun SleekApp(repo: HomeRepository, api: SleekApi, s: HomeState, theme: ThemeStore, toggleTheme: () -> Unit) {
+fun SleekApp(repo: HomeRepository, api: SleekApi, s: HomeState, theme: ThemeStore, driveEnabled: Boolean, toggleTheme: () -> Unit, toStart: () -> Unit, toTheatre: () -> Unit) {
     val context = LocalContext.current
     var stack by rememberSaveable { mutableStateOf(loadNav(context)) }
     var forward by remember { mutableStateOf(true) }
@@ -140,7 +140,6 @@ fun SleekApp(repo: HomeRepository, api: SleekApi, s: HomeState, theme: ThemeStor
     val rulesState by rules.state.collectAsState()
     val groupedKeys = remember(rulesState.groups) { rulesState.groups.flatMap { g -> g.members.map { it.key } }.toSet() }
     var pendingProtected by remember { mutableStateOf<PendingProtected?>(null) }
-    var protDismissed by remember { mutableStateOf(LaunchFlags.protectedDismissed) }
     var goodnight by remember { mutableStateOf(false) }
     var assistant by remember { mutableStateOf(false) }
 
@@ -162,13 +161,6 @@ fun SleekApp(repo: HomeRepository, api: SleekApi, s: HomeState, theme: ThemeStor
         delay(3_000)
         repo.prefs.put(ASKED_NOTIFICATIONS, "1")
         askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
-    }
-
-    // The Drive tile shows only when the hub has a drive set up (asked over the hub address, so it works away from home too).
-    var driveEnabled by remember { mutableStateOf(false) }
-    LaunchedEffect(s.session?.token, s.phase) {
-        if (s.phase != Phase.READY) return@LaunchedEffect
-        driveEnabled = runCatching { repo.client.get("/api/drive/status").optBoolean("enabled") }.getOrDefault(false)
     }
 
     val screen = Screen.of(stack.last()) ?: Screen.Home
@@ -196,7 +188,7 @@ fun SleekApp(repo: HomeRepository, api: SleekApi, s: HomeState, theme: ThemeStor
         forward = ids.indexOf(roomId) >= ids.indexOf(top.roomId)
         stack = stack.dropLast(1) + Screen.Room(roomId).key
     }
-    BackHandler(enabled = stack.size > 1) { back() }
+    BackHandler { if (stack.size > 1) back() else toStart() }
     val slidePx = with(LocalDensity.current) { 48.dp.roundToPx() }
 
     val title = when (screen) {
@@ -217,16 +209,12 @@ fun SleekApp(repo: HomeRepository, api: SleekApi, s: HomeState, theme: ThemeStor
         Screen.Screensaver -> "Screensaver"
     }
 
-    val off = s.protectedOff
-    val showProtected = off.isNotEmpty() && !protDismissed
-    // Android 12+ can blur what's behind a dialog, like the web's backdrop-blur.
-    val modalOpen = showProtected || pendingProtected != null || s.appLocked || s.setupIncomplete
     Box(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().then(if (modalOpen) Modifier.blur(10.dp) else Modifier)) {
+        Column(Modifier.fillMaxSize().then(if (pendingProtected != null) Modifier.blur(10.dp) else Modifier)) {
             Header(
                 atHome = screen == Screen.Home, title = title, base = s.serverAddress,
                 dark = LocalSleek.current.dark, toggleTheme = toggleTheme,
-                back = ::back, home = ::home,
+                back = ::back, home = ::home, toStart = toStart,
                 settings = { go(Screen.Settings) }, logout = { repo.signOut() },
                 mains = { MainsButton(repo, s, big = screen != Screen.Home) },
             )
@@ -257,6 +245,7 @@ fun SleekApp(repo: HomeRepository, api: SleekApi, s: HomeState, theme: ThemeStor
                             when (it) {
                                 Section.GOODNIGHT -> goodnight = true
                                 Section.ASSISTANT -> assistant = true
+                                Section.THEATRE -> toTheatre()
                                 else -> go(Screen.of(it))
                             }
                         }
@@ -287,20 +276,8 @@ fun SleekApp(repo: HomeRepository, api: SleekApi, s: HomeState, theme: ThemeStor
         MasterControl(repo, s, raised = s.isAdmin, requestOff = launch == LaunchAction.AllOff) { repo.launch.value = null }
         if (s.isAdmin) ModeFab(repo, s)
         SleekAssistant(api, repo, assistant, showButton = s.aiAvailable) { assistant = it }
-        SleekToast(s) { repo.dismissToast() }
-        QualityBanner(s)
-
-        if (showProtected) {
-            ProtectedAlert(repo, off) {
-                protDismissed = true
-                LaunchFlags.protectedDismissed = true
-            }
-        }
         pendingProtected?.let { p -> ProtectedConfirm(repo, p) { pendingProtected = null } }
         if (goodnight) SleekGoodnight(repo, s) { goodnight = false }
-        ScreensaverHost(repo, s)
-        if (s.appLocked) LockedOverlay(repo, s)
-        if (s.setupIncomplete) SuperProtectedGate(api, s)
     }
 }
 
@@ -313,6 +290,7 @@ private fun Header(
     toggleTheme: () -> Unit,
     back: () -> Unit,
     home: () -> Unit,
+    toStart: () -> Unit,
     settings: () -> Unit,
     logout: () -> Unit,
     mains: @Composable () -> Unit,
@@ -324,7 +302,7 @@ private fun Header(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (atHome) {
-                SleekLogo(48, base)
+                Box(Modifier.pressable(onClick = toStart).semantics { contentDescription = "Home Control or Drive" }) { SleekLogo(48, base) }
             } else {
                 IconBtn(Lucide.ChevronLeft, "Back", big = true, iconSize = 26.dp, onClick = back)
             }
