@@ -128,6 +128,20 @@ class DriveLibraryTest {
         )) assertEquals(q, found, ids(lib.find(q, other)))
     }
 
+    @Test fun whatTheAiSearchFoundIsFoundByItselfAfterwards() {
+        val (swan, lost) = listOf("Swan (2010)/s.mp4", "Lost")
+        fun DriveLibrary.of(q: String) = ids(find(q, emptyList()))
+        assertEquals(emptyList<String>(), lib.of("aronofsky"))
+        val words = listOf("aronofski", "darren aronofsky")
+        val once = lib.with(Found.parse(org.json.JSONObject("{\"ids\":[\"$swan\",\"$lost\"],\"words\":[\"aronofski\",\"darren aronofsky\"]}")))
+        for (q in words) assertEquals(listOf(swan, lost), once.of(q))
+        val again = once.with(Found(setOf(swan), words))
+        assertEquals(listOf(swan), again.of("aronofski"))
+        assertEquals(listOf(swan), again.with(Found(emptySet(), words)).of("aronofski"))
+        val read = DriveLibrary.parse("{\"films\":[{\"file\":\"$swan\",\"title\":\"Black Swan\",\"found\":[\"aronofski\"]}]}", listOf(e(swan)))
+        assertEquals(listOf(swan), read.of("aronofski"))
+    }
+
     @Test fun theLibrarysOwnFilesArtworkAndInfoFilesAreNobodysPhotosOrDocuments() {
         for (p in listOf("Library/pictures/swan.jpg", "Library/library.json", "Films/poster.jpg", "Films/film.json", "Lost/series.json")) assertFalse(p, DriveLibrary.isPersonal(e(p, DriveKind.IMAGE)))
         for (p in listOf("Gallery/beach.jpg", "notes.txt", "Library of us/a.jpg")) assertTrue(p, DriveLibrary.isPersonal(e(p, DriveKind.IMAGE)))

@@ -1,7 +1,7 @@
 // Theatre's data: the drive's films, series and other files, likes, and where this person left things.
 // What the pages show is worked out by the TV app's own code (@tv/drive), so the web and the TVs always agree.
 import { useCallback, useEffect, useState } from "react";
-import { allParts, isPersonal, LIBRARY_FILE, LIBRARY_MAX_BYTES, NO_TASTE, parseLibrary, type DriveCard, type Library, type Places, type Taste } from "@tv/drive/library";
+import { AI_SEARCH, allParts, isPersonal, LIBRARY_FILE, LIBRARY_MAX_BYTES, NO_TASTE, parseLibrary, withFound, type DriveCard, type Found, type Library, type Places, type Taste } from "@tv/drive/library";
 import { createPlaceSync } from "@tv/drive/placeSync";
 import { artwork, isSubtitleFile, type DriveEntry } from "@tv/drive/titles";
 import { call, DriveError, fileUrl, thumbUrl } from "../drive/driveApi";
@@ -32,7 +32,13 @@ export function useDrive() {
     );
     return () => { live = false; };
   }, [attempt]);
-  return { drive, error, retry: () => setAttempt((a) => a + 1) };
+  /** Asks the hub's AI what fits; the library then finds it too. */
+  const askAi = useCallback(async (q: string) => {
+    const found = await call<Found>(AI_SEARCH, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ q }) });
+    setDrive((d) => d && { ...d, library: withFound(d.library, found) });
+    return found;
+  }, []);
+  return { drive, error, askAi, retry: () => setAttempt((a) => a + 1) };
 }
 
 const TASTE = "/api/drive/taste";

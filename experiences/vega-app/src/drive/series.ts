@@ -2,7 +2,7 @@
 import {cleanTitle, DriveEntry} from './titles';
 
 export interface Episode {season: number; number: number; title: string | null; description?: string | null; entry: DriveEntry}
-export interface Series {folder: string; title: string; description?: string | null; episodes: Episode[]; id: string; year?: number; genres?: string[]; keywords?: string[]; poster?: string; backdrop?: string}
+export interface Series {folder: string; title: string; description?: string | null; episodes: Episode[]; id: string; year?: number; genres?: string[]; keywords?: string[]; found?: string[]; poster?: string; backdrop?: string}
 
 export const episodeLabel = (e: Episode) => e.title ?? `Episode ${e.number}`;
 /** Season 0 holds the specials. */

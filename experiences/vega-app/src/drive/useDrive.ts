@@ -1,7 +1,7 @@
 // The whole house drive for the Drive screen, loaded once per Drive session from lanBase. Port of TvDrive.kt's loading.
 import {useCallback, useEffect, useState} from 'react';
 import {errorText, fileUrl, HubError, request, requestText} from '../api/hub';
-import {allParts, isPersonal, Library, LIBRARY_FILE, LIBRARY_MAX_BYTES, NO_TASTE, parseLibrary, Taste} from './library';
+import {AI_SEARCH, allParts, Found, isPersonal, Library, LIBRARY_FILE, LIBRARY_MAX_BYTES, NO_TASTE, parseLibrary, Taste, withFound} from './library';
 import {DriveEntry, DriveKind, isSubtitleFile} from './titles';
 
 /** What this TV can open. */
@@ -10,10 +10,12 @@ const KINDS = ['video', 'audio', 'image', 'text'] as const;
 const PART = 1000;
 export const LAN_WAIT_MS = 4000;
 export const LAN_ONLY = 'Only available on the home Wi-Fi';
+/** What the hub asks its AI can take a while. */
+const ASK_MS = 60000;
 
 export type DriveError = {kind: 'lanOnly' | 'notConnected' | 'other'; message: string};
 type Loaded = {library: Library; audio: DriveEntry[]; image: DriveEntry[]; text: DriveEntry[]};
-export type Drive = Loaded & {status: 'waiting' | 'loading' | 'ready' | 'error'; error?: DriveError; retry(): void};
+export type Drive = Loaded & {status: 'waiting' | 'loading' | 'ready' | 'error'; error?: DriveError; retry(): void; /** Asks the hub's AI what fits; `library` then finds it too. */ askAi(q: string): Promise<Found>};
 
 export function driveError(e: unknown): DriveError {
   if (e instanceof HubError && e.status === 403 && e.message === 'lanOnly') return {kind: 'lanOnly', message: LAN_ONLY};
@@ -85,8 +87,18 @@ export function useDrive(lanBase: string | null, token: string, refreshLan: () =
     setAttempt(a => a + 1);
   }, [refreshLan]);
 
+  const askAi = useCallback(
+    async (q: string) => {
+      if (!lanBase) throw new HubError('server', LAN_ONLY);
+      const found = await request<Found>(lanBase, AI_SEARCH, {token, method: 'POST', body: {q}, timeoutMs: ASK_MS});
+      setData(d => d && {...d, library: withFound(d.library, found)});
+      return found;
+    },
+    [lanBase, token],
+  );
+
   const gate = lanGate(lanBase, !!data, waitedOut);
-  const base = {...(data ?? EMPTY), retry};
+  const base = {...(data ?? EMPTY), retry, askAi};
   if (data) return {...base, status: 'ready'};
   if (gate === 'waiting') return {...base, status: 'waiting'};
   if (gate === 'lanOnly') return {...base, status: 'error', error: {kind: 'lanOnly', message: LAN_ONLY}};
@@ -94,8 +106,6 @@ export function useDrive(lanBase: string | null, token: string, refreshLan: () =
 }
 
 const TASTE = '/api/drive/taste';
-/** New titles to look for can take the hub a while; nothing waits for them. */
-const ASK_MS = 60000;
 
 /** Likes, dislikes and what the hub suggests from them. An older hub, or one that can't be reached, suggests nothing. */
 export function useTaste(lanBase: string | null, token: string) {

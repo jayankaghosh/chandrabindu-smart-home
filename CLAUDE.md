@@ -558,6 +558,13 @@ real time when the gateway is up.
     changes this file and `Library/pictures` in the same go.** Film and season folders hold only videos and their
     subtitles. Older `film.json`, `series.json`, `poster.jpg` and `fanart.jpg` files are no longer read when
     a film is in the library; they stay only until every TV has an app that reads the library.
+  - **Search with AI** (`lib/driveAiSearch.ts`, `POST /api/drive/ai-search {q}` -> `{ids, words}`, allowed for a paired TV): a
+    button beside the web Theatre's search box and under both TVs' keyboards. The LLM set in Settings gets what was typed and the
+    numbered titles and years (400 at a time) and says which fit: an actor, a director, a plot. The hub keeps the typed words,
+    and the right name if it was misspelled, on those titles in `library.json` as `found`, which the ordinary search
+    (`findCards`, `DriveLibrary.find`) also looks through and **nothing shows**. Pressing it again asks again and replaces what was
+    kept for those words; an empty or broken answer changes nothing. **Keep every `found` when editing `library.json` by hand**, and
+    start from the hub's current file, since the hub writes to it too.
   - **Likes and suggestions** (`lib/driveTaste.ts`, `/api/drive/taste`, `data/driveTaste/<username>.json`): GET gives
     `{ratings, suggested, wanted, due}`, PUT `{id, rating: 1|-1|0}` (allowed for a paired TV, unlike other Drive
     writes; home network only). An id is a file path, a series folder or `wanted:Title (Year)`. `suggested` (on the drive)
@@ -945,7 +952,7 @@ the app:
   The shade over the picture keeps the words readable on a white picture: check any change to it on one. **Never show folder names.**
   Holding Select (or Menu) on a film, series or episode opens Play / Like / Dislike. The pause screen has Like / Dislike under
   the description too (Up reaches them; pressing the chosen one again takes it back; an episode's goes to its series). Search looks through titles, episodes,
-  genres, keywords and years on the TV itself. **Films holds only what the library's `films` lists; any
+  genres, keywords, years and earlier AI searches (`found`) on the TV itself; "Search with AI" asks the hub (Drive section). **Films holds only what the library's `films` lists; any
   other video that is no episode goes to Videos** (newest first, under its cleaned file name, found by Search, never on Home,
   no likes). With no readable library, all of them stay in Films.
 - **TV series** (`data/Series.kt`, `ui/tv/TvSeries.kt`, TV only): episodes on the drive

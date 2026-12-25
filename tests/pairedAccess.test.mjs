@@ -101,3 +101,15 @@ test("a paired TV may still say what it likes, for its own person and only at ho
   const mine = await taste.GET(new Request("http://192.168.1.2/api/drive/taste", { headers: { "x-real-ip": "192.168.1.9" } }));
   assert.deepEqual((await mine.json()).ratings, {}, "each person has their own");
 });
+
+test("a paired TV may use the AI search, only at home", async () => {
+  const { POST } = await import("../app/api/drive/ai-search/route.ts");
+  const ask = (body, ip = "192.168.1.9") =>
+    POST(new Request("http://192.168.1.2/api/drive/ai-search", { method: "POST", headers: { "x-real-ip": ip }, body: JSON.stringify(body) }));
+  signIn((await pairAs("ravi")).token);
+  assert.equal((await ask({ q: "nolan" }, "8.8.8.8")).status, 403, "away from home");
+  for (const q of ["  ", 5, "x".repeat(61)]) assert.equal((await ask({ q })).status, 400);
+  const off = await ask({ q: "nolan" });
+  assert.equal(off.status, 503);
+  assert.match((await off.json()).error, /Turn on AI/);
+});

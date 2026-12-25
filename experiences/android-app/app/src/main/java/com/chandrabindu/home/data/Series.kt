@@ -16,7 +16,7 @@ data class Episode(val season: Int, val number: Int, val title: String?, val ent
  * [id] tells apart shows loose in one folder; progress and focus are kept by it.
  */
 data class Series(val folder: String, val title: String, val episodes: List<Episode>, val id: String = folder, val description: String? = null,
-    val year: Int? = null, val genres: List<String> = emptyList(), val keywords: List<String> = emptyList(), val poster: String? = null, val backdrop: String? = null,
+    val year: Int? = null, val genres: List<String> = emptyList(), val keywords: List<String> = emptyList(), val found: List<String> = emptyList(), val poster: String? = null, val backdrop: String? = null,
 ) {
     val seasons: List<Int> get() = episodes.map { it.season }.distinct()
     fun season(n: Int): List<Episode> = episodes.filter { it.season == n }

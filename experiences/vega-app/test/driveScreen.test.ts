@@ -142,6 +142,26 @@ test('search narrows as the letters are picked', async () => {
   expect(view.getByText('Nothing on the drive matches that')).toBeTruthy();
 });
 
+test('Search with AI asks the hub, and what it finds joins the results', async () => {
+  const {view, pick} = await drive();
+  await pick('Search');
+  expect(view.queryByLabelText('Search with AI')).toBeNull();
+  for (const l of ['z', 'o', 'e']) await pick(l);
+  expect(view.getByText('Nothing on the drive matches that')).toBeTruthy();
+  const plain = (globalThis as any).fetch;
+  let answer = json({ids: ['Menu/m.mkv'], words: ['zoe', 'zoe kravitz']});
+  const asked = jest.fn();
+  (globalThis as any).fetch = jest.fn((url: string, o: any) => (url.endsWith('/ai-search') ? (asked(o.method, JSON.parse(o.body)), answer) : plain(url, o)));
+  await pick('Search with AI');
+  expect(asked).toHaveBeenCalledWith('POST', {q: 'zoe'});
+  expect(view.getByLabelText(/^The Menu/)).toBeTruthy();
+  expect(mockToast).toHaveBeenCalledWith('Found 1');
+  answer = json({error: 'Turn on AI features in Settings first'}, 503);
+  await pick('Search with AI');
+  expect(mockToast).toHaveBeenLastCalledWith('Turn on AI features in Settings first');
+  expect(view.getByLabelText(/^The Menu/)).toBeTruthy();
+});
+
 test('the keyboard', () => {
   expect(['a', 'Space', 'Space', 'b'].reduce(typed, '')).toBe('a b');
   expect(typed('', 'Space')).toBe('');

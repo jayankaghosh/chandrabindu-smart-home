@@ -185,6 +185,8 @@ overwrite a video that is already there.
    - **Rating**: its age certificate, from a source that says so: India's (U, UA 13+, A) if you can find it, else the UK's
      or the US's. For one meant for adults also `"warnings": ["strong violence", "drug use"]`, the reasons in a few words
      each: it then asks before it starts (below).
+   - `found` is the hub's own: the words "Search with AI" found a title by, so the ordinary search finds it too. Nothing
+     shows it. Leave it as it is, and start each edit from the hub's current file.
    - Never change a series' `folder`: saved places and likes hang on it. Season 0 is Specials.
 6. **Check.** The checksums match, then `node scripts/check-library.mjs <the drive's folder>` says
    "The library is complete." It names broken paths, missing details and videos nobody listed. Those are not
