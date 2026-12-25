@@ -6,6 +6,7 @@ import { Check, ChevronLeft, ChevronRight, File, FileText, Film, Folder, Image a
 import { cardId, cardTitle, describe, type DriveCard, type Places, type Row } from "@tv/drive/library";
 import { episodeCode, episodeLabel } from "@tv/drive/series";
 import type { DriveKind } from "@tv/drive/titles";
+import { More, useSome } from "../More";
 import { useLongPress } from "../useLongPress";
 import { usePictures } from "./media";
 import s from "./theatre.module.css";
@@ -61,6 +62,7 @@ type Over = Omit<CardProps, "card" | "tall" | "words" | "onOpen" | "onAim">;
 /** One row of Home, Films or Series. The arrows at its ends are for a mouse; touch scrolls it and keys move along it. */
 export function RowView({ row, onOpen, onAim, ...rest }: Over & { row: Row; onOpen: (c: DriveCard, row: Row) => void; onAim: (c: DriveCard, row: Row) => void }) {
   const strip = useRef<HTMLDivElement>(null);
+  const [n, more] = useSome(24);
   const [ends, setEnds] = useState({ left: false, right: false });
   const look = useCallback(() => {
     const e = strip.current;
@@ -70,7 +72,7 @@ export function RowView({ row, onOpen, onAim, ...rest }: Over & { row: Row; onOp
     look();
     addEventListener("resize", look);
     return () => removeEventListener("resize", look);
-  }, [look, row.cards.length]);
+  }, [look, row.cards.length, n]);
   const page = (dir: 1 | -1) => strip.current?.scrollBy({ left: dir * strip.current.clientWidth * 0.8, behavior: "smooth" });
   const lying = row.key === "continue";
   const open = useCallback((c: DriveCard) => onOpen(c, row), [onOpen, row]);
@@ -79,7 +81,8 @@ export function RowView({ row, onOpen, onAim, ...rest }: Over & { row: Row; onOp
     <section className={s.row} aria-label={row.label}>
       <h2>{row.label}</h2>
       <div className={s.strip} ref={strip} onScroll={look}>
-        {row.cards.map((c) => <Card key={cardId(c)} card={c} tall={!lying} words={lying} onOpen={open} onAim={aim} {...rest} />)}
+        {row.cards.slice(0, n).map((c) => <Card key={cardId(c)} card={c} tall={!lying} words={lying} onOpen={open} onAim={aim} {...rest} />)}
+        {n < row.cards.length && <More drawn={n} onMore={more} />}
       </div>
       {ends.left && <button tabIndex={-1} aria-label={`Back along ${row.label}`} className={cx(s.pager, s.pagerLeft)} onClick={() => page(-1)}><ChevronLeft /></button>}
       {ends.right && <button tabIndex={-1} aria-label={`More of ${row.label}`} className={cx(s.pager, s.pagerRight)} onClick={() => page(1)}><ChevronRight /></button>}
@@ -89,9 +92,11 @@ export function RowView({ row, onOpen, onAim, ...rest }: Over & { row: Row; onOp
 
 export type Shape = "pictures" | "covers" | "found";
 export function Grid({ cards, shape, ...rest }: Over & { cards: DriveCard[]; shape: Shape; onOpen: (c: DriveCard) => void; onAim?: (c: DriveCard) => void }) {
+  const [n, more] = useSome(60);
   return (
     <div className={cx(s.cards, s[shape])}>
-      {cards.map((c) => <Card key={cardId(c)} card={c} words={shape !== "pictures"} {...rest} />)}
+      {cards.slice(0, n).map((c) => <Card key={cardId(c)} card={c} words={shape !== "pictures"} {...rest} />)}
+      {n < cards.length && <More drawn={n} onMore={more} />}
     </div>
   );
 }

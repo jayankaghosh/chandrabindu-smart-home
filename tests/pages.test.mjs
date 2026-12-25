@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { driveUrl, go, leave, parentOf, placeUrl, readDrive, readPlace, safeNext, signInUrl, swap, theatreUrl, up } from "../components/pages.ts";
+import { driveUrl, fileKey, go, leave, parentOf, placeUrl, readDrive, readPlace, safeNext, signInUrl, swap, theatreUrl, up } from "../components/pages.ts";
 
 test("every page's address reads back as that page", () => {
   for (const k of ["home", "favourites", "rooms", "routines", "automations", "shortcuts", "switchGroups", "schedules", "usage", "screensaver", "insights", "voice", "learn", "drive", "share", "goodnight"])
@@ -8,6 +8,13 @@ test("every page's address reads back as that page", () => {
   for (const page of ["home", "search", "films", "series", "videos", "photos", "music", "files", "show", "play", "photo", "file"])
     assert.deepEqual(readPlace(new URL(theatreUrl(page, "A/b c.mkv"), "http://h").pathname), { k: "theatre", page }, page);
   assert.deepEqual(readPlace(placeUrl({ k: "room", roomId: "a/b %" })), { k: "room", roomId: "a/b %" });
+});
+
+test("an address says which film without naming it, and no two share a key", () => {
+  assert.equal(theatreUrl("play", "Films/Sholay (1975)/शोले.mkv"), theatreUrl("play", "Films/Sholay (1975)/शोले.mkv"));
+  assert.match(theatreUrl("play", "Films/Sholay (1975)/शोले.mkv"), /^\/theatre\/play\?v=[a-z0-9]{14}$/);
+  const paths = Array.from({ length: 200_000 }, (_, i) => `Films/Film ${i % 1000}/Season ${i % 7}/E${i}.mkv`);
+  assert.equal(new Set(paths.map(fileKey)).size, paths.length);
 });
 
 test("an address with no page behind it is refused", () => {

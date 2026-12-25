@@ -93,6 +93,13 @@ data class DriveLibrary(val videos: List<DriveEntry>, val plain: List<DriveEntry
         return (films + shows).sortedByDescending { it.second }.map { it.first }
     }
 
+    private class Words(val title: List<String>, val more: List<String>, val own: List<String>)
+
+    /** The words each film, series, episode or file is found by, split once: thousands of them are looked through at every key. */
+    private val words = java.util.IdentityHashMap<Any, Words>()
+    private fun wordsOf(x: Any, title: String, own: String = title, more: () -> List<String> = { emptyList() }) =
+        words.getOrPut(x) { Words(split(title), more().flatMap(::split), split(own)) }
+
     /**
      * Films, series, episodes, other videos, songs, photos and documents for what was typed so far. Every word has to start one of a card's
      * words. Titles come first, then genres, keywords and the year; an episode counts only by its own title.
@@ -103,25 +110,23 @@ data class DriveLibrary(val videos: List<DriveEntry>, val plain: List<DriveEntry
         val shows = seriesCards(series)
         if (asked.isEmpty()) return films + shows
         fun starts(words: List<String>, w: String) = words.any { it.startsWith(w) }
-        fun score(title: String, more: List<String> = emptyList(), own: String = title): Int {
-            val t = split(title)
-            val m = more.flatMap(::split)
-            val mine = split(own)
-            if (!asked.all { starts(t, it) || starts(m, it) } || asked.none { starts(mine, it) || (own == title && starts(m, it)) }) return 0
-            if (!asked.all { starts(t, it) }) return 1
-            return if (mine.joinToString(" ").startsWith(asked.joinToString(" "))) 3 else 2
+        fun score(w: Words): Int {
+            // Only an episode's own title differs from its whole one, and it has no `more`.
+            if (!asked.all { starts(w.title, it) || starts(w.more, it) } || asked.none { starts(w.own, it) || starts(w.more, it) }) return 0
+            if (!asked.all { starts(w.title, it) }) return 1
+            return if (w.own.joinToString(" ").startsWith(asked.joinToString(" "))) 3 else 2
         }
         fun tags(genres: List<String>, keywords: List<String>, year: Int?) = genres + keywords + listOfNotNull(year?.toString())
-        val scored = films.map { it to score(it.title, it.entry.run { tags(genres, keywords, year) }) } +
-            shows.map { it to score(it.title, it.series!!.run { tags(genres, keywords, year) }) } +
-            series.flatMap { s -> s.episodes.filter { it.title != null }.map { e -> DriveCard(e.entry, s, e) to score("${s.title} ${e.title}", own = e.title!!) } } +
-            fileCards(others + other).map { it to score(it.title) }
+        val scored = films.map { it to score(wordsOf(it.entry, it.title) { it.entry.run { tags(genres, keywords, year) } }) } +
+            shows.map { it to score(wordsOf(it.series!!, it.title) { it.series.run { tags(genres, keywords, year) } }) } +
+            series.flatMap { s -> s.episodes.filter { it.title != null }.map { e -> DriveCard(e.entry, s, e) to score(wordsOf(e, "${s.title} ${e.title}", e.title!!)) } } +
+            fileCards(others + other).map { it to score(wordsOf(it.entry, it.title)) }
         return scored.filter { it.second > 0 }.sortedByDescending { it.second }.take(FOUND).map { it.first }
     }
 
     companion object {
         const val FILE = "Library/library.json"
-        const val MAX_BYTES = 1024 * 1024
+        const val MAX_BYTES = 16 * 1024 * 1024
         private const val RECENT = 30
         private const val FOUND = 60
 

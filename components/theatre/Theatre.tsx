@@ -16,7 +16,7 @@ import LanOnly from "../drive/LanOnly";
 import DriveViewer from "../drive/DriveViewer";
 import { fileUrl } from "../drive/driveApi";
 import { moveFocus, type Way } from "./keys";
-import { go, leave, readPlace, swap, theatreUrl, up, type TheatrePage } from "../pages";
+import { fileKey, go, leave, readPlace, swap, theatreUrl, up, type TheatrePage } from "../pages";
 import { forgetFolders, readPlaces, savePlace, syncPlaces, useDrive, useTaste } from "./media";
 import { Backdrop, Button, CardMenu, cx, Grid, Rated, RowView, type Shape } from "./parts";
 import Player from "./Player";
@@ -34,7 +34,7 @@ export default function Theatre({ username, house, onClose }: { username: string
   const root = useRef<HTMLDivElement>(null);
   const { drive, error, retry } = useDrive();
   const { taste, rate } = useTaste();
-  // The address says which page shows, and which film, series, photo or file (`v`) is open over it.
+  // The address says which page shows, and the key of the film, series, photo or file (`v`) that is open over it.
   const place = readPlace(usePathname());
   const at: TheatrePage = place?.k === "theatre" ? place.page : "home";
   const v = useSearchParams().get("v") ?? "";
@@ -49,7 +49,6 @@ export default function Theatre({ username, house, onClose }: { username: string
   /** The files beside the one opened, for next and previous, and where a film was told to start. */
   const opened = useRef<{ row: DriveEntry[]; path: string; startAtMs: number | null }>({ row: [], path: "", startAtMs: null });
   const lastPlayed = useRef<string | null>(null);
-  if (at === "play") lastPlayed.current = v;
   /** The places from this person's other devices have been asked for, so a film opened by its address knows where to resume. */
   const [synced, setSynced] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
@@ -103,24 +102,25 @@ export default function Theatre({ username, house, onClose }: { username: string
     return items.filter((i) => i !== false);
   }, [drive]);
 
-  const series = useMemo(() => (at === "show" && drive?.library.series.find((x) => x.id === v)) || null, [at, v, drive]);
+  const series = useMemo(() => (at === "show" && drive?.library.series.find((x) => fileKey(x.id) === v)) || null, [at, v, drive]);
   const playing = useMemo((): Playing | null => {
     if (at !== "play" || !drive || !synced) return null;
     const { row, path, startAtMs } = opened.current;
     for (const sr of drive.library.series) {
-      const ep = sr.episodes.find((e) => e.entry.path === v);
-      if (ep) return { entry: ep.entry, title: episodeTitle(sr, ep), row: [], series: sr, startAtMs: path === v ? startAtMs : null };
+      const ep = sr.episodes.find((e) => fileKey(e.entry.path) === v);
+      if (ep) return { entry: ep.entry, title: episodeTitle(sr, ep), row: [], series: sr, startAtMs: path === ep.entry.path ? startAtMs : null };
     }
-    const entry = [...drive.library.plain, ...drive.library.others].find((e) => e.path === v);
-    return entry ? { entry, title: filmTitle(entry), row: row.some((e) => e.path === v) ? row : [entry], startAtMs: null } : null;
+    const entry = [...drive.library.plain, ...drive.library.others].find((e) => fileKey(e.path) === v);
+    return entry ? { entry, title: filmTitle(entry), row: row.some((e) => e.path === entry.path) ? row : [entry], startAtMs: null } : null;
   }, [at, v, drive, synced]);
+  if (playing) lastPlayed.current = playing.entry.path;
   const photo = useMemo(() => {
     if (at !== "photo" || !drive) return null;
-    const row = opened.current.row.some((e) => e.path === v) ? opened.current.row : drive.image;
-    const i = row.findIndex((e) => e.path === v);
+    const row = opened.current.row.some((e) => fileKey(e.path) === v) ? opened.current.row : drive.image;
+    const i = row.findIndex((e) => fileKey(e.path) === v);
     return i < 0 ? null : { row, i };
   }, [at, v, drive]);
-  const file = useMemo(() => (at === "file" && drive ? [...drive.text, ...drive.audio].find((e) => e.path === v) ?? null : null), [at, v, drive]);
+  const file = useMemo(() => (at === "file" && drive ? [...drive.text, ...drive.audio].find((e) => fileKey(e.path) === v) ?? null : null), [at, v, drive]);
   // An address for something no longer on the drive.
   const gone = !!drive && ((at === "show" && !series) || (at === "play" && synced && !playing) || (at === "photo" && !photo) || (at === "file" && !file));
   useEffect(() => {

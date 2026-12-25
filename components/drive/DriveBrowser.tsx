@@ -11,7 +11,8 @@ import {
   type DriveEntry, type DriveKind, type Scope, type Sort,
 } from "./driveApi";
 import { createQueue, type UploadItem } from "./uploadQueue";
-import { driveUrl, go, leave, readDrive, type DriveFolder } from "../pages";
+import { More, useSome } from "../More";
+import { driveUrl, fileKey, go, leave, readDrive, type DriveFolder } from "../pages";
 import DriveSheet from "./DriveSheet";
 import DriveViewer, { fmtSize } from "./DriveViewer";
 import FolderPicker from "./FolderPicker";
@@ -62,6 +63,7 @@ export default function DriveBrowser({ username, isAdmin }: { username: string; 
   const [uploads, setUploads] = useState<UploadItem[]>([]);
   const [drag, setDrag] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
+  const [n, more, fromStart] = useSome(60);
 
   const queue = useMemo(() => createQueue<File>({ concurrency: 2, upload: uploadFile }), []);
   useEffect(() => {
@@ -83,6 +85,7 @@ export default function DriveBrowser({ username, isAdmin }: { username: string; 
     return () => clearTimeout(t);
   }, [q]);
   useEffect(() => { setQ(""); setDq(""); }, [scope, path]);
+  useEffect(fromStart, [scope, path, kind, sort, order, dq]);
 
   useEffect(() => {
     let live = true;
@@ -97,7 +100,7 @@ export default function DriveBrowser({ username, isAdmin }: { username: string; 
 
   const reload = () => { setActionError(null); setTick((t) => t + 1); };
   const goTo = (s: Scope, p: string) => { go(driveUrl(s, p)); setQ(""); };
-  const viewer = view === null ? undefined : data?.entries.find((e) => e.path === view && e.kind !== "folder");
+  const viewer = view === null ? undefined : data?.entries.find((e) => e.kind !== "folder" && fileKey(e.path) === view);
   const here = data?.path ?? path;
   const canEdit = (e: DriveEntry) => isAdmin || e.owner === username;
   // The root and each person's top-level folder can't be renamed, moved or deleted.
@@ -108,7 +111,7 @@ export default function DriveBrowser({ username, isAdmin }: { username: string; 
     setShared(e.path, !e.shared).then(reload).catch((err) => setActionError(err instanceof DriveError ? err.message : "Something went wrong"));
   const open = (e: DriveEntry) => {
     if (e.kind === "folder") goTo(scope, e.path);
-    else go(`${driveUrl(scope, path)}?${new URLSearchParams({ v: e.path })}`);
+    else go(`${driveUrl(scope, path)}?v=${fileKey(e.path)}`);
   };
   const addFiles = (files: FileList | File[]) => {
     if (data?.canWrite && files.length) queue.add(Array.from(files), here);
@@ -194,7 +197,7 @@ export default function DriveBrowser({ username, isAdmin }: { username: string; 
       )}
 
       <div className={grid ? "grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5" : "space-y-1.5"}>
-        {data?.entries.map((e) => (
+        {data?.entries.slice(0, n).map((e) => (
           <div key={e.path} className={`card relative ${grid ? "p-2.5" : "flex items-center gap-3 px-3 py-2"}`}>
             <button onClick={() => open(e)} className={`min-w-0 text-left ${grid ? "block w-full" : "flex flex-1 items-center gap-3"}`}>
               <Thumb entry={e} big={grid} />
@@ -256,6 +259,7 @@ export default function DriveBrowser({ username, isAdmin }: { username: string; 
             )}
           </div>
         ))}
+        {data && n < data.entries.length && <More drawn={n} onMore={more} />}
       </div>
 
       {viewer && <DriveViewer entry={viewer} onClose={() => leave(driveUrl(scope, path))} />}

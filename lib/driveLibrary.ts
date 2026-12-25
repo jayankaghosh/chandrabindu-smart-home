@@ -6,7 +6,7 @@ import { kindOf } from "./drivePaths.ts";
 
 export const LIBRARY_FILE = "Library/library.json";
 /** The TVs read no more than this. */
-export const LIBRARY_MAX_BYTES = 1024 * 1024;
+export const LIBRARY_MAX_BYTES = 16 * 1024 * 1024;
 
 /** `id` is a film's path or a series' folder; `episodes` are a series' paths. */
 export interface LibraryItem { id: string; title: string; year: number | null; genres: string[]; keywords: string[]; episodes: string[]; /** Its age rating, and what earned it (confirmations.ts). */ rating?: string; warnings?: string[] }

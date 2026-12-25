@@ -80,12 +80,12 @@ import com.chandrabindu.home.ui.sleek.Tw
 import com.chandrabindu.home.ui.sleek.tvInitialFocus
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 internal const val LAN_ONLY = "Only available on the home Wi-Fi"
-private const val MOST = 1000
 
 /** What this TV can open. */
 private val KINDS = listOf(DriveKind.VIDEO, DriveKind.AUDIO, DriveKind.IMAGE, DriveKind.TEXT, DriveKind.PDF)
@@ -95,9 +95,10 @@ private class Loaded(val library: DriveLibrary, val audio: List<DriveEntry>, val
     val other = audio + image + files
 }
 
-private suspend fun loadDrive(repo: HomeRepository): Loaded = coroutineScope {
+// Off the main thread: thousands of films take a slow TV a while to read.
+private suspend fun loadDrive(repo: HomeRepository): Loaded = withContext(Dispatchers.Default) {
     val text = async { DriveMedia.text(repo.drive.fileUrl(DriveLibrary.FILE), repo.client.token, DriveLibrary.MAX_BYTES) }
-    val lists = KINDS.map { k -> async { repo.drive.search("", "shared", k.name.lowercase(), MOST) } }.awaitAll()
+    val lists = KINDS.map { k -> async { repo.drive.all(k.name.lowercase()) } }.awaitAll()
     val (video, audio, image) = lists
     Loaded(
         // Without the library the films still show, by their file names.

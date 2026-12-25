@@ -29,6 +29,17 @@ class DriveTest {
         assertTrue(DriveApi.plan(70, 32, 70).isEmpty())
     }
 
+    @Test fun aLongListComesInParts() = runBlocking {
+        val all = (0 until 2500).map { DriveEntry("Films/$it.mkv", "$it.mkv", "Films", "house", DriveKind.VIDEO, 1, 1) }
+        val asked = mutableListOf<Int>()
+        // One more file turns up after the first part, so the last of it comes again.
+        val got = allParts { at -> asked += at; all.drop((at - 1).coerceAtLeast(0)).take(1000) to 2501 }
+        assertEquals(all, got)
+        assertEquals(listOf(0, 1000, 2000), asked)
+        // An older hub gives no total, and the same first part whatever is asked.
+        assertEquals(1000, allParts { all.take(1000) to 0 }.size)
+    }
+
     @Test fun parsesAListResponse() {
         val l = DriveParse.list(JSONObject("""{"path":"joy","canWrite":true,"entries":[
             {"path":"joy/Trips","name":"Trips","parent":"joy","owner":"joy","kind":"folder","size":0,"mtime":1.7e12},
