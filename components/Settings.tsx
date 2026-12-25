@@ -21,6 +21,7 @@ import {
   MonitorSmartphone,
   Cpu,
   Palette,
+  Clock,
   ShieldAlert,
   ShieldCheck,
   Mic,
@@ -49,6 +50,8 @@ import {
   visibleGroups,
   type SettingsGroupId,
 } from "@/lib/settingsGroups";
+import { homeUrl } from "./pages";
+import TimeFormatSettings from "./TimeFormatSettings";
 import ManualDeviceForm from "./ManualDeviceForm";
 import AiUsageSettings from "./AiUsageSettings";
 import UsersManager from "./UsersManager";
@@ -467,6 +470,10 @@ export default function Settings({ isAdmin }: { isAdmin: boolean }) {
         {/* Appearance / theme — available to every signed-in user, per device */}
         <Section icon={<Palette size={16} />} title="Appearance">
           <ThemeSelect />
+        </Section>
+
+        <Section icon={<Clock size={16} />} title="Time format">
+          <TimeFormatSettings />
         </Section>
 
         {/* Link an external device — available to every signed-in user */}
@@ -1042,6 +1049,9 @@ function SettingsShell({
   const [picked, setPicked] = useState<SettingsGroupId | null>(null);
   const [query, setQuery] = useState("");
   const [wide, setWide] = useState(false);
+  // Back to the page Settings was opened from.
+  const [homeHref, setHomeHref] = useState("/");
+  useEffect(() => setHomeHref(homeUrl()), []);
 
   useEffect(() => {
     const read = () => setPicked(groupFromHash(window.location.hash, isAdmin));
@@ -1095,7 +1105,7 @@ function SettingsShell({
             <ArrowLeft size={16} />
           </button>
         ) : (
-          <Link href="/" className="icon-btn" aria-label="Back to home">
+          <Link href={homeHref} className="icon-btn" aria-label="Back to home">
             <ArrowLeft size={16} />
           </Link>
         )}

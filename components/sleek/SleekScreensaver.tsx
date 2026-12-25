@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
+import { timeText } from "../clock";
 
 interface Cfg {
   idleSec: number;
@@ -107,7 +108,7 @@ export default function SleekScreensaver({ stats }: { stats?: ScreensaverStats }
   }, [active, cfg.images.length, cfg.imageSec]);
 
   const time = now
-    ? now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+    ? timeText(now)
     : "";
   const date = now
     ? now.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" })

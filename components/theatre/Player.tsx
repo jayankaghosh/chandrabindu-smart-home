@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, Captions, FastForward, Gauge, Lightbulb, List, Maximize, Minimize, Pause, Play, Rewind, RotateCcw, SkipForward, ThumbsDown, ThumbsUp, Volume2, VolumeX, type LucideIcon } from "lucide-react";
 import { openFeed, type Feed } from "@tv/drive/mkv/feed";
 import type { Track } from "@tv/drive/mkv/mkv";
-import { clock, parseResume, placeToKeep, seekTarget, shouldOffer } from "@tv/drive/resume";
+import { clock, parseResume, placeToKeep, seekTarget, shouldOffer, timeLeft } from "@tv/drive/resume";
 import { createScan, SCAN_TICK_MS, TAP_MS, type ScanView } from "@tv/drive/scan";
 import { episodeTitle, type FilmTitle, type Series } from "@tv/drive/series";
 import { cueAt, insideSubs, parseCues, pickSidecar, sidecars, subsChoice, trackLabels, type Cue, type Sidecar } from "@tv/drive/subtitles";
@@ -22,6 +22,7 @@ import { EpisodesPanel, LightsPanel, SoundPanel, SpeedPanel, type CueSize } from
 import { Button, cx, part, Picture } from "./parts";
 import type { House } from "./Theatre";
 import s from "./theatre.module.css";
+import { timeText } from "../clock";
 
 type Next = { entry: DriveEntry; title: FilmTitle; startAtMs: number | null };
 type Props = Next & {
@@ -34,7 +35,9 @@ type Props = Next & {
   rateId: (e: DriveEntry) => string | null;
   ratings: Record<string, number>;
   onRate: (id: string, rating: 1 | -1 | 0) => void;
-  onClose: (last: DriveEntry) => void;
+  /** Another film or episode has taken the screen. */
+  onTurn: (e: DriveEntry) => void;
+  onClose: () => void;
 };
 type PanelName = "episodes" | "sound" | "lights" | "speed";
 type Kept = { speed: number; audio: string | null; muted: boolean; /** Films ended since anyone touched anything. */ unwatched: number };
@@ -47,7 +50,6 @@ const UNWATCHED = 3;
 const SUBS_KEY = "theatre-subs";
 const SIZE_KEY = "theatre-cue-size";
 const ms = (sec: number) => (Number.isFinite(sec) && sec > 0 ? Math.round(sec * 1000) : 0);
-const time = (d: Date) => d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 
 const Logo = ({ className }: { className?: string }) => <span className={cx(s.logo, className)} aria-hidden><img src={houseLogo.src} alt="" /><img src={circuit.src} alt="" /></span>;
 
@@ -56,10 +58,16 @@ export default function Player(props: Props) {
   const [cur, setCur] = useState<Next>({ entry: props.entry, title: props.title, startAtMs: props.startAtMs });
   const kept = useRef<Kept>({ speed: 1, audio: null, muted: false, unwatched: 0 }).current;
   const root = useRef<HTMLDivElement>(null);
+  const turned = useRef(props.onTurn);
+  turned.current = props.onTurn;
+  const advance = useCallback((n: Next) => {
+    setCur(n);
+    turned.current(n.entry);
+  }, []);
   return (
     <div ref={root} className={s.player} tabIndex={-1}>
-      <Gate key={cur.entry.path} path={cur.entry.path} onLeave={() => props.onClose(cur.entry)}>
-        <FilmPlayer {...props} {...cur} kept={kept} screen={root} onAdvance={setCur} />
+      <Gate key={cur.entry.path} path={cur.entry.path} onLeave={props.onClose}>
+        <FilmPlayer {...props} {...cur} kept={kept} screen={root} onAdvance={advance} />
       </Gate>
     </div>
   );
@@ -72,6 +80,26 @@ function Ask({ title, message, buttons, solid }: { title: string; message?: stri
       <h2>{title}</h2>
       {message && <p>{message}</p>}
       <div className={s.askButtons}>{buttons.map((b, i) => <Button key={b.label} focus={i === 0} onClick={b.onClick}>{b.label}</Button>)}</div>
+    </div>
+  );
+}
+
+/** The film's own picture where it was left, with where that is and the way on. */
+function ResumeAsk({ path, title, posMs, durMs, onResume, onAgain, onBack }: { path: string; title: FilmTitle; posMs: number; durMs: number; onResume: () => void; onAgain: () => void; onBack: () => void }) {
+  return (
+    <div className={s.left} data-dialog role="alertdialog" aria-label={title.name}>
+      <Picture urls={[`${thumbUrl(path)}&size=backdrop`, thumbUrl(path)]} className={s.cover} />
+      <Picture urls={[frameUrl(path, Math.floor(posMs / 1000), true)]} className={cx(s.cover, s.leftFrame)} />
+      <button className={cx(s.back, s.openBack)} onClick={onBack}><ArrowLeft /> Back</button>
+      <div className={s.leftCard}>
+        <small>You stopped here</small>
+        <h2>{title.name}</h2>
+        {title.episode && <p>{`${title.episode.long}: ${title.episode.label}`}</p>}
+        <span className={s.track}><i style={{ width: part(posMs / durMs) }} /></span>
+        <p className={s.leftAt}><b>{clock(posMs)}</b><span>{timeLeft(posMs, durMs)}</span></p>
+        <Button focus icon={Play} onClick={onResume}>{`Resume from ${clock(posMs)}`}</Button>
+        <Button icon={RotateCcw} onClick={onAgain}>Start over</Button>
+      </div>
     </div>
   );
 }
@@ -101,7 +129,7 @@ function FilmPlayer({ entry, title, startAtMs, series, username, house, kept, sc
   const rates = useRef<HTMLDivElement>(null);
   const [saved] = useState(() => {
     const r = startAtMs === null ? parseResume(store.get(filmKey(username, entry.path))) : null;
-    return r && shouldOffer(r.pos, r.dur) ? r.pos : 0;
+    return r && shouldOffer(r.pos, r.dur) ? r : null;
   });
   const [startMs, setStartMs] = useState<number | null>(saved ? null : startAtMs ?? 0);
   const [trouble, setTrouble] = useState<"error" | "lost" | null>(null);
@@ -383,7 +411,7 @@ function FilmPlayer({ entry, title, startAtMs, series, username, house, kept, sc
   const close = () => {
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     save();
-    onClose(entry);
+    onClose();
   };
   const back = () => {
     if (panel) setPanel(null);
@@ -546,7 +574,7 @@ function FilmPlayer({ entry, title, startAtMs, series, username, house, kept, sc
             <div className={s.grow}>
               {!resting && <><b>{title.name}</b>{title.episode && <span>{`${title.episode.code}  ·  ${title.episode.label}`}</span>}</>}
             </div>
-            {!panel && <div className={s.ends}><b>{time(now)}</b>{dur > 0 && <span>{`Ends at ${time(new Date(now.getTime() + remaining / speed))}`}</span>}</div>}
+            {!panel && <div className={s.ends}><b>{timeText(now)}</b>{dur > 0 && <span>{`Ends at ${timeText(new Date(now.getTime() + remaining / speed))}`}</span>}</div>}
           </div>
           {resting && (
             <div className={s.rest}>
@@ -637,7 +665,7 @@ function FilmPlayer({ entry, title, startAtMs, series, username, house, kept, sc
         </div>
       )}
       {still && <Ask title={`Still watching ${title.episode ? title.name : "films"}?`} message={`${UNWATCHED} ${word}s have played with nobody touching anything.`} buttons={[{ label: "Keep watching", onClick: () => { kept.unwatched = 0; onAdvance(still); } }, { label: "Stop here", onClick: close }]} />}
-      {startMs === null && <Ask solid title={title.name} message={title.episode && `${title.episode.long}: ${title.episode.label}`} buttons={[{ label: `Resume from ${clock(saved)}`, onClick: () => setStartMs(saved) }, { label: "Start over", onClick: () => setStartMs(0) }]} />}
+      {startMs === null && saved && <ResumeAsk path={entry.path} title={title} posMs={saved.pos} durMs={saved.dur} onResume={() => setStartMs(saved.pos)} onAgain={() => setStartMs(0)} onBack={close} />}
       {trouble === "lost" && <Ask solid title="The hub stopped answering" message="Your place is kept. Try again in a moment." buttons={[{ label: "Close", onClick: close }]} />}
       {trouble === "error" && <Ask solid title={`This ${word} can't play in this browser`} message="Its picture or sound may be in a format the browser doesn't have. A copy in H.264 with AAC sound plays everywhere." buttons={[{ label: "Close", onClick: close }]} />}
     </div>

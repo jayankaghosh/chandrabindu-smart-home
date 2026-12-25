@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { leaveIfSignedOut } from "./signedOut";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { go, readPlace, setHomeUrl } from "./pages";
 import Link from "next/link";
 import {
   LogOut,
@@ -31,6 +32,7 @@ import PowerQualityBanner, { type QualityState } from "./PowerQualityBanner";
 import SuperProtectedGate from "./SuperProtectedGate";
 import ClassicDeprecationNotice from "./ClassicDeprecationNotice";
 import { setUiTheme } from "./uiTheme";
+import { setTimeFormat } from "./clock";
 
 function timeAgo(ts: number): string {
   const s = Math.floor((Date.now() - ts) / 1000);
@@ -48,7 +50,6 @@ function greeting(): string {
 }
 
 type View = "favourites" | "rooms" | "routines" | "automations" | "schedules" | "insights";
-const VIEW_KEY = "dashboard-view";
 const VIEWS: readonly View[] = ["favourites", "rooms", "routines", "automations", "schedules", "insights"];
 
 function tabCls(active: boolean): string {
@@ -75,26 +76,12 @@ export default function Dashboard({
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
-  // Default to "rooms" for SSR/first render; the last-open tab is restored from
-  // localStorage in an effect (reading it in the initializer would break SSR).
-  const [view, setView] = useState<View>("rooms");
-  useEffect(() => {
-    try {
-      const v = localStorage.getItem(VIEW_KEY);
-      if (v && (VIEWS as readonly string[]).includes(v)) setView(v as View);
-    } catch {
-      /* ignore */
-    }
-  }, []);
-  // Switch tabs and remember the choice for next time.
-  const selectView = useCallback((v: View) => {
-    setView(v);
-    try {
-      localStorage.setItem(VIEW_KEY, v);
-    } catch {
-      /* ignore */
-    }
-  }, []);
+  // The address says which tab shows; Rooms is the first page.
+  const pathname = usePathname();
+  const place = readPlace(pathname);
+  const view: View = VIEWS.find((v) => v === place?.k) ?? "rooms";
+  const selectView = (v: View) => go(v === "rooms" ? "/" : `/${v}`);
+  useEffect(() => setHomeUrl(view === "rooms" ? "/" : `/${view}`), [view]);
   const [aiAvailable, setAiAvailable] = useState(false);
   const scheduleCount = useSchedules().length;
   // True while the live SSE stream is connected (gateway present). When live,
@@ -197,6 +184,7 @@ export default function Dashboard({
       }
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to load");
+      setTimeFormat(data.timeFormat);
       setRooms(data.rooms);
       setMains(data.mains ?? null);
       setSyncedAt(data.syncedAt);

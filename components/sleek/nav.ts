@@ -1,5 +1,4 @@
-// Sleek's home navigation model (the screen stack, persisted so a refresh lands
-// on the same screen, and screen titles), plus the greeting and house-wide
+// Sleek's screens and their titles (components/pages.ts gives each its address), plus the greeting and house-wide
 // figures that Nebula's shell shares.
 import type { Room } from "@/lib/types";
 import type { DeviceStatusState } from "../useHomeData";
@@ -23,30 +22,6 @@ export type Screen =
   | { k: "learn" }
   | { k: "drive" }
   | { k: "share" };
-
-const SCREEN_KINDS = ["home", "favourites", "rooms", "room", "routines", "automations", "shortcuts", "switchGroups", "schedules", "usage", "screensaver", "insights", "voice", "learn", "drive", "share"];
-
-// Restore the last-viewed navigation stack (so a refresh lands where you were).
-export function loadNav(key: string): Screen[] {
-  try {
-    const arr = JSON.parse(localStorage.getItem(key) || "");
-    if (!Array.isArray(arr) || arr.length === 0) return [{ k: "home" }];
-    const valid = arr.filter(
-      (s: any) => s && SCREEN_KINDS.includes(s.k) && (s.k !== "room" || typeof s.roomId === "string"),
-    );
-    return valid.length ? (valid as Screen[]) : [{ k: "home" }];
-  } catch {
-    return [{ k: "home" }];
-  }
-}
-
-export function saveNav(key: string, stack: Screen[]) {
-  try {
-    localStorage.setItem(key, JSON.stringify(stack));
-  } catch {
-    /* ignore */
-  }
-}
 
 export function greeting(): string {
   const h = new Date().getHours();

@@ -7,8 +7,9 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Room } from "@/lib/types";
+import { setTimeFormat } from "./clock";
 import { favKey } from "./favKey";
-import { leaveIfSignedOut } from "./signedOut";
+import { goSignIn, leaveIfSignedOut } from "./signedOut";
 import type { QualityState } from "./PowerQualityBanner";
 
 export interface DeviceStatusState {
@@ -50,11 +51,12 @@ export function useHomeData() {
     try {
       const res = await fetch("/api/rooms");
       if (res.status === 401) {
-        window.location.href = "/login";
+        goSignIn();
         return;
       }
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to load");
+      setTimeFormat(data.timeFormat);
       setRooms(data.rooms);
       setAiAvailable(Boolean(data.aiAvailable));
       if (data.houseName) setHouseName(data.houseName);

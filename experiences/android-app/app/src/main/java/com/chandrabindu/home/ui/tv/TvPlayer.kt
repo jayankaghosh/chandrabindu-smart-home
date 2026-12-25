@@ -752,17 +752,13 @@ private fun TvVideo(
             )
         }
         if (asking && saved != null && ready && trouble == null) {
-            Ask(
-                title.name, title.episode?.let { "${it.long}: ${it.label}" }, solid = true,
-                "Resume from ${Resume.clock(saved.first)}" to {
-                    asking = false
-                    player.play()
-                },
-                "Start over" to {
-                    asking = false
-                    startAgain()
-                },
-            )
+            ResumeAsk(title, saved.first, saved.second, onResume = {
+                asking = false
+                player.play()
+            }, onAgain = {
+                asking = false
+                startAgain()
+            })
         }
         when (trouble) {
             null -> {}

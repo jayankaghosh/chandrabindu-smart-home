@@ -169,6 +169,7 @@ class HomeRepository(private val context: Context) {
     private fun restoreCache() {
         try {
             val rooms = prefs.cachedRooms?.let { Parse.rooms(JSONObject(it)) } ?: return
+            HourClock.h24 = rooms.hours24
             val favs = prefs.cachedFavourites?.let { Parse.favourites(JSONObject(it)) } ?: emptyList()
             _state.update {
                 it.copy(
@@ -376,6 +377,7 @@ class HomeRepository(private val context: Context) {
         val f = favs.await()
         val r = routines.await()
         val a = autos.await()
+        HourClock.h24 = rooms.hours24
         _state.update { s ->
             s.copy(
                 rooms = Power.withoutMains(rooms.rooms, rooms.mains?.deviceId),
@@ -746,12 +748,13 @@ class HomeRepository(private val context: Context) {
         reconnect()
     }
 
-    /** Saves a new name, picture or both on the hub, for every TV. Returns an error to show, or null. */
-    suspend fun saveProfile(name: String? = null, avatar: String? = null): String? = main {
+    /** Saves a new name, picture or time format on the hub, for every TV. Returns an error to show, or null. */
+    suspend fun saveProfile(name: String? = null, avatar: String? = null, hours24: Boolean? = null): String? = main {
         val token = client.token
         try {
-            client.send("/api/profile", "PUT", JSONObject().putOpt("name", name).putOpt("avatar", avatar))
+            client.send("/api/profile", "PUT", JSONObject().putOpt("name", name).putOpt("avatar", avatar).putOpt("timeFormat", hours24?.let { if (it) "24" else "12" }))
             val s = current.session?.takeIf { it.token == token } ?: return@main null
+            hours24?.let { HourClock.h24 = it }
             val now = s.copy(name = name ?: s.name, avatar = avatar ?: s.avatar)
             keep(now)
             _state.update { it.copy(session = now) }

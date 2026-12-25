@@ -11,6 +11,7 @@ import type {
   AutomationAction,
 } from "@/lib/types";
 import { isTriggerCondition, isRoutineAction } from "@/lib/types";
+import { ruleTime } from "./clock";
 
 type Clause = { deviceId: string; code: string; value: unknown };
 
@@ -27,7 +28,7 @@ function defaultValue(fn?: DeviceFunction): unknown {
 
 /** Short label for a time/sun trigger condition. */
 function triggerLabel(c: AutomationCondition): string {
-  if (c.type === "time") return `At ${c.time}`;
+  if (c.type === "time") return `At ${ruleTime(c.time)}`;
   if (c.type === "sun") {
     const off = c.offsetMin ?? 0;
     return `At ${c.event}${off === 0 ? "" : off > 0 ? ` +${off} min` : ` ${off} min`}`;
@@ -455,7 +456,7 @@ function TriggerEditor({
   const [sunOffset, setSunOffset] = useState("0");
 
   const label = (t: AutomationCondition) => {
-    if (t.type === "time") return `At ${t.time}`;
+    if (t.type === "time") return `At ${ruleTime(t.time)}`;
     if (t.type === "sun") {
       const off = t.offsetMin ?? 0;
       return `At ${t.event}${off === 0 ? "" : off > 0 ? ` +${off} min` : ` ${off} min`}`;

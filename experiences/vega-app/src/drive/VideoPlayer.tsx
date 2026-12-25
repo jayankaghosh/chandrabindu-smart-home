@@ -17,8 +17,8 @@ import {Feed, openFeed} from './mkv/feed';
 import {Track} from './mkv/mkv';
 import {createPlaceGuard, createStallWatchdog, formatRisk} from './playability';
 import {EpisodesPanel, LightsPanel, SoundPanel, SpeedPanel} from './PlayerPanels';
-import {ACCENT, Ask, BarButton, Controls, CUE_SIZES, CueSize, CueText, NextCard, Opening, Puff, PuffView} from './PlayerParts';
-import {clock, parseResume, placeToKeep, seekTarget, shouldOffer} from './resume';
+import {ACCENT, Ask, BarButton, Controls, CUE_SIZES, CueSize, CueText, NextCard, Opening, Puff, PuffView, ResumeAsk} from './PlayerParts';
+import {parseResume, placeToKeep, seekTarget, shouldOffer} from './resume';
 import {createScan, SCAN_TICK_MS, ScanView, TAP_MS} from './scan';
 import {episodeTitle, FilmTitle, Series} from './series';
 import {Cue, cueAt, insideSubs, parseCues, pickSidecar, Sidecar, sidecars, subsChoice, trackLabels} from './subtitles';
@@ -95,7 +95,7 @@ function Film(props: Props & {kept: Kept; onAdvance: (next: Next) => void}) {
   const risks = useRef(formatRisk(entry.name)).current;
   const house = useContext(HouseContext);
   const [phase, setPhase] = useState<Phase>('loading');
-  const [saved, setSaved] = useState(0);
+  const [saved, setSaved] = useState<{pos: number; dur: number} | null>(null);
   const [startMs, setStartMs] = useState(startAtMs ?? 0);
   // Counts the replays that needed a new player.
   const [round, setRound] = useState(0);
@@ -178,7 +178,7 @@ function Film(props: Props & {kept: Kept; onAdvance: (next: Next) => void}) {
       .then(raw => {
         if (!live) return;
         const r = parseResume(raw);
-        const offer = startAtMs === null && r && shouldOffer(r.pos, r.dur) ? r.pos : 0;
+        const offer = startAtMs === null && r && shouldOffer(r.pos, r.dur) ? r : null;
         setSaved(offer);
         setPhase(risks.length ? 'warn' : offer ? 'ask' : 'play');
       });
@@ -856,16 +856,8 @@ function Film(props: Props & {kept: Kept; onAdvance: (next: Next) => void}) {
           ]}
         />
       )}
-      {phase === 'ask' && (
-        <Ask
-          solid
-          title={title.name}
-          message={title.episode && `${title.episode.long}: ${title.episode.label}`}
-          buttons={[
-            {label: `Resume from ${clock(saved)}`, onPress: () => begin(saved)},
-            {label: 'Start over', onPress: () => begin(0)},
-          ]}
-        />
+      {phase === 'ask' && saved && (
+        <ResumeAsk entry={entry} title={title} posMs={saved.pos} durMs={saved.dur} {...source} onResume={() => begin(saved.pos)} onAgain={() => begin(0)} />
       )}
       {phase === 'stalled' && (
         <Ask

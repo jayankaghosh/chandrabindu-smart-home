@@ -178,9 +178,9 @@ export async function probe(base: string, timeoutMs = 4000): Promise<HubMeta | n
 
 export const fileUrl = (lanBase: string, path: string) => `${lanBase}/api/drive/file?path=${encodeURIComponent(path)}`;
 
-/** A small picture of a film `sec` in. An older hub answers 404. */
-export const frameUrl = (lanBase: string, path: string, sec: number) =>
-  `${lanBase}/api/drive/frame?path=${encodeURIComponent(path)}&t=${sec}`;
+/** A picture of a film `sec` in, small or (`whole`) to fill the screen. An older hub answers 404. */
+export const frameUrl = (lanBase: string, path: string, sec: number, whole = false) =>
+  `${lanBase}/api/drive/frame?path=${encodeURIComponent(path)}&t=${sec}${whole ? '&size=screen' : ''}`;
 
 export const thumbUrl = (lanBase: string, path: string, backdrop = false) =>
   `${lanBase}/api/drive/thumb?path=${encodeURIComponent(path)}${backdrop ? '&size=backdrop' : ''}`;
