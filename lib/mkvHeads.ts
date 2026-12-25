@@ -226,10 +226,10 @@ export function startPreparingFilms(): void {
   setTimeout(round, 60_000).unref();
 }
 
-/** Bytes `start` to `end` of header + file, as a response body. */
-export function mp4Body(head: { file: string; size: number }, abs: string, st: fs.Stats, start: number, end: number): ReadableStream<Uint8Array> {
+/** Bytes `start` to `end` of the file, with its MP4 header in front if there is one, as a response body. */
+export function fileBody(head: { file: string; size: number } | null, abs: string, st: fs.Stats, start: number, end: number): ReadableStream<Uint8Array> {
   // Not Readable.toWeb: that throws uncaught in Node when a player hangs up mid-chunk, which every jump does.
-  const bytes = mp4Bytes(head, abs, st, start, end);
+  const bytes = fileBytes(head ?? { file: "", size: 0 }, abs, st, start, end);
   return new ReadableStream({
     async pull(c) {
       const { value, done } = await bytes.next();
@@ -241,7 +241,7 @@ export function mp4Body(head: { file: string; size: number }, abs: string, st: f
 }
 
 /** Opened only when read; a file replaced since `st` ends the stream with an error. */
-async function* mp4Bytes(head: { file: string; size: number }, abs: string, st: fs.Stats, start: number, end: number): AsyncGenerator<Buffer> {
+async function* fileBytes(head: { file: string; size: number }, abs: string, st: fs.Stats, start: number, end: number): AsyncGenerator<Buffer> {
   if (start < head.size) yield* fs.createReadStream(head.file, { start, end: Math.min(end, head.size - 1) });
   if (end < head.size) return;
   const fh = await fs.promises.open(abs);
