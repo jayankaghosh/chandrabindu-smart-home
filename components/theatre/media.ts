@@ -1,22 +1,25 @@
-// Theatre's data: the drive's films, series and other files, likes, and where this person left things.
+// Theatre's data: the drive's films and series, likes, and where this person left things.
 // What the pages show is worked out by the TV app's own code (@tv/drive), so the web and the TVs always agree.
 import { useCallback, useEffect, useState } from "react";
-import { AI_SEARCH, allParts, isPersonal, LIBRARY_FILE, LIBRARY_MAX_BYTES, NO_TASTE, parseLibrary, withFound, type DriveCard, type Found, type Library, type Places, type Taste } from "@tv/drive/library";
+import { AI_SEARCH, allParts, LIBRARY_FILE, LIBRARY_MAX_BYTES, NO_TASTE, parseLibrary, withFound, type DriveCard, type Found, type Library, type Places, type Taste } from "@tv/drive/library";
 import { createPlaceSync } from "@tv/drive/placeSync";
-import { artwork, isSubtitleFile, type DriveEntry } from "@tv/drive/titles";
+import { artwork, type DriveEntry } from "@tv/drive/titles";
 import { call, DriveError, fileUrl, thumbUrl } from "../drive/driveApi";
 
-export type Drive = { library: Library; audio: DriveEntry[]; image: DriveEntry[]; text: DriveEntry[] };
+export type Drive = { library: Library };
 
-const list = (kind: string) => allParts((offset) => call(`/api/drive/search?scope=shared&own=1&q=&kind=${kind}&limit=1000&offset=${offset}`));
+const videos = () => allParts((offset) => call(`/api/drive/search?scope=shared&own=1&q=&kind=video&limit=1000&offset=${offset}`));
 
 async function loadDrive(): Promise<Drive> {
-  const [text, video, audio, image, texts] = await Promise.all([
+  const [text, video] = await Promise.all([
     // Without the library the films still show, by their file names.
     fetch(fileUrl(LIBRARY_FILE), { cache: "no-store", headers: { Range: `bytes=0-${LIBRARY_MAX_BYTES - 1}` } }).then((r) => (r.ok ? r.text() : null), () => null),
-    list("video"), list("audio"), list("image"), list("text"),
+    videos(),
   ]);
-  return { library: parseLibrary(text, video), audio, image: image.filter(isPersonal), text: texts.filter((e) => isPersonal(e) && !isSubtitleFile(e.name)) };
+  const library = parseLibrary(text, video);
+  // Only films and series: everything else is under "All files".
+  const own = new Set(library.others);
+  return { library: { ...library, others: [], videos: library.videos.filter((v) => !own.has(v)) } };
 }
 
 export function useDrive() {

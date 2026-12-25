@@ -90,12 +90,11 @@ export function RowView({ row, onOpen, onAim, ...rest }: Over & { row: Row; onOp
   );
 }
 
-export type Shape = "pictures" | "covers" | "found";
-export function Grid({ cards, shape, ...rest }: Over & { cards: DriveCard[]; shape: Shape; onOpen: (c: DriveCard) => void; onAim?: (c: DriveCard) => void }) {
+export function Grid({ cards, ...rest }: Over & { cards: DriveCard[]; onOpen: (c: DriveCard) => void; onAim?: (c: DriveCard) => void }) {
   const [n, more] = useSome(60);
   return (
-    <div className={cx(s.cards, s[shape])}>
-      {cards.slice(0, n).map((c) => <Card key={cardId(c)} card={c} words={shape !== "pictures"} {...rest} />)}
+    <div className={cx(s.cards, s.found)}>
+      {cards.slice(0, n).map((c) => <Card key={cardId(c)} card={c} words {...rest} />)}
       {n < cards.length && <More drawn={n} onMore={more} />}
     </div>
   );

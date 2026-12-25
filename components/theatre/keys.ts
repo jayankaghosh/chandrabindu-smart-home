@@ -30,7 +30,7 @@ export function moveFocus(root: HTMLElement, way: Way): boolean {
   const inMenu = !!now && !!menu?.contains(now);
   const all = stops(dialog ?? (inMenu ? menu! : root)).filter((e) => dialog || inMenu || !menu?.contains(e));
   let to: HTMLElement | undefined;
-  if (!now || !(dialog ?? root).contains(now)) to = all[0];
+  if (!now || now === root || !(dialog ?? root).contains(now)) to = all[0];
   else if (inMenu && way === "ArrowRight") to = last?.isConnected ? last : stops(root).find((e) => !menu!.contains(e));
   else {
     const others = all.filter((e) => e !== now);

@@ -5,7 +5,7 @@ import { back, controlUrl, driveUrl, fileKey, go, leave, parentOf, placeUrl, rea
 test("every page's address reads back as that page", () => {
   for (const k of ["home", "favourites", "rooms", "routines", "automations", "shortcuts", "switchGroups", "schedules", "usage", "screensaver", "insights", "voice", "learn", "drive", "share", "goodnight"])
     assert.deepEqual(readPlace(placeUrl({ k })), { k }, k);
-  for (const page of ["home", "search", "films", "series", "videos", "photos", "music", "files", "show", "play", "photo", "file"])
+  for (const page of ["home", "search", "films", "series", "show", "play"])
     assert.deepEqual(readPlace(new URL(theatreUrl(page, "A/b c.mkv"), "http://h").pathname), { k: "theatre", page }, page);
   assert.equal(placeUrl({ k: "home" }), "/home");
   assert.deepEqual(readPlace("/"), { k: "home" });
@@ -20,7 +20,7 @@ test("an address says which film without naming it, and no two share a key", () 
 });
 
 test("an address with no page behind it is refused", () => {
-  for (const bad of ["/nope", "/home/x", "/rooms/a/b", "/theatre/nope", "/routines/x", "/drive/other", "/%E0%A4%A", "/constructor", "/share", "/room"]) assert.equal(readPlace(bad), null, bad);
+  for (const bad of ["/nope", "/home/x", "/rooms/a/b", "/theatre/nope", "/theatre/photos", "/routines/x", "/drive/other", "/%E0%A4%A", "/constructor", "/share", "/room"]) assert.equal(readPlace(bad), null, bad);
 });
 
 test("a folder keeps its odd characters, and up stops at the top", () => {
