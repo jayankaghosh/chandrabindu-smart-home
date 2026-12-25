@@ -39,7 +39,7 @@ import { MainsBanner, MainsButton, useMains } from "./SleekReadings";
 import SleekScreensaver from "./SleekScreensaver";
 import { screenTransition, screenVariants } from "./motion";
 import { greeting, houseStats, roomPills, screenTitle, type Screen } from "./nav";
-import { go, homeUrl, leave, parentOf, placeUrl, readPlace, setHomeUrl, swap, up } from "../pages";
+import { back, controlUrl, go, homeUrl, leave, parentOf, placeUrl, readPlace, setHomeUrl, swap, up } from "../pages";
 import { usePageTitle } from "../pageTitle";
 
 const screenKey = (s: Screen) => (s.k === "room" ? `room:${s.roomId}` : s.k);
@@ -142,10 +142,12 @@ export default function SleekApp({ role, username }: { role: "admin" | "user"; u
         <div className="mx-auto flex w-full max-w-[1400px] items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
           <div className="flex min-w-0 items-center gap-3">
             {atHome ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src="/logo.png" alt="Logo" className="h-12 w-12 shrink-0 rounded-2xl object-cover shadow-md" />
+              <button onClick={() => up("/")} aria-label="Home Control or Drive" title="Home Control or Drive" className="shrink-0 rounded-2xl transition active:scale-95">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/logo.png" alt="" className="h-12 w-12 rounded-2xl object-cover shadow-md" />
+              </button>
             ) : (
-              <motion.button whileTap={{ scale: 0.92 }} onClick={() => up(parentOf(pathname))} aria-label="Back" className={iconBtn}>
+              <motion.button whileTap={{ scale: 0.92 }} onClick={() => back(parentOf(pathname))} aria-label="Back" className={iconBtn}>
                 <ChevronLeft size={26} />
               </motion.button>
             )}
@@ -183,7 +185,7 @@ export default function SleekApp({ role, username }: { role: "admin" | "user"; u
               <>
                 {mainsInfo && <MainsButton info={mainsInfo} className={iconBtn} />}
                 <ThemeToggle className={iconBtn} />
-                <motion.button whileTap={{ scale: 0.92 }} onClick={() => go("/")} aria-label="Home" className={iconBtn}>
+                <motion.button whileTap={{ scale: 0.92 }} onClick={() => go("/home")} aria-label="Home" className={iconBtn}>
                   <HomeIcon size={22} />
                 </motion.button>
               </>
@@ -297,7 +299,7 @@ export default function SleekApp({ role, username }: { role: "admin" | "user"; u
       {/* Small Run / Edit button bottom-left under Master on every screen; it
           opens the toggle on tap. */}
       {isAdmin && <SleekModeFab editMode={editMode} onChange={toggleEditMode} />}
-      {over === "theatre" && <TheatreOverlay username={username} data={data} onClose={() => up(homeUrl())} />}
+      {over === "theatre" && <TheatreOverlay username={username} data={data} onClose={() => up(controlUrl())} />}
       {over === "goodnight" && rooms && (
         <SleekGoodnight
           rooms={rooms}

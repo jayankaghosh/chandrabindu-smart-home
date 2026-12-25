@@ -46,7 +46,7 @@ import SleekUsage from "../sleek/SleekUsage";
 import RoutinesPanel from "./panels/RoutinesPanel";
 import { AutomationsPanel, ShortcutsPanel } from "./panels/RulesPanels";
 import { FavouritesPanel, GroupsPanel } from "./panels/ControlPanels";
-import { go, homeUrl, leave, placeUrl, readPlace, setHomeUrl, swap, up } from "../pages";
+import { back, controlUrl, go, homeUrl, leave, placeUrl, readPlace, setHomeUrl, swap, up } from "../pages";
 import { SOUND_EVENT, emitWarp, setSoundOn, sfx, soundOn } from "./fx";
 
 const PANELS: PanelKind[] = ["favourites", "routines", "automations", "shortcuts", "switchGroups", "schedules", "usage", "insights", "voice", "screensaver", "learn", "drive", "share"];
@@ -56,7 +56,7 @@ const MANAGED: PanelKind[] = ["routines", "automations", "shortcuts", "switchGro
 type View = { room: string | null; panel: PanelKind | null };
 type Anchor = { x: number; y: number };
 
-const viewUrl = (v: View) => (v.panel ? placeUrl({ k: v.panel }) : v.room ? placeUrl({ k: "room", roomId: v.room }) : "/");
+const viewUrl = (v: View) => (v.panel ? placeUrl({ k: v.panel }) : v.room ? placeUrl({ k: "room", roomId: v.room }) : "/home");
 
 // Nebula: an orbital deck. Home is a solar system (rooms as planets round the
 // energy core); tapping a planet flies into that room. Everything else lives
@@ -107,7 +107,7 @@ export default function NebulaApp({ role, username }: { role: "admin" | "user"; 
 
   // A room that no longer exists drops back to the orbit.
   useEffect(() => {
-    if (place?.k === "room" && rooms && !rooms.find((r) => r.id === place.roomId)) swap("/");
+    if (place?.k === "room" && rooms && !rooms.find((r) => r.id === place.roomId)) swap("/home");
   }, [place, rooms]);
 
   const [greet, setGreet] = useState("");
@@ -169,9 +169,9 @@ export default function NebulaApp({ role, username }: { role: "admin" | "user"; 
   const leaveRoom = useCallback(() => {
     emitWarp(-1);
     sfx("back");
-    up("/");
+    up("/home");
   }, []);
-  const closePanel = useCallback(() => up(viewUrl({ ...shown.current, panel: null })), []);
+  const closePanel = useCallback(() => back(viewUrl({ ...shown.current, panel: null })), []);
   const openPanel = useCallback((k: DockKey) => {
     if (k === "search") return setCommandOpen(true);
     if (k === "theatre") return go("/theatre");
@@ -413,7 +413,7 @@ export default function NebulaApp({ role, username }: { role: "admin" | "user"; 
             onClose={() => setStatusSheet(null)}
           />
         )}
-        {over === "theatre" && <TheatreOverlay username={username} data={data} onClose={() => up(homeUrl())} />}
+        {over === "theatre" && <TheatreOverlay username={username} data={data} onClose={() => up(controlUrl())} />}
         {over === "goodnight" && rooms && (
           <SleekGoodnight
             rooms={rooms}

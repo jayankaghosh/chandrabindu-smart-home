@@ -1,5 +1,6 @@
 import { notFound, redirect } from "next/navigation";
-import { isOnboarded } from "@/lib/config";
+import { getHouseName, isOnboarded } from "@/lib/config";
+import { driveRoot } from "@/lib/drive";
 import { getSession } from "@/lib/auth";
 import HomeRoot from "@/components/HomeRoot";
 import { parseDriveLink } from "@/components/drive/driveApi";
@@ -21,5 +22,5 @@ export default function Page({ params, searchParams }: { params: { path?: string
     const v = one("v");
     redirect(signInUrl(pathname + (v === null ? "" : `?${new URLSearchParams({ v })}`)));
   }
-  return <HomeRoot role={session.role} username={session.username} />;
+  return <HomeRoot role={session.role} username={session.username} houseName={getHouseName()} driveOn={!!driveRoot()} />;
 }

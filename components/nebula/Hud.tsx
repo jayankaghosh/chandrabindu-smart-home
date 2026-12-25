@@ -5,6 +5,7 @@ import Link from "next/link";
 import { motion } from "framer-motion";
 import { Search, Settings as SettingsIcon, LogOut, Volume2, VolumeX, CloudDownload, Loader2, Pencil, Play } from "lucide-react";
 import { MainsButton, type MainsInfo } from "../sleek/SleekReadings";
+import { up } from "../pages";
 import ScrambleText from "./ScrambleText";
 import { sfx } from "./fx";
 import { timeText } from "../clock";
@@ -67,8 +68,10 @@ export default function Hud({
       className="fixed inset-x-0 top-0 z-30 flex items-start justify-between gap-3 px-4 pt-4 sm:px-6"
     >
       <div className="flex min-w-0 items-center gap-3">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/logo.png" alt="" className="h-11 w-11 shrink-0 rounded-full object-cover shadow-[0_0_24px_rgba(34,211,238,0.45)]" />
+        <button onClick={() => up("/")} aria-label="Home Control or Drive" title="Home Control or Drive" className="shrink-0 rounded-full transition active:scale-95">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/logo.png" alt="" className="h-11 w-11 rounded-full object-cover shadow-[0_0_24px_rgba(34,211,238,0.45)]" />
+        </button>
         <div className="min-w-0">
           <p className="nb-mono hidden text-[10px] uppercase text-cyan-200/70 sm:block">
             <ScrambleText text={greet || " "} />

@@ -326,10 +326,11 @@ export default function Theatre({ username, house, onClose }: { username: string
         <>
           {body()}
           <nav className={s.menu} data-menu aria-label="Theatre">
-            <div className={s.mark}><img src="/logo.png" alt="" /><span>Theatre</span></div>
+            <button className={s.mark} aria-label="Home Control or Drive" onClick={() => go("/")}><img src="/logo.png" alt="" /><span>Theatre</span></button>
             {menu.map(({ key, label, icon: Icon }) => (
               <button key={key} className={cx(s.item, key === page && s.here)} aria-current={key === page ? "page" : undefined} aria-label={label} onClick={() => show(key)}><Icon /><span>{label}</span></button>
             ))}
+            <button className={s.item} aria-label="All files" onClick={() => go("/drive")}><HardDrive /><span>All files</span></button>
             <button className={cx(s.item, s.foot)} aria-label="Home Control" onClick={onClose}><Lightbulb /><span>Home Control</span></button>
           </nav>
         </>
