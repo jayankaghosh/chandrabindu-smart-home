@@ -101,6 +101,19 @@ final class AppRouterTests: XCTestCase {
         XCTAssertEqual(router.session?.isAdmin, true)
     }
 
+    func testEverySignInBeginsWithTheChoiceAndALostHubKeepsThePlace() async {
+        await atLogin()
+        router.signedIn(StoredSession(token: "t", username: "maya", role: "user"))
+        XCTAssertEqual(router.side, .start)
+        router.side = .theatre
+        prober.answers = [:]
+        await router.hubLost()
+        XCTAssertTrue(router.homeBehind)
+        XCTAssertEqual(router.side, .theatre)
+        router.unauthorized()
+        XCTAssertEqual(router.side, .start)
+    }
+
     // MARK: Two-factor sign-in
 
     private func atLogin() async {

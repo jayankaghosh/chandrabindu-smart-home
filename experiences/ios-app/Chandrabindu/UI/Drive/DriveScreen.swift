@@ -28,7 +28,7 @@ struct DriveSharedFile: Identifiable {
     func discard() { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
 }
 
-/// Home Drive: My Drive and Shared Drive, on the home Wi-Fi only (components/drive/DriveBrowser.tsx).
+/// Home Drive: My Drive, what others share, and Theatre, on the home Wi-Fi only (components/drive/DriveBrowser.tsx).
 struct DriveScreen: View {
     @Environment(\.sleek) private var s
     let store: HomeStore
@@ -71,7 +71,7 @@ struct DriveScreen: View {
 
     private var grid: Bool { view != "list" }
     private var here: String { data?.path ?? path }
-    private var rootLabel: String { scope == "mine" ? "My Drive" : "Shared Drive" }
+    private var rootLabel: String { DriveRules.scopes.first { $0.id == scope }?.label ?? "" }
     private var uploads: DriveUploads { store.driveUploads }
 
     private struct LoadKey: Hashable {
@@ -117,9 +117,9 @@ struct DriveScreen: View {
                 .onDisappear { f.discard() }
         }
         .sheet(item: $moving) { e in
-            // Everyone moves within their own space; admins may use the whole drive.
+            // Everyone moves within their own folder; admins also to Theatre.
             FolderPickerSheet(store: store, scope: store.isAdmin ? "shared" : "mine",
-                              start: store.isAdmin && scope == "shared" ? "" : store.username, exclude: e.path) { dir in
+                              start: here, exclude: e.path) { dir in
                 guard let drive = store.drive else { return }
                 _ = try await drive.move(e.path, to: dir)
                 tick += 1
@@ -152,9 +152,8 @@ struct DriveScreen: View {
 
     private var browser: some View {
         VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 8) {
-                chip("My Drive", on: scope == "mine") { switchScope("mine") }
-                chip("Shared Drive", on: scope == "shared") { switchScope("shared") }
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) { ForEach(DriveRules.scopes, id: \.id) { c in chip(c.label, on: scope == c.id) { switchScope(c.id) } } }
             }
             SleekField(placeholder: "Search \(rootLabel)", text: $q, symbol: "magnifyingglass")
             breadcrumb
@@ -201,7 +200,7 @@ struct DriveScreen: View {
         if loading && data == nil {
             ProgressView().frame(maxWidth: .infinity).padding(.vertical, 40)
         } else if all.isEmpty && !loading {
-            Text(dq.isEmpty ? "This folder is empty" : "Nothing found").font(.subheadline).foregroundStyle(s.muted)
+            Text(!dq.isEmpty ? "Nothing found" : scope == "others" && path.isEmpty ? "Nobody has shared anything yet" : "This folder is empty").font(.subheadline).foregroundStyle(s.muted)
                 .frame(maxWidth: .infinity).padding(.vertical, 40)
         }
         let shown = Array(all.prefix(limit))
@@ -460,14 +459,16 @@ struct FolderPickerSheet: View {
     let exclude: String
     let onPick: (String) async throws -> Void
     @State private var path: String?
-    @State private var dirs: [DriveEntry]?
+    @State private var list: DriveList?
     @State private var error: String?
     @State private var busy = false
 
     private var here: String { path ?? start }
+    private var dirs: [DriveEntry]? { list?.entries.filter { $0.path != exclude } }
+    /// My Drive ends at the person's own folder, Drive/<person>.
     private var up: String? {
-        if let i = here.lastIndex(of: "/") { return String(here[..<i]) }
-        return scope == "shared" && !here.isEmpty ? "" : nil
+        let above = here.split(separator: "/").dropLast()
+        return !here.isEmpty && (scope == "shared" || above.count > 1) ? above.joined(separator: "/") : nil
     }
 
     var body: some View {
@@ -495,12 +496,12 @@ struct FolderPickerSheet: View {
                             catch { self.error = UploadTray.message(error); busy = false }
                         }
                     }
-                    .disabled(busy)
+                    .disabled(busy || list?.canWrite != true)
                 }
             }
             .task(id: here) {
-                dirs = nil; error = nil
-                do { dirs = try await store.drive?.list(scope: scope, path: here, kind: "folder").entries.filter { $0.path != exclude } ?? [] }
+                list = nil; error = nil
+                do { list = try await store.drive?.list(scope: scope, path: here, kind: "folder") }
                 catch { self.error = UploadTray.message(error) }
             }
         }

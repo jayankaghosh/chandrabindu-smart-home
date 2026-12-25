@@ -28,7 +28,12 @@ final class AppRouter {
         case home
     }
 
+    /// What a signed-in person sees: the choice of Home Control or Drive, or one of the two.
+    enum Side: Equatable { case start, house, theatre }
+
     private(set) var phase: Phase = .splash
+    /// Every launch and every sign-in begins with the choice; whatever opens the app at a definite place sets this instead.
+    var side: Side = .start
     /// True while the address screen covers a home screen that lost the hub,
     /// so the app comes back to the same place when the hub answers again.
     private(set) var homeBehind = false
@@ -270,6 +275,7 @@ final class AppRouter {
         session = nil
         client?.token = nil
         homeBehind = false
+        side = .start
     }
 
     // MARK: - Coming back on its own

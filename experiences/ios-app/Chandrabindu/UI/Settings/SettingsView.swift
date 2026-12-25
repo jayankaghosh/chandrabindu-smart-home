@@ -1,56 +1,34 @@
 import SwiftUI
 
-/// Settings (components/Settings.tsx): this phone's own section first, then the web's panels in the
-/// web's order, each a native page. Admin-only panels are hidden for standard users.
+/// Settings: "Link a device", then the main sections; each opens a page with its own panels (SettingsMap.swift).
+/// Admin-only sections are hidden for standard users.
 struct SettingsView: View {
     let router: AppRouter
     let store: HomeStore
     @State private var confirmSignOut = false
+    private let device = UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone"
 
     var body: some View {
         Form {
-            Section("This iPhone") {
-                LabeledContent("Hub address", value: router.address ?? "")
-                Button("Change hub address") { router.changeServer() }
+            Section {
+                NavigationLink { page(.linkDevice) } label: {
+                    row("Link a device", "Sign in a TV, the Telegram bot or another device with a code", "link", tint: .white, on: .accentColor)
+                        .padding(.vertical, 6)
+                }
+            }
+            Section {
+                ForEach(SettingsGroup.visible(isAdmin: store.isAdmin)) { group in
+                    NavigationLink { sectionPage(group) } label: { row(group.label(device: device), group.blurb, group.symbol) }
+                }
+            }
+            Section {
                 LabeledContent("Signed in as", value: "\(store.username)\(store.isAdmin ? " (admin)" : "")")
                 Button("Log out", role: .destructive) { confirmSignOut = true }
-            }
-            Section("Account") {
-                link("Change password", "key") { ChangePasswordView(router: router, store: store) }
-                link("Sign-in security", "lock.shield") { SignInSecurityView(router: router, store: store) }
-                link("Appearance", "circle.lefthalf.filled") { AppearanceView() }
-                link("Link a device", "link") { LinkDeviceView(store: store) }
-            }
-            if store.isAdmin {
-                Section("House") {
-                    link("Users", "person.2") { UsersView(store: store) }
-                    link("Device gateway", "point.3.connected.trianglepath.dotted") { GatewayView(store: store) }
-                    link("Protected controls", "shield") { ProtectedView(store: store) }
-                    link("Home name", "house") { HouseNameView(store: store) }
-                    link("Location", "location") { LocationView(store: store) }
-                    link("Goodnight round", "moon.stars") { GoodnightSettingsView(store: store) }
-                    link("Main network switch", "bolt.shield") { MainNetworkSwitchView(store: store) }
-                    link("Main power (mains)", "bolt") { MainsSettingsView(store: store) }
-                    link("Electricity tariff", "indianrupeesign.circle") { TariffSettingsView(store: store) }
-                    link("Power quality", "waveform.path.ecg") { PowerQualitySettingsView(store: store) }
-                    link("Apple Home", "homekit") { AppleHomeView(store: store) }
-                    link("Shortcut API", "command") { ShortcutTokenView(store: store) }
-                    link("Loop protection", "arrow.triangle.2.circlepath") { LoopProtectionView(store: store) }
-                }
-                Section("Hub") {
-                    link("Backup & restore", "externaldrive") { BackupRestoreView(store: store) }
-                    link("Re-sync from cloud", "icloud.and.arrow.down") { CloudSyncView(store: store) }
-                    link("Scan LAN for devices", "wifi") { ScanView(store: store) }
-                    link("Tuya credentials", "key.horizontal") { TuyaCredentialsView(store: store) }
-                    link("AI features", "sparkles") { AiProviderView(store: store) }
-                    link("Voice (Realtime)", "waveform") { VoiceConfigView(store: store) }
-                    link("Add a device manually", "plus.circle") { ManualDeviceView(client: store.client) { await store.refresh() } }
-                }
             }
             Section { LabeledContent("App version", value: AppInfo.version) }
         }
         .safeAreaInset(edge: .top, spacing: 0) { PowerQualityBanner(store: store) }
-        .navigationTitle(store.isAdmin ? "Advanced settings" : "Settings")
+        .navigationTitle("Settings")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
         .confirmationDialog("Log out of \(store.houseName)?", isPresented: $confirmSignOut, titleVisibility: .visible) {
@@ -58,8 +36,68 @@ struct SettingsView: View {
         }
     }
 
-    private func link<D: View>(_ title: String, _ symbol: String, @ViewBuilder _ destination: @escaping () -> D) -> some View {
-        NavigationLink { destination().navigationTitle(title).navigationBarTitleDisplayMode(.inline) } label: { Label(title, systemImage: symbol) }
+    private func row(_ title: String, _ note: String, _ symbol: String, tint: Color = .accentColor, on: Color = .accentColor.opacity(0.14)) -> some View {
+        HStack(spacing: 14) {
+            Image(systemName: symbol).font(.body.weight(.semibold)).foregroundStyle(tint)
+                .frame(width: 36, height: 36).background(on, in: RoundedRectangle(cornerRadius: 9))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.body.weight(.medium))
+                Text(note).font(.footnote).foregroundStyle(.secondary)
+            }
+        }
+        .padding(.vertical, 2)
+    }
+
+    private func sectionPage(_ group: SettingsGroup) -> some View {
+        Form {
+            if group == .device {
+                Section {
+                    LabeledContent("Hub address", value: router.address ?? "")
+                    Button("Change hub address") { router.changeServer() }
+                }
+            }
+            Section {
+                ForEach(group.panels) { panel in
+                    NavigationLink { page(panel) } label: { Label(panel.rawValue, systemImage: panel.symbol) }
+                }
+            }
+        }
+        .navigationTitle(group.label(device: device))
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func page(_ panel: SettingsPanel) -> some View {
+        content(panel).navigationTitle(panel.rawValue).navigationBarTitleDisplayMode(.inline)
+    }
+
+    @ViewBuilder private func content(_ panel: SettingsPanel) -> some View {
+        switch panel {
+        case .appearance: AppearanceView()
+        case .password: ChangePasswordView(router: router, store: store)
+        case .signIn: SignInSecurityView(router: router, store: store)
+        case .linkDevice: LinkDeviceView(store: store)
+        case .houseName: HouseNameView(store: store)
+        case .location: LocationView(store: store)
+        case .goodnight: GoodnightSettingsView(store: store)
+        case .users: UsersView(store: store)
+        case .networkSwitch: MainNetworkSwitchView(store: store)
+        case .mains: MainsSettingsView(store: store)
+        case .tariff: TariffSettingsView(store: store)
+        case .powerQuality: PowerQualitySettingsView(store: store)
+        case .protected: ProtectedView(store: store)
+        case .loopProtection: LoopProtectionView(store: store)
+        case .ai: AiProviderView(store: store)
+        case .voice: VoiceConfigView(store: store)
+        case .appleHome: AppleHomeView(store: store)
+        case .shortcutApi: ShortcutTokenView(store: store)
+        case .gateway: GatewayView(store: store)
+        case .cloudSync: CloudSyncView(store: store)
+        case .scan: ScanView(store: store)
+        case .addDevice: ManualDeviceView(client: store.client) { await store.refresh() }
+        case .tuya: TuyaCredentialsView(store: store)
+        case .backup: BackupRestoreView(store: store)
+        }
     }
 }
 
