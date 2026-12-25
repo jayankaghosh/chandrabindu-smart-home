@@ -25,13 +25,15 @@ test("an address with no page behind it is refused", () => {
 
 test("a folder keeps its odd characters, and up stops at the top", () => {
   const path = "joy/100% #1? & क/x";
-  assert.deepEqual(readDrive(driveUrl("shared", path)), { scope: "shared", path });
+  assert.deepEqual(readDrive(driveUrl("others", path)), { scope: "others", path });
   assert.deepEqual(readDrive("/drive"), { scope: "mine", path: "" });
   assert.equal(readDrive("/rooms"), null);
-  assert.equal(parentOf(driveUrl("shared", "Films/A")), "/drive/shared/Films");
-  assert.equal(parentOf("/drive/shared/Films"), "/drive/shared");
-  assert.equal(parentOf("/drive/mine/joy/Trip"), "/drive/mine/joy");
-  assert.equal(parentOf("/drive/mine/joy"), "/home");
+  assert.equal(parentOf(driveUrl("theatre", "Theatre/Lost/S1")), "/drive/theatre/Theatre/Lost");
+  assert.equal(parentOf("/drive/theatre/Theatre/Lost"), "/drive/theatre");
+  assert.equal(parentOf("/drive/mine/Drive/Joy/Trip/Day"), "/drive/mine/Drive/Joy/Trip");
+  for (const p of ["/drive", "/drive/mine", "/drive/mine/Drive/Joy", "/drive/others", "/drive/theatre"]) assert.equal(parentOf(p), "/home", p);
+  assert.deepEqual(readDrive("/drive/shared"), { scope: "others", path: "" });
+  assert.equal(parentOf("/drive/mine/Drive/Joy/Trip"), "/drive/mine");
   assert.equal(parentOf("/rooms/a"), "/rooms");
   assert.equal(parentOf("/usage"), "/home");
 });

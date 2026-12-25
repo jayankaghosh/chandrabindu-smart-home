@@ -10,17 +10,17 @@ const { mergePlaces } = await import(new URL("../lib/drivePlaces.ts", import.met
 const NOW = 1_000_000;
 
 test("two devices end up with the same places, the one saved last", () => {
-  mergePlaces("mia", { films: { "a.mkv": "50000:900000:100", "b.mkv": "60000:900000:300" } }, NOW);
-  const got = mergePlaces("Mia", { films: { "a.mkv": "70000:900000:200", "b.mkv": "10:900000:299" }, series: { Lost: "5:9:400:Lost/S1: E1.mkv" } }, NOW);
-  assert.deepEqual(got, { films: { "a.mkv": "70000:900000:200", "b.mkv": "60000:900000:300" }, series: { Lost: "5:9:400:Lost/S1: E1.mkv" } });
+  mergePlaces("mia", { films: { "Theatre/a.mkv": "50000:900000:100", "Theatre/b.mkv": "60000:900000:300" } }, NOW);
+  const got = mergePlaces("Mia", { films: { "Theatre/a.mkv": "70000:900000:200", "Theatre/b.mkv": "10:900000:299" }, series: { "Theatre/Lost": "5:9:400:Theatre/Lost/S1: E1.mkv" } }, NOW);
+  assert.deepEqual(got, { films: { "Theatre/a.mkv": "70000:900000:200", "Theatre/b.mkv": "60000:900000:300" }, series: { "Theatre/Lost": "5:9:400:Theatre/Lost/S1: E1.mkv" } });
   assert.deepEqual(mergePlaces("mia", {}, NOW), got);
   assert.deepEqual(mergePlaces("dad", {}, NOW), { films: {}, series: {} });
 });
 
 test("a clock that runs ahead can't win for ever, and old places without a time lose", () => {
-  assert.equal(mergePlaces("kim", { films: { a: "1:9:99999999" }, series: { s: "1:9:99999999:x" } }, NOW).series.s, `1:9:${NOW}:x`);
-  assert.equal(mergePlaces("kim", { films: { a: "2:9:1000001" } }, NOW + 5).films.a, "2:9:1000001");
-  assert.equal(mergePlaces("kim", { films: { a: "3:9" } }, NOW + 5).films.a, "2:9:1000001");
+  assert.equal(mergePlaces("kim", { films: { a: "1:9:99999999" }, series: { s: "1:9:99999999:x" } }, NOW).series["Theatre/s"], `1:9:${NOW}:Theatre/x`);
+  assert.equal(mergePlaces("kim", { films: { a: "2:9:1000001" } }, NOW + 5).films["Theatre/a"], "2:9:1000001");
+  assert.equal(mergePlaces("kim", { films: { a: "3:9" } }, NOW + 5).films["Theatre/a"], "2:9:1000001");
 });
 
 test("nonsense is left out, and nothing is written when nothing changed", () => {
@@ -33,5 +33,11 @@ test("only the newest are kept", () => {
   const films = Object.fromEntries(Array.from({ length: 3005 }, (_, i) => [`f${i}`, `1:2:${i}`]));
   const got = mergePlaces("max", { films }, NOW).films;
   assert.equal(Object.keys(got).length, 3000);
-  assert.ok(!got.f4 && got.f5 && got.f3004);
+  assert.ok(!got["Theatre/f4"] && got["Theatre/f5"] && got["Theatre/f3004"]);
+});
+
+test("places from before the films moved into Theatre/ come along, the latest winning", () => {
+  fs.writeFileSync(path.join(dir, "data/drivePlaces/ann.json"), JSON.stringify({ films: { "A/a.mkv": "5:9:100", "Theatre/A/a.mkv": "7:9:200", "B/b.mkv": "1:9:50" }, series: { Lost: "5:9:400:Lost/1.mkv" } }));
+  assert.deepEqual(mergePlaces("ann", { films: { "B/b.mkv": "2:9:60" } }, NOW),
+    { films: { "Theatre/A/a.mkv": "7:9:200", "Theatre/B/b.mkv": "2:9:60" }, series: { "Theatre/Lost": "5:9:400:Theatre/Lost/1.mkv" } });
 });

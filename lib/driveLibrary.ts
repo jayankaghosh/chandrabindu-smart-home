@@ -1,10 +1,10 @@
-// The one file that describes the films and series on the drive: Library/library.json at its top (README, "Adding films
-// and shows"). Every path in it starts from the top of the drive. The TV apps read it too (library.ts, DriveLibrary.kt).
+// The one file that describes the films and series on the drive: Theatre/Library/library.json (README, "Adding films
+// and shows"). Every path in it starts from the top of the drive: "Theatre/...". The TV apps read it too (library.ts, DriveLibrary.kt).
 import fs from "node:fs";
 import path from "node:path";
-import { kindOf } from "./drivePaths.ts";
+import { kindOf, THEATRE } from "./drivePaths.ts";
 
-export const LIBRARY_FILE = "Library/library.json";
+export const LIBRARY_FILE = "Theatre/Library/library.json";
 /** The TVs read no more than this. */
 export const LIBRARY_MAX_BYTES = 16 * 1024 * 1024;
 
@@ -35,8 +35,8 @@ export function readLibrary(root: string): LibraryItem[] {
   try { return parseLibrary(fs.readFileSync(path.join(root, LIBRARY_FILE), "utf8")); } catch { return []; }
 }
 
-/** What is wrong with the library, in plain words; empty when all is well. `skip` are top folders to leave out (people's own). */
-export function checkLibrary(root: string, skip: string[]): string[] {
+/** What is wrong with the library, in plain words; empty when all is well. People's own folders are left out. */
+export function checkLibrary(root: string): string[] {
   let text: string;
   let o: any;
   try {
@@ -72,15 +72,14 @@ export function checkLibrary(root: string, skip: string[]): string[] {
       if (str(e?.file)) video(e.file);
     }
   }
-  const left = new Set(skip.map((s) => s.toLowerCase()));
   const walk = (rel: string) => {
     for (const d of fs.readdirSync(path.join(root, rel), { withFileTypes: true })) {
-      if (d.name.startsWith(".") || (!rel && left.has(d.name.toLowerCase()))) continue;
-      const p = rel ? `${rel}/${d.name}` : d.name;
+      if (d.name.startsWith(".")) continue;
+      const p = `${rel}/${d.name}`;
       if (d.isDirectory()) walk(p);
       else if (kindOf(d.name, false) === "video" && !listed.has(p)) said.push(`Not in the library: ${p}`);
     }
   };
-  walk("");
+  walk(THEATRE);
   return said;
 }

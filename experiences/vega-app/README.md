@@ -92,7 +92,7 @@ the pages; one with nothing on it is left out.
 Select plays or opens. **Holding Select** on a film, series or episode offers Like and Dislike; the hub keeps
 them per person, so every TV shares them, and suggests from them. Back goes to Home, then to the menu, then out.
 
-Titles, pictures, genres and descriptions come from the drive's `Library/library.json` (see "Adding films and shows"
+Titles, pictures, genres and descriptions come from the drive's `Theatre/Library/library.json` (see "Adding films and shows"
 in the main README). A video it doesn't list and that is no episode, such as
 a family video, isn't on the TV; nor are photos, music and documents. Open those on the phone or the web app.
 Without a readable list every video shows under Films, by its tidied file name ("The.Movie.2019.1080p.mkv" shows as

@@ -17,7 +17,7 @@ export default function StartScreen({ houseName, driveOn }: { houseName: string;
       </div>
       <div className="grid w-full gap-5 sm:grid-cols-2">
         <Choice icon={House} title="Home Control" note="Rooms, favourites, routines and the rest of the house" onClick={() => go("/home")} />
-        <Choice icon={HardDrive} title="Drive" note={driveOn ? "Films, music, photos and documents" : "The drive isn't set up on this hub"} disabled={!driveOn} onClick={() => go("/theatre")} />
+        <Choice icon={HardDrive} title="Drive" note={driveOn ? "Films, series and your files" : "The drive isn't set up on this hub"} disabled={!driveOn} onClick={() => go("/theatre")} />
       </div>
     </main>
   );

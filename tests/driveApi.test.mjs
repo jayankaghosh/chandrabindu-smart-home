@@ -43,9 +43,6 @@ test("content disposition has RFC 5987 and an ASCII fallback", () => {
 });
 
 test("structural entries can never be renamed, moved or deleted", () => {
-  const users = ["joy"];
-  assert.ok(d.isStructural("", users));
-  assert.ok(d.isStructural("joy", users));
-  assert.ok(!d.isStructural("Movies", users)); // house top-level: admins only, via canWrite
-  assert.ok(!d.isStructural("joy/a", users));
+  for (const p of ["", "Theatre", "Drive", "Drive/Joy", "stray"]) assert.ok(d.isStructural(p), p);
+  for (const p of ["Theatre/Lost", "Drive/Joy/a"]) assert.ok(!d.isStructural(p), p);
 });

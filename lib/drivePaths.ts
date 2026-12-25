@@ -73,11 +73,31 @@ export function resolveInRoot(root: string, rel: string, mustExist = false): str
   return path.join(real, ...rest);
 }
 
-/** The username a path belongs to (its first segment, any case, as the canonical name), else "house". */
-export function ownerOf(rel: string, users: string[]): string {
-  const first = rel.split("/").filter(Boolean)[0]?.toLowerCase();
-  return (first && users.find((u) => u.toLowerCase() === first)) || "house";
+/** The drive's two top folders: the films and series, and everyone's own folders. Anything else at its top stays hidden. */
+export const THEATRE = "Theatre";
+export const PEOPLE = "Drive";
+
+/** Someone with a folder in Drive/: named after them, unless the hub says otherwise (config.json#driveFolders). */
+export type Person = string | { username: string; folder: string };
+const nameOf = (p: Person) => (typeof p === "string" ? p : p.username);
+const folderOf = (p: Person) => (typeof p === "string" ? p : p.folder);
+
+/** This person's own folder. */
+export const homeOf = (username: string, users: Person[]): string => {
+  const p = users.find((u) => nameOf(u) === username);
+  return `${PEOPLE}/${p ? folderOf(p) : username}`;
+};
+
+/** Who a path belongs to: "house" for Theatre, a username for their folder in Drive/ (any case), "" for nobody (hidden). */
+export function ownerOf(rel: string, users: Person[]): string {
+  const [top, folder] = rel.split("/").filter(Boolean);
+  if (top === THEATRE) return "house";
+  const who = top === PEOPLE && folder ? users.find((u) => folderOf(u).toLowerCase() === folder.toLowerCase()) : undefined;
+  return who ? nameOf(who) : "";
 }
+
+/** A film's path from before the films moved into Theatre/, as apps and places saved then still name it. */
+export const theatrePath = (rel: string): string => (!rel || /^(Theatre|Drive)(\/|$)/.test(rel) ? rel : `${THEATRE}/${rel}`);
 
 /** `abs` (a resolved, real path) as a drive-relative path against the real root. */
 export const realRel = (root: string, abs: string): string =>
@@ -86,15 +106,11 @@ export const realRel = (root: string, abs: string): string =>
 export function canWrite(
   rel: string,
   s: { username: string; role: "admin" | "user" },
-  users: string[],
+  users: Person[],
 ): boolean {
-  if (!rel.split("/").filter(Boolean).length) return false;
-  return s.role === "admin" || ownerOf(rel, users) === s.username;
+  const owner = ownerOf(rel, users);
+  return !!owner && (s.role === "admin" || owner === s.username);
 }
-
-/** May this person add things inside folder `rel`? Like canWrite, but admins may also add house folders at the root. */
-export const canAddTo = (rel: string, s: { username: string; role: "admin" | "user" }, users: string[]): boolean =>
-  rel === "" ? s.role === "admin" : canWrite(rel, s, users);
 
 /** `a.jpg` -> `a (2).jpg` -> `a (3).jpg` until the name is free in `dir`. */
 export function uniqueName(dir: string, name: string): string {

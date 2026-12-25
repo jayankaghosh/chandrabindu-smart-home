@@ -8,7 +8,7 @@ import { call, DriveError, fileUrl, thumbUrl } from "../drive/driveApi";
 
 export type Drive = { library: Library };
 
-const videos = () => allParts((offset) => call(`/api/drive/search?scope=shared&own=1&q=&kind=video&limit=1000&offset=${offset}`));
+const videos = () => allParts((offset) => call(`/api/drive/search?scope=theatre&own=1&q=&kind=video&limit=1000&offset=${offset}`));
 
 async function loadDrive(): Promise<Drive> {
   const [text, video] = await Promise.all([

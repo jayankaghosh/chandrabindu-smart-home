@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { NextResponse } from "next/server";
 import { cleanName, isStructural } from "@/lib/drive";
-import { entryAbs, fail, requireDrive, writable, writableDir } from "@/lib/driveApi";
+import { entryAbs, fail, requireDrive, writable } from "@/lib/driveApi";
 import type { DriveCtx } from "@/lib/driveApi";
 import { invalidate, removePrefix, upsert } from "@/lib/driveIndex";
 import { cleanRel, DrivePathError, ownerOf, resolveInRoot, uniqueName } from "@/lib/drivePaths";
@@ -11,13 +11,13 @@ import { logAction } from "@/lib/logger";
 
 export const dynamic = "force-dynamic";
 
-/** The entry to change: writable by this user and never a root or a user's top-level folder. */
+/** The entry to change: writable by this user and never one of the drive's fixed folders. */
 function target(raw: unknown, ctx: DriveCtx): string {
   const p = cleanRel(String(raw ?? ""));
   // Hidden items answer 404 (the real path too, so a symlink can't reach one).
   assertSees(ctx.root, p, resolveInRoot(ctx.root, p), ctx.session, ctx.users, loadShares());
   const rel = writable(p, ctx);
-  if (isStructural(rel, ctx.users)) throw new DrivePathError("That folder can't be changed", 403);
+  if (isStructural(rel)) throw new DrivePathError("That folder can't be changed", 403);
   entryAbs(ctx.root, rel);
   return rel;
 }
@@ -43,7 +43,7 @@ export async function PATCH(req: Request) {
     const name = hasName ? cleanName(body.name) : path.posix.basename(rel);
     let destDir = parent;
     if (hasTo) {
-      destDir = writableDir(String(body.to), ctx);
+      destDir = writable(String(body.to), ctx);
       if (ctx.session.role !== "admin" && ownerOf(destDir, ctx.users) !== ownerOf(rel, ctx.users))
         throw new DrivePathError("You can only move things within your own space", 403);
       if (destDir === rel || destDir.startsWith(rel + "/")) throw new DrivePathError("Can't move a folder into itself", 400);

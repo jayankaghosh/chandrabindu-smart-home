@@ -33,7 +33,7 @@ test('drive errors', () => {
   expect(driveError(new HubError('unreachable', 'unreachable'))).toEqual({kind: 'other', message: "That didn't reach the hub. Try again."});
 });
 
-test('asks for the library file and the videos in the shared scope, and for no other files', async () => {
+test('asks for the library file and the videos in Theatre, and for no other files', async () => {
   const lists: Record<string, DriveEntry[]> = {
     video: [e('Films/A.mp4', 'video')],
   };
@@ -44,9 +44,9 @@ test('asks for the library file and the videos in the shared scope, and for no o
   const d = await loadDrive('http://h', 't');
   expect(f).toHaveBeenCalledTimes(2);
   const read = f.mock.calls.find(c => c[0].includes('/file'))!;
-  expect(read[0]).toBe('http://h/api/drive/file?path=Library%2Flibrary.json');
+  expect(read[0]).toBe('http://h/api/drive/file?path=Theatre%2FLibrary%2Flibrary.json');
   expect(read[1].headers).toMatchObject({Range: expect.stringMatching(/^bytes=0-/), Authorization: 'Bearer t'});
-  expect(f.mock.calls.filter(c => c[0].includes('/search')).every(c => c[0].includes('scope=shared') && c[0].includes('limit=1000'))).toBe(true);
+  expect(f.mock.calls.filter(c => c[0].includes('/search')).every(c => c[0].includes('scope=theatre') && c[0].includes('limit=1000'))).toBe(true);
   expect(d.library.plain[0].title).toBe('Alpha');
 });
 

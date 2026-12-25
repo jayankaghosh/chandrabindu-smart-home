@@ -8,11 +8,11 @@ import {
 } from "lucide-react";
 import {
   DriveError, deleteEntry, fileUrl, listDir, makeFolder, moveEntry, renameEntry, searchDrive, setShared, thumbUrl, uploadFile,
-  type DriveEntry, type DriveKind, type Scope, type Sort,
+  type DriveEntry, type DriveKind, type Sort,
 } from "./driveApi";
 import { createQueue, type UploadItem } from "./uploadQueue";
 import { More, useSome } from "../More";
-import { driveUrl, fileKey, go, leave, readDrive, type DriveFolder } from "../pages";
+import { DRIVE_DEPTH, driveUrl, fileKey, go, leave, readDrive, type DriveFolder } from "../pages";
 import { usePageTitle } from "../pageTitle";
 import DriveSheet from "./DriveSheet";
 import DriveViewer, { fmtSize } from "./DriveViewer";
@@ -38,6 +38,8 @@ function Thumb({ entry, big }: { entry: DriveEntry; big: boolean }) {
     </span>
   );
 }
+
+const SCOPES = { mine: "My Drive", others: "Shared by others", theatre: "Theatre" };
 
 type Sheet = { type: "rename" | "delete" | "move"; entry: DriveEntry } | { type: "folder" } | null;
 
@@ -100,15 +102,13 @@ export default function DriveBrowser({ username, isAdmin }: { username: string; 
   }, [scope, path, kind, sort, order, dq, tick]);
 
   const reload = () => { setActionError(null); setTick((t) => t + 1); };
-  const goTo = (s: Scope, p: string) => { go(driveUrl(s, p)); setQ(""); };
+  const goTo = (s: DriveFolder["scope"], p: string) => { go(driveUrl(s, p)); setQ(""); };
   const viewer = view === null ? undefined : data?.entries.find((e) => e.kind !== "folder" && fileKey(e.path) === view);
   const here = data?.path ?? path;
   usePageTitle(readDrive(pathname) ? viewer?.name ?? (path.split("/").pop() || "Drive") : undefined);
   const canEdit = (e: DriveEntry) => isAdmin || e.owner === username;
-  // The root and each person's top-level folder can't be renamed, moved or deleted.
-  const structural = (e: DriveEntry) => !e.path.includes("/") && e.owner !== "house";
-  // Sharing applies inside a person's folder, never to their top-level folder or house items.
-  const canShare = (e: DriveEntry) => canEdit(e) && e.owner !== "house" && e.path.includes("/");
+  // Everyone sees Theatre already.
+  const canShare = (e: DriveEntry) => canEdit(e) && e.owner !== "house";
   const toggleShare = (e: DriveEntry) =>
     setShared(e.path, !e.shared).then(reload).catch((err) => setActionError(err instanceof DriveError ? err.message : "Something went wrong"));
   const open = (e: DriveEntry) => {
@@ -119,10 +119,10 @@ export default function DriveBrowser({ username, isAdmin }: { username: string; 
     if (data?.canWrite && files.length) queue.add(Array.from(files), here);
   };
 
-  const rootLabel = scope === "mine" ? "My Drive" : "Shared Drive";
+  const rootLabel = SCOPES[scope];
   const crumbs = useMemo(() => {
     const segs = here ? here.split("/") : [];
-    const skip = scope === "mine" ? 1 : 0;
+    const skip = DRIVE_DEPTH[scope];
     return segs.slice(skip).map((s, i) => ({ name: s, path: segs.slice(0, skip + i + 1).join("/") }));
   }, [here, scope]);
 
@@ -145,8 +145,9 @@ export default function DriveBrowser({ username, isAdmin }: { username: string; 
       className={`space-y-4 rounded-3xl ${drag ? "ring-2 ring-brand-500" : ""}`}
     >
       <div className="flex flex-wrap items-center gap-2">
-        <button className={chip(scope === "mine")} onClick={() => goTo("mine", "")}>My Drive</button>
-        <button className={chip(scope === "shared")} onClick={() => goTo("shared", "")}>Shared Drive</button>
+        {(Object.keys(SCOPES) as DriveFolder["scope"][]).map((s) => (
+          <button key={s} className={chip(scope === s)} onClick={() => goTo(s, "")}>{SCOPES[s]}</button>
+        ))}
         <div className="relative ml-auto min-w-[10rem] flex-1 sm:max-w-xs">
           <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Search ${rootLabel}`} aria-label="Search" className="field pl-9" />
@@ -195,7 +196,7 @@ export default function DriveBrowser({ username, isAdmin }: { username: string; 
       {actionError && <p className="text-sm text-red-500">{actionError}</p>}
       {loading && !data && <Loader2 size={22} className="animate-spin text-slate-400" />}
       {data && data.entries.length === 0 && !loading && (
-        <p className="py-10 text-center text-sm text-slate-500 dark:text-slate-400">{dq ? "Nothing found" : "This folder is empty"}</p>
+        <p className="py-10 text-center text-sm text-slate-500 dark:text-slate-400">{dq ? "Nothing found" : scope === "others" && !path ? "Nobody has shared anything yet" : "This folder is empty"}</p>
       )}
 
       <div className={grid ? "grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5" : "space-y-1.5"}>
@@ -249,7 +250,7 @@ export default function DriveBrowser({ username, isAdmin }: { username: string; 
                       </button>
                     </li>
                   )}
-                  {canEdit(e) && !structural(e) && (
+                  {canEdit(e) && (
                     <>
                       <MenuItem icon={Pencil} label="Rename" onClick={() => setSheet({ type: "rename", entry: e })} />
                       <MenuItem icon={FolderInput} label="Move" onClick={() => setSheet({ type: "move", entry: e })} />
@@ -268,9 +269,7 @@ export default function DriveBrowser({ username, isAdmin }: { username: string; 
       {sheet && (
         <EntrySheet
           sheet={sheet}
-          scope={scope}
           here={here}
-          username={username}
           isAdmin={isAdmin}
           onClose={() => setSheet(null)}
           onDone={() => { setSheet(null); reload(); }}
@@ -292,8 +291,8 @@ function MenuItem({ icon: Icon, label, onClick, danger }: { icon: typeof FileIco
 }
 
 /** New folder, rename, move and delete-with-confirm. */
-function EntrySheet({ sheet, scope, here, username, isAdmin, onClose, onDone }: {
-  sheet: NonNullable<Sheet>; scope: Scope; here: string; username: string; isAdmin: boolean; onClose: () => void; onDone: () => void;
+function EntrySheet({ sheet, here, isAdmin, onClose, onDone }: {
+  sheet: NonNullable<Sheet>; here: string; isAdmin: boolean; onClose: () => void; onDone: () => void;
 }) {
   const [name, setName] = useState(sheet.type === "rename" ? sheet.entry.name : "");
   const [busy, setBusy] = useState(false);
@@ -305,12 +304,11 @@ function EntrySheet({ sheet, scope, here, username, isAdmin, onClose, onDone }: 
   }, [onDone]);
 
   if (sheet.type === "move") {
-    // Everyone moves within their own space; admins may use the whole drive.
-    const start = isAdmin ? (scope === "shared" ? "" : username) : username;
+    // Everyone moves within their own folder; admins also to Theatre.
     return (
       <FolderPicker
         scope={isAdmin ? "shared" : "mine"}
-        start={start}
+        start={here}
         exclude={sheet.entry.path}
         error={error}
         onClose={onClose}

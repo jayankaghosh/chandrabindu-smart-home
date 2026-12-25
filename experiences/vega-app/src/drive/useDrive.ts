@@ -35,7 +35,7 @@ export function openWith(entry: DriveEntry, row: DriveEntry[], lanBase: string |
 }
 
 const listVideos = (lanBase: string, token: string) =>
-  allParts(offset => request(lanBase, `/api/drive/search?scope=shared&own=1&q=&kind=video&limit=${PART}&offset=${offset}`, {token}));
+  allParts(offset => request(lanBase, `/api/drive/search?scope=theatre&own=1&q=&kind=video&limit=${PART}&offset=${offset}`, {token}));
 
 export async function loadDrive(lanBase: string, token: string): Promise<Loaded> {
   const [text, videos] = await Promise.all([

@@ -111,18 +111,18 @@ test("only dislikes never ask, and a failed ask keeps the last answer and waits"
 test("the check names broken paths, missing details and unlisted videos", () => {
   const root = path.join(dir, "drive");
   const put = (p, s = "x") => { fs.mkdirSync(path.dirname(path.join(root, p)), { recursive: true }); fs.writeFileSync(path.join(root, p), s); };
-  for (const p of ["Good/Good.mp4", "Good/Good.en.srt", "New/New.mkv", "Library/pictures/g.jpg", "mia/home.mp4", ".uploads/x.mp4"]) put(p);
-  const good = { ...film("Good", ["Drama"], ["calm"]), description: "Quiet.", rating: "U", poster: "Library/pictures/g.jpg", backdrop: "Library/pictures/g.jpg" };
-  const save = (o) => put("Library/library.json", typeof o === "string" ? o : JSON.stringify(o));
+  for (const p of ["Theatre/Good/Good.mp4", "Theatre/Good/Good.en.srt", "Theatre/New/New.mkv", "Theatre/Library/pictures/g.jpg", "Drive/mia/home.mp4", ".uploads/x.mp4"]) put(p);
+  const good = { ...film("Good", ["Drama"], ["calm"]), file: "Theatre/Good/Good.mp4", description: "Quiet.", rating: "U", poster: "Theatre/Library/pictures/g.jpg", backdrop: "Theatre/Library/pictures/g.jpg" };
+  const save = (o) => put("Theatre/Library/library.json", typeof o === "string" ? o : JSON.stringify(o));
   save({ films: [good], series: [] });
-  assert.deepEqual(checkLibrary(root, ["mia"]), ["Not in the library: New/New.mkv"]);
-  save({ films: [good, { ...good, file: "Gone/Gone.mp4", poster: "Library/pictures/no.jpg", genres: [] }] });
-  const said = checkLibrary(root, ["mia"]).join("\n");
-  assert.match(said, /Missing file: Gone\/Gone\.mp4/);
-  assert.match(said, /Missing file: Library\/pictures\/no\.jpg/);
+  assert.deepEqual(checkLibrary(root), ["Not in the library: Theatre/New/New.mkv"]);
+  save({ films: [good, { ...good, file: "Theatre/Gone/Gone.mp4", poster: "Theatre/Library/pictures/no.jpg", genres: [] }] });
+  const said = checkLibrary(root).join("\n");
+  assert.match(said, /Missing file: Theatre\/Gone\/Gone\.mp4/);
+  assert.match(said, /Missing file: Theatre\/Library\/pictures\/no\.jpg/);
   assert.match(said, /Gone\/Gone\.mp4 has no genres/);
   save({ films: [{ ...good, rating: undefined }] });
-  assert.match(checkLibrary(root, ["mia"]).join("\n"), /Good\/Good\.mp4 has no rating/);
+  assert.match(checkLibrary(root).join("\n"), /Good\/Good\.mp4 has no rating/);
   save("{oops");
-  assert.match(checkLibrary(root, [])[0], /can't be read/);
+  assert.match(checkLibrary(root)[0], /can't be read/);
 });

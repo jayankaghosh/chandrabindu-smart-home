@@ -131,17 +131,22 @@ header, `curl -H 'X-Real-IP: 192.168.1.5' <hub>/api/drive/list`, must get 403 `l
 Uploads are resumable, never overwrite existing files, and partial uploads
 older than 24 hours are removed.
 
-Each person's folder is private: only they and the admin see it. The owner or the
-admin can turn on "Visible to everyone in the house" for any file or folder in it;
+The drive holds two folders. Nothing else on it is shown to anybody:
+
+- **`Theatre/`**: all films and series, and what describes them (`Theatre/Library`). Everyone in the house sees it; the
+  admin can change it.
+- **`Drive/<person>/`**: each person's own folder, for everything else. It has their username, unless
+  `driveFolders` in `data/config.json` gives another name: `"driveFolders": { "admin": "Joy" }`.
+
+The Drive screen shows **My Drive** (your own folder), **Shared by others** and **Theatre**. A person's folder is private,
+from the admin too. They can turn on "Visible to everyone in the house" for any file or folder in it, and it then shows
+under Shared by others for everybody else;
 a shared folder shares everything inside it, including files added later. Others
-can view, stream and download shared items but never change them. House folders
-(top level, not a person's folder) are visible to everyone. The shared list is
+can view, stream and download shared items but never change them. The shared list is
 kept in `data/driveShares.json` and included in backups.
 
-Upgrading: a hub that ran the Drive before sharing has no `data/driveShares.json`,
-so after this update every person's folder is private. House folders stay visible.
-The owner or admin should switch on "Visible to everyone in the house" for
-anything others (and the TV) should still see.
+Upgrading a hub from before these two folders: stop the app, move the films, series and `Library` into `Theatre/` and each person's
+folder into `Drive/`, and put `Theatre/` in front of every path in `Theatre/Library/library.json`. Until then the Drive looks empty.
 
 ### Adding films and shows
 
@@ -151,7 +156,7 @@ overwrite a video that is already there.
 1. **Subtitles are always English.** A film or show that isn't in English gets a second file, its own language
    written in English letters and not in its own script: a Hindi film has `<video name>.en.srt` and
    `<video name>.hi.srt`, and the second reads "kitne aadmi the". Any other language only when it is asked for.
-2. **Video.** One folder per film ("Corpse Bride (2005)"), one folder per show with one per season.
+2. **Video.** In the drive's `Theatre` folder, one folder per film ("Corpse Bride (2005)"), one folder per show with one per season.
    AC3 and DTS sound doesn't play on the Fire TV Stick with Vega: make it AAC before copying.
 3. **Subtitles.** Check the video for English text subtitles inside it (`ffprobe`). If there
    are none, put `<video name>.en.srt` beside the video, in UTF-8. Open the file first: some
@@ -159,23 +164,23 @@ overwrite a video that is already there.
    Check it against that exact copy: a subtitle made for another cut or release runs
    early or late. Picture subtitles (PGS) don't show on the Vega TV, nor do subtitles
    inside a film the Vega app can't read itself (AV1), so those need the `.srt` too.
-4. **Pictures**, in the drive's `Library/pictures`: `<name>-poster.jpg` (standing, about 780 px wide, the
+4. **Pictures**, in `Theatre/Library/pictures`: `<name>-poster.jpg` (standing, about 780 px wide, the
    card) and `<name>-fanart.jpg` (lying, up to 1920 px, the large picture; best with the left side dark for
    the text). Leave out advert pictures.
-5. **The library.** One file, `Library/library.json` at the top of the drive, says what everything is. The TVs build
-   their rows, search and suggestions from it. Every path in it starts at the top of the drive.
+5. **The library.** One file, `Theatre/Library/library.json`, says what everything is. The TVs build
+   their rows, search and suggestions from it. Every path in it starts at the top of the drive, so with `Theatre/`.
 
    ```json
-   { "films": [ { "file": "Corpse Bride (2005)/film.mp4", "title": "Corpse Bride", "year": 2005,
+   { "films": [ { "file": "Theatre/Corpse Bride (2005)/film.mp4", "title": "Corpse Bride", "year": 2005,
                   "description": "What it is about.", "genres": ["Animation", "Romance"],
                   "keywords": ["stop motion", "wedding", "Tim Burton"],
                   "rating": "PG",
-                  "poster": "Library/pictures/corpse-bride-poster.jpg",
-                  "backdrop": "Library/pictures/corpse-bride-fanart.jpg" } ],
-     "series": [ { "folder": "Lost", "title": "Lost", "year": 2004, "description": "What the show is about.",
+                  "poster": "Theatre/Library/pictures/corpse-bride-poster.jpg",
+                  "backdrop": "Theatre/Library/pictures/corpse-bride-fanart.jpg" } ],
+     "series": [ { "folder": "Theatre/Lost", "title": "Lost", "year": 2004, "description": "What the show is about.",
                    "genres": ["Drama", "Mystery"], "keywords": ["island"], "poster": "…", "backdrop": "…",
                    "seasons": [ { "season": 1, "episodes": [
-                     { "episode": 1, "file": "Lost/Season 1/Lost.S01E01.mkv", "title": "Pilot",
+                     { "episode": 1, "file": "Theatre/Lost/Season 1/Lost.S01E01.mkv", "title": "Pilot",
                        "description": "What the episode is about." } ] } ] } ] }
    ```
 
@@ -191,8 +196,8 @@ overwrite a video that is already there.
      shows it. Leave it as it is, and start each edit from the hub's current file.
    - Never change a series' `folder`: saved places and likes hang on it. Season 0 is Specials.
 6. **Check.** The checksums match, then `node scripts/check-library.mjs <the drive's folder>` says
-   "The library is complete." It names broken paths, missing details and videos nobody listed. Those are not
-   among the films: the TVs and Theatre leave them out, which is right for family videos. The TV reads the library each time Drive opens, so close Drive and
+   "The library is complete." It names broken paths, missing details and videos nobody listed. Those show nowhere
+   in Theatre, so family videos belong in someone's own folder. The TV reads the library each time Drive opens, so close Drive and
    open it again to see a new film.
 7. **Tidy up.** With the checksums matching, the copy on your computer can go.
 

@@ -1,11 +1,11 @@
-// Library/library.json, the one file that says what the films and series on the drive are, and what the Drive's pages
+// Theatre/Library/library.json, the one file that says what the films and series on the drive are, and what the Drive's pages
 // make of it: Home's rows, the genres and the search. Its paths start from the top of the drive (README, "Adding films
 // and shows"). Port of DriveLibrary.kt.
 import {continueWatching, inProgress, parseResume, seriesResume, shouldOffer, timeLeft} from './resume';
 import {detectSeries, Episode, episodeCode, episodeLabel, plainVideos, Series, seriesInfo, sorted} from './series';
 import {DriveEntry, titleOf} from './titles';
 
-export const LIBRARY_FILE = 'Library/library.json';
+export const LIBRARY_FILE = 'Theatre/Library/library.json';
 export const LIBRARY_MAX_BYTES = 16 * 1024 * 1024;
 
 /** `videos` are all of them, with their details; `plain` the ones that are no episode of `series`. */

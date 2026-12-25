@@ -2,7 +2,8 @@
 
 export type DriveKind = "folder" | "image" | "video" | "audio" | "pdf" | "text" | "other";
 export type DriveEntry = { path: string; name: string; parent: string; owner: string; kind: DriveKind; size: number; mtime: number; shared?: boolean; sharedVia?: string };
-export type Scope = "mine" | "shared";
+/** "shared" is everything one may see, for picking a folder. */
+export type Scope = "mine" | "others" | "theatre" | "shared";
 export type Sort = "name" | "date" | "size" | "type";
 export type DriveStatus = { enabled: boolean; connected: boolean; lanUrl: string | null };
 
@@ -57,9 +58,9 @@ export const lanLink = (lanUrl: string, scope: Scope, path: string) =>
   `${lanUrl.replace(/\/$/, "")}/?${new URLSearchParams({ drive: `${scope}:${path}` })}`;
 
 /** Read a `drive` link value back into scope and path (null when it isn't one). */
-export function parseDriveLink(v: string | null): { scope: Scope; path: string } | null {
-  const m = /^(mine|shared):([\s\S]*)$/.exec(v ?? "");
-  return m && m[2].length < 1000 ? { scope: m[1] as Scope, path: m[2] } : null;
+export function parseDriveLink(v: string | null): { scope: Exclude<Scope, "shared">; path: string } | null {
+  const m = /^(mine|others|theatre|shared):([\s\S]*)$/.exec(v ?? "");
+  return m && m[2].length < 1000 ? { scope: m[1] === "shared" ? "others" : (m[1] as "mine"), path: m[2] } : null;
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));

@@ -128,7 +128,7 @@ to the browser), `app/api/gateway/route.ts` + `app/api/gateway/reinit/route.ts`
 
 | File / dir | Contents | Written by |
 |------------|----------|------------|
-| `config.json` | Admin `passwordHash`/`Salt`, auto-generated `sessionSecret`, `houseName`, `users[]` (standard users), room locks, Tuya creds, insights model, **protected controls**, **`superProtected`** (the lifeline switch, or `{none:true}`), `shortcutToken` (shortcut API secret), `goodnight` (`{order, skip}` room ids for the Goodnight round), `location` (lat/lng), app `locked`+`lockInfo`, `loopGuard` thresholds, `driveRetired` (removed users whose Drive folders stay private) | onboarding, Settings, `lib/config.ts` (+ gateway `loopguard.js` writes `locked`) |
+| `config.json` | Admin `passwordHash`/`Salt`, auto-generated `sessionSecret`, `houseName`, `users[]` (standard users), room locks, Tuya creds, insights model, **protected controls**, **`superProtected`** (the lifeline switch, or `{none:true}`), `shortcutToken` (shortcut API secret), `driveFolders` (`{username: folder name in Drive/}`, when it isn't the username), `goodnight` (`{order, skip}` room ids for the Goodnight round), `location` (lat/lng), app `locked`+`lockInfo`, `loopGuard` thresholds, `driveRetired` (removed users whose Drive folders stay private) | onboarding, Settings, `lib/config.ts` (+ gateway `loopguard.js` writes `locked`) |
 | `catalog.json` | Synced device catalog: `rooms[]` + `devices[]` (id, **key**, version, category, cloudName, functions with dpId/type/name/range) | cloud sync, `lib/store.ts` |
 | `overrides.json` | Local edits that survive re-sync: `deviceRoom`, `deviceName`, `roomName`, `controlName`, `extraRooms` | Settings/rename, `lib/store.ts` |
 | `automations.json` | `automations[]` (match all/any, conditions[] incl. time/sun triggers, actions[] incl. run-routine) | web UI, `lib/automations.ts` |
@@ -145,7 +145,7 @@ to the browser), `app/api/gateway/route.ts` + `app/api/gateway/reinit/route.ts`
 | `confirmations/` | Pictures for those questions, put there by hand (not in backups) | by hand |
 | `confirmed/<username>.json` | What that person agreed to: `{<question id>: {<film path or series folder>: time}}` | `lib/confirmations.ts` |
 | `drivePlaces/<username>.json` | Where that person left each film, episode and series: `{films, series}` | `lib/drivePlaces.ts` |
-| `driveShares.json` | `{shared: string[]}`: Home Drive paths (inside people's own folders) made visible to the whole house; a shared folder shares everything under it. Backed up | `/api/drive/share`, rename/move/delete in `/api/drive/entry` (`lib/driveShares.ts`) |
+| `driveShares.json` | `{shared: string[]}`: Home Drive paths (inside people's own folders, `Drive/<person>/…`) made visible to the whole house; a shared folder shares everything under it. Backed up | `/api/drive/share`, rename/move/delete in `/api/drive/entry` (`lib/driveShares.ts`) |
 | `drive-thumbs/` | Cached Home Drive thumbnails (only made when ffmpeg is installed). The drive's files themselves are NOT here: they live under `DRIVE_ROOT` (external disk, not backed up) | `/api/drive/thumb` |
 | `drive-mp4heads/` | Generated MP4 headers for MKV films, named by path + size + modified time (an empty file = "can't be shown as MP4"). Capped at 5 GB, least recently used dropped first; safe to delete, not backed up | `lib/mkvHeads.ts` |
 | `homekit/` | Apple Home bridge identity (`identity.json`: setup code, MAC-style id) + HAP pairing data (`persist/`). Included in backups so a restored hub stays paired | gateway `src/homekit.js` |
@@ -472,41 +472,41 @@ real time when the gateway is up.
     and `/api/metadata` carries `lanUrl` too. `lanUrl` = `HUB_LAN_URL`, else
     `http://<first LAN IPv4>`. The guard trusts nginx, so the Next server must
     listen on 127.0.0.1 only (see §13).
-  - **Scopes:** *My Drive* and *Shared Drive*. The owner of a path is its first
-    segment if that is a username, else "house". Admins edit everything and are
-    the only ones who can create top-level house folders; the drive root and
-    each user's top-level folder are structural for everyone, admins included: they
-    cannot be renamed, moved or deleted (`isStructural`).
-  - **Sharing** (`lib/driveShares.ts`, `PUT /api/drive/share {path, shared}`): a
-    person's own folder is private (them + admin). The owner or admin can make any
-    item inside it "Visible to everyone in the house"; a shared folder shares
+  - **What is where (asked for by Joy, 2026-12-26):** the drive holds two folders, and nothing else in it is shown to
+    anybody, the admin included:
+    - **`Theatre/`**: every film and series, and `Library/`. Everyone sees all of it. **New films and shows always go in here.**
+    - **`Drive/<person>/`**: one folder per person, for everything that isn't Theatre's. The folder's name is the
+      username unless `config.json#driveFolders` (`{username: folder}`) says otherwise: `admin` is `Drive/Joy`, `indu` is
+      `Drive/Indu`. Nobody can be added with a name that is someone else's folder.
+  - **Scopes** (`?scope=` in `/api/drive/list` and `/search`, `lib/driveIndex.ts`): `mine` (*My Drive*, one's own folder),
+    `others` (*Shared by others*: what other people marked, flattened into one list), `theatre`, and `shared` (all one may
+    see: older apps and "Move to" use it). `lib/drivePaths.ts` has the rules: `ownerOf` ("house" for Theatre, a username,
+    or "" for what nobody may see), `canWrite` (the owner; in Theatre the admin). The drive's root, anything directly in it
+    and each person's own folder can't be renamed, moved or deleted (`isStructural`).
+  - **Paths from before the two folders** (`theatrePath`): a path that doesn't start with `Theatre/` or `Drive/` is read as one
+    inside Theatre, so an app that isn't updated yet, or a place saved earlier, still finds its film.
+  - **Sharing** (`lib/driveShares.ts`, `PUT /api/drive/share {path, shared}`): a person's folder is private, from the admin
+    too. Its owner can make any item inside it "Visible to everyone in the house"; a shared folder shares
     everything beneath it, files added later included, and an item under it can't
-    be unshared alone (409 "Shared by folder <name>"). House items are always
-    visible (400 on share), a user's top-level folder can't be shared (400).
-    `canSee` gates list, search (so the TV's kind listings too), file, thumb and
+    be unshared alone (409 "Shared by folder <name>"). Theatre is always visible (400 on share), and a person's whole
+    folder can't be shared (400).
+    `canSee` gates list, search, file, thumb and
     entry; a hidden item is always **404**, never 403. Listing a hidden folder that
-    holds shared items returns just those shared roots, flattened; at the root a
-    person's folder shows only when it holds something shared. List entries carry
+    holds shared items returns just those shared roots, flattened. List entries carry
     `shared` and `sharedVia` (the shared folder above, when inherited). Sharing never
-    grants write rights. Rename/move rewrites stored paths (a move into a house
-    folder drops them), delete drops them.
-    Owners match usernames case-insensitively (`Joy/x` belongs to `joy`, for
+    grants write rights. Rename/move rewrites stored paths (a move into Theatre
+    drops them), delete drops them.
+    Folder names match case-insensitively (`Drive/JOY/x` is Joy's, for
     exFAT disks); share paths match exactly. A full index walk of a mounted disk
     drops stored shares whose path is gone (never when a folder couldn't be read
     or the disk reads empty), so deleting and re-creating an item outside the app
     within the 10-minute index age keeps its share until the next rebuild.
-    Removing a user drops their shares and adds the name to
-    `config.json#driveRetired`, so their folder stays private (admin only) instead
-    of becoming a house folder; adding the name back removes it from that list.
+    Removing a user drops their shares; their folder stays on the disk, seen by nobody until the name is added back.
     Reads also check the real path behind symlinks. Known and accepted: the
     names of hidden folders above a shared item show in its `path`/`parent` and
     match in search.
     A corrupt store is renamed to `driveShares.json.corrupt-<time>` before a
     change starts it empty; any other read error fails the change.
-    **Upgrading:** a hub that ran the Drive before sharing has no
-    `data/driveShares.json`, so after the update every person's folder is private.
-    House folders stay visible. The owner or admin should switch on "Visible to
-    everyone in the house" for anything others (and the TV) should still see.
   - **Uploads:** chunked and resumable (32 MiB pieces, `lib/driveUpload.ts`), never
     overwrite (a clash gets a new name). Partials live in `DRIVE_ROOT/.uploads` and
     are dropped after 24h idle. Downloads and video/audio stream with HTTP Range
@@ -534,7 +534,7 @@ real time when the gateway is up.
        language only when it is named.
     3. **Sound and video the Vega stick can play** (AC3 / DTS become AAC). Convert on the Mac, before copying: the hub's
        disk is failing, so only copy to it.
-    4. **Pictures:** poster and fanart in the drive's `Library/pictures`.
+    4. **Pictures:** poster and fanart in `Theatre/Library/pictures`.
     5. **Description** in our own words, never copied, giving nothing away.
        **Groups** go in the same `genres` list, after the real genres: every one already in the file that fits ("Anime",
        "Based on a book", "Under 100 minutes" by its real running time), so each row on Home stays complete. Start a new group
@@ -543,22 +543,22 @@ real time when the gateway is up.
        US's), from a source that says so, never guessed. **If it is for adults** (A, 18, R18, NC-17, TV-MA), add `warnings`,
        the reasons in a few plain words each ("strong violence", "drug use"): together they make the "For adults only"
        question come up before it starts. Tell the user which certificate was used, and when none could be found.
-    7. **Copy** each file under a hidden name (`.incoming.part`), compare checksums, then rename it. Never overwrite a video.
-    8. **Put all of it in the JSON,** `Library/library.json`: for a film, title, year, description, genres, keywords, poster,
+    7. **Copy** the folder into **`Theatre/`** on the drive (`/home/joy/shared/Theatre/<film or show>/`, never beside it), each file under a hidden name (`.incoming.part`), compare checksums, then rename it. Never overwrite a video.
+    8. **Put all of it in the JSON,** `Theatre/Library/library.json`, every path in it starting with `Theatre/`: for a film, title, year, description, genres, keywords, poster,
        backdrop, rating and warnings; for a series the same, plus `seasons` with every episode's number, file, title and
        description. Copy the old `library.json` aside before replacing it.
-    9. **Check:** `node scripts/check-library.mjs <the drive's folder>` on the hub, until no film or show is named (someone's
-       own videos may be: they stay out of Theatre and the TVs, so leave them unlisted).
+    9. **Check:** `node scripts/check-library.mjs <the drive's folder>` on the hub, until no film or show is named (it looks
+       only in Theatre; someone's own videos belong in their folder in `Drive/`).
     10. **Delete it from the Mac:** once the checksums match, the download and anything made from it go to the Mac's Trash.
         Emptying the Trash is the user's.
   - **Thousands of films:** `GET /api/drive/search` gives at most 1,000 at a time and the `total`; ask again with `&offset=`
-    until it is reached (`allParts` in `library.ts` and `Drive.kt`). `&own=1` leaves out Library/ and subtitle files. The
+    until it is reached (`allParts` in `library.ts` and `Drive.kt`). `&own=1` leaves out Theatre/Library/ and subtitle files. The
     Theatre and both TV apps load the text of the whole list, so rows and search are instant, but draw cards and fetch
     pictures only near the screen: `components/More.tsx` on the web (also the Drive section), lazy lists on the TVs. Never
     `map` a whole list of files into cards. `library.json` may be up to 16 MiB (`LIBRARY_MAX_BYTES`, in three places).
-  - **The library file** (`Library/library.json`, format in README, `lib/driveLibrary.ts`): the one place that says
+  - **The library file** (`Theatre/Library/library.json`, format in README, `lib/driveLibrary.ts`): the one place that says
     what the drive's films and shows are. **Any change to a film's or show's files (added, renamed, moved, removed)
-    changes this file and `Library/pictures` in the same go.** Film and season folders hold only videos and their
+    changes this file and `Theatre/Library/pictures` in the same go.** Film and season folders hold only videos and their
     subtitles. Older `film.json`, `series.json`, `poster.jpg` and `fanart.jpg` files are no longer read when
     a film is in the library; they stay only until every TV has an app that reads the library.
   - **Search with AI** (`lib/driveAiSearch.ts`, `POST /api/drive/ai-search {q}` -> `{ids, words}`, allowed for a paired TV): a
@@ -583,7 +583,7 @@ real time when the gateway is up.
     no app handles HTML: a new tag is added there and in all three `Gate`s. A broken file keeps the last good rules.
     The gate wraps the player itself, once per video, so up next and the episode list can't go round it, and it **fails
     closed** (only a 404, an older hub, plays without asking). Web `theatre/Gate.tsx`, Vega `drive/Gate.tsx`, Android
-    `TvGate.kt`. It is a question, not a lock: the plain Drive screens and `/api/drive/file` don't ask.
+    `ui/theatre/FilmGate.kt`. It is a question, not a lock: the plain Drive screens and `/api/drive/file` don't ask.
   - **Places** (`lib/drivePlaces.ts`, `/api/drive/places`, `data/drivePlaces/<username>.json`): one Continue watching per
     person on both TVs and the web. PUT `{films, series}` sends what a device has and answers with that person's latest
     from every device: the place saved last wins (its `at` time; a time ahead of the hub's clock counts as now). Allowed for a
@@ -770,7 +770,7 @@ Persisted in `localStorage["ui-theme"]` per browser, **not** server-side.
   opens the full Drive (`/drive`), and Back there returns to Theatre (`back` in `pages.ts`). Classic has no Drive or Theatre,
   so `HomeRoot` shows those two in Sleek.
 - **Addresses** (`components/pages.ts`, `app/[[...path]]/page.tsx`): every page has its own URL in all three themes, so a
-  refresh stays put and the browser's Back works: `/rooms/<id>`, `/usage`, `/drive/<mine|shared>/<folders>?v=<key of the open file>`,
+  refresh stays put and the browser's Back works: `/rooms/<id>`, `/usage`, `/drive/<mine|others|theatre>/<folders>?v=<key of the open file>`,
   `/nearby-share` (`/share` is the public page), `/goodnight`, `/theatre/<page>`, `/theatre/show|play?v=<key>` (`fileKey(path)`: a file's name
   is never in the address; find the file by comparing keys). The
   address is the state: never keep a second copy of "which page". Move with `go` (new step), `swap` (same step: next
@@ -950,6 +950,12 @@ the app:
   Edit Mode authoring are intentionally not in the Android app (web only). The gear opens the app's own
   settings (hub address, theme, tile bindings, account). Keep it visually in
   step with `components/sleek/` when the web UI changes.
+- **Phone: Home Control or Drive** (`ui/PhoneApp.kt`, `data/Phone.kt`): each launch asks, as on the TV; tiles, the widget,
+  shortcuts and notifications go straight to Home Control. Drive is Theatre as on the web's narrow screen
+  (`ui/theatre/`: films and series only, plus "All files", the Drive screen). `ui/theatre/` also holds what the TV shares: loading
+  the library (`Theatre.kt`), cards, the player's engine (`Film.kt`) and the question before a film (`FilmGate.kt`).
+- **Settings** shows groups first and one group's panels at a time (`data/SettingsGroups.kt`, tested so that no panel is
+  left out); linking a device is at the top.
 - **Several people on one TV** (both TV apps alike; Android `ui/tv/TvPeople.kt`, Vega `src/session/WhoScreen.tsx`,
   `ProfileScreen.tsx`, `me.tsx`): "Who's watching?" each time the app opens and after 30 minutes away. Each person signs in once
   with their own code and stays signed in; signing out touches only the one watching. After every sign-in the TV asks for a
@@ -989,6 +995,17 @@ cookie jar are encrypted with an Android Keystore AES-GCM wrapper
 `res/xml/network_security_config.xml`.
 
 ---
+
+## 11d. iOS app: start screen, Theatre and Settings (`experiences/ios-app/`)
+
+The rest of the app is in its README.
+- **Home Control or Drive** (`UI/Launch/StartView.swift`, `State/AppRouter.swift`): each launch asks, as on the TV. Drive is
+  Theatre (`UI/Theatre/`, `State/TheatreStore.swift`; films and series only, plus "All files", the Drive screen).
+- **Player** (`Player/`): MP4 through AVPlayer. It can't open MKV, so `Mkv*.swift` reads the file from the hub in slices and hands
+  its frames to the system's decoders; nothing is converted. DTS, TrueHD, Opus and FLAC sound plays silently, with a note.
+- **Settings** shows groups first, then one group's panels (`State/SettingsMap.swift`, tested so that no panel is left out);
+  linking a device is at the top.
+- `Model/DriveLibrary`, `DriveSeries`, `DriveTitles` and `DriveSubtitles` are copies of the Vega app's `src/drive/`: change both.
 
 ## 11e. Vega TV app (`experiences/vega-app/`)
 

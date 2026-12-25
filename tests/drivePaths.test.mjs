@@ -49,24 +49,22 @@ test("resolveInRoot", () => {
 });
 
 test("ownerOf and canWrite", () => {
-  assert.equal(d.ownerOf("joy/x.pdf", U), "joy");
-  assert.equal(d.ownerOf("Movies/x.mkv", U), "house");
-  assert.equal(d.ownerOf("", U), "house");
-  const joy = { username: "joy", role: "user" };
-  const admin = { username: "admin", role: "admin" };
-  assert.equal(d.canWrite("joy/a", joy, U), true);
-  assert.equal(d.canWrite("joy", joy, U), true);
-  assert.equal(d.canWrite("mom/a", joy, U), false);
-  assert.equal(d.canWrite("mom/a", admin, U), true);
-  assert.equal(d.canWrite("Movies/a", joy, U), false);
-  assert.equal(d.canWrite("Movies/a", admin, U), true);
-  assert.equal(d.canWrite("", admin, U), false);
-  assert.equal(d.canWrite("", joy, U), false);
-  // Listing: admins may add house folders at the root, nobody may change the root itself.
-  assert.equal(d.canAddTo("", admin, U), true);
-  assert.equal(d.canAddTo("", joy, U), false);
-  assert.equal(d.canAddTo("joy", joy, U), true);
-  assert.equal(d.canAddTo("Movies", joy, U), false);
+  const people = [{ username: "admin", folder: "Joy" }, "indu"];
+  const owner = (p) => d.ownerOf(p, people);
+  assert.deepEqual(["Drive/Joy/x.pdf", "Drive/joy", "Drive/indu/a", "Theatre/A/A.mkv", "Theatre"].map(owner), ["admin", "admin", "indu", "house", "house"]);
+  // Nobody's: hidden from everyone.
+  assert.deepEqual(["", "Drive", "Drive/admin/x", "Joy/x", "Films/x.mkv", "theatre/x"].map(owner), ["", "", "", "", "", ""]);
+  assert.equal(d.homeOf("admin", people), "Drive/Joy");
+  assert.equal(d.homeOf("indu", people), "Drive/indu");
+  const indu = { username: "indu", role: "user" }, admin = { username: "admin", role: "admin" };
+  const may = (who) => ["", "Drive", "Films/a", "Drive/indu", "Drive/indu/a", "Drive/Joy/a", "Theatre/a"].filter((p) => d.canWrite(p, who, people));
+  assert.deepEqual(may(indu), ["Drive/indu", "Drive/indu/a"]);
+  assert.deepEqual(may(admin), ["Drive/indu", "Drive/indu/a", "Drive/Joy/a", "Theatre/a"]);
+});
+
+test("a film's path from before Theatre/ still finds it", () => {
+  assert.deepEqual(["Lost/a.mkv", "Library/library.json", "Theatre/Lost/a.mkv", "Drive/Joy/a.jpg", "Drive", ""].map(d.theatrePath),
+    ["Theatre/Lost/a.mkv", "Theatre/Library/library.json", "Theatre/Lost/a.mkv", "Drive/Joy/a.jpg", "Drive", ""]);
 });
 
 test("uniqueName", () => {

@@ -1,5 +1,5 @@
 import fs from "node:fs";
-import { DrivePathError, ownerOf } from "./drivePaths.ts";
+import { DrivePathError } from "./drivePaths.ts";
 
 export const driveRoot = (): string | null => process.env.DRIVE_ROOT?.trim() || null;
 
@@ -28,6 +28,5 @@ export function contentDisposition(kind: "inline" | "attachment", name: string):
   return `${kind}; filename="${ascii}"; filename*=UTF-8''${star}`;
 }
 
-/** The root and each user's top-level folder can't be renamed, moved or deleted by anyone. */
-export const isStructural = (rel: string, users: string[]): boolean =>
-  !rel || (!rel.includes("/") && ownerOf(rel, users) !== "house");
+/** The root, Theatre, Drive and each person's own folder can't be renamed, moved or deleted by anyone. */
+export const isStructural = (rel: string): boolean => /^([^/]*|Drive\/[^/]+)$/.test(rel);
