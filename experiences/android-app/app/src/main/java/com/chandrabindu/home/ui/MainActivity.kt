@@ -9,37 +9,21 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -53,17 +37,13 @@ import com.chandrabindu.home.ui.tv.TvApp
 import com.chandrabindu.home.ui.tv.TvSignIn
 import androidx.compose.runtime.remember
 import com.chandrabindu.home.ui.sleek.DarkSleek
-import com.chandrabindu.home.ui.sleek.IconBtn
 import com.chandrabindu.home.ui.sleek.LightSleek
 import com.chandrabindu.home.ui.sleek.LocalSleek
-import com.chandrabindu.home.ui.sleek.Lucide
-import com.chandrabindu.home.ui.sleek.SleekApp
 import com.chandrabindu.home.ui.sleek.SleekBackdrop
 import com.chandrabindu.home.ui.sleek.SleekChecking
 import com.chandrabindu.home.ui.sleek.SleekLogin
 import com.chandrabindu.home.ui.sleek.SleekBackupCodesScreen
 import com.chandrabindu.home.ui.sleek.SleekTwoFactorScreen
-import com.chandrabindu.home.ui.sleek.SleekSettings
 import com.chandrabindu.home.ui.sleek.SleekOnboarding
 import com.chandrabindu.home.ui.sleek.SleekServerScreen
 import com.chandrabindu.home.ui.sleek.ThemeStore
@@ -119,7 +99,7 @@ class MainActivity : ComponentActivity() {
     private fun takeLaunchAction(intent: Intent?) {
         // Reopened from Recents, the old shortcut intent comes back: don't run it twice.
         if (intent == null || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
-        LaunchAction.parse(intent?.action, intent?.getStringExtra(LaunchAction.EXTRA_ROUTINE))?.let { repo.launch.value = it }
+        LaunchAction.of(intent.action, intent.getStringExtra(LaunchAction.EXTRA_ROUTINE))?.let { repo.launch.value = it }
     }
 
     override fun onStart() {
@@ -150,13 +130,16 @@ fun AppRoot(repo: HomeRepository, api: SleekApi, theme: ThemeStore) {
     val view = LocalView.current
     val toggleTheme = { theme.set(if (dark) "light" else "dark") }
     val tv = remember { Tv.isTv(context) }
+    // Drive is dark in either theme.
+    var darkSide by remember { mutableStateOf(false) }
 
     // Status/navigation bar icons follow the app theme (which may differ from the system's).
+    val lightBars = !dark && !darkSide
     SideEffect {
         val window = (view.context as? android.app.Activity)?.window ?: return@SideEffect
         WindowCompat.getInsetsController(window, view).apply {
-            isAppearanceLightStatusBars = !dark
-            isAppearanceLightNavigationBars = !dark
+            isAppearanceLightStatusBars = lightBars
+            isAppearanceLightNavigationBars = lightBars
         }
     }
 
@@ -175,7 +158,7 @@ fun AppRoot(repo: HomeRepository, api: SleekApi, theme: ThemeStore) {
                     houseBehind -> {
                         val covered = s.isAway || s.phase == Phase.SERVER
                         Box(if (covered) Modifier.fillMaxSize().blur(8.dp) else Modifier.fillMaxSize()) {
-                            if (tv) TvApp(repo, api, s, theme) else SleekApp(repo, api, s, theme, toggleTheme)
+                            if (tv) TvApp(repo, api, s, theme) else PhoneApp(repo, api, s, theme, toggleTheme) { darkSide = it }
                         }
                         if (covered) {
                             Box(Modifier.fillMaxSize().background(if (sk.dark) Color(0xFF0B0D12).copy(alpha = 0.9f) else Color(0xFFEEF1F6).copy(alpha = 0.9f)).pointerInput(Unit) { detectTapGestures { } }) {

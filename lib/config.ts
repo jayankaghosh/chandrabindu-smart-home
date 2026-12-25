@@ -61,6 +61,8 @@ interface AppConfig {
   users?: StoredUser[];
   /** Names of removed users whose Home Drive folder stays private (admin only). */
   driveRetired?: string[];
+  /** Whose folder in the Home Drive has another name than their username: {"admin": "Joy"} (usernames in lower case). */
+  driveFolders?: Record<string, string>;
   /** The super admin's authenticator app. */
   totp?: TotpRecord;
   /** When required, every password sign-in also needs an authenticator code. */
@@ -338,6 +340,9 @@ export function addUser(username: string, password: string, role: Role = "user")
   if (users.some((u) => u.username.toLowerCase() === name.toLowerCase())) {
     throw new Error("That username already exists");
   }
+  if (Object.entries(config.driveFolders ?? {}).some(([who, f]) => who !== name.toLowerCase() && f.toLowerCase() === name.toLowerCase())) {
+    throw new Error("Someone's Drive folder already has that name");
+  }
   const salt = crypto.randomBytes(16).toString("hex");
   users.push({
     username: name,
@@ -372,6 +377,9 @@ export function removeUser(username: string, by?: string): void {
   const driveRetired = gone ? [...(config.driveRetired ?? []), gone.username] : config.driveRetired;
   write({ ...config, users, ...(driveRetired ? { driveRetired } : {}) });
 }
+
+/** The name of this person's folder in the Home Drive. */
+export const driveFolder = (username: string): string => read()?.driveFolders?.[username.toLowerCase()] ?? username;
 
 /** Removed users whose Drive folders stay private. */
 export function getDriveRetired(): string[] {

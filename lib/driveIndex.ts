@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
-import { kindOf, ownerOf } from "./drivePaths.ts";
-import type { DriveKind } from "./drivePaths.ts";
+import { kindOf, ownerOf, PEOPLE, THEATRE } from "./drivePaths.ts";
+import type { DriveKind, Person } from "./drivePaths.ts";
 import { pruneShares } from "./driveShares.ts";
 
 export type DriveEntry = {
@@ -9,7 +9,7 @@ export type DriveEntry = {
 };
 
 /** Every visible entry under `root`. `report.complete` turns false if any folder couldn't be read. */
-export function walk(root: string, users: string[], report?: { complete: boolean }): DriveEntry[] {
+export function walk(root: string, users: Person[], report?: { complete: boolean }): DriveEntry[] {
   const out: DriveEntry[] = [];
   const visit = (rel: string) => {
     let names: string[];
@@ -34,22 +34,27 @@ export function walk(root: string, users: string[], report?: { complete: boolean
 
 export const fold = (s: string): string => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
-export const scopeRoot = (scope: "mine" | "shared", user: string): string => (scope === "mine" ? user : "");
+/** "others" is what other people share. "shared" is all one may see, asked for by apps from before Theatre/ and Drive/. */
+export type DriveScope = "mine" | "others" | "theatre" | "shared";
+export const parseScope = (v: string | null): DriveScope => (v === "mine" || v === "others" || v === "theatre" ? v : "shared");
+/** Where a scope starts; `home` is the person's own folder. */
+export const scopeRoot = (scope: DriveScope, home: string): string => ({ mine: home, others: PEOPLE, theatre: THEATRE, shared: "" })[scope];
 
-/** Not in Library/ (what describes the films) and not a subtitle file. */
-export const isOwn = (e: DriveEntry): boolean => !e.path.startsWith("Library/") && !/\.(srt|vtt|ass|ssa|sub)$/i.test(e.name);
+/** Not in Theatre/Library/ (what describes the films) and not a subtitle file. */
+export const isOwn = (e: DriveEntry): boolean => !e.path.startsWith("Theatre/Library/") && !/\.(srt|vtt|ass|ssa|sub)$/i.test(e.name);
 
 export function searchEntries(
   all: DriveEntry[],
   q: string,
-  opts: { scope: "mine" | "shared"; user: string; kind?: DriveKind; limit?: number; visible?: (e: DriveEntry) => boolean },
+  opts: { scope: DriveScope; home: string; kind?: DriveKind; limit?: number; visible?: (e: DriveEntry) => boolean },
 ): DriveEntry[] {
   const words = fold(q).split(/\s+/).filter(Boolean);
   if (!words.length && !opts.kind) return [];
-  const base = scopeRoot(opts.scope, opts.user);
+  const base = scopeRoot(opts.scope, opts.home);
   const scored: { e: DriveEntry; score: number }[] = [];
   for (const e of all) {
     if (base && e.path !== base && !e.path.startsWith(base + "/")) continue;
+    if (opts.scope === "others" && `${e.path}/`.startsWith(`${opts.home}/`)) continue;
     if (opts.kind && e.kind !== opts.kind) continue;
     if (opts.visible && !opts.visible(e)) continue;
     const p = fold(e.path);
@@ -92,7 +97,7 @@ type Cache = { root: string; at: number; /** How long the walk took, in ms. */ t
 const g = globalThis as unknown as { __shcDriveIndex?: { c: Cache } };
 const box = (g.__shcDriveIndex ??= { c: null });
 
-export function getIndex(root: string, users: string[]): DriveEntry[] {
+export function getIndex(root: string, users: Person[]): DriveEntry[] {
   if (!box.c || box.c.root !== root || Date.now() - box.c.at > Math.max(MAX_AGE_MS, box.c.took * 20)) {
     const report = { complete: true };
     const from = Date.now();
@@ -119,7 +124,7 @@ export function upsert(e: DriveEntry): void {
 }
 
 /** The index entry for `rel` as it is on disk now. */
-export const toEntry = (root: string, rel: string, users: string[]): DriveEntry => {
+export const toEntry = (root: string, rel: string, users: Person[]): DriveEntry => {
   const st = fs.statSync(path.join(root, rel));
   const name = path.posix.basename(rel);
   return {
@@ -129,7 +134,7 @@ export const toEntry = (root: string, rel: string, users: string[]): DriveEntry 
 };
 
 /** Upsert `rel` and every folder above it (they may have just been created), instead of a full re-walk. */
-export function upsertPath(root: string, rel: string, users: string[]): void {
+export function upsertPath(root: string, rel: string, users: Person[]): void {
   if (!box.c) return;
   const segs = rel.split("/");
   for (let i = 1; i <= segs.length; i++) upsert(toEntry(root, segs.slice(0, i).join("/"), users));

@@ -20,7 +20,8 @@ struct HomeSection: Identifiable {
         HomeSection(id: "schedules", title: "Schedules", subtitle: "Turn things on or off later", symbol: "alarm.fill", accent: [Tw.sky400, Tw.blue500], screen: .schedules),
         HomeSection(id: "usage", title: "Usage", subtitle: "Power, cost and switch time", symbol: "chart.bar.fill", accent: [Tw.rose400, Tw.red500], screen: .usage),
         HomeSection(id: "screensaver", title: "Screensaver", subtitle: "Clock & photos when idle", symbol: "display", accent: [Tw.slate500, Tw.slate400], screen: .screensaver),
-        // Shown only when the hub has a drive (driveOnly in SleekHome.tsx).
+        // These two show only when the hub has a drive (driveOnly in SleekHome.tsx).
+        HomeSection(id: "theatre", title: "Theatre", subtitle: "Films & series", symbol: "movieclapper.fill", accent: [Tw.rose500, Tw.indigo600], screen: nil),
         HomeSection(id: "drive", title: "Drive", subtitle: "Files on the hub", symbol: "externaldrive.fill", accent: [Tw.cyan500, Tw.blue600], screen: .drive),
         HomeSection(id: "share", title: "Nearby Share", subtitle: "Send files to a device", symbol: "dot.radiowaves.left.and.right", accent: [Tw.teal500, Tw.emerald500], screen: .share),
         HomeSection(id: "insights", title: "Insights", subtitle: "Your home at a glance", symbol: "sparkles", accent: [Tw.sky400, Tw.cyan500], screen: .insights),
@@ -119,16 +120,23 @@ struct HomeView: View {
     let nav: NavStack
     let openGoodnight: () -> Void
     let openAssistant: () -> Void
+    let openTheatre: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             StatusStrip(store: store)
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 160), spacing: 14)], spacing: 14) {
-                ForEach(HomeSection.all.filter { $0.id != "drive" || store.driveEnabled }) { section in
+                ForEach(HomeSection.all.filter { !["drive", "theatre"].contains($0.id) || store.driveEnabled == true }) { section in
                     let pending = store.schedules.count
                     NavTile(symbol: section.symbol, title: section.title,
                             subtitle: section.id == "schedules" && pending > 0 ? "\(pending) pending" : section.subtitle, accent: section.accent) {
-                        if let screen = section.screen { nav.push(screen) } else if section.id == "assistant" { openAssistant() } else { openGoodnight() }
+                        if let screen = section.screen { nav.push(screen) } else {
+                            switch section.id {
+                            case "assistant": openAssistant()
+                            case "theatre": openTheatre()
+                            default: openGoodnight()
+                            }
+                        }
                     }
                 }
             }

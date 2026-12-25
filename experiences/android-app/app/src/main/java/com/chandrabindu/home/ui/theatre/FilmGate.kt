@@ -1,4 +1,4 @@
-package com.chandrabindu.home.ui.tv
+package com.chandrabindu.home.ui.theatre
 
 import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
@@ -10,7 +10,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -45,11 +47,15 @@ import com.chandrabindu.home.data.DriveMedia
 import com.chandrabindu.home.data.HomeRepository
 import com.chandrabindu.home.ui.sleek.Spinner
 import com.chandrabindu.home.ui.sleek.Tw
+import kotlin.math.max
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /** [content] only once everything the hub asks about the video at [path] is agreed to, one question after another. Same as the Vega app's Gate.tsx. */
 @Composable
-internal fun TvGate(repo: HomeRepository, path: String, onLeave: () -> Unit, content: @Composable () -> Unit) {
+internal fun FilmGate(repo: HomeRepository, path: String, onLeave: () -> Unit, content: @Composable () -> Unit) {
     val scope = rememberCoroutineScope()
     var asks by remember { mutableStateOf<List<Confirmation>?>(null) }
     var trouble by remember { mutableStateOf(false) }
@@ -106,7 +112,7 @@ internal fun hexColor(s: String?): Color? {
 
 @Composable
 private fun Message(repo: HomeRepository, blocks: List<Block>) {
-    Column(Modifier.width(560.dp).heightIn(max = 340.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.widthIn(max = 560.dp).fillMaxWidth().heightIn(max = 340.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         for (b in blocks) when (b) {
             is Block.Picture -> {
                 val bmp by produceState<Bitmap?>(null, b.src) { value = DriveMedia.bitmap(repo.drive.pictureUrl(b.src), repo.client.token, 1024) }

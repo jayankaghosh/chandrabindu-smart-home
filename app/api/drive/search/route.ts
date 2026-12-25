@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireDrive, seer } from "@/lib/driveApi";
-import { getIndex, isOwn, searchEntries } from "@/lib/driveIndex";
+import { homeOf } from "@/lib/drivePaths";
+import { getIndex, isOwn, parseScope, searchEntries } from "@/lib/driveIndex";
 import { parseKind } from "@/lib/driveQuery";
 import { annotateShares, loadShares } from "@/lib/driveShares";
 
@@ -14,7 +15,7 @@ export async function GET(req: Request) {
   // `own=1` leaves out what only belongs to the films (artwork, library.json, subtitles), which would crowd out someone's own files.
   const own = !!q.get("own");
   const found = searchEntries(getIndex(ctx.root, ctx.users), q.get("q") ?? "", {
-    scope: q.get("scope") === "mine" ? "mine" : "shared", user: ctx.session.username, kind: parseKind(q.get("kind")),
+    scope: parseScope(q.get("scope")), home: homeOf(ctx.session.username, ctx.users), kind: parseKind(q.get("kind")),
     visible: (e) => (!own || isOwn(e)) && sees(e.path),
     limit: Infinity,
   });

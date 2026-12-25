@@ -18,12 +18,20 @@ test("a removed user's folder stays private; adding the name back gives it back"
   assert.deepEqual(c.getDriveRetired(), ["joy"]);
   const users = ["admin", "mum", ...c.getDriveRetired()];
   const mum = { username: "mum", role: "user" };
-  assert.equal(canSee("joy/x.mp4", mum, users, new Set()), false);
-  assert.equal(canSee("joy/x.mp4", { username: "admin", role: "admin" }, users, new Set()), true);
+  assert.equal(canSee("Drive/joy/x.mp4", mum, users, new Set()), false);
+  assert.equal(canSee("Drive/joy/x.mp4", { username: "admin", role: "admin" }, users, new Set()), false);
   c.removeUser("joy", "admin"); // already gone: no duplicate
   assert.deepEqual(c.getDriveRetired(), ["joy"]);
   c.addUser("Joy", "secret1");
   assert.deepEqual(c.getDriveRetired(), []);
+});
+
+test("a folder can have another name than its owner, and nobody else can take that name", () => {
+  const file = path.join(tmp, "data", "config.json");
+  fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(fs.readFileSync(file, "utf8")), driveFolders: { admin: "Boss" } }));
+  assert.equal(c.driveFolder("Admin"), "Boss");
+  assert.equal(c.driveFolder("mum"), "mum");
+  assert.throws(() => c.addUser("boss", "secret1"), /already has that name/);
 });
 
 test("house is a reserved username", () => {

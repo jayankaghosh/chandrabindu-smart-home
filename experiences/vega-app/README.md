@@ -85,7 +85,6 @@ the pages; one with nothing on it is left out.
   first), Recently added (a series counts as new when its newest episode is), You might like, Worth adding to the
   drive, Series, then one row per genre.
 - **Films** and **Series**: laid out like Home, with their own rows and one of all of them in order of title.
-- **Videos**, **Photos**, **Music** and **Text files**: everything of that kind on one page.
 - **Search**: titles, episodes, genres, keywords (people, places, subjects) and years, as you type.
   **Search with AI**, under the keyboard, also finds what isn't written anywhere, such as an actor or a director; the hub
   remembers it, so typing the same finds it next time. It needs AI features turned on in Settings.
@@ -93,9 +92,11 @@ the pages; one with nothing on it is left out.
 Select plays or opens. **Holding Select** on a film, series or episode offers Like and Dislike; the hub keeps
 them per person, so every TV shares them, and suggests from them. Back goes to Home, then to the menu, then out.
 
-Titles, pictures, genres and descriptions come from the drive's `Library/library.json` (see "Adding films and shows"
-in the main README). A video it doesn't list, such as a family video, is under Videos and
-not on Home, by its tidied file name ("The.Movie.2019.1080p.mkv" shows as "The Movie (2019)").
+Titles, pictures, genres and descriptions come from the drive's `Theatre/Library/library.json` (see "Adding films and shows"
+in the main README). A video it doesn't list and that is no episode, such as
+a family video, isn't on the TV; nor are photos, music and documents. Open those on the phone or the web app.
+Without a readable list every video shows under Films, by its tidied file name ("The.Movie.2019.1080p.mkv" shows as
+"The Movie (2019)").
 
 | In a film | |
 |---|---|
@@ -123,10 +124,6 @@ not on Home, by its tidied file name ("The.Movie.2019.1080p.mkv" shows as "The M
 - **Subtitles** come from `.srt` and `.vtt` files in the film's folder. Any name works when it is the only
   video there; otherwise name it after the film (`Movie.srt`, `Movie.en.srt`) or give it the same title
   and year. Text subtitles inside an MKV show too. The TV remembers the choice and the size (small, medium, large).
-- **Music:** Select plays and pauses, Left / Right jump 10 seconds (hold for 30 at a time), Up / Down
-  change song. Home pauses the song and keeps the place.
-- **Photos:** Left / Right. **Text files:** Up / Down (the first 64 KB). PDFs and other files open on
-  the phone or the web app.
 
 ### Series
 

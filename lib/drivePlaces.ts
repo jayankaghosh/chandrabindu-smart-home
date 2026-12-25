@@ -2,6 +2,7 @@
 // Each keeps its own copy and sends it here; the place saved last wins. Kept in data/drivePlaces/<username>.json.
 import fs from "node:fs";
 import path from "node:path";
+import { theatrePath } from "./drivePaths.ts";
 
 /** Films (and episodes) by path: "position:length:savedAt" in ms. Series by id: "position:length:savedAt:episode path". */
 export interface Places { films: Record<string, string>; series: Record<string, string> }
@@ -15,7 +16,9 @@ const fileFor = (user: string) =>
 
 const savedAt = (v: string) => Number(v.split(":", 3)[2] ?? 0);
 const valid = (kind: (typeof KINDS)[number], o: unknown): [string, string][] =>
-  Object.entries(o && typeof o === "object" ? o : {}).filter((e): e is [string, string] => !!e[0] && e[0].length <= 1024 && typeof e[1] === "string" && FORMAT[kind].test(e[1]));
+  Object.entries(o && typeof o === "object" ? o : {}).filter((e): e is [string, string] => !!e[0] && e[0].length <= 1024 && typeof e[1] === "string" && FORMAT[kind].test(e[1]))
+    // A TV or browser may still hold places from before the films moved into Theatre/.
+    .map(([k, v]) => [theatrePath(k), kind === "films" ? v : v.replace(/^((?:\d+:){3})([\s\S]*)$/, (_, at, file) => at + theatrePath(file))]);
 
 /** Takes in one device's places and gives back everyone's latest for this person. */
 export function mergePlaces(user: string, sent: { films?: unknown; series?: unknown }, now = Date.now()): Places {
@@ -24,7 +27,8 @@ export function mergePlaces(user: string, sent: { films?: unknown; series?: unkn
   try { d = JSON.parse(fs.readFileSync(file, "utf8")); } catch { /* none yet */ }
   let changed = false;
   const merged = (kind: (typeof KINDS)[number]) => {
-    const all = new Map(valid(kind, d?.[kind]));
+    const all = new Map<string, string>();
+    for (const [key, v] of valid(kind, d?.[kind])) if (savedAt(v) >= savedAt(all.get(key) ?? "")) all.set(key, v);
     for (const [key, v] of valid(kind, sent[kind])) {
       // A device whose clock runs ahead must not win for ever.
       const value = savedAt(v) > now ? v.replace(/^(\d+:\d+:)\d+/, `$1${now}`) : v;

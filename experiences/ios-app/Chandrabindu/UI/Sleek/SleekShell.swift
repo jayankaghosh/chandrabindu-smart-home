@@ -25,6 +25,7 @@ struct ScreenContainer<Content: View, Trailing: View>: View {
     let title: String
     var greeting: String?
     var onBack: (() -> Void)?
+    var onLogo: (() -> Void)?
     var scrolls = true
     var accessory: AnyView?
     /// Shows the mains banner under the header while the grid is out.
@@ -46,7 +47,7 @@ struct ScreenContainer<Content: View, Trailing: View>: View {
         }
         .safeAreaInset(edge: .top, spacing: 0) {
             VStack(spacing: 0) {
-                SleekHeader(title: title, greeting: greeting, onBack: onBack, trailing: trailing)
+                SleekHeader(title: title, greeting: greeting, onBack: onBack, onLogo: onLogo, trailing: trailing)
                 if let store { MainsBanner(store: store); PowerQualityBanner(store: store) }
                 accessory
             }
@@ -63,12 +64,13 @@ struct SleekShell: View {
     @Environment(\.sleek) private var s
     let router: AppRouter
     let store: HomeStore
-    @State private var nav = NavStack()
+    @Bindable var nav: NavStack
     @State private var rules: RulesStore
 
-    init(router: AppRouter, store: HomeStore) {
+    init(router: AppRouter, store: HomeStore, nav: NavStack) {
         self.router = router
         self.store = store
+        self.nav = nav
         _rules = State(initialValue: RulesStore(home: store))
         _assistant = State(initialValue: AssistantModel(home: store))
         _voice = State(initialValue: VoiceSession(home: store, audio: AudioIO()) { RealtimeSocket(model: $0, secret: $1) })
@@ -87,7 +89,7 @@ struct SleekShell: View {
 
     var body: some View {
         NavigationStack(path: $nav.path) {
-            ScreenContainer(title: store.houseName, greeting: Greeting.text(), store: store) {
+            ScreenContainer(title: store.houseName, greeting: Greeting.text(), onLogo: { router.side = .start }, store: store) {
                 if store.canEdit {
                     IconButton(symbol: syncing ? "hourglass" : "icloud.and.arrow.down", label: "Sync from cloud") { sync() }
                         .disabled(syncing)
@@ -98,7 +100,8 @@ struct SleekShell: View {
                 IconButton(symbol: "rectangle.portrait.and.arrow.right", label: "Log out") { confirmSignOut = true }
             } content: {
                 if store.loaded {
-                    HomeView(store: store, nav: nav, openGoodnight: { goodnightOpen = true }, openAssistant: { assistantOpen = true })
+                    HomeView(store: store, nav: nav, openGoodnight: { goodnightOpen = true }, openAssistant: { assistantOpen = true },
+                             openTheatre: { router.side = .theatre })
                 } else {
                     ProgressView().frame(maxWidth: .infinity).padding(.top, 80)
                 }
@@ -250,6 +253,7 @@ struct ScreenHost: View {
             DriveScreen(store: store, nav: nav, reloads: reloads)
         case .driveAt(let scope, let path):
             DriveScreen(store: store, nav: nav, reloads: reloads, scope: scope, path: path)
+                .id("\(scope):\(path)") // From one place to another this level stays, but it is a new screen.
         case .share:
             ShareScreen(store: store)
         case .insights:

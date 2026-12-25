@@ -51,6 +51,7 @@ enum class Section(val title: String, val subtitle: String, val from: Color, val
     SCHEDULES("Schedules", "Turn things on or off later", Tw.sky400, Tw.blue500),
     USAGE("Usage", "Power, cost and switch time", Tw.rose400, Tw.red500),
     DRIVE("Drive", "Photos, videos and files at home", Tw.sky500, Tw.blue500),
+    THEATRE("Theatre", "Films & series", Tw.rose500, Tw.indigo600),
     SHARE("Nearby Share", "Send files to a device", Tw.teal500, Tw.emerald500),
     SCREENSAVER("Screensaver", "Clock & photos when idle", Tw.slate500, Tw.slate400),
     INSIGHTS("Insights", "Your home at a glance", Tw.sky400, Tw.cyan500),
@@ -68,6 +69,7 @@ enum class Section(val title: String, val subtitle: String, val from: Color, val
             SCHEDULES -> Lucide.AlarmClock
             USAGE -> Lucide.BarChart3
             DRIVE -> Lucide.HardDrive
+            THEATRE -> Lucide.Film
             SHARE -> Lucide.Share2
             INSIGHTS -> Lucide.Sparkles
             GOODNIGHT -> Lucide.Moon
@@ -159,7 +161,7 @@ fun SleekHomeScreen(repo: HomeRepository, s: HomeState, driveEnabled: Boolean = 
             Spacer(Modifier.weight(1f))
             extra()
         }
-        TwoColumnGrid(Section.entries.filter { it != Section.DRIVE || driveEnabled }, 16) { sec, m ->
+        TwoColumnGrid(Section.entries.filter { (it != Section.DRIVE && it != Section.THEATRE) || driveEnabled }, 16) { sec, m ->
             val pending = s.schedules.size
             val sub = if (sec == Section.SCHEDULES && pending > 0) "$pending pending" else sec.subtitle
             NavTile(sec.icon, sec.title, sub, sec.from, sec.to, modifier = m) { open(sec) }

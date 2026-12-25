@@ -37,8 +37,6 @@ object Subtitles {
     }
 
     /** Kept off the TV's rows and search results: they belong to their video. */
-    fun isSubtitle(name: String) = ext(name) in EXTS
-
     /** What the player needs to read it; .sub (image based) has none. */
     fun mime(name: String): String? = when (ext(name)) {
         "srt" -> MimeTypes.APPLICATION_SUBRIP

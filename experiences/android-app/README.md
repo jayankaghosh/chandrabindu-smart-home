@@ -28,7 +28,7 @@ controlling the house **without opening the app at all**.
 - **Quick Settings tiles**. "All off" (asks before acting; the subtitle shows how
   many are on), **three favourite tiles** and a **routine tile**. By default the
   favourite tiles follow your first three favourites and the routine tile runs your
-  first routine; pick others in the app under Settings, Quick Settings tiles. The
+  first routine; pick others in the app under Settings, This phone. The
   routine tile asks you to unlock the phone first when used from the lock screen, and
   shows the result ("2 done") as its subtitle.
 - **Home-screen widget**. "N on" plus your favourites as one-tap toggles (one column
@@ -51,7 +51,7 @@ controlling the house **without opening the app at all**.
   the mains voltage goes wrong ("Low voltage: 190 V", high voltage or a sudden dip, by
   the limits in Settings, Power quality), once per problem. It clears itself when the
   voltage is back in range.
-- **Watch for power cuts** (Settings, Power cuts; off by default). Normally the alerts
+- **Watch for power cuts** (Settings, This phone, Power cuts; off by default). Normally the alerts
   above only arrive while the app or a tile, widget or Device controls panel is in use.
   Turn this on and a small, silent "Watching mains power" notification keeps the live
   connection open in the background, so a cut and the power coming back are announced
@@ -67,10 +67,24 @@ the hub's own background photo (`/background/sleek.jpg`, falling back to
 `/background.jpg`) and logo (`/logo.png`), cached so they show while away. It has
 everything the Sleek view has:
 
+- **Start screen**: every launch asks **Home Control** or **Drive**, as on the TV (Drive can be
+  picked only when the hub has a drive; otherwise the card says why). Back from either side, or a
+  tap on Home's logo, returns to it. The choice survives rotation and Android closing the app in the
+  background, not a fresh launch. A launcher shortcut, tile, notification, the widget or Device
+  controls skips it and opens Home Control (or stays on the side already open).
+- **Drive side (Theatre)**: always dark, the same pages as the web's Theatre on a phone, over a
+  bottom bar that slides sideways: Search, Home, Films, Series,
+  All files (the Drive browser below) and Home Control. Only films and series: anything else is in All files. Hold a card to like
+  or dislike. Search matches title, genre or year; "Search with AI" asks the hub. Series have their
+  seasons and episodes. Also opened by the Theatre tile on Home, where Back returns.
+- **Film player**: full screen, lying down. Tap for the controls (they hide after 4 seconds), double
+  tap a side to skip 10 seconds or the middle to pause, drag the line to move with a picture of the
+  place. Episodes, sound track, subtitles and their size, lights, speed, next episode, start over,
+  resume, and the hub's question before some films (such as "For adults only").
 - **Home**: greeting and house name, sun/moon theme toggle (defaults to the system,
   remembered), settings, log out, the "N on" pill, Cloud sync (admins in Edit Mode),
   and the section tiles: Favourites, Rooms, Goodnight, Routines, Automations,
-  Shortcuts, Switch Groups, Schedules ("N pending"), Usage, Drive (only when the hub has a drive set up), Nearby Share, Screensaver, Insights, Assistant.
+  Shortcuts, Switch Groups, Schedules ("N pending"), Usage, Drive and Theatre (only when the hub has a drive set up), Nearby Share, Screensaver, Insights, Assistant.
 - **What's on**: tap the "N on" pill for everything that makes up the count, by room:
   each switch or running fan (with its speed) and its panel, with Turn off, and Turn all
   off behind a confirm when two or more can go. Rows leave as things go off. Password-locked
@@ -110,7 +124,7 @@ everything the Sleek view has:
   Shortcuts show "Conditions not met" when their IF fails.
 - **Drive**: the hub's Home Drive, on the home Wi-Fi only ("Only available on the home Wi-Fi"
   elsewhere; the app checks the hub's home address every time the screen opens). My Drive
-  and Shared Drive, breadcrumb, search, kind filter, sort, grid or list. Tap a file to
+  (your own folder), Shared by others and Theatre, breadcrumb, search, kind filter, sort, grid or list. Tap a file to
   preview it: video and audio with seeking (Media3), images with pinch zoom, PDFs page by
   page, text. Item menu: open, download (system downloader), rename, move, delete, for
   your own files (admins: everything). Upload photos, videos or any files; the tray shows
@@ -160,10 +174,12 @@ everything the Sleek view has:
   devices and controls, move devices, protect controls, set a control's wattage by hand
   (per fan speed too; blank uses the learned figure), lock rooms, and create, edit,
   duplicate, export and import routines, automations, shortcuts and switch groups.
-- **Settings**: hub address (with a history of addresses used), appearance, Quick
-  Settings tile choices, account (change password, sign-in security with the
-  authenticator and backup codes, link a device, sign out) and, for admins, every hub
-  panel: Users, Device gateway, Protected controls, Home name, Location, Goodnight
+- **Settings**: **Link a device** at the top, then one row per group, each opening its own
+  page: This phone (hub address with a history of addresses used, appearance, Quick Settings
+  tile choices, power cuts), Account (change password, sign-in security with the
+  authenticator and backup codes, link a device) and, for admins, the web's groups: Home,
+  Power & energy, Safety, Assistant & voice, Connections, Devices & data. Sign out is below
+  them. A TV keeps one page. The admin panels: Users, Device gateway, Protected controls, Home name, Location, Goodnight
   round, Main network switch, Main power (mains), Electricity tariff (slabs, fixed
   charge, sanctioned load, tax, meter reading day, free units), Power quality (the voltage
   limits), Apple Home, Shortcut
@@ -280,7 +296,6 @@ edge holds the pages; one with nothing on it is left out:
   Recently added (a series counts as new when its newest episode is), You might like, Worth adding to the
   drive, Series, then one row per genre.
 - **Films** and **Series**: laid out like Home, with their own rows and one of all of them in order of title.
-- **Videos**, **Photos**, **Music** and **Documents** (PDFs and text files): everything of that kind on one page.
 - **Search**: titles, episodes, genres, keywords (people, places, subjects) and years, as you type on its own keyboard.
   **Search with AI**, under the keyboard, also finds what isn't written anywhere, such as an actor or a director; the hub
   remembers it, so typing the same finds it next time. It needs AI features turned on in Settings.
@@ -293,12 +308,13 @@ A **series** opens with Resume or Play, Like and Dislike and its seasons on the 
 on the right. It remembers the last episode watched and how far in, for each person, on
 every device they use. An episode watched past 95% counts as finished, so Resume moves on to the next one.
 
-Titles, pictures, genres and descriptions come from the drive's `Library/library.json`: see "Adding films and shows"
-in the main README. A video it doesn't list, such as a family video, is under Videos and
-not on Home, by its tidied file name ("The.Movie.2019.1080p.mkv" shows
+Titles, pictures, genres and descriptions come from the drive's `Theatre/Library/library.json`: see "Adding films and shows"
+in the main README. A video it doesn't list and that is no episode, such as
+a family video, isn't on the TV; nor are photos, music and documents. Open those on the phone or the web app.
+Without a readable list every video shows under Films, by its tidied file name ("The.Movie.2019.1080p.mkv" shows
 as "The Movie (2019)"), with a poster.png and fanart.png from its folder if there are any, else a frame of it. Two or
 more videos named with a season and episode (S01E02, s1e2 or 1x02) still make a series: under "Season 1" style folders
-the one named after the folder above, loose in a folder one for each show name. Frames and song covers are made by the
+the one named after the folder above, loose in a folder one for each show name. Frames are made by the
 hub (they need ffmpeg there; without it a card is a coloured tile with the title).
 
 - **Films** play full screen, with the same player as the Vega TV app:
@@ -343,16 +359,6 @@ hub (they need ffmpeg there; without it a card is a coloured tile with the title
   started on one TV or the web goes on here. Open it again and it asks
   "Resume from 41:20" or "Start over" (only past the first 30 seconds and before the
   last 5 %). Pressing Home pauses it and keeps the place.
-- **Music** plays on its own screen with the cover art (or a tile), the time and a
-  progress bar. **Select** plays and pauses, **left / right** seek, **up / down** go
-  to the previous or next song in the Music row, and it plays on through the row.
-  Leaving the screen stops it.
-- **Photos** open full screen; **left / right** go to the previous or next photo in
-  the row.
-- **Documents**: a PDF shows page by page and a text file as one scrolling page (the
-  first 64 KB of a long one).
-  **Up / down** scroll, moving on to the next or previous page at either end, and
-  **left / right** turn pages. Other files open on the phone or the web app.
 
 **Left out on TV.** Admin Edit Mode authoring (renaming, room locks, the routine,
 automation, shortcut and group builders, export and import) stays on the phone and
@@ -393,7 +399,10 @@ controls and widget, and you sign in again.
 | `data/Models.kt`, `data/Controls.kt` | Hub types and control semantics (mirror the web app and the macOS app) |
 | `data/Storage.kt` | Keystore-encrypted token and cookies, plain prefs (address, tile choices, a names-only cache) |
 | `ui/sleek/` | The Sleek screens (port of `components/sleek/`): style tokens, backdrop, nav, tiles, rooms, lists, usage and its Canvas charts (`UsageCharts.kt`), insights, assistant, overlays, settings; `Lucide.kt` is generated from lucide-react so icons match the web |
-| `ui/` | `MainActivity` (theme + routing) and the full-app WebView |
+| `ui/` | `MainActivity` (theme + routing) and `PhoneApp.kt` (the phone's start screen, its two sides and what covers both) |
+| `ui/theatre/` | Drive's films and series. `Theatre.kt`, `DriveCards.kt`, `Film.kt` (the player's engine), `PlayerParts.kt`, `PlayerPanels.kt` and `FilmGate.kt` are shared with the TV; `PhoneTheatre.kt`, `PhoneSeries.kt` and `PhonePlayer.kt` are the phone's screens |
+| `ui/tv/` | The TV's screens |
+| `data/Phone.kt`, `data/SettingsGroups.kt` | Which side the phone shows, the player's touch rules, and which Settings panel is in which group |
 | `data/SleekApi.kt` | Endpoints only the Sleek screens use (shortcuts, switch groups, usage, insights, assistant, setup gate) |
 | `data/Rules.kt`, `data/RulesStore.kt` | Routines, automations, shortcuts and switch groups: parsing, builders' logic, export/import |
 | `data/Goodnight.kt`, `data/Settings.kt`, `data/TwoFactor.kt` | Goodnight round, the Settings panels' logic, authenticator sign-in |

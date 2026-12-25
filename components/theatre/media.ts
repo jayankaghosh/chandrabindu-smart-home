@@ -8,7 +8,7 @@ import { call, DriveError, fileUrl, thumbUrl } from "../drive/driveApi";
 
 export type Drive = { library: Library };
 
-const videos = () => allParts((offset) => call(`/api/drive/search?scope=shared&own=1&q=&kind=video&limit=1000&offset=${offset}`));
+const videos = () => allParts((offset) => call(`/api/drive/search?scope=theatre&own=1&q=&kind=video&limit=1000&offset=${offset}`));
 
 async function loadDrive(): Promise<Drive> {
   const [text, video] = await Promise.all([
@@ -16,10 +16,7 @@ async function loadDrive(): Promise<Drive> {
     fetch(fileUrl(LIBRARY_FILE), { cache: "no-store", headers: { Range: `bytes=0-${LIBRARY_MAX_BYTES - 1}` } }).then((r) => (r.ok ? r.text() : null), () => null),
     videos(),
   ]);
-  const library = parseLibrary(text, video);
-  // Only films and series: everything else is under "All files".
-  const own = new Set(library.others);
-  return { library: { ...library, others: [], videos: library.videos.filter((v) => !own.has(v)) } };
+  return { library: parseLibrary(text, video) };
 }
 
 export function useDrive() {

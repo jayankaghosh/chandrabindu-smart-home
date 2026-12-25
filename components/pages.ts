@@ -4,12 +4,17 @@ import type { Screen } from "./sleek/nav";
 
 export type TheatrePage = "home" | "search" | "films" | "series" | "show" | "play";
 export type Place = Screen | { k: "goodnight" } | { k: "theatre"; page: TheatrePage };
-export type DriveFolder = { scope: "mine" | "shared"; path: string };
+export type DriveFolder = { scope: "mine" | "others" | "theatre"; path: string };
 
 const SECTIONS: Record<string, Exclude<Screen["k"], "home" | "room" | "drive"> | "goodnight"> = {
   favourites: "favourites", rooms: "rooms", routines: "routines", automations: "automations", shortcuts: "shortcuts", "switch-groups": "switchGroups",
   schedules: "schedules", usage: "usage", screensaver: "screensaver", insights: "insights", voice: "voice", learn: "learn", "nearby-share": "share", goodnight: "goodnight",
 };
+/** How many folders of a path are only where its scope starts: Drive/<person>, Drive, Theatre. */
+export const DRIVE_DEPTH = { mine: 2, others: 1, theatre: 1 };
+/** "shared" is what addresses called "others" before. */
+const driveScope = (s?: string): DriveFolder["scope"] | null =>
+  s === undefined || s === "mine" ? "mine" : s === "others" || s === "shared" ? "others" : s === "theatre" ? "theatre" : null;
 const THEATRE: TheatrePage[] = ["search", "films", "series", "show", "play"];
 
 const parts = (pathname: string): string[] | null => {
@@ -27,7 +32,7 @@ export function readPlace(pathname: string): Place | null {
   const [first, second] = p;
   // "/" is the first screen, Home Control or Drive (StartScreen.tsx); HomeRoot shows it before asking for a page.
   if (!first || (first === "home" && p.length === 1)) return { k: "home" };
-  if (first === "drive") return p.length === 1 || second === "mine" || second === "shared" ? { k: "drive" } : null;
+  if (first === "drive") return driveScope(second) ? { k: "drive" } : null;
   if (p.length > 2) return null;
   if (first === "theatre") {
     const page = second === undefined ? "home" : THEATRE.find((t) => t === second);
@@ -40,7 +45,7 @@ export function readPlace(pathname: string): Place | null {
 /** The Drive folder an address names; null for any other page. */
 export function readDrive(pathname: string): DriveFolder | null {
   const p = parts(pathname);
-  return p?.[0] === "drive" ? { scope: p[1] === "shared" ? "shared" : "mine", path: p.slice(2).join("/") } : null;
+  return p?.[0] === "drive" ? { scope: driveScope(p[1]) ?? "mine", path: p.slice(2).join("/") } : null;
 }
 
 export function placeUrl(s: Screen | { k: "goodnight" }): string {
@@ -72,10 +77,8 @@ export function parentOf(pathname: string): string {
   if (readPlace(pathname)?.k === "room") return "/rooms";
   const d = readDrive(pathname);
   if (!d) return "/home";
-  const up = d.path.split("/").slice(0, -1).join("/");
-  // "My Drive" is the person's own top folder.
-  if (d.path && !(d.scope === "mine" && !up)) return driveUrl(d.scope, up);
-  return "/home";
+  const up = d.path.split("/").slice(0, -1), depth = DRIVE_DEPTH[d.scope];
+  return up.length < depth ? "/home" : driveUrl(d.scope, up.length > depth ? up.join("/") : "");
 }
 
 /** Where to go after signing in: a page of this app and nothing else. */

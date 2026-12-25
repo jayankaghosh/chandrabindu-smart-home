@@ -43,6 +43,9 @@ needs you.
 4. Sign in once. The session is stored in the Keychain against the hub's id, so
    the same hub at a new address keeps you signed in and another hub never gets
    your token. A hub that hasn't been set up yet is set up from the app.
+5. Choose Home Control or Drive. This start screen comes up each time the app
+   starts and after signing in. Drive is greyed out when the hub has no drive.
+   The logo on the Home Control home screen brings you back to it.
 
 ## What's in it
 
@@ -51,6 +54,8 @@ automations, shortcuts, switch groups, one-time schedules, usage, insights, the 
 screensaver, Edit Mode authoring with export and import, and every Settings
 panel, with the same rules as the web app (app lock, setup gate, protected
 controls, the main network switch, panel locks, locked rooms).
+
+Settings opens on its groups, with "Link a device" at the top; tap a group for its panels.
 
 What's on: tap the "N on" pill on the home screen for everything that is on,
 by room, with the fan speed for fans and a Turn off on each row (plus "Turn all
@@ -118,8 +123,8 @@ Chandrabindu". A switch answers to its full name (room first), its own name, and
 joined words split ("striplight" as "strip light"). The mains plug is never
 offered to Siri or Shortcuts.
 
-Home Drive (shown when the hub has a drive, home Wi-Fi only): My Drive and Shared
-Drive with breadcrumbs, search, a kind filter, sort, and grid or list. Videos and
+Home Drive (shown when the hub has a drive, home Wi-Fi only): My Drive (your own
+folder), Shared by others and Theatre, with breadcrumbs, search, a kind filter, sort, and grid or list. Videos and
 music stream in the app, PDFs, photos and text open in place, and Download opens
 the share sheet (Save to Files, or Save to Photos for photos and videos). Upload
 picks photos and videos (sent as the originals) or files, two at a time, with
@@ -130,6 +135,25 @@ Home Drive uploads go to the hub's home Wi-Fi address only, in 32 MiB slices. A 
 upload keeps going while the app is open and for a short while after you leave it
 (iOS allows about 30 seconds); if it gets cut off, starting the same upload again
 resumes from where the hub's copy ends. Signing out or switching hub stops it.
+
+Theatre (the Drive side of the start screen, and a tile in Home Control; home Wi-Fi
+only): the same films and series as Theatre on the web, always dark. The bar at the
+bottom has Search, Home, Films, Series, All files (the Home Drive screen) and Home
+Control. Only films and series: anything else is in All files. Hold a card
+to like or dislike it. Where you stopped is kept on the hub, so a film started on the
+TV carries on here. Search with AI needs AI features turned on in the hub's Settings.
+
+The player turns to landscape and keeps the screen on. Tap for the controls, double tap
+a side to skip 10 seconds, drag the bar to move, and pick subtitles, sound and speed
+from the menus. Subtitles come from `.srt` files beside the film or from inside an MKV.
+
+- MP4, M4V and MOV play through AVPlayer.
+- AVPlayer can't open MKV, so `Player/Mkv*.swift` reads the file from the hub a few
+  seconds at a time and hands its frames unchanged to the system's decoders. Nothing is
+  converted, on the phone or on the hub.
+- MKV pictures: H.264, HEVC, and AV1 on devices with a hardware decoder. MKV sound: AAC,
+  AC-3, E-AC-3 and MP3. With other sound (DTS, TrueHD, Opus, FLAC) the film plays
+  silently and says so; with another picture format it says it can't play.
 
 Nearby Share (home Wi-Fi only): pick Send or Receive. Receivers show up live on a
 sender's screen; tap one and they get Accept or Decline. Once connected the sender
@@ -152,9 +176,10 @@ free account they would expire every 7 days along with the app.
 |--------|------|
 | `Chandrabindu/App` | App entry and version info |
 | `Chandrabindu/Hub` | `HubClient` (REST, SSE, uploads), `ServerStore` (addresses and Keychain sessions), `DriveClient` (Home Drive over the LAN), `ShareClient` (Nearby Share signalling and relay) |
-| `Chandrabindu/State` | `AppRouter` (splash, address, sign-in, home), `HomeStore` (rooms, live state, commands), rules, settings, AI models, `ShareSession` (Nearby Share over WebRTC or the relay) |
+| `Chandrabindu/State` | `AppRouter` (splash, address, sign-in, home), `HomeStore` (rooms, live state, commands), `TheatreStore` and `DrivePlaces` (films, series and where you stopped), rules, settings, AI models, `ShareSession` (Nearby Share over WebRTC or the relay) |
 | `Chandrabindu/Model` | Codable mirrors of the hub's types |
 | `Chandrabindu/UI` | SwiftUI screens, one folder per area (`Sleek` holds the shell and theme) |
+| `Chandrabindu/Player` | Film playback: `FilmModel`, the MP4 engine, and the MKV reader and engine |
 | `Chandrabindu/Voice` | Realtime voice session and audio |
 | `Chandrabindu/Intents` | Siri and Shortcuts actions |
 | `ChandrabinduTests` | XCTest; hub calls are stubbed with `StubProtocol` |

@@ -110,9 +110,6 @@ jest.mock('@amazon-devices/react-native-w3cmedia', () => ({
   VideoPlayer: function () {
     return new MockPlayer();
   },
-  AudioPlayer: function () {
-    return new MockPlayer();
-  },
   KeplerVideoSurfaceView: ({onSurfaceViewCreated}: any) => {
     const {useEffect} = require('react');
     // eslint-disable-next-line react-hooks/rules-of-hooks
@@ -125,7 +122,6 @@ import {HubError} from '../src/api/hub';
 import {episodeTitle} from '../src/drive/series';
 import {HouseContext, lightsFor, pickableRooms} from '../src/home/lights';
 import {VideoPlayer} from '../src/drive/VideoPlayer';
-import {AudioPlayer} from '../src/drive/AudioPlayer';
 import {touchIdle, useIdle} from '../src/tv/keys';
 
 const KEY = 'drive-resume:h1|mia|Films/Film.mkv';
@@ -565,17 +561,6 @@ describe('the screensaver', () => {
     expect(MockPlayer.last.paused).toBe(true);
     expect(view.getByText('in use')).toBeTruthy();
   });
-
-  it('stays away while a song plays, not once it is paused', async () => {
-    const view = render(React.createElement(Idle));
-    const song = {...entry, path: 'Music/A.mp3', name: 'A.mp3', kind: 'audio'};
-    render(React.createElement(AudioPlayer, {row: [song], entry: song, session: {lanBase: 'http://lan', token: 't'} as any, onClose: jest.fn()}));
-    await pass(60);
-    expect(view.getByText('in use')).toBeTruthy();
-    act(() => MockPlayer.last.pause());
-    await pass(11);
-    expect(view.getByText('idle')).toBeTruthy();
-  });
 });
 
 describe('Select on the up next card', () => {
@@ -618,60 +603,6 @@ describe('Select on the up next card', () => {
     up('select');
     await pass(1);
     expect(view.getByText(/^Up next in/)).toBeTruthy();
-  });
-});
-
-describe('a song and Home', () => {
-  const song = (n: string) => ({...entry, path: `Music/${n}.mp3`, name: `${n}.mp3`, kind: 'audio'});
-  const FAILED = "Couldn't play this song";
-  const play = async () => {
-    const row = [song('A'), song('B')];
-    const view = render(React.createElement(AudioPlayer, {row, entry: row[0], session: {lanBase: 'http://lan', token: 't'} as any, onClose: jest.fn()}));
-    await pass(0);
-    return {view, p: MockPlayer.last};
-  };
-
-  it('pauses, keeps the place and plays on with Select', async () => {
-    const {p} = await play();
-    await pass(60);
-    act(() => appState('background'));
-    expect(p.paused).toBe(true);
-    await pass(300);
-    act(() => appState('active'));
-    await pass(5);
-    expect(MockPlayer.last).toBe(p);
-    expect(p.paused).toBe(true);
-    expect(p.currentTime).toBeCloseTo(60, 0);
-    await tap('select');
-    expect(p.paused).toBe(false);
-  });
-
-  it('a song that ends just as Home is pressed does not start the next one', async () => {
-    const {view, p} = await play();
-    await pass(60);
-    act(() => {
-      appState('background');
-      (AppState as any).currentState = 'background';
-      p.finish();
-    });
-    await pass(5);
-    expect(view.getByText('Song 2 of 2')).toBeTruthy();
-    expect(MockPlayer.last.paused).toBe(true);
-    await pass(20);
-    expect(view.queryByText(FAILED)).toBeNull();
-  });
-
-  it('in the first second is no song that cannot play, and one that then stalls still is', async () => {
-    const {view, p} = await play();
-    await pass(0.5);
-    act(() => appState('background'));
-    await pass(30);
-    expect(view.queryByText(FAILED)).toBeNull();
-    act(() => appState('active'));
-    p.duration = 0.5;
-    await tap('select');
-    await pass(12);
-    expect(view.getByText(FAILED)).toBeTruthy();
   });
 });
 

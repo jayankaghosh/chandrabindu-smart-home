@@ -12,7 +12,7 @@ export type Side = 'home' | 'drive';
 /** Drive can be picked only once the hub says it's set up; `enabled` is null while that's being asked. */
 export function driveNote(enabled: boolean | null): string {
   if (enabled === null) return 'Checking the drive';
-  return enabled ? 'Films, music, photos and documents' : "The drive isn't set up on this hub";
+  return enabled ? 'Films and series' : "The drive isn't set up on this hub";
 }
 
 type Props = {houseName: string; driveEnabled: boolean | null; lastSide: Side; onPick: (side: Side) => void};

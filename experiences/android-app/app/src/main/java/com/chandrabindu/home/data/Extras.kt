@@ -20,6 +20,8 @@ object AppShortcuts {
 sealed class LaunchAction {
     data class RunRoutine(val id: String) : LaunchAction()
     data object AllOff : LaunchAction()
+    /** Opened from a notification, a tile, the widget or Device Controls, not from the launcher. */
+    data object Open : LaunchAction()
 
     companion object {
         const val RUN_ROUTINE = "com.chandrabindu.home.RUN_ROUTINE"
@@ -31,6 +33,9 @@ sealed class LaunchAction {
             ALL_OFF -> AllOff
             else -> null
         }
+
+        /** What an opened app is asked to do; null when it was simply launched. Only a launcher says MAIN. */
+        fun of(action: String?, routineId: String?): LaunchAction? = parse(action, routineId) ?: Open.takeIf { action != "android.intent.action.MAIN" }
     }
 }
 

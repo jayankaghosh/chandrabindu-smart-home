@@ -69,9 +69,6 @@ data class SeriesProgress(val path: String, val pos: Long, val dur: Long, val at
 
 /** Finds series among the drive's videos from S01E02-style file names. The ones in the library come first (DriveLibrary). */
 object SeriesFinder {
-    /** What described the videos before Library/library.json; never shown as documents. */
-    fun isInfoFile(name: String) = name.equals("series.json", ignoreCase = true) || name.equals("film.json", ignoreCase = true)
-
     private val SXE = Regex("(?i)(?<![a-z0-9])s(\\d{1,2})[ ._-]?e(\\d{1,3})(?!\\d)")
     private val NXN = Regex("(?i)(?<![a-z0-9])(\\d{1,2})x(\\d{2,3})(?!\\d)")
     private val SEASON_DIR = Regex("(?i)(season|series|s)[ ._-]*\\d{1,2}|specials")

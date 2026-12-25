@@ -11,7 +11,7 @@ export const episodeCode = (e: Episode) => (e.season === 0 ? `Special ${e.number
 export const seasonsOf = (s: Series) => [...new Set(s.episodes.map(e => e.season))];
 export const isSeriesFile = (name: string) => name.toLowerCase() === 'series.json';
 export const isFilmFile = (name: string) => name.toLowerCase() === 'film.json';
-/** What described the videos before Library/library.json; never shown as documents. */
+/** What described the videos before Theatre/Library/library.json; never shown as documents. */
 export const isInfoFile = (name: string) => isSeriesFile(name) || isFilmFile(name);
 /** What the player shows for a film, and for an episode which one it is. */
 export type FilmTitle = {name: string; description?: string | null; episode?: {code: string; /** "Season 1, episode 2" */ long: string; label: string}};

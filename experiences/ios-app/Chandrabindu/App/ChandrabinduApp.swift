@@ -17,10 +17,13 @@ struct ChandrabinduApp: App {
 
     init() { DriveClient.sweepSlices() }
 
+    /// The Theatre is always dark.
+    private var signedInTheatre: Bool { router.side == .theatre && (router.phase == .home || router.homeBehind) }
+
     var body: some Scene {
         WindowGroup {
             RootView(router: router, store: store)
-                .preferredColorScheme(theme.scheme)
+                .preferredColorScheme(signedInTheatre ? .dark : theme.scheme)
                 .task {
                     store.onPowerAlert = { [store] alert, since in PowerNotifications.post(alert, house: store.houseName, since: since) }
                     await router.start()
@@ -40,6 +43,7 @@ struct RootView: View {
     @Environment(\.colorScheme) private var scheme
     let router: AppRouter
     let store: HomeStore
+    @State private var nav = NavStack()
 
     var body: some View {
         ZStack {
@@ -48,6 +52,7 @@ struct RootView: View {
                 .transition(.opacity)
         }
         .animation(.easeInOut(duration: 0.3), value: router.phase)
+        .animation(.easeInOut(duration: 0.3), value: router.side)
         .task(id: router.phase == .home ? router.homeEntries : -1) { await attachStore() }
         .environment(\.sleek, Sleek(dark: scheme == .dark))
         .environment(\.hubAddress, router.address)
@@ -58,7 +63,7 @@ struct RootView: View {
             // One shell for both, so a hub drop keeps open sheets, builders and chats: the
             // address screen goes over the app, which comes back exactly as it was.
             ZStack {
-                SleekShell(router: router, store: store)
+                side
                     .allowsHitTesting(router.phase == .home)
                     .blur(radius: router.phase == .home ? 0 : 6)
                 if case .server(let reason) = router.phase {
@@ -68,6 +73,21 @@ struct RootView: View {
             }
         } else {
             screens
+        }
+    }
+
+    @ViewBuilder private var side: some View {
+        switch router.side {
+        case .start:
+            StartView(router: router, store: store)
+        case .house:
+            SleekShell(router: router, store: store, nav: nav)
+        case .theatre:
+            TheatreView(home: store, person: "\(router.hubId ?? "")/\(router.session?.username ?? "")",
+                        openStart: { router.side = .start }, openHouse: { router.side = .house }) {
+                nav.path = [.drive]
+                router.side = .house
+            }
         }
     }
 

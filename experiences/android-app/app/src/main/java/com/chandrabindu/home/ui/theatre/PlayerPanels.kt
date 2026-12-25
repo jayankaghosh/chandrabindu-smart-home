@@ -1,6 +1,7 @@
-package com.chandrabindu.home.ui.tv
+package com.chandrabindu.home.ui.theatre
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -14,8 +15,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -46,7 +48,10 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -70,17 +75,29 @@ import com.chandrabindu.home.ui.sleek.SIcon
 import com.chandrabindu.home.ui.sleek.Tw
 import com.chandrabindu.home.ui.sleek.WebLabels
 import com.chandrabindu.home.ui.sleek.icon
+import com.chandrabindu.home.ui.sleek.isTv
 import com.chandrabindu.home.ui.sleek.webKind
+import com.chandrabindu.home.ui.tv.SafeY
+import com.chandrabindu.home.ui.tv.blockHint
+import kotlin.math.max
+import kotlin.math.min
 import kotlinx.coroutines.delay
 
-// The player's side panels, the same as the Vega app's PlayerPanels.tsx. The film goes on beside them.
+// The player's side panels, the same as the Vega app's PlayerPanels.tsx, on the TV and the phone. The film goes on beside them.
 
 @Composable
-internal fun BoxScope.SidePanel(title: String, small: String? = null, content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.align(Alignment.CenterEnd).width(400.dp).fillMaxHeight().background(PanelBg).padding(start = 18.dp, end = 34.dp, top = SafeY)) {
+internal fun BoxScope.SidePanel(title: String, small: String? = null, /** An X for a finger; a remote has Back. */ onClose: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
+    val tv = isTv()
+    Column(
+        Modifier.align(Alignment.CenterEnd).widthIn(max = 400.dp).fillMaxWidth().fillMaxHeight().background(PanelBg)
+            // A tap beside the rows is not a tap on the film.
+            .then(if (tv) Modifier else Modifier.pointerInput(Unit) { detectTapGestures { } }.safeDrawingPadding())
+            .padding(start = if (tv) 18.dp else 12.dp, end = if (tv) 34.dp else 12.dp, top = if (tv) SafeY else 12.dp),
+    ) {
         Row(Modifier.padding(start = 6.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(title, color = Color.White, fontSize = 24.sp, lineHeight = 30.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.alignByBaseline().weight(1f, fill = false))
+            Text(title, color = Color.White, fontSize = 24.sp, lineHeight = 30.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.alignByBaseline().weight(1f, fill = onClose != null))
             small?.let { Text(it, color = Tw.slate400, fontSize = 16.sp, maxLines = 1, modifier = Modifier.alignByBaseline()) }
+            onClose?.let { PlayerPress(20.dp, onClick = it) { SIcon(Lucide.X, 24.dp, Color.White, Modifier.semantics { contentDescription = "Close" }) } }
         }
         content()
     }
@@ -141,7 +158,7 @@ private fun PanelItem(
 }
 
 @Composable
-internal fun BoxScope.SpeedPanel(speed: Float, onPick: (Float) -> Unit) = SidePanel("Speed") {
+internal fun BoxScope.SpeedPanel(speed: Float, onPick: (Float) -> Unit, onClose: (() -> Unit)? = null) = SidePanel("Speed", onClose = onClose) {
     val start = rememberKeyFocus()
     Rows {
         for (v in listOf(0.75f, 1f, 1.25f, 1.5f, 2f)) {
@@ -151,8 +168,8 @@ internal fun BoxScope.SpeedPanel(speed: Float, onPick: (Float) -> Unit) = SidePa
 }
 
 @Composable
-internal fun BoxScope.SoundPanel(audios: List<TrackPick>, onAudio: (TrackPick) -> Unit, subs: List<TrackPick>, onSubs: (TrackPick?) -> Unit, size: CueSize, onSize: (CueSize) -> Unit) =
-    SidePanel("Audio and subtitles") {
+internal fun BoxScope.SoundPanel(audios: List<TrackPick>, onAudio: (TrackPick) -> Unit, subs: List<TrackPick>, onSubs: (TrackPick?) -> Unit, size: CueSize, onSize: (CueSize) -> Unit, onClose: (() -> Unit)? = null) =
+    SidePanel("Audio and subtitles", onClose = onClose) {
         val start = rememberKeyFocus()
         val chosen = subs.indexOfFirst { it.selected }
         // Where it opened: a choice made here must not move the focus.
@@ -172,7 +189,7 @@ internal fun BoxScope.SoundPanel(audios: List<TrackPick>, onAudio: (TrackPick) -
     }
 
 @Composable
-internal fun BoxScope.EpisodesPanel(repo: HomeRepository, series: Series, path: String, posMs: Long, durMs: Long, onPick: (Episode) -> Unit) {
+internal fun BoxScope.EpisodesPanel(repo: HomeRepository, series: Series, path: String, posMs: Long, durMs: Long, onClose: (() -> Unit)? = null, onPick: (Episode) -> Unit) {
     val saved = remember { repo.places.read().films }
     val seasons = remember { series.seasons }
     // A season's number, then its episodes.
@@ -180,7 +197,7 @@ internal fun BoxScope.EpisodesPanel(repo: HomeRepository, series: Series, path: 
     val at = remember { items.indexOfFirst { it is Episode && it.entry.path == path } }
     val start = rememberKeyFocus()
     var focused by remember { mutableStateOf(items.getOrNull(at) as? Episode) }
-    SidePanel("Episodes", if (seasons.size > 1) series.title else Series.seasonLabel(seasons.first())) {
+    SidePanel("Episodes", if (seasons.size > 1) series.title else Series.seasonLabel(seasons.first()), onClose) {
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), rememberLazyListState((at - 1).coerceAtLeast(0)), contentPadding = ListPadding) {
             items(items, key = { if (it is Episode) it.entry.path else "season-$it" }, contentType = { it is Episode }) { item ->
                 if (item !is Episode) return@items Section(Series.seasonLabel(item as Int))
@@ -212,15 +229,15 @@ internal fun BoxScope.EpisodesPanel(repo: HomeRepository, series: Series, path: 
     }
 }
 
-/** This TV's room, favourites from the others, and the routines. */
+/** This device's room, favourites from the others, and the routines. */
 @Composable
-internal fun BoxScope.LightsPanel(repo: HomeRepository) {
+internal fun BoxScope.LightsPanel(repo: HomeRepository, onClose: (() -> Unit)? = null) {
     val context = LocalContext.current
     val s by repo.state.collectAsState()
     var roomId by remember(s.hubId) { mutableStateOf(TvRoomPref.get(context, s.hubId)) }
     var choosing by remember { mutableStateOf(false) }
     if (choosing) {
-        SidePanel("Which room is this TV in?") {
+        SidePanel(if (isTv()) "Which room is this TV in?" else "Which room are you in?", onClose = onClose) {
             val start = rememberKeyFocus()
             Rows {
                 val rooms = TvLights.rooms(s)
@@ -236,13 +253,13 @@ internal fun BoxScope.LightsPanel(repo: HomeRepository) {
         return
     }
     val offer = TvLights.of(s, roomId)
-    SidePanel("Lights", "without leaving the film") {
+    SidePanel("Lights", "without leaving the film", onClose) {
         val start = rememberKeyFocus()
         // The first row there is gets the focus.
         var placed = false
         fun first() = if (placed) Modifier else Modifier.focusRequester(start).also { placed = true }
         Rows {
-            if (offer.room == null && TvLights.rooms(s).isNotEmpty()) PanelItem("Choose this TV's room", first(), small = "Its lights and fans will be here", icon = Lucide.House) { choosing = true }
+            if (offer.room == null && TvLights.rooms(s).isNotEmpty()) PanelItem(if (isTv()) "Choose this TV's room" else "Choose your room", first(), small = "Its lights and fans will be here", icon = Lucide.House) { choosing = true }
             offer.room?.let { Section(it.name) }
             for (c in offer.here) key(c.id) { ControlItem(repo, s, c, null, first()) }
             if (offer.favourites.isNotEmpty()) Section("Favourites")

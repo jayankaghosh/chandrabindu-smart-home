@@ -55,12 +55,12 @@ private fun strings(a: JSONArray?): List<String> = (0 until (a?.length() ?: 0)).
 private fun objects(o: JSONObject?, name: String): List<JSONObject> = o?.optJSONArray(name)?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) } }.orEmpty()
 
 /**
- * Library/library.json, the one file that says what the films and series on the drive are, and what the Drive's pages
+ * Theatre/Library/library.json, the one file that says what the films and series on the drive are, and what the Drive's pages
  * make of it: Home's rows, the genres and the search. Its paths start from the top of the drive (main README, "Adding
- * films and shows"). [videos] are all of them, with their details; [plain] the films;
- * [others] neither a listed film nor an episode of [series]: someone's own videos.
+ * films and shows"). [videos] are all of them, with their details; [plain] the films. A video that is neither a listed film
+ * nor an episode of [series] is in none of them.
  */
-data class DriveLibrary(val videos: List<DriveEntry>, val plain: List<DriveEntry>, val others: List<DriveEntry>, val series: List<Series>) {
+data class DriveLibrary(val videos: List<DriveEntry>, val plain: List<DriveEntry>, val series: List<Series>) {
     /** Nothing for Home's rows. */
     val homeEmpty = plain.isEmpty() && series.isEmpty()
 
@@ -110,10 +110,10 @@ data class DriveLibrary(val videos: List<DriveEntry>, val plain: List<DriveEntry
         words.getOrPut(x) { Words(split(title), more().flatMap(::split), split(own)) }
 
     /**
-     * Films, series, episodes, other videos, songs, photos and documents for what was typed so far. Every word has to start one of a card's
+     * Films, series and episodes for what was typed so far. Every word has to start one of a card's
      * words. Titles come first, then genres, keywords, the year and what the AI search found it by; an episode counts only by its own title.
      */
-    fun find(q: String, other: List<DriveEntry>): List<DriveCard> {
+    fun find(q: String): List<DriveCard> {
         val asked = split(q)
         val films = fileCards(plain)
         val shows = seriesCards(series)
@@ -128,8 +128,7 @@ data class DriveLibrary(val videos: List<DriveEntry>, val plain: List<DriveEntry
         fun tags(genres: List<String>, keywords: List<String>, found: List<String>, year: Int?) = genres + keywords + found + listOfNotNull(year?.toString())
         val scored = films.map { it to score(wordsOf(it.entry, it.title) { it.entry.run { tags(genres, keywords, found, year) } }) } +
             shows.map { it to score(wordsOf(it.series!!, it.title) { it.series.run { tags(genres, keywords, found, year) } }) } +
-            series.flatMap { s -> s.episodes.filter { it.title != null }.map { e -> DriveCard(e.entry, s, e) to score(wordsOf(e, "${s.title} ${e.title}", e.title!!)) } } +
-            fileCards(others + other).map { it to score(wordsOf(it.entry, it.title)) }
+            series.flatMap { s -> s.episodes.filter { it.title != null }.map { e -> DriveCard(e.entry, s, e) to score(wordsOf(e, "${s.title} ${e.title}", e.title!!)) } }
         return scored.filter { it.second > 0 }.sortedByDescending { it.second }.take(FOUND).map { it.first }
     }
 
@@ -141,7 +140,7 @@ data class DriveLibrary(val videos: List<DriveEntry>, val plain: List<DriveEntry
     }
 
     companion object {
-        const val FILE = "Library/library.json"
+        const val FILE = "Theatre/Library/library.json"
         const val MAX_BYTES = 16 * 1024 * 1024
         private const val RECENT = 30
         private const val FOUND = 60
@@ -179,12 +178,9 @@ data class DriveLibrary(val videos: List<DriveEntry>, val plain: List<DriveEntry
             val series = SeriesFinder.detect(all, listed)
             // Without a readable library nothing says which are films, so all of them stay with the films.
             val told = o?.optJSONArray("films") != null || o?.optJSONArray("series") != null
-            val (plain, others) = SeriesFinder.plain(all, series).partition { v -> !told || films[v.path]?.let { str(it, "title") } != null }
-            return DriveLibrary(all, plain, others, series)
+            val plain = SeriesFinder.plain(all, series).filter { v -> !told || films[v.path]?.let { str(it, "title") } != null }
+            return DriveLibrary(all, plain, series)
         }
-
-        /** A photo, song or document of someone's own: not artwork, nor a file that describes the videos. */
-        fun isPersonal(e: DriveEntry) = !e.path.startsWith("Library/") && !MediaTitles.isArtwork(e.name) && !SeriesFinder.isInfoFile(e.name)
 
         fun fileCards(entries: List<DriveEntry>) = entries.map { DriveCard(it) }
         fun seriesCards(series: List<Series>) = series.map { DriveCard(it.episodes.first().entry, it) }

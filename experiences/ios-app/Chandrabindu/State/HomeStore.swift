@@ -93,8 +93,8 @@ final class HomeStore {
     /// attach, so a DriveClient from a previous hub can never read this hub's address.
     private var lanBox = LockedBox<URL?>(nil)
     private(set) var drive: DriveClient?
-    /// The hub has a drive set up (from /api/drive/status, which answers off the home Wi-Fi too).
-    private(set) var driveEnabled = false
+    /// The hub has a drive set up (from /api/drive/status, which answers off the home Wi-Fi too); nil until it has said.
+    private(set) var driveEnabled: Bool?
     /// The Drive upload tray; outlives the Drive screen so uploads carry on behind it.
     let driveUploads = DriveUploads()
     private var lanTask: Task<Void, Never>?
@@ -141,7 +141,7 @@ final class HomeStore {
         drive?.invalidate()
         drive = nil
         client = nil
-        driveEnabled = false
+        driveEnabled = nil
         driveUploads.cancelAll()
         DriveThumbs.cache.removeAllObjects()
     }
@@ -222,9 +222,8 @@ final class HomeStore {
             async let prot: ProtectedResponse? = isAdmin ? try? client.get("/api/protected", timeout: 30) : nil
             async let groups: SwitchGroupsResponse? = try? client.get("/api/switch-groups")
             async let sched: SchedulesResponse? = try? client.get("/api/schedules")
-            async let drv: DriveStatus? = try? client.get("/api/drive/status")
-            let (f, p, g, sc, d) = await (favs, prot, groups, sched, drv)
-            if let d { driveEnabled = d.enabled }
+            async let drv: Void = checkDrive()
+            let (f, p, g, sc, _) = await (favs, prot, groups, sched, drv)
             if let sc { schedules = sc.schedules }
             if let f { favourites = f.favourites }
             if let g { grouped = Set(g.groups.flatMap(\.members).map { $0.deviceId + "::" + $0.code }) }
@@ -234,6 +233,16 @@ final class HomeStore {
         } catch {
             handle(error)
         }
+    }
+
+    func checkDrive() async {
+        guard let client else { return }
+        do {
+            let d: DriveStatus = try await client.get("/api/drive/status")
+            driveEnabled = d.enabled
+        } catch HubError.server(404, _) {
+            driveEnabled = false // a hub from before the drive
+        } catch {}
     }
 
     /// Reads device states directly (no gateway stream), four at a time.

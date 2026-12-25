@@ -2,18 +2,20 @@ import fs from "node:fs";
 import path from "node:path";
 import { NextResponse } from "next/server";
 import { getSession, guard } from "./auth";
-import { getDriveRetired, listUsers, SUPERADMIN_USERNAME } from "./config";
+import { driveFolder, getDriveRetired, listUsers, SUPERADMIN_USERNAME } from "./config";
 import { homeOnly } from "./lanGuard";
-import { DrivePathError, canWrite, cleanRel, resolveInRoot } from "./drivePaths.ts";
+import { DrivePathError, canWrite, cleanRel, resolveInRoot, theatrePath } from "./drivePaths.ts";
+import type { Person } from "./drivePaths.ts";
 import { UploadError } from "./driveUpload.ts";
 import { driveRoot, driveStatus } from "./drive.ts";
 import { assertSees, canSee, loadShares } from "./driveShares.ts";
 import type { Session } from "./auth";
 
-export type DriveCtx = { session: Session; root: string; users: string[] };
+export type DriveCtx = { session: Session; root: string; users: Person[] };
 
-/** Owner names for the drive: the admin, every user, and removed users (their folders stay private). */
-export const driveUsers = (): string[] => [SUPERADMIN_USERNAME, ...listUsers().map((u) => u.username), ...getDriveRetired()];
+/** Whose folders Drive/ holds: the admin's, every user's, and removed users' (theirs stay private). */
+export const driveUsers = (): Person[] =>
+  [SUPERADMIN_USERNAME, ...listUsers().map((u) => u.username), ...getDriveRetired()].map((username) => ({ username, folder: driveFolder(username) }));
 
 /** Signed in, on the home network, drive enabled and plugged in. Returns the context or the response to send. */
 export function requireDrive(req: Request): DriveCtx | NextResponse {
@@ -39,22 +41,18 @@ export const fail = (e: unknown): NextResponse => {
   return NextResponse.json({ error: "Something went wrong" }, { status: 500 });
 };
 
-/** Clean a path and require write rights on it (throws 403). */
+/** Clean a path and require write rights on it (throws 403, or 404 for one this person may not see). */
 export function writable(rel: string, ctx: DriveCtx): string {
   const p = cleanRel(rel);
   if (p.split("/").some((s) => s.startsWith("."))) throw new DrivePathError("Bad path", 400);
+  if (!canSee(p, ctx.session, ctx.users, loadShares())) throw new DrivePathError("Not found", 404);
   if (!canWrite(p, ctx.session, ctx.users)) throw new DrivePathError("You can't change that", 403);
   return p;
 }
 
-/** A folder to put things in: like writable(), but admins may also use the drive root (house folders). */
-export function writableDir(rel: string, ctx: DriveCtx): string {
-  return cleanRel(rel) === "" && ctx.session.role === "admin" ? "" : writable(rel, ctx);
-}
-
 /** A path a reader may fetch: cleaned, no hidden segments, a real entry (never a symlink). Returns the absolute path. */
 export function readable(root: string, rel: string): { rel: string; abs: string } {
-  const p = cleanRel(rel);
+  const p = theatrePath(cleanRel(rel));
   if (!p || p.split("/").some((s) => s.startsWith("."))) throw new DrivePathError("Not found", 404);
   return { rel: p, abs: entryAbs(root, p) };
 }
@@ -68,7 +66,7 @@ export function seer(ctx: DriveCtx): (rel: string) => boolean {
 /** Like readable(), but a path this person may not see answers 404 too. */
 export function readableBy(ctx: DriveCtx, rel: string): { rel: string; abs: string } {
   const shares = loadShares();
-  if (!canSee(cleanRel(rel), ctx.session, ctx.users, shares)) throw new DrivePathError("Not found", 404);
+  if (!canSee(theatrePath(cleanRel(rel)), ctx.session, ctx.users, shares)) throw new DrivePathError("Not found", 404);
   const r = readable(ctx.root, rel);
   assertSees(ctx.root, r.rel, r.abs, ctx.session, ctx.users, shares);
   return r;

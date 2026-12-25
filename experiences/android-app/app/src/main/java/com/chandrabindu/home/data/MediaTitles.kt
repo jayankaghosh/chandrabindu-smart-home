@@ -42,12 +42,6 @@ object MediaTitles {
         return name.substring(0, dot).lowercase()
     }
 
-    /** poster.png, fanart.jpg, "Movie-poster.jpg" and the like: shown as artwork, kept off the Photos page and search. */
-    fun isArtwork(name: String): Boolean {
-        val b = artBase(name) ?: return false
-        return b in POSTER || b in BACKDROP || b.endsWith("-poster") || b.endsWith("-fanart")
-    }
-
     /** A "<video>-poster" or "<video>-fanart" picture wins over the folder's shared poster.png or fanart.png. */
     fun artwork(videoName: String, folder: List<DriveEntry>): Artwork {
         val video = (videoName.lastIndexOf('.').takeIf { it > 0 }?.let { videoName.substring(0, it) } ?: videoName).lowercase()

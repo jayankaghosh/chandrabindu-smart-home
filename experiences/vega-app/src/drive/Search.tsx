@@ -8,7 +8,7 @@ import {Focusable, lastFocused} from '../ui/Focusable';
 import {Icon} from '../ui/Icon';
 import {Tw} from '../ui/theme';
 import {useToast} from '../ui/Toast';
-import {FOUND, Grid} from './Grid';
+import {Grid} from './Grid';
 import {DriveCard, findCards, foundText, Places} from './library';
 import {Guide, LEFT} from './Rows';
 import {Drive} from './useDrive';
@@ -36,7 +36,7 @@ type Props = {
 };
 
 export function Search({q, onQ, drive, places, start, onOpen, onHold}: Props) {
-  const cards = useMemo(() => findCards(q, drive.library, drive), [q, drive]);
+  const cards = useMemo(() => findCards(q, drive.library), [q, drive.library]);
   const keys = useRef<Guide>(null);
   // Only as the page shows: typing afterwards keeps the focus on the keyboard.
   const [from, setFrom] = useState(start);
@@ -87,7 +87,7 @@ export function Search({q, onQ, drive, places, start, onOpen, onHold}: Props) {
       </View>
       <View style={styles.found}>
         {cards.length ? (
-          <Grid key={q} cards={cards} shape={FOUND} places={places} start={from} above={1} onOpen={c => onOpen(c, cards)} onHold={onHold} />
+          <Grid key={q} cards={cards} places={places} start={from} onOpen={c => onOpen(c, cards)} onHold={onHold} />
         ) : (
           <Text style={styles.none}>Nothing on the drive matches that</Text>
         )}

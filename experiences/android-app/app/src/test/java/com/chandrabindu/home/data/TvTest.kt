@@ -138,7 +138,8 @@ class TvTest {
     @Test fun driveNoteSaysWhyDriveCantBePicked() {
         assertEquals("Checking the drive", TvSides.driveNote(null))
         assertEquals("The drive isn't set up on this hub", TvSides.driveNote(false))
-        assertEquals("Films, music, photos and documents", TvSides.driveNote(true))
+        assertEquals("Films and series", TvSides.driveNote(true))
+        assertEquals("Films, series and your files", TvSides.driveNote(true, phone = true))
     }
 
     @Test fun homeBackGoesContentRailHomeLauncher() {

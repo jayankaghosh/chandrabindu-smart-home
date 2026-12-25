@@ -18,6 +18,8 @@ struct DriveError: LocalizedError, Equatable {
     /// Off the home Wi-Fi (the hub says so, or we have no LAN address to ask).
     var lanOnly: Bool { status == 403 && code == "lanOnly" }
     var notConnected: Bool { status == 503 }
+    /// Nothing answered, or there is no address to ask just now: it may come back.
+    var unreachable: Bool { local || (status == 0 && code == nil) }
 
     static let offLan = DriveError(message: "Connect to your home Wi-Fi to use the drive.", status: 403, code: "lanOnly", local: true)
     /// The hub answered with something that can't be right; retrying won't help.
@@ -134,6 +136,8 @@ final class DriveClient: @unchecked Sendable {
         parts.path = path
         let items = query.compactMap { k, v in v.map { URLQueryItem(name: k, value: $0) } }
         parts.queryItems = items.isEmpty ? nil : items
+        // The hub reads a bare plus as a space.
+        parts.percentEncodedQuery = parts.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
         guard let u = parts.url else { throw DriveError(message: "Bad address", status: 0) }
         return u
     }
@@ -160,12 +164,14 @@ final class DriveClient: @unchecked Sendable {
                          offset: (o["offset"] as? NSNumber)?.int64Value)
     }
 
-    private func run(_ req: URLRequest) async throws -> Data {
+    private func run(_ req: URLRequest) async throws -> Data { try await reply(req).0 }
+
+    private func reply(_ req: URLRequest) async throws -> (Data, HTTPURLResponse) {
         let data: Data, response: URLResponse
         do { (data, response) = try await session.data(for: req) }
         catch { throw DriveClient.mapTransport(error) }
-        guard let http = response as? HTTPURLResponse else { throw DriveError(message: "Unexpected response from the hub.", status: 0) }
-        return try check(data, http)
+        guard let http = response as? HTTPURLResponse else { throw DriveError.badReply }
+        return (try check(data, http), http)
     }
 
     static func mapTransport(_ error: Error) -> Error {
@@ -174,10 +180,12 @@ final class DriveClient: @unchecked Sendable {
         return DriveError(message: "Can't reach your home hub.", status: 0)
     }
 
-    private func get<T: Decodable>(_ path: String, _ q: [(String, String?)] = []) async throws -> T {
-        let data = try await run(try request(try url(path, q), method: "GET"))
-        do { return try JSONDecoder().decode(T.self, from: data) }
-        catch { throw DriveError(message: "Unexpected response from the hub.", status: 0) }
+    private func get<T: Decodable>(_ path: String, _ q: [(String, String?)] = [], timeout: TimeInterval = 30) async throws -> T {
+        try decode(try await run(try request(try url(path, q), method: "GET", timeout: timeout)))
+    }
+
+    private func decode<T: Decodable>(_ data: Data) throws -> T {
+        do { return try JSONDecoder().decode(T.self, from: data) } catch { throw DriveError.badReply }
     }
 
     private func pathIn(_ data: Data) throws -> String {
@@ -195,10 +203,10 @@ final class DriveClient: @unchecked Sendable {
                                           ("kind", kind == "all" ? nil : kind), ("sort", sort), ("order", order)])
     }
 
-    private struct Found: Decodable { var entries: [DriveEntry] = [] }
+    private struct Matches: Decodable { var entries: [DriveEntry] = []; var total: Int? }
 
     func search(_ q: String, scope: String, kind: String? = nil) async throws -> [DriveEntry] {
-        let f: Found = try await get("/api/drive/search", [("scope", scope), ("q", q), ("kind", kind == "all" ? nil : kind)])
+        let f: Matches = try await get("/api/drive/search", [("scope", scope), ("q", q), ("kind", kind == "all" ? nil : kind)])
         return f.entries
     }
 
@@ -235,10 +243,7 @@ final class DriveClient: @unchecked Sendable {
 
     /// A thumbnail's bytes, or nil (no thumbnail, off the home Wi-Fi, or an error).
     func thumb(_ path: String) async -> Data? {
-        guard let u = thumbURL(path), let req = authorized(u),
-              let (data, response) = try? await session.data(for: req),
-              (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
-        return data
+        await picture(thumbURL(path))
     }
 
     /// A streamable asset for video and audio, carrying the Bearer header (seeking uses ranges).
@@ -247,6 +252,75 @@ final class DriveClient: @unchecked Sendable {
         let headers = token().map { ["Authorization": "Bearer \($0)"] } ?? [:]
         return AVURLAsset(url: u, options: ["AVURLAssetHTTPHeaderFieldsKey": headers])
     }
+
+    // MARK: - Theatre
+
+    /// Every video in Theatre, part by part. An older hub gives no total, and only the first part.
+    func videos() async throws -> [DriveEntry] {
+        var out: [DriveEntry] = [], seen = Set<String>(), offset = 0
+        while true {
+            let part: Matches = try await get("/api/drive/search", [("scope", "theatre"), ("own", "1"), ("q", ""), ("kind", "video"), ("limit", "1000"), ("offset", String(offset))])
+            // By path: a file added meanwhile moves the rest along, and one can come twice.
+            out += part.entries.filter { seen.insert($0.path).inserted }
+            offset += part.entries.count
+            if part.entries.isEmpty || offset >= part.total ?? 0 { return out }
+        }
+    }
+
+    /// Up to `count` bytes of a file from `at` on, and the size of the whole file.
+    func bytes(_ path: String, at: Int, count: Int) async throws -> (Data, size: Int) {
+        var req = try request(try url("/api/drive/file", [("path", path)]), method: "GET")
+        req.setValue("bytes=\(at)-\(at + count - 1)", forHTTPHeaderField: "Range")
+        let (data, http) = try await reply(req)
+        guard http.statusCode == 206, let size = http.value(forHTTPHeaderField: "Content-Range")?.split(separator: "/").last.flatMap({ Int($0) }) else { throw DriveError.badReply }
+        return (data, size)
+    }
+
+    /// Something the hub shows by its own path (a confirmation's picture).
+    func picture(_ url: URL?) async -> Data? {
+        guard let url, let req = authorized(url) else { return nil }
+        return try? await run(req)
+    }
+
+    func hubURL(_ path: String) -> URL? { path.hasPrefix("/") ? try? url(path) : nil }
+    /// A picture as the hub's 1280-wide copy.
+    func wideURL(_ path: String) -> URL? { try? url("/api/drive/thumb", [("path", path), ("size", "backdrop")]) }
+    /// A film's picture near `second`: small, or wide enough for a whole screen.
+    func frameURL(_ path: String, second: Int, whole: Bool = false) -> URL? {
+        try? url("/api/drive/frame", [("path", path), ("t", String(second)), ("size", whole ? "screen" : nil)])
+    }
+
+    /// `wait`: the hub first asks its AI for new titles, which can take minutes.
+    func taste(wait: Bool = false) async throws -> Taste { try await get("/api/drive/taste", [("wait", wait ? "1" : nil)], timeout: wait ? 200 : 30) }
+
+    /// 1 likes it, -1 dislikes it, 0 takes that back.
+    func rate(_ id: String, _ rating: Int) async throws -> Taste {
+        try decode(try await run(try request(try url("/api/drive/taste"), method: "PUT", body: ["id": id, "rating": rating])))
+    }
+
+    func searchWithAi(_ q: String) async throws -> Found {
+        try decode(try await run(try request(try url("/api/drive/ai-search"), method: "POST", body: ["q": q], timeout: 200)))
+    }
+
+    /// This phone's places in, this person's latest from every device out. A page waits for it, so not for long.
+    func places(_ p: Places) async throws -> Places {
+        try decode(try await run(try request(try url("/api/drive/places"), method: "PUT", body: ["films": p.films, "series": p.series], timeout: 2.5)))
+    }
+
+    /// What to ask before this video, first to last. A hub from before this (404) asks nothing; any other failure is thrown, so the film doesn't start unasked.
+    func confirmations(_ path: String) async throws -> [Confirmation] {
+        struct Asks: Decodable { var confirmations: [Confirmation]? }
+        do {
+            let a: Asks = try await get("/api/drive/confirm", [("path", path)])
+            return a.confirmations ?? []
+        } catch let e as DriveError where e.status == 404 { return [] }
+    }
+
+    func confirm(_ path: String, id: String) async throws {
+        _ = try await run(try request(try url("/api/drive/confirm"), method: "POST", body: ["path": path, "id": id]))
+    }
+
+    // MARK: - Changing files
 
     func folder(in path: String, name: String) async throws -> String {
         try pathIn(try await run(try request(try url("/api/drive/folder"), method: "POST", body: ["path": path, "name": name])))

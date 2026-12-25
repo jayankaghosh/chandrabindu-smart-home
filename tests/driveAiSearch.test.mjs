@@ -18,9 +18,9 @@ const LIB = {
 };
 function drive(lib = LIB, indent = 2) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "drive-ai-"));
-  fs.mkdirSync(path.join(root, "Library"));
-  fs.writeFileSync(path.join(root, "Library/library.json"), JSON.stringify(lib, null, indent) + "\n");
-  return { root, text: () => fs.readFileSync(path.join(root, "Library/library.json"), "utf8") };
+  fs.mkdirSync(path.join(root, "Theatre/Library"), { recursive: true });
+  fs.writeFileSync(path.join(root, "Theatre/Library/library.json"), JSON.stringify(lib, null, indent) + "\n");
+  return { root, text: () => fs.readFileSync(path.join(root, "Theatre/Library/library.json"), "utf8") };
 }
 /** Which of the three questions it is, by the key its answer needs. */
 const kind = (m) => /\{"(name|titles|checks)"/.exec(m[0].content)[1];
@@ -36,7 +36,7 @@ test("the words, and the name spelled right, stay on what was found and nothing 
   want.films[0].found = ["nolen", "christopher nolan"];
   want.films[2].found = ["al pacino"]; // an earlier search had it wrong
   assert.equal(d.text(), JSON.stringify(want, null, 2) + "\n");
-  assert.deepEqual(fs.readdirSync(path.join(d.root, "Library")), ["library.json"]);
+  assert.deepEqual(fs.readdirSync(path.join(d.root, "Theatre/Library")), ["library.json"]);
 });
 
 test("a series is kept by its folder, and a one-line file stays one line", () => {

@@ -7,12 +7,22 @@ struct SleekHeader<Trailing: View>: View {
     let title: String
     var greeting: String?
     var onBack: (() -> Void)?
+    /// The house's logo, on home only: back to the choice of Home Control or Drive.
+    var onLogo: (() -> Void)?
     @ViewBuilder var trailing: () -> Trailing
 
     var body: some View {
         HStack(spacing: 12) {
             if let onBack {
                 IconButton(symbol: "chevron.left", label: "Back", big: true, action: onBack)
+            }
+            if let onLogo {
+                Button(action: onLogo) {
+                    Image("Logo").resizable().scaledToFill().frame(width: 44, height: 44)
+                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                }
+                .buttonStyle(PressableStyle(scale: 0.92))
+                .accessibilityLabel("Home Control or Drive")
             }
             VStack(alignment: .leading, spacing: 1) {
                 if let greeting {

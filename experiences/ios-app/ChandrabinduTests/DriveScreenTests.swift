@@ -58,52 +58,28 @@ final class DriveScreenTests: XCTestCase {
 
     // MARK: permissions
 
-    func testWhoMayChangeWhat() {
-        let mine = DriveEntry(path: "joy/a.png", name: "a.png", owner: "joy")
-        let theirs = DriveEntry(path: "ria/a.png", name: "a.png", owner: "ria")
-        let myTop = DriveEntry(path: "joy", name: "joy", owner: "joy", kind: .folder)
-        let houseTop = DriveEntry(path: "Photos", name: "Photos", owner: "house", kind: .folder)
-        let houseInner = DriveEntry(path: "Photos/x.jpg", name: "x.jpg", owner: "house")
-
+    func testCanModifyAndShare() {
+        let mine = DriveEntry(path: "Drive/Joy/a.jpg", name: "a.jpg", owner: "joy")
+        let theirs = DriveEntry(path: "Drive/mum/a.jpg", name: "a.jpg", owner: "mum")
+        let film = DriveEntry(path: "Theatre/Lost", name: "Lost", owner: "house", kind: .folder)
         XCTAssertTrue(DriveRules.canModify(mine, username: "joy", isAdmin: false))
         XCTAssertFalse(DriveRules.canModify(theirs, username: "joy", isAdmin: false))
-        XCTAssertFalse(DriveRules.canModify(myTop, username: "joy", isAdmin: false), "your own top folder stays")
-        XCTAssertFalse(DriveRules.canModify(houseTop, username: "joy", isAdmin: false))
-        XCTAssertFalse(DriveRules.canModify(houseInner, username: "joy", isAdmin: false))
-
-        XCTAssertTrue(DriveRules.canModify(theirs, username: "admin", isAdmin: true))
-        XCTAssertTrue(DriveRules.canModify(houseTop, username: "admin", isAdmin: true), "admins edit top-level house folders")
-        XCTAssertTrue(DriveRules.canModify(houseInner, username: "admin", isAdmin: true))
-        XCTAssertFalse(DriveRules.canModify(myTop, username: "admin", isAdmin: true), "a person's top folder is never changed")
-    }
-
-    func testCanShare() {
-        let mine = DriveEntry(path: "joy/a.jpg", name: "a.jpg", owner: "joy")
-        let theirs = DriveEntry(path: "mum/a.jpg", name: "a.jpg", owner: "mum")
-        let myTop = DriveEntry(path: "joy", name: "joy", owner: "joy", kind: .folder)
-        let house = DriveEntry(path: "Photos/x.jpg", name: "x.jpg", owner: "house")
-        let houseTop = DriveEntry(path: "Photos", name: "Photos", owner: "house", kind: .folder)
+        XCTAssertFalse(DriveRules.canModify(film, username: "joy", isAdmin: false))
+        XCTAssertTrue(DriveRules.canModify(film, username: "admin", isAdmin: true))
         XCTAssertTrue(DriveRules.canShare(mine, username: "joy", isAdmin: false))
         XCTAssertFalse(DriveRules.canShare(theirs, username: "joy", isAdmin: false))
-        XCTAssertFalse(DriveRules.canShare(myTop, username: "joy", isAdmin: false))
-        XCTAssertFalse(DriveRules.canShare(house, username: "joy", isAdmin: false))
-        XCTAssertTrue(DriveRules.canShare(theirs, username: "admin", isAdmin: true))
-        XCTAssertFalse(DriveRules.canShare(myTop, username: "admin", isAdmin: true))
-        XCTAssertFalse(DriveRules.canShare(house, username: "admin", isAdmin: true))
-        XCTAssertFalse(DriveRules.canShare(houseTop, username: "admin", isAdmin: true))
+        XCTAssertFalse(DriveRules.canShare(film, username: "admin", isAdmin: true), "everyone sees Theatre already")
     }
 
     // MARK: breadcrumb
 
     func testCrumbs() {
-        XCTAssertTrue(DriveRules.crumbs(path: "", scope: "mine").isEmpty)
-        XCTAssertTrue(DriveRules.crumbs(path: "joy", scope: "mine").isEmpty, "My Drive hides your own top folder")
-        let mine = DriveRules.crumbs(path: "joy/Trips/2026", scope: "mine")
+        for (path, scope) in [("", "mine"), ("Drive/Joy", "mine"), ("", "others"), ("Theatre", "theatre")] { XCTAssertTrue(DriveRules.crumbs(path: path, scope: scope).isEmpty, path) }
+        let mine = DriveRules.crumbs(path: "Drive/Joy/Trips/2026", scope: "mine")
         XCTAssertEqual(mine.map(\.name), ["Trips", "2026"])
-        XCTAssertEqual(mine.map(\.path), ["joy/Trips", "joy/Trips/2026"])
-        let shared = DriveRules.crumbs(path: "Photos/Goa", scope: "shared")
-        XCTAssertEqual(shared.map(\.name), ["Photos", "Goa"])
-        XCTAssertEqual(shared.map(\.path), ["Photos", "Photos/Goa"])
+        XCTAssertEqual(mine.map(\.path), ["Drive/Joy/Trips", "Drive/Joy/Trips/2026"])
+        XCTAssertEqual(DriveRules.crumbs(path: "Drive/mum/Goa", scope: "others").map(\.name), ["mum", "Goa"])
+        XCTAssertEqual(DriveRules.crumbs(path: "Theatre/Lost", scope: "theatre").map(\.path), ["Theatre/Lost"])
     }
 
     func testSizes() {

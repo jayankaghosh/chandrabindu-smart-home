@@ -70,23 +70,22 @@ let driveNotConnected = "The drive isn't connected"
 
 /// Who may do what in the drive (components/drive/DriveBrowser.tsx).
 enum DriveRules {
-    /// Rename, move and delete: your own things (admins: everything), but never the drive
-    /// root or a person's top-level folder. Top-level house folders are fine.
+    static let scopes = [(id: "mine", label: "My Drive"), (id: "others", label: "Shared by others"), (id: "theatre", label: "Theatre")]
+
+    /// Rename, move and delete: your own things (admins: Theatre's too). The folders nobody may change are never listed.
     static func canModify(_ e: DriveEntry, username: String, isAdmin: Bool) -> Bool {
-        let structural = !e.path.contains("/") && e.owner != "house"
-        return (isAdmin || e.owner == username) && !structural
+        isAdmin || e.owner == username
     }
 
-    /// The visibility switch: your own items (admins: anyone's) inside a person's folder,
-    /// never a top-level folder and never house items.
+    /// The visibility switch: your own items (admins: anyone's they see), but not Theatre's, which everyone sees.
     static func canShare(_ e: DriveEntry, username: String, isAdmin: Bool) -> Bool {
-        e.owner != "house" && e.path.contains("/") && (isAdmin || e.owner == username)
+        e.owner != "house" && (isAdmin || e.owner == username)
     }
 
-    /// Breadcrumb parts after the root label. My Drive hides the user's own top folder.
+    /// Breadcrumb parts after the root label, without the folders where `scope` starts: Drive/<person>, Drive, Theatre.
     static func crumbs(path: String, scope: String) -> [(name: String, path: String)] {
         let segs = path.isEmpty ? [] : path.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
-        let skip = scope == "mine" ? 1 : 0
+        let skip = scope == "mine" ? 2 : 1
         return segs.indices.dropFirst(skip).map { (segs[$0], segs[...$0].joined(separator: "/")) }
     }
 

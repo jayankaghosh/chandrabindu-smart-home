@@ -23,6 +23,13 @@ final class SettingsTests: XCTestCase {
         catch { XCTAssertEqual(error.localizedDescription, "Current password is incorrect") }
     }
 
+    func testEverySettingsPageIsInAShownSection() {
+        XCTAssertEqual(SettingsGroup.visible(isAdmin: true).flatMap(\.panels).count, SettingsPanel.allCases.count)
+        XCTAssertFalse(SettingsGroup.allCases.contains { $0.panels.isEmpty })
+        XCTAssertEqual(SettingsGroup.visible(isAdmin: false), [.device, .account])
+        XCTAssertTrue(SettingsGroup.account.panels.contains(.linkDevice))
+    }
+
     func testPasswordProblem() {
         XCTAssertEqual(SettingsLogic.passwordProblem(new: "abcd", confirm: "abce"), "New passwords don't match")
         XCTAssertNil(SettingsLogic.passwordProblem(new: "abcd", confirm: "abcd"))

@@ -4,6 +4,20 @@ enum DriveKind: String, Decodable {
     case folder, image, video, audio, pdf, text, other
 }
 
+/// What Theatre/Library/library.json says about a film or a series.
+struct DriveDetails: Equatable {
+    var title: String
+    var year: Int?
+    var description: String?
+    var genres: [String] = []
+    var keywords: [String] = []
+    /// What a search with AI found it by. Never shown.
+    var found: [String] = []
+    /// Paths on the drive.
+    var poster: String?
+    var backdrop: String?
+}
+
 struct DriveEntry: Decodable, Equatable, Identifiable {
     let path: String
     let name: String
@@ -15,6 +29,8 @@ struct DriveEntry: Decodable, Equatable, Identifiable {
     var shared = false
     /// Set when a folder above shares this item; the item itself can't be unshared.
     var sharedVia: String?
+    /// What the library says about this film (DriveLibrary); the hub's listings don't carry it.
+    var details: DriveDetails?
     var id: String { path }
 
     private enum Keys: String, CodingKey { case path, name, parent, owner, kind, size, mtime, shared, sharedVia }

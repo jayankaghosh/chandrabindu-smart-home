@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import { NextResponse } from "next/server";
 import { cleanName } from "@/lib/drive";
-import { fail, requireDrive, toEntry, writableDir } from "@/lib/driveApi";
+import { fail, requireDrive, toEntry, writable } from "@/lib/driveApi";
 import { upsert } from "@/lib/driveIndex";
 import { resolveInRoot } from "@/lib/drivePaths";
 import { logAction } from "@/lib/logger";
@@ -13,7 +13,7 @@ export async function POST(req: Request) {
   if (ctx instanceof NextResponse) return ctx;
   try {
     const body = await req.json().catch(() => ({}));
-    const rel = [writableDir(String(body?.path ?? ""), ctx), cleanName(body?.name)].filter(Boolean).join("/");
+    const rel = `${writable(String(body?.path ?? ""), ctx)}/${cleanName(body?.name)}`;
     const abs = resolveInRoot(ctx.root, rel, false);
     if (fs.existsSync(abs)) return NextResponse.json({ error: "That name is taken" }, { status: 409 });
     try {
