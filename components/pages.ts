@@ -48,8 +48,23 @@ export function placeUrl(s: Screen | { k: "goodnight" }): string {
   return `/${s.k === "drive" ? "drive" : Object.keys(SECTIONS).find((slug) => SECTIONS[slug] === s.k)}`;
 }
 export const driveUrl = (scope: DriveFolder["scope"], path: string) => ["/drive", scope, ...path.split("/").filter(Boolean).map(encodeURIComponent)].join("/");
-/** `v` is the film, series, photo or file it is about. */
-export const theatreUrl = (page: TheatrePage, v?: string) => `/theatre${page === "home" ? "" : `/${page}`}${v === undefined ? "" : `?${new URLSearchParams({ v })}`}`;
+/**
+ * What an address calls a file or series, so its name isn't in the address: 14 letters and digits, the same every time for
+ * the same path. Not a secret: whoever knows the exact path can work it out, and the hub still decides who may open it.
+ */
+export function fileKey(path: string): string {
+  let a = 0xdeadbeef, b = 0x41c6ce57;
+  for (let i = 0; i < path.length; i++) {
+    const c = path.charCodeAt(i);
+    a = Math.imul(a ^ c, 2654435761);
+    b = Math.imul(b ^ c, 1597334677);
+  }
+  const mix = (x: number, y: number) => Math.imul(x ^ (x >>> 16), 2246822507) ^ Math.imul(y ^ (y >>> 13), 3266489909);
+  const text = (x: number) => (x >>> 0).toString(36).padStart(7, "0");
+  return text(mix(a, b)) + text(mix(b, a));
+}
+/** `path` is that of the film, series, photo or file it is about. */
+export const theatreUrl = (page: TheatrePage, path?: string) => `/theatre${page === "home" ? "" : `/${page}`}${path === undefined ? "" : `?v=${fileKey(path)}`}`;
 
 /** One level up: a room's list, the folder around, or home. */
 export function parentOf(pathname: string): string {

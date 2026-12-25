@@ -548,6 +548,11 @@ real time when the gateway is up.
        own videos may be: they belong in Videos, so leave them unlisted).
     10. **Delete it from the Mac:** once the checksums match, the download and anything made from it go to the Mac's Trash.
         Emptying the Trash is the user's.
+  - **Thousands of films:** `GET /api/drive/search` gives at most 1,000 at a time and the `total`; ask again with `&offset=`
+    until it is reached (`allParts` in `library.ts` and `Drive.kt`). `&own=1` leaves out Library/ and subtitle files. The
+    Theatre and both TV apps load the text of the whole list, so rows and search are instant, but draw cards and fetch
+    pictures only near the screen: `components/More.tsx` on the web (also the Drive section), lazy lists on the TVs. Never
+    `map` a whole list of files into cards. `library.json` may be up to 16 MiB (`LIBRARY_MAX_BYTES`, in three places).
   - **The library file** (`Library/library.json`, format in README, `lib/driveLibrary.ts`): the one place that says
     what the drive's films and shows are. **Any change to a film's or show's files (added, renamed, moved, removed)
     changes this file and `Library/pictures` in the same go.** Film and season folders hold only videos and their
@@ -743,8 +748,9 @@ Persisted in `localStorage["ui-theme"]` per browser, **not** server-side.
     Phase C (smartwatch subset) are **deferred** — do not start without explicit
     user confirmation.
 - **Addresses** (`components/pages.ts`, `app/[[...path]]/page.tsx`): every page has its own URL in all three themes, so a
-  refresh stays put and the browser's Back works: `/rooms/<id>`, `/usage`, `/drive/<mine|shared>/<folders>?v=<open file>`,
-  `/nearby-share` (`/share` is the public page), `/goodnight`, `/theatre/<page>`, `/theatre/show|play|photo|file?v=…`. The
+  refresh stays put and the browser's Back works: `/rooms/<id>`, `/usage`, `/drive/<mine|shared>/<folders>?v=<key of the open file>`,
+  `/nearby-share` (`/share` is the public page), `/goodnight`, `/theatre/<page>`, `/theatre/show|play|photo|file?v=<key>` (`fileKey(path)`: a file's name
+  is never in the address; find the file by comparing keys). The
   address is the state: never keep a second copy of "which page". Move with `go` (new step), `swap` (same step: next
   episode, next photo), `up` (one level up) and `leave` (close what was opened); they use `history` directly, which Next
   keeps `usePathname()` in step with, without asking the server. A new page needs an entry in `SECTIONS` or `THEATRE`, or

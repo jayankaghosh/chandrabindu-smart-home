@@ -57,6 +57,19 @@ fun kindOf(name: String, isDir: Boolean): DriveKind {
     return KINDS.entries.firstOrNull { ext in it.value }?.key ?: DriveKind.OTHER
 }
 
+/** A long list from the hub, [part] by part: the entries from an offset, and how many there are in all (0 from an older hub, which gives only the first part). */
+suspend fun allParts(part: suspend (Int) -> Pair<List<DriveEntry>, Int>): List<DriveEntry> {
+    // By path: a file added meanwhile moves the rest along, and one can come twice.
+    val all = LinkedHashMap<String, DriveEntry>()
+    var offset = 0
+    while (true) {
+        val (entries, total) = part(offset)
+        entries.forEach { all[it.path] = it }
+        offset += entries.size
+        if (entries.isEmpty() || offset >= total) return all.values.toList()
+    }
+}
+
 object DriveParse {
     fun entry(o: JSONObject) = DriveEntry(
         o.getString("path"), o.getString("name"), o.optString("parent"), o.optString("owner"),
@@ -117,8 +130,14 @@ class DriveApi(
         DriveParse.list(run(req(url("/api/drive/list", "scope" to scope, "path" to path.ifEmpty { null }, "kind" to kind?.takeIf { it != "all" }, "sort" to sort, "order" to order))))
 
     /** An empty [q] lists every entry (of [kind]), newest first; the hub caps [limit] at 1000. */
-    suspend fun search(q: String, scope: String, kind: String? = null, limit: Int? = null): List<DriveEntry> =
-        DriveParse.entries(run(req(url("/api/drive/search", "scope" to scope, "q" to q, "kind" to kind?.takeIf { it != "all" }, "limit" to limit?.toString()))))
+    suspend fun search(q: String, scope: String, kind: String? = null): List<DriveEntry> =
+        DriveParse.entries(run(req(url("/api/drive/search", "scope" to scope, "q" to q, "kind" to kind?.takeIf { it != "all" }))))
+
+    /** Every file of [kind] in the house, part by part, without what only belongs to the films (artwork, subtitles). */
+    suspend fun all(kind: String): List<DriveEntry> = allParts { offset ->
+        run(req(url("/api/drive/search", "scope" to "shared", "own" to "1", "q" to "", "kind" to kind, "limit" to "1000", "offset" to "$offset")))
+            .let { DriveParse.entries(it) to it.optInt("total") }
+    }
 
     /** Likes, dislikes and what they suggest. [wait] gives the hub time to look for new titles (up to a minute). */
     suspend fun taste(wait: Boolean = false): Taste = Taste.parse(run(req(url("/api/drive/taste", "wait" to if (wait) "1" else null))))

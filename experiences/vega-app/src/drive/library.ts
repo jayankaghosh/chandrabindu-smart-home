@@ -6,7 +6,7 @@ import {detectSeries, Episode, episodeCode, episodeLabel, isInfoFile, plainVideo
 import {DriveEntry, isArtwork, titleOf} from './titles';
 
 export const LIBRARY_FILE = 'Library/library.json';
-export const LIBRARY_MAX_BYTES = 1024 * 1024;
+export const LIBRARY_MAX_BYTES = 16 * 1024 * 1024;
 
 /** `videos` are all of them, with their details; `plain` the ones that are no episode of `series`. */
 export type Library = {videos: DriveEntry[]; /** Films. */ plain: DriveEntry[]; /** Neither a listed film nor an episode: someone's own videos. */ others: DriveEntry[]; series: Series[]};
@@ -46,6 +46,18 @@ export function parseLibrary(text: string | null, videos: DriveEntry[]): Library
   const told = Array.isArray(o?.films) || Array.isArray(o?.series);
   const isFilm = (v: DriveEntry) => !told || films.has(v.path);
   return {videos: all, series, plain: loose.filter(isFilm), others: loose.filter(v => !isFilm(v))};
+}
+
+/** A long list from the hub, part by part. An older hub gives no total, and only the first part. */
+export async function allParts(part: (offset: number) => Promise<{entries?: DriveEntry[]; total?: number}>): Promise<DriveEntry[]> {
+  // By path: a file added meanwhile moves the rest along, and one can come twice.
+  const all = new Map<string, DriveEntry>();
+  for (let offset = 0; ; ) {
+    const {entries = [], total = 0} = await part(offset);
+    for (const e of entries) all.set(e.path, e);
+    offset += entries.length;
+    if (!entries.length || offset >= total) return [...all.values()];
+  }
 }
 
 /** A photo, song or document of someone's own: not artwork, nor a file that describes the videos. */
@@ -105,7 +117,10 @@ export function genreRows(films: DriveEntry[], series: Series[]): Row[] {
   for (const c of [...fileCards(films), ...seriesCards(series)])
     for (const label of c.series?.genres ?? c.entry.genres ?? []) {
       const key = `genre/${label.toLowerCase()}`;
-      rows.set(key, {key, label, cards: [...(rows.get(key)?.cards ?? []), c]});
+      const row = rows.get(key) ?? {key, label, cards: []};
+      row.label = label;
+      row.cards.push(c);
+      rows.set(key, row);
     }
   const more: Row = {key: 'more', label: 'More films', cards: fileCards(films.filter(f => !f.genres?.length))};
   return [...[...rows.values()].sort((a, b) => b.cards.length - a.cards.length || (a.label < b.label ? -1 : 1)), more].filter(r => r.cards.length);
@@ -155,6 +170,15 @@ export function pageRows(page: RowsPage, lib: Library, places: Places, taste: Ta
 const split = (s: string) => s.toLowerCase().replace(/['’]/g, '').split(/[\s._,;:!?()[\]{}&/"-]+/).filter(Boolean);
 const FOUND = 60;
 
+/** The words each film, series, episode or file is found by, split once: thousands of them are looked through at every key. */
+type Words = {title: string[]; more: string[]; own: string[]};
+const wordsBy = new WeakMap<object, Words>();
+function wordsOf(x: object, title: string, more: string[], own = title): Words {
+  let w = wordsBy.get(x);
+  if (!w) wordsBy.set(x, (w = {title: split(title), more: more.flatMap(split), own: split(own)}));
+  return w;
+}
+
 /**
  * Films, series, episodes, other videos, songs, photos and text files for what was typed so far. Every word has to start one of a card's
  * words. Titles come first, then genres, keywords and the year; an episode counts only by its own title.
@@ -164,18 +188,18 @@ export function findCards(q: string, lib: Library, other: {audio: DriveEntry[]; 
   const films = fileCards(lib.plain), shows = seriesCards(lib.series);
   if (!asked.length) return [...films, ...shows];
   const starts = (list: string[], w: string) => list.some(x => x.startsWith(w));
-  const score = (title: string, more: string[], own = title): number => {
-    const t = split(title), m = more.flatMap(split);
-    if (!asked.every(w => starts(t, w) || starts(m, w)) || !asked.some(w => starts(split(own), w) || (own === title && starts(m, w)))) return 0;
-    if (!asked.every(w => starts(t, w))) return 1;
-    return split(own).join(' ').startsWith(asked.join(' ')) ? 3 : 2;
+  const score = ({title, more, own}: Words): number => {
+    // Only an episode's own title differs from its whole one, and it has no `more`.
+    if (!asked.every(w => starts(title, w) || starts(more, w)) || !asked.some(w => starts(own, w) || starts(more, w))) return 0;
+    if (!asked.every(w => starts(title, w))) return 1;
+    return own.join(' ').startsWith(asked.join(' ')) ? 3 : 2;
   };
   const tags = (x: {genres?: string[]; keywords?: string[]; year?: number}) => [...(x.genres ?? []), ...(x.keywords ?? []), ...(x.year ? [`${x.year}`] : [])];
   const scored = [
-    ...films.map(c => ({c, n: score(titleOf(c.entry), tags(c.entry))})),
-    ...shows.map(c => ({c, n: score(c.series!.title, tags(c.series!))})),
-    ...lib.series.flatMap(s => s.episodes.filter(e => e.title).map(e => ({c: episodeCard(s, e), n: score(`${s.title} ${e.title}`, [], e.title!)}))),
-    ...fileCards([...lib.others, ...other.audio, ...other.image, ...other.text]).map(c => ({c, n: score(titleOf(c.entry), [])})),
+    ...films.map(c => ({c, n: score(wordsOf(c.entry, titleOf(c.entry), tags(c.entry)))})),
+    ...shows.map(c => ({c, n: score(wordsOf(c.series!, c.series!.title, tags(c.series!)))})),
+    ...lib.series.flatMap(s => s.episodes.filter(e => e.title).map(e => ({c: episodeCard(s, e), n: score(wordsOf(e, `${s.title} ${e.title}`, [], e.title!))}))),
+    ...fileCards([...lib.others, ...other.audio, ...other.image, ...other.text]).map(c => ({c, n: score(wordsOf(c.entry, titleOf(c.entry), []))})),
   ];
   return scored
     .filter(x => x.n)

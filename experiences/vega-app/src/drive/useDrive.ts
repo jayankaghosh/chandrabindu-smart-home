@@ -1,12 +1,13 @@
 // The whole house drive for the Drive screen, loaded once per Drive session from lanBase. Port of TvDrive.kt's loading.
 import {useCallback, useEffect, useState} from 'react';
 import {errorText, fileUrl, HubError, request, requestText} from '../api/hub';
-import {isPersonal, Library, LIBRARY_FILE, LIBRARY_MAX_BYTES, NO_TASTE, parseLibrary, Taste} from './library';
+import {allParts, isPersonal, Library, LIBRARY_FILE, LIBRARY_MAX_BYTES, NO_TASTE, parseLibrary, Taste} from './library';
 import {DriveEntry, DriveKind, isSubtitleFile} from './titles';
 
 /** What this TV can open. */
 const KINDS = ['video', 'audio', 'image', 'text'] as const;
-const MOST = 1000;
+/** How many the hub gives at a time. */
+const PART = 1000;
 export const LAN_WAIT_MS = 4000;
 export const LAN_ONLY = 'Only available on the home Wi-Fi';
 
@@ -34,7 +35,7 @@ export function openWith(entry: DriveEntry, row: DriveEntry[], lanBase: string |
 }
 
 const list = (lanBase: string, token: string, kind: DriveKind) =>
-  request<{entries?: DriveEntry[]}>(lanBase, `/api/drive/search?scope=shared&q=&kind=${kind}&limit=${MOST}`, {token}).then(r => r.entries ?? []);
+  allParts(offset => request(lanBase, `/api/drive/search?scope=shared&own=1&q=&kind=${kind}&limit=${PART}&offset=${offset}`, {token}));
 
 export async function loadDrive(lanBase: string, token: string): Promise<Loaded> {
   const [text, ...lists] = await Promise.all([

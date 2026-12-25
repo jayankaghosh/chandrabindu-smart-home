@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireDrive, seer } from "@/lib/driveApi";
-import { getIndex, searchEntries } from "@/lib/driveIndex";
+import { getIndex, isOwn, searchEntries } from "@/lib/driveIndex";
 import { parseKind } from "@/lib/driveQuery";
 import { annotateShares, loadShares } from "@/lib/driveShares";
 
@@ -11,10 +11,15 @@ export async function GET(req: Request) {
   if (ctx instanceof NextResponse) return ctx;
   const q = new URL(req.url).searchParams;
   const sees = seer(ctx);
-  const entries = searchEntries(getIndex(ctx.root, ctx.users), q.get("q") ?? "", {
+  // `own=1` leaves out what only belongs to the films (artwork, library.json, subtitles), which would crowd out someone's own files.
+  const own = !!q.get("own");
+  const found = searchEntries(getIndex(ctx.root, ctx.users), q.get("q") ?? "", {
     scope: q.get("scope") === "mine" ? "mine" : "shared", user: ctx.session.username, kind: parseKind(q.get("kind")),
-    visible: (e) => sees(e.path),
-    limit: Math.min(Math.max(Number(q.get("limit")) || 200, 1), 1000),
+    visible: (e) => (!own || isOwn(e)) && sees(e.path),
+    limit: Infinity,
   });
-  return NextResponse.json({ entries: annotateShares(entries, ctx.users, loadShares()) });
+  // A long list comes in parts: ask again from `offset` until `total` is reached.
+  const limit = Math.min(Math.max(Math.floor(Number(q.get("limit"))) || 200, 1), 1000);
+  const offset = Math.max(Math.floor(Number(q.get("offset"))) || 0, 0);
+  return NextResponse.json({ entries: annotateShares(found.slice(offset, offset + limit), ctx.users, loadShares()), total: found.length });
 }

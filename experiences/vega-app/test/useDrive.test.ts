@@ -54,6 +54,25 @@ test('reads the library file and four lists from the shared scope, and leaves ou
   expect([d.audio, d.image, d.text].map(l => l.map(x => x.name))).toEqual([['a.mp3'], ['beach.jpg'], ['new.md']]);
 });
 
+test('a list longer than one part is loaded to its end, and an older hub gives only the first', async () => {
+  const films = Array.from({length: 2500}, (_, i) => e(`Films/${i}.mkv`, 'video'));
+  const hub = (total: boolean) => {
+    const f = jest.fn((url: string) => {
+      if (url.includes('/file')) return reply(404, {});
+      const at = total ? Number(/offset=(\d+)/.exec(url)![1]) : 0;
+      const all = url.includes('kind=video') ? films : [];
+      return reply(200, {entries: all.slice(at, at + 1000), ...(total && {total: all.length})});
+    });
+    (globalThis as any).fetch = f;
+    return f;
+  };
+  const f = hub(true);
+  expect((await loadDrive('http://h', 't')).library.plain).toHaveLength(2500);
+  expect(f.mock.calls.filter(c => c[0].includes('kind=video')).map(c => /offset=(\d+)/.exec(c[0])![1])).toEqual(['0', '1000', '2000']);
+  hub(false);
+  expect((await loadDrive('http://h', 't')).library.plain).toHaveLength(1000);
+});
+
 test('without a library file the films still load, under their file names', async () => {
   (globalThis as any).fetch = jest.fn((url: string) => (url.includes('/file') ? reply(404, {error: 'Not found'}) : reply(200, {entries: url.includes('kind=video') ? [e('A.mp4', 'video')] : []})));
   expect((await loadDrive('http://h', 't')).library.plain.map(x => x.path)).toEqual(['A.mp4']);

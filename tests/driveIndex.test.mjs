@@ -31,6 +31,11 @@ test("search", () => {
   assert.equal(x.scopeRoot("shared", "joy"), "");
 });
 
+test("someone's own files: not what describes the films, nor subtitles", () => {
+  const own = (p) => x.isOwn(e(p));
+  assert.deepEqual(["joy/beach.jpg", "Films/A.mkv", "Library/a/poster.jpg", "Films/A.en.SRT", "joy/srt"].map(own), [true, true, false, false, true]);
+});
+
 test("empty query lists a kind, newest first", () => {
   assert.deepEqual(x.searchEntries(all, "", { ...S, kind: "image" }).map((r) => r.name), ["beach.jpg", "Café.jpg"]);
   assert.deepEqual(x.searchEntries(all, "  ", { scope: "mine", user: "joy", kind: "image" }).map((r) => r.name), ["beach.jpg", "Café.jpg"]);

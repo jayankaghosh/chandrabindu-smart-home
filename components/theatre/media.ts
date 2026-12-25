@@ -1,14 +1,14 @@
 // Theatre's data: the drive's films, series and other files, likes, and where this person left things.
 // What the pages show is worked out by the TV app's own code (@tv/drive), so the web and the TVs always agree.
 import { useCallback, useEffect, useState } from "react";
-import { isPersonal, LIBRARY_FILE, LIBRARY_MAX_BYTES, NO_TASTE, parseLibrary, type DriveCard, type Library, type Places, type Taste } from "@tv/drive/library";
+import { allParts, isPersonal, LIBRARY_FILE, LIBRARY_MAX_BYTES, NO_TASTE, parseLibrary, type DriveCard, type Library, type Places, type Taste } from "@tv/drive/library";
 import { createPlaceSync } from "@tv/drive/placeSync";
 import { artwork, isSubtitleFile, type DriveEntry } from "@tv/drive/titles";
 import { call, DriveError, fileUrl, thumbUrl } from "../drive/driveApi";
 
 export type Drive = { library: Library; audio: DriveEntry[]; image: DriveEntry[]; text: DriveEntry[] };
 
-const list = (kind: string) => call<{ entries: DriveEntry[] }>(`/api/drive/search?scope=shared&q=&kind=${kind}&limit=1000`).then((r) => r.entries ?? []);
+const list = (kind: string) => allParts((offset) => call(`/api/drive/search?scope=shared&own=1&q=&kind=${kind}&limit=1000&offset=${offset}`));
 
 async function loadDrive(): Promise<Drive> {
   const [text, video, audio, image, texts] = await Promise.all([

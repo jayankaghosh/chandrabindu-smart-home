@@ -36,6 +36,9 @@ export const fold = (s: string): string => s.normalize("NFD").replace(/[̀-ͯ]/g
 
 export const scopeRoot = (scope: "mine" | "shared", user: string): string => (scope === "mine" ? user : "");
 
+/** Not in Library/ (what describes the films) and not a subtitle file. */
+export const isOwn = (e: DriveEntry): boolean => !e.path.startsWith("Library/") && !/\.(srt|vtt|ass|ssa|sub)$/i.test(e.name);
+
 export function searchEntries(
   all: DriveEntry[],
   q: string,
@@ -84,15 +87,18 @@ export function sortEntries(list: DriveEntry[], opts: ListOpts): DriveEntry[] {
 // Long enough for the several requests one opening of Drive makes, short enough that files copied straight onto the disk show.
 // shortcut: re-walks the whole disk (a few ms for hundreds of files), check folder dates instead when it holds many thousands.
 const MAX_AGE_MS = 3000;
-type Cache = { root: string; at: number; entries: DriveEntry[] } | null;
+type Cache = { root: string; at: number; /** How long the walk took, in ms. */ took: number; entries: DriveEntry[] } | null;
 // On globalThis so every route bundle in the server process shares one index.
 const g = globalThis as unknown as { __shcDriveIndex?: { c: Cache } };
 const box = (g.__shcDriveIndex ??= { c: null });
 
 export function getIndex(root: string, users: string[]): DriveEntry[] {
-  if (!box.c || box.c.root !== root || Date.now() - box.c.at > MAX_AGE_MS) {
+  if (!box.c || box.c.root !== root || Date.now() - box.c.at > Math.max(MAX_AGE_MS, box.c.took * 20)) {
     const report = { complete: true };
-    box.c = { root, at: Date.now(), entries: walk(root, users, report) };
+    const from = Date.now();
+    const entries = walk(root, users, report);
+    // A big drive takes a while to walk, so it is walked less often: at most a twentieth of the time.
+    box.c = { root, at: Date.now(), took: Date.now() - from, entries };
     // Forget shares of items gone from disk, only after a full walk of a mounted disk (an unplugged one reads empty).
     if (report.complete && box.c.entries.length) {
       try { pruneShares(new Set(box.c.entries.map((e) => e.path))); } catch { /* store unreadable: leave it */ }
