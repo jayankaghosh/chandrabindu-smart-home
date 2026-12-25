@@ -5,8 +5,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { usePathname, useSearchParams } from "next/navigation";
-import { ArrowLeft, ArrowRight, FileText, Film, HardDrive, House, Image as ImageIcon, Lightbulb, Loader2, Music, RefreshCw, Search as SearchIcon, Tv, Video, X, type LucideIcon } from "lucide-react";
-import { cardId, describe, fileCards, filesOf, findCards, pageRows, pickIn, type DriveCard, type Places, type Row } from "@tv/drive/library";
+import { ArrowLeft, ArrowRight, FileText, Film, HardDrive, House, Image as ImageIcon, Lightbulb, Loader2, Music, RefreshCw, Search as SearchIcon, Sparkles, Tv, Video, X, type LucideIcon } from "lucide-react";
+import { cardId, describe, fileCards, filesOf, findCards, foundText, pageRows, pickIn, type DriveCard, type Places, type Row } from "@tv/drive/library";
 import { formatSeries } from "@tv/drive/resume";
 import { episodeTitle, nextEpisode, type Episode, type FilmTitle, type Series } from "@tv/drive/series";
 import { nextInRow, titleOf, type DriveEntry } from "@tv/drive/titles";
@@ -14,7 +14,7 @@ import type { Room } from "@/lib/types";
 import type { DeviceStatusState } from "../useHomeData";
 import LanOnly from "../drive/LanOnly";
 import DriveViewer from "../drive/DriveViewer";
-import { fileUrl } from "../drive/driveApi";
+import { DriveError, fileUrl } from "../drive/driveApi";
 import { moveFocus, type Way } from "./keys";
 import { fileKey, go, leave, readPlace, swap, theatreUrl, up, type TheatrePage } from "../pages";
 import { forgetFolders, readPlaces, savePlace, syncPlaces, useDrive, useTaste } from "./media";
@@ -32,7 +32,7 @@ const filmTitle = (e: DriveEntry): FilmTitle => ({ name: titleOf(e), description
 
 export default function Theatre({ username, house, onClose }: { username: string; house: House; onClose: () => void }) {
   const root = useRef<HTMLDivElement>(null);
-  const { drive, error, retry } = useDrive();
+  const { drive, error, retry, askAi } = useDrive();
   const { taste, rate } = useTaste();
   // The address says which page shows, and the key of the film, series, photo or file (`v`) that is open over it.
   const place = readPlace(usePathname());
@@ -42,6 +42,7 @@ export default function Theatre({ username, house, onClose }: { username: string
   if (at !== "show" && at !== "play" && at !== "photo" && at !== "file") under.current = at;
   const page = under.current;
   const [q, setQ] = useState("");
+  const [asking, setAsking] = useState(false);
   const [places, setPlaces] = useState<Places>(() => readPlaces(username));
   const [aim, setAim] = useState<{ row: string; path: string; series?: string } | null>(null);
   const [settled, setSettled] = useState(aim);
@@ -225,6 +226,14 @@ export default function Theatre({ username, house, onClose }: { username: string
     return () => clearTimeout(t);
   }, [page, playing, series, held, photo, file, drive]);
 
+  const searchWithAi = () => {
+    if (asking) return;
+    setAsking(true);
+    askAi(q)
+      .then((f) => say(foundText(f)), (e) => say(e instanceof DriveError ? e.message : "The hub isn't answering"))
+      .finally(() => setAsking(false));
+  };
+
   const about = hero && describe(hero, places);
   const rating = hero ? taste.ratings[cardId(hero)] : undefined;
 
@@ -263,7 +272,14 @@ export default function Theatre({ username, house, onClose }: { username: string
       return (
         <div className={s.page}>
           <header><h1>Search</h1></header>
-          <input className={s.query} autoFocus value={q} maxLength={40} onChange={(e) => setQ(e.target.value)} placeholder="Title, genre, person or year" aria-label="Search the drive" autoComplete="off" spellCheck={false} />
+          <div className={s.ask}>
+            <input className={s.query} autoFocus value={q} maxLength={40} onChange={(e) => setQ(e.target.value)} placeholder="Title, genre, person or year" aria-label="Search the drive" autoComplete="off" spellCheck={false} />
+            {q.trim() && (
+              <button className={cx(s.button, s.ai)} aria-busy={asking} onClick={searchWithAi}>
+                {asking ? <Loader2 className="animate-spin" /> : <Sparkles />}<span>{asking ? "Searching…" : "Search with AI"}</span>
+              </button>
+            )}
+          </div>
           <div className={s.scroll}>{cards.length ? <Grid cards={cards} shape="found" places={places} onOpen={openInPage} onHold={hold} /> : <p className={s.none}>Nothing on the drive matches that</p>}</div>
         </div>
       );

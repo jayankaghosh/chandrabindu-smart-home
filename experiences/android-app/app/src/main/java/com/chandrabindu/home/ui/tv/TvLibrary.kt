@@ -93,6 +93,7 @@ import com.chandrabindu.home.data.TvKeys
 import com.chandrabindu.home.ui.sleek.LocalSleek
 import com.chandrabindu.home.ui.sleek.Lucide
 import com.chandrabindu.home.ui.sleek.SIcon
+import com.chandrabindu.home.ui.sleek.Spinner
 import com.chandrabindu.home.ui.sleek.Tw
 import com.chandrabindu.home.ui.sleek.focusRing
 import kotlinx.coroutines.CoroutineScope
@@ -486,10 +487,13 @@ internal fun TvGridPage(
     }
 }
 
-/** Search: a keyboard on the left, what it finds so far on the right. All of it is looked up on the TV. */
+/**
+ * Search: a keyboard on the left, what it finds so far on the right. All of it is looked up on the TV; "Search with AI"
+ * ([onAi]) asks the hub, which keeps what it finds, so the TV then finds it too.
+ */
 @Composable
 internal fun TvSearch(
-    repo: HomeRepository, folders: TvFolders, q: String, onQ: (String) -> Unit, library: DriveLibrary, other: List<DriveEntry>, places: Places, start: String?,
+    repo: HomeRepository, folders: TvFolders, q: String, onQ: (String) -> Unit, asking: Boolean, onAi: () -> Unit, library: DriveLibrary, other: List<DriveEntry>, places: Places, start: String?,
     onHold: (DriveCard) -> Unit, onOpen: (DriveCard, List<DriveCard>) -> Unit,
 ) {
     val cards = remember(q, library, other) { library.find(q, other) }
@@ -517,6 +521,16 @@ internal fun TvSearch(
             )
             Column(Modifier.padding(top = 18.dp).trapFocus(setOf(FocusDirection.Up, FocusDirection.Down)).focusRestorer(first).focusGroup(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 for (row in DriveSearch.KEYS) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { for (k in row) letter(k) }
+                // Here and not under the results: those can be twenty rows long.
+                if (q.isNotBlank()) TvPress(if (asking) "Searching with AI" else "Search with AI", 10.dp, Modifier.padding(top = 4.dp), grow = 1.03f, onClick = { from = null; onAi() }) {
+                    Row(
+                        Modifier.size(258.dp, 44.dp).clip(RoundedCornerShape(10.dp)).background(Color.White.copy(alpha = 0.08f)),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (asking) Spinner(20.dp, Tw.amber300) else SIcon(Lucide.Sparkles, 20.dp, Tw.amber300)
+                        Text(if (asking) "Searching…" else "Search with AI", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                    }
+                }
             }
         }
         Box(Modifier.weight(1f).padding(top = 84.dp)) {

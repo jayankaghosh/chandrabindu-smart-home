@@ -19,6 +19,15 @@ data class DriveAt(val row: String, val id: String, /** Its series, for a card t
 /** The saved places of one person on this TV: films and episodes by path, series by id. */
 data class Places(val films: Map<String, String> = emptyMap(), val series: Map<String, String> = emptyMap())
 
+/** The hub's answer to an AI search: the films (by path) and series (by folder) that fit, and the words it keeps on them. */
+data class Found(val ids: Set<String>, val words: List<String>) {
+    val text get() = if (ids.isEmpty()) "The AI found nothing that fits" else "Found ${ids.size}"
+
+    companion object {
+        fun parse(o: JSONObject) = Found(strings(o.optJSONArray("ids")).toSet(), strings(o.optJSONArray("words")))
+    }
+}
+
 data class Wanted(val title: String, val year: Int?, val why: String)
 
 /** From the hub: this person's likes (1) and dislikes (-1) by card id, and what they suggest. [due]: ask again and wait for new titles. */
@@ -102,7 +111,7 @@ data class DriveLibrary(val videos: List<DriveEntry>, val plain: List<DriveEntry
 
     /**
      * Films, series, episodes, other videos, songs, photos and documents for what was typed so far. Every word has to start one of a card's
-     * words. Titles come first, then genres, keywords and the year; an episode counts only by its own title.
+     * words. Titles come first, then genres, keywords, the year and what the AI search found it by; an episode counts only by its own title.
      */
     fun find(q: String, other: List<DriveEntry>): List<DriveCard> {
         val asked = split(q)
@@ -116,12 +125,19 @@ data class DriveLibrary(val videos: List<DriveEntry>, val plain: List<DriveEntry
             if (!asked.all { starts(w.title, it) }) return 1
             return if (w.own.joinToString(" ").startsWith(asked.joinToString(" "))) 3 else 2
         }
-        fun tags(genres: List<String>, keywords: List<String>, year: Int?) = genres + keywords + listOfNotNull(year?.toString())
-        val scored = films.map { it to score(wordsOf(it.entry, it.title) { it.entry.run { tags(genres, keywords, year) } }) } +
-            shows.map { it to score(wordsOf(it.series!!, it.title) { it.series.run { tags(genres, keywords, year) } }) } +
+        fun tags(genres: List<String>, keywords: List<String>, found: List<String>, year: Int?) = genres + keywords + found + listOfNotNull(year?.toString())
+        val scored = films.map { it to score(wordsOf(it.entry, it.title) { it.entry.run { tags(genres, keywords, found, year) } }) } +
+            shows.map { it to score(wordsOf(it.series!!, it.title) { it.series.run { tags(genres, keywords, found, year) } }) } +
             series.flatMap { s -> s.episodes.filter { it.title != null }.map { e -> DriveCard(e.entry, s, e) to score(wordsOf(e, "${s.title} ${e.title}", e.title!!)) } } +
             fileCards(others + other).map { it to score(wordsOf(it.entry, it.title)) }
         return scored.filter { it.second > 0 }.sortedByDescending { it.second }.take(FOUND).map { it.first }
+    }
+
+    /** The library as the hub keeps it after an AI search, so [find] finds the same without loading it again. */
+    fun with(f: Found): DriveLibrary {
+        if (f.ids.isEmpty()) return this
+        fun now(was: List<String>, id: String) = was.filter { it !in f.words } + if (id in f.ids) f.words else emptyList()
+        return copy(plain = plain.map { it.copy(found = now(it.found, it.path)) }, series = series.map { it.copy(found = now(it.found, it.id)) })
     }
 
     companion object {
@@ -139,7 +155,7 @@ data class DriveLibrary(val videos: List<DriveEntry>, val plain: List<DriveEntry
                 val title = str(f, "title") ?: return@map v
                 v.copy(
                     title = title, year = nat(f, "year"), description = str(f, "description"), genres = strings(f.optJSONArray("genres")),
-                    keywords = strings(f.optJSONArray("keywords")), poster = str(f, "poster"), backdrop = str(f, "backdrop"),
+                    keywords = strings(f.optJSONArray("keywords")), found = strings(f.optJSONArray("found")), poster = str(f, "poster"), backdrop = str(f, "backdrop"),
                 )
             }
             val byPath = all.associateBy { it.path }
@@ -157,7 +173,7 @@ data class DriveLibrary(val videos: List<DriveEntry>, val plain: List<DriveEntry
                 // Listed twice, a file or a folder would be two cards with one id.
                 if (episodes.isEmpty()) null else Series(
                     folder, title, SeriesFinder.sorted(episodes).distinctBy { it.entry.path }, description = str(s, "description"), year = nat(s, "year"), genres = strings(s.optJSONArray("genres")),
-                    keywords = strings(s.optJSONArray("keywords")), poster = str(s, "poster"), backdrop = str(s, "backdrop"),
+                    keywords = strings(s.optJSONArray("keywords")), found = strings(s.optJSONArray("found")), poster = str(s, "poster"), backdrop = str(s, "backdrop"),
                 )
             }.distinctBy { it.id }
             val series = SeriesFinder.detect(all, listed)

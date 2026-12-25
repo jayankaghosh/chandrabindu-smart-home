@@ -87,6 +87,8 @@ the pages; one with nothing on it is left out.
 - **Films** and **Series**: laid out like Home, with their own rows and one of all of them in order of title.
 - **Videos**, **Photos**, **Music** and **Text files**: everything of that kind on one page.
 - **Search**: titles, episodes, genres, keywords (people, places, subjects) and years, as you type.
+  **Search with AI**, under the keyboard, also finds what isn't written anywhere, such as an actor or a director; the hub
+  remembers it, so typing the same finds it next time. It needs AI features turned on in Settings.
 
 Select plays or opens. **Holding Select** on a film, series or episode offers Like and Dislike; the hub keeps
 them per person, so every TV shares them, and suggests from them. Back goes to Home, then to the menu, then out.

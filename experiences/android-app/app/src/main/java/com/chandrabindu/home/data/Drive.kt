@@ -23,7 +23,7 @@ data class DriveEntry(val path: String, val name: String, val parent: String, va
     val shared: Boolean = false, val sharedVia: String? = null,
     /** The rest is from the library, on the TV only (DriveLibrary). */
     val title: String? = null, val year: Int? = null, val description: String? = null,
-    val genres: List<String> = emptyList(), val keywords: List<String> = emptyList(), val poster: String? = null, val backdrop: String? = null,
+    val genres: List<String> = emptyList(), val keywords: List<String> = emptyList(), val found: List<String> = emptyList(), val poster: String? = null, val backdrop: String? = null,
 )
 
 data class DriveStatus(val enabled: Boolean, val connected: Boolean, val lanUrl: String?)
@@ -144,6 +144,9 @@ class DriveApi(
 
     /** 1 likes it, -1 dislikes it, 0 takes that back. */
     suspend fun rate(id: String, rating: Int): Taste = Taste.parse(run(req(url("/api/drive/taste")), json(JSONObject().put("id", id).put("rating", rating)), "PUT"))
+
+    /** The hub's AI says which films and series fit what was typed, and keeps [q] on them in the library. */
+    suspend fun aiSearch(q: String): Found = Found.parse(run(req(url("/api/drive/ai-search")), json(JSONObject().put("q", q)), "POST"))
 
     /** What this person still has to agree to before the video at [path] starts. A hub from before this (404) asks nothing. */
     suspend fun confirmations(path: String): List<Confirmation> = try {

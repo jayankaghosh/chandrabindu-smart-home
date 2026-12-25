@@ -1,6 +1,6 @@
 // File names as titles, and which files are artwork or subtitles. Port of MediaTitles.kt.
 export type DriveKind = 'folder' | 'image' | 'video' | 'audio' | 'pdf' | 'text' | 'other';
-export interface DriveEntry {path: string; name: string; parent: string; kind: DriveKind; size: number; mtime: number; /** The rest is from the library (library.ts). */ title?: string; year?: number; description?: string; genres?: string[]; keywords?: string[]; poster?: string; backdrop?: string}
+export interface DriveEntry {path: string; name: string; parent: string; kind: DriveKind; size: number; mtime: number; /** The rest is from the library (library.ts). */ title?: string; year?: number; description?: string; genres?: string[]; keywords?: string[]; found?: string[]; poster?: string; backdrop?: string}
 
 const YEAR = /^(19|20)\d\d$/;
 const RES = /^\d{3,4}p$/;

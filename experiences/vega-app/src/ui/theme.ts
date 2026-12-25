@@ -11,6 +11,7 @@ export const Tw = {
   slate900: '#0F172A',
   brand400: '#818CF8',
   brand500: '#6366F1',
+  amber300: '#FCD34D',
   rose400: '#FB7185',
   white: '#FFFFFF',
   black: '#000000',

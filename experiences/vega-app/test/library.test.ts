@@ -1,4 +1,4 @@
-import {cardId, describe as say, DriveCard, findCards, genreRows, homeRows, isPersonal, pageRows, parseLibrary} from '../src/drive/library';
+import {cardId, describe as say, DriveCard, findCards, genreRows, homeRows, isPersonal, pageRows, parseLibrary, withFound} from '../src/drive/library';
 import {DriveEntry, DriveKind, titleOf} from '../src/drive/titles';
 
 const e = (path: string, kind: DriveKind = 'video', extra: object = {}): DriveEntry => ({
@@ -137,4 +137,20 @@ test('what a card says: year and genres, the time left, or the episode to carry 
   expect(say({entry: lib.plain[1]}, places)).toMatchObject({info: '2022  ·  Thriller  ·  1 h 50 min left', under: '1 h 50 min left', progress: 1200000 / 7800000});
   expect(say({entry: lost.episodes[1].entry, series: lost}, places)).toMatchObject({title: 'Lost', info: '2004  ·  2 seasons, 3 episodes  ·  Mystery, Thriller', about: 'On an island.', progress: null});
   expect(say({entry: lost.episodes[1].entry, series: lost, episode: lost.episodes[1]}, places)).toMatchObject({title: 'Lost', info: 'S1 E2, Walkabout  ·  28 min left', under: 'S1 E2, Walkabout', about: 'Locke hunts.'});
+});
+
+test('what the AI search found is found by itself afterwards, and never shown', () => {
+  const find = (l: typeof lib, q: string) => ids(findCards(q, l, {audio: [], image: [], text: []}));
+  expect(find(lib, 'aronofsky')).toEqual([]);
+  const once = withFound(lib, {ids: ['Swan (2010)/s.mp4', 'Lost'], words: ['aronofski', 'darren aronofsky']});
+  for (const q of ['aronofski', 'darren aronofsky']) expect(find(once, q)).toEqual(['Swan (2010)/s.mp4', 'Lost']);
+  // The next answer to the same words takes the wrong one back; the untouched films keep their objects.
+  const again = withFound(once, {ids: ['Swan (2010)/s.mp4'], words: ['aronofski', 'darren aronofsky']});
+  expect(find(again, 'aronofski')).toEqual(['Swan (2010)/s.mp4']);
+  expect(again.plain[1]).toBe(lib.plain[1]);
+  expect(withFound(again, {ids: [], words: ['aronofski']})).toBe(again);
+  // The same from the file.
+  const read = parseLibrary(JSON.stringify({...LIB, films: [{...LIB.films[0], found: ['aronofski']}]}), FILES);
+  expect(find(read, 'aronofski')).toEqual(['Swan (2010)/s.mp4']);
+  expect(JSON.stringify(say(findCards('aronofski', read, {audio: [], image: [], text: []})[0], {films: {}, series: {}}))).not.toContain('aronofski');
 });

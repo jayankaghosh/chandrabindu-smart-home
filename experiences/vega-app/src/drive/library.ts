@@ -16,7 +16,7 @@ const nat = (x: unknown): number | undefined => (typeof x === 'number' && Number
 const list = (x: unknown): any[] => (Array.isArray(x) ? x : []);
 const words = (x: unknown): string[] => list(x).flatMap(w => str(w) ?? []);
 const details = (x: any) => ({
-  year: nat(x.year), description: str(x.description), genres: words(x.genres), keywords: words(x.keywords), poster: str(x.poster), backdrop: str(x.backdrop),
+  year: nat(x.year), description: str(x.description), genres: words(x.genres), keywords: words(x.keywords), found: words(x.found), poster: str(x.poster), backdrop: str(x.backdrop),
 });
 
 /** What is listed but not among `videos` is left out; without a readable file, series are still found by their file names. */
@@ -181,7 +181,7 @@ function wordsOf(x: object, title: string, more: string[], own = title): Words {
 
 /**
  * Films, series, episodes, other videos, songs, photos and text files for what was typed so far. Every word has to start one of a card's
- * words. Titles come first, then genres, keywords and the year; an episode counts only by its own title.
+ * words. Titles come first, then genres, keywords, the year and what the AI search found it by; an episode counts only by its own title.
  */
 export function findCards(q: string, lib: Library, other: {audio: DriveEntry[]; image: DriveEntry[]; text: DriveEntry[]}): DriveCard[] {
   const asked = split(q);
@@ -194,7 +194,7 @@ export function findCards(q: string, lib: Library, other: {audio: DriveEntry[]; 
     if (!asked.every(w => starts(title, w))) return 1;
     return own.join(' ').startsWith(asked.join(' ')) ? 3 : 2;
   };
-  const tags = (x: {genres?: string[]; keywords?: string[]; year?: number}) => [...(x.genres ?? []), ...(x.keywords ?? []), ...(x.year ? [`${x.year}`] : [])];
+  const tags = (x: {genres?: string[]; keywords?: string[]; found?: string[]; year?: number}) => [...(x.genres ?? []), ...(x.keywords ?? []), ...(x.found ?? []), ...(x.year ? [`${x.year}`] : [])];
   const scored = [
     ...films.map(c => ({c, n: score(wordsOf(c.entry, titleOf(c.entry), tags(c.entry)))})),
     ...shows.map(c => ({c, n: score(wordsOf(c.series!, c.series!.title, tags(c.series!)))})),
@@ -206,6 +206,24 @@ export function findCards(q: string, lib: Library, other: {audio: DriveEntry[]; 
     .sort((a, b) => b.n - a.n)
     .slice(0, FOUND)
     .map(x => x.c);
+}
+
+/** The hub's answer to an AI search: the films (by path) and series (by folder) that fit, and the words it keeps on them. */
+export type Found = {ids: string[]; words: string[]};
+export const AI_SEARCH = '/api/drive/ai-search';
+export const foundText = ({ids}: Found) => (ids.length ? `Found ${ids.length}` : 'The AI found nothing that fits');
+
+/** The library as the hub keeps it after an AI search, so `findCards` finds the same without loading it again. */
+export function withFound(lib: Library, {ids, words: said}: Found): Library {
+  if (!ids.length) return lib;
+  const fits = new Set(ids);
+  const mark = <T extends {found?: string[]}>(x: T, id: string): T => {
+    const was = x.found ?? [];
+    const now = [...was.filter(w => !said.includes(w)), ...(fits.has(id) ? said : [])];
+    // Only what changed is a new object: the others keep the words they were split into.
+    return now.length === was.length && now.every((w, i) => w === was[i]) ? x : {...x, found: now};
+  };
+  return {...lib, plain: lib.plain.map(v => mark(v, v.path)), series: lib.series.map(s => mark(s, s.id))};
 }
 
 /** The saved places of one person on this TV: films and episodes by path, series by id. */

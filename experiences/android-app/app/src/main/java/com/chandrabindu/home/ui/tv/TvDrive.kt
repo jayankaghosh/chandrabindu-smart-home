@@ -91,7 +91,7 @@ internal const val LAN_ONLY = "Only available on the home Wi-Fi"
 private val KINDS = listOf(DriveKind.VIDEO, DriveKind.AUDIO, DriveKind.IMAGE, DriveKind.TEXT, DriveKind.PDF)
 
 /** The whole house drive, loaded once per visit. */
-private class Loaded(val library: DriveLibrary, val audio: List<DriveEntry>, val image: List<DriveEntry>, val files: List<DriveEntry>) {
+private data class Loaded(val library: DriveLibrary, val audio: List<DriveEntry>, val image: List<DriveEntry>, val files: List<DriveEntry>) {
     val other = audio + image + files
 }
 
@@ -164,6 +164,7 @@ fun TvDrive(repo: HomeRepository, toHome: () -> Unit, onExit: () -> Unit) {
     // A new visit composes the page again, so its first card takes the focus and the places are read again.
     var visit by remember { mutableIntStateOf(0) }
     var q by remember { mutableStateOf("") }
+    var asking by remember { mutableStateOf(false) }
     var over by remember { mutableStateOf<Over?>(null) }
     var held by remember { mutableStateOf<DriveCard?>(null) }
     var restore by remember { mutableStateOf<DriveAt?>(null) }
@@ -250,6 +251,21 @@ fun TvDrive(repo: HomeRepository, toHome: () -> Unit, onExit: () -> Unit) {
         over = null
         visit++
     }
+    fun askAi() {
+        if (asking) return
+        asking = true
+        scope.launch {
+            try {
+                val found = repo.drive.aiSearch(q)
+                drive = drive?.let { it.copy(library = withContext(Dispatchers.Default) { it.library.with(found) }) }
+                repo.show(found.text)
+            } catch (e: DriveException) {
+                repo.show(e.message ?: "Something went wrong", error = true)
+            } finally {
+                asking = false
+            }
+        }
+    }
     fun rate(id: String, rating: Int) {
         scope.launch {
             try {
@@ -297,7 +313,7 @@ fun TvDrive(repo: HomeRepository, toHome: () -> Unit, onExit: () -> Unit) {
                             val rowsOf = when (page) { Page.FILMS -> d.library::filmRows; Page.SERIES -> d.library::seriesRows; else -> d.library::homeRows }
                             TvTheatre(repo, folders, rowsOf, taste, places, restore, { hero = it }, { rowAt = it; if (page == Page.HOME) homeAt = it }, hold) { c, row -> open(c, row.cards, row.key) }
                         }
-                        Page.SEARCH -> TvSearch(repo, folders, q, { q = it }, d.library, d.other, places, restore?.id, hold) { c, cards -> open(c, cards, key) }
+                        Page.SEARCH -> TvSearch(repo, folders, q, { q = it }, asking, ::askAi, d.library, d.other, places, restore?.id, hold) { c, cards -> open(c, cards, key) }
                         else -> {
                             val cards = remember {
                                 when (page) {
