@@ -2,7 +2,7 @@
 // with these history calls without asking the server again.
 import type { Screen } from "./sleek/nav";
 
-export type TheatrePage = "home" | "search" | "films" | "series" | "videos" | "photos" | "music" | "files" | "show" | "play" | "photo" | "file";
+export type TheatrePage = "home" | "search" | "films" | "series" | "show" | "play";
 export type Place = Screen | { k: "goodnight" } | { k: "theatre"; page: TheatrePage };
 export type DriveFolder = { scope: "mine" | "shared"; path: string };
 
@@ -10,7 +10,7 @@ const SECTIONS: Record<string, Exclude<Screen["k"], "home" | "room" | "drive"> |
   favourites: "favourites", rooms: "rooms", routines: "routines", automations: "automations", shortcuts: "shortcuts", "switch-groups": "switchGroups",
   schedules: "schedules", usage: "usage", screensaver: "screensaver", insights: "insights", voice: "voice", learn: "learn", "nearby-share": "share", goodnight: "goodnight",
 };
-const THEATRE: TheatrePage[] = ["search", "films", "series", "videos", "photos", "music", "files", "show", "play", "photo", "file"];
+const THEATRE: TheatrePage[] = ["search", "films", "series", "show", "play"];
 
 const parts = (pathname: string): string[] | null => {
   try {
@@ -64,7 +64,7 @@ export function fileKey(path: string): string {
   const text = (x: number) => (x >>> 0).toString(36).padStart(7, "0");
   return text(mix(a, b)) + text(mix(b, a));
 }
-/** `path` is that of the film, series, photo or file it is about. */
+/** `path` is that of the film or series it is about. */
 export const theatreUrl = (page: TheatrePage, path?: string) => `/theatre${page === "home" ? "" : `/${page}`}${path === undefined ? "" : `?v=${fileKey(path)}`}`;
 
 /** One level up: a room's list, the folder around, or home. */

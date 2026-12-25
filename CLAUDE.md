@@ -607,7 +607,8 @@ real time when the gateway is up.
     close. Uploads: PhotosPicker (originals, as files) + Files, two at a time,
     tray in `HomeStore.driveUploads` so they outlive the screen.
 - **Theatre** (`components/theatre/`, the "Theatre" tile in Sleek and the dock in Nebula, `TheatreOverlay.tsx`): the TV
-  apps' Drive in the browser, full screen and always dark, for watching only; uploading, moving and sharing stay in Drive.
+  apps' Drive in the browser, full screen and always dark, for watching only. **Films and series only** (Joy, 2026-12-26: no
+  videos of one's own, photos, music or text files, not in its search either); those are in the Drive, behind "All files".
   Same pages, rows and player as the TVs (section 11c, "TV Drive"), so **a change to the TVs' Drive goes here too**.
   - **The rules are the Vega app's own code**, imported as `@tv/*` (`tsconfig.json` -> `experiences/vega-app/src`):
     `drive/library.ts` (rows, search, Videos), `series.ts`, `resume.ts`, `scan.ts`, `subtitles.ts` and the MKV reader
@@ -769,7 +770,7 @@ Persisted in `localStorage["ui-theme"]` per browser, **not** server-side.
   so `HomeRoot` shows those two in Sleek.
 - **Addresses** (`components/pages.ts`, `app/[[...path]]/page.tsx`): every page has its own URL in all three themes, so a
   refresh stays put and the browser's Back works: `/rooms/<id>`, `/usage`, `/drive/<mine|shared>/<folders>?v=<key of the open file>`,
-  `/nearby-share` (`/share` is the public page), `/goodnight`, `/theatre/<page>`, `/theatre/show|play|photo|file?v=<key>` (`fileKey(path)`: a file's name
+  `/nearby-share` (`/share` is the public page), `/goodnight`, `/theatre/<page>`, `/theatre/show|play?v=<key>` (`fileKey(path)`: a file's name
   is never in the address; find the file by comparing keys). The
   address is the state: never keep a second copy of "which page". Move with `go` (new step), `swap` (same step: next
   episode, next photo), `up` (one level up) and `leave` (close what was opened); they use `history` directly, which Next
