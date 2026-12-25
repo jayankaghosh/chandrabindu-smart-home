@@ -139,6 +139,11 @@ to the browser), `app/api/gateway/route.ts` + `app/api/gateway/reinit/route.ts`
 | `history/YYYY-MM-DD.jsonl` | Boolean on/off transitions `{deviceId,code,value,at}` for the Usage report | **gateway** `device-gateway/src/history.js` |
 | `screensaver/<id>.<ext>` | Admin-uploaded screensaver images | `/api/screensaver/images` |
 | `driveTaste/<username>.json` | That person's likes and dislikes on the drive and the last suggestions of what to add | `lib/driveTaste.ts` |
+| `profiles/<username>.json` | The name and avatar that person goes by on the TVs: `{name, avatar}` | `lib/profiles.ts` |
+| `linkedDevices.json` | Devices signed in with a code: whose, what they are, when linked and last seen (never the token) | `lib/linkedDevices.ts` |
+| `confirmations.json` | What to ask before a film or series starts. Written once with the 18+ question, then **edited by hand** (README, "Asking before a film starts") | `lib/confirmations.ts` |
+| `confirmations/` | Pictures for those questions, put there by hand (not in backups) | by hand |
+| `confirmed/<username>.json` | What that person agreed to: `{<question id>: {<film path or series folder>: time}}` | `lib/confirmations.ts` |
 | `drivePlaces/<username>.json` | Where that person left each film, episode and series: `{films, series}` | `lib/drivePlaces.ts` |
 | `driveShares.json` | `{shared: string[]}`: Home Drive paths (inside people's own folders) made visible to the whole house; a shared folder shares everything under it. Backed up | `/api/drive/share`, rename/move/delete in `/api/drive/entry` (`lib/driveShares.ts`) |
 | `drive-thumbs/` | Cached Home Drive thumbnails (only made when ffmpeg is installed). The drive's files themselves are NOT here: they live under `DRIVE_ROOT` (external disk, not backed up) | `/api/drive/thumb` |
@@ -172,6 +177,9 @@ off-device. `config.json` holds password hashes and the session-signing secret.
 - **Roles:** `admin` (the onboarding superadmin, reserved username `admin`,
   read+write+manage) and `user` (standard users added by admin; read + execute
   only). Guards: `guard()` (any session) and `guard({ admin: true })`.
+- **Turning a user off:** `users[].disabled` (`PUT /api/users/[username] {disabled}`, the switch in Settings > Users).
+  Every session of theirs is refused from the next request and they can't sign in; nothing of theirs is deleted.
+  Never yourself or the superadmin. `/api/events` checks its session again every 5 s, so an open TV hears it at once.
 - **Room locks:** admins can password-lock a room; unlocks are recorded
   per-session in the `shc_unlocks` cookie.
 - **Pairing (`lib/pairing.ts`):** a signed-in user mints a 6-digit code
@@ -181,7 +189,9 @@ off-device. `config.json` holds password hashes and the session-signing secret.
   `readJwt` then returns role `user` (the account's own role is ignored), and
   `requireDrive` refuses anything but reads. `guard({ account: true })` also keeps them
   off password, authenticator setup (it ends in a full sign-in) and new pairing codes. Tokens paired before this rule have no
-  mark and keep the account's role until they are paired again. This is how the
+  mark and keep the account's role until they are paired again. Each pairing gets an id in the token and an entry in
+  `data/linkedDevices.json` (`GET/DELETE /api/pairing/devices`, "Your linked devices" in Settings > Account): revoking
+  signs out that device only. A device sends what it is itself (`PUT`, for its own entry). This is how the
   Telegram bot (and future TV/POS clients) authenticate **without ever seeing a
   password**.
 
@@ -515,17 +525,27 @@ real time when the gateway is up.
     Don't turn it back on before the disk is replaced.
   - **Scan pictures** (`GET /api/drive/frame?path=&t=`): one 320 px JPEG of the keyframe before `t` seconds, for
     the TV players' scan. Made on request by ffmpeg, never stored, in the thumbnails' two slots.
-  - **Adding a film or show to the drive (do this every time one is asked for, without asking first):**
-    "one new episode / season / film has come, put it in the hub" is the whole request; the rest is known.
-    Always add English subtitles, and only English unless another language is named. Then follow README,
-    "Adding films and shows", to the end: subtitles checked against that copy, sound the Vega stick can play,
-    poster and fanart in `Library/pictures`, and an entry in `Library/library.json` (title, year, genres, keywords,
-    a short description in our own words, never copied; for a show each episode's real title and description).
-    Look the facts up online. Do any conversion before copying: the hub's disk is failing, so
-    only copy to it. Copy the video under a hidden name (`.incoming.part`), compare checksums, then rename it.
-    Copy the old `library.json` aside before replacing it, then run `scripts/check-library.mjs` on the hub until no film or show
-    is named (someone's own videos may be: they belong in Videos, so leave them unlisted). If the user says a download is finished, take their word and don't check it frame by frame.
-    "Move" means the original goes to the Trash once the checksums match.
+  - **Adding a film or show to the drive.** "Put this film / episode / season in the hub" is the whole request. **Every
+    time, do all of these steps, in this order, without asking first** (the details are in README, "Adding films and shows"):
+    1. **Look it up online:** real title, year, genres, director, lead actors; for a series also every season's episode
+       numbers, titles and what happens in each. If the user says a download is finished, take their word: no frame by frame check.
+    2. **Subtitles:** English, and only English unless another language is named, checked against that very copy.
+    3. **Sound and video the Vega stick can play** (AC3 / DTS become AAC). Convert on the Mac, before copying: the hub's
+       disk is failing, so only copy to it.
+    4. **Pictures:** poster and fanart in the drive's `Library/pictures`.
+    5. **Description** in our own words, never copied, giving nothing away.
+    6. **Rating and warnings:** `rating` is its age certificate (India's CBFC first: U, UA 13+, A...; else the UK's or the
+       US's), from a source that says so, never guessed. **If it is for adults** (A, 18, R18, NC-17, TV-MA), add `warnings`,
+       the reasons in a few plain words each ("strong violence", "drug use"): together they make the "For adults only"
+       question come up before it starts. Tell the user which certificate was used, and when none could be found.
+    7. **Copy** each file under a hidden name (`.incoming.part`), compare checksums, then rename it. Never overwrite a video.
+    8. **Put all of it in the JSON,** `Library/library.json`: for a film, title, year, description, genres, keywords, poster,
+       backdrop, rating and warnings; for a series the same, plus `seasons` with every episode's number, file, title and
+       description. Copy the old `library.json` aside before replacing it.
+    9. **Check:** `node scripts/check-library.mjs <the drive's folder>` on the hub, until no film or show is named (someone's
+       own videos may be: they belong in Videos, so leave them unlisted).
+    10. **Delete it from the Mac:** once the checksums match, the download and anything made from it go to the Mac's Trash.
+        Emptying the Trash is the user's.
   - **The library file** (`Library/library.json`, format in README, `lib/driveLibrary.ts`): the one place that says
     what the drive's films and shows are. **Any change to a film's or show's files (added, renamed, moved, removed)
     changes this file and `Library/pictures` in the same go.** Film and season folders hold only videos and their
@@ -537,6 +557,15 @@ real time when the gateway is up.
     is worked out here from shared genres and keywords, without AI. `wanted` (not on the drive) is one short titles-only
     question to the configured LLM (`feature: "drive"` in AI usage), asked only by `GET ?wait=1` when
     `due`: at least 3 ratings, changed since the last time, at most once a day.
+  - **Asking before it starts** (`lib/confirmations.ts`, `data/confirmations.json`, `/api/drive/confirm`): questions a
+    person has to agree to before a film or series plays, each with a title, a message in HTML and the words on both
+    buttons. Which films a question is for (`when`: ratings, titles, genres, keywords, kinds) is in the file too, which is
+    read every time: **a new question needs no code, no deploy and no restart**. The first one is the 18+ question. A yes
+    is kept per person and per film or whole series; a no is not kept. The hub turns the HTML into blocks (`toBlocks`), so
+    no app handles HTML: a new tag is added there and in all three `Gate`s. A broken file keeps the last good rules.
+    The gate wraps the player itself, once per video, so up next and the episode list can't go round it, and it **fails
+    closed** (only a 404, an older hub, plays without asking). Web `theatre/Gate.tsx`, Vega `drive/Gate.tsx`, Android
+    `TvGate.kt`. It is a question, not a lock: the plain Drive screens and `/api/drive/file` don't ask.
   - **Places** (`lib/drivePlaces.ts`, `/api/drive/places`, `data/drivePlaces/<username>.json`): one Continue watching per
     person on both TVs and the web. PUT `{films, series}` sends what a device has and answers with that person's latest
     from every device: the place saved last wins (its `at` time; a time ahead of the hub's clock counts as now). Allowed for a
@@ -881,6 +910,11 @@ the app:
   Edit Mode authoring are intentionally not in the Android app (web only). The gear opens the app's own
   settings (hub address, theme, tile bindings, account). Keep it visually in
   step with `components/sleek/` when the web UI changes.
+- **Several people on one TV** (both TV apps alike; Android `ui/tv/TvPeople.kt`, Vega `src/session/WhoScreen.tsx`,
+  `ProfileScreen.tsx`, `me.tsx`): "Who's watching?" each time the app opens and after 30 minutes away. Each person signs in once
+  with their own code and stays signed in; signing out touches only the one watching. After every sign-in the TV asks for a
+  name, then an avatar (`/api/profile`, pictures in `public/avatars`, made with `scripts/make-avatar.py`, sources in its
+  `CREDITS.md`); both change later in Settings. The TV shows that name, never the username. **No password sign-in on a TV.**
 - **TV layout** (`ui/tv/`, Fire TV / Android TV, `data/Tv.kt`): after sign-in a launcher
   asks Home Control or Drive (`TvSides`; Drive only when `/api/drive/status` is enabled,
   asked every launch). Home Control = rail + content (`TvHomeControl`), Drive = full-screen
@@ -891,7 +925,8 @@ the app:
   added, You might like, Worth adding to the drive, Series, one row per genre, More films. Films and Series are the same
   screen with their own rows (`pageRows`: Continue watching, Recently added, You might like, All films / All series, genres).
   The shade over the picture keeps the words readable on a white picture: check any change to it on one. **Never show folder names.**
-  Holding Select (or Menu) on a film, series or episode opens Play / Like / Dislike. Search looks through titles, episodes,
+  Holding Select (or Menu) on a film, series or episode opens Play / Like / Dislike. The pause screen has Like / Dislike under
+  the description too (Up reaches them; pressing the chosen one again takes it back; an episode's goes to its series). Search looks through titles, episodes,
   genres, keywords and years on the TV itself. **Films holds only what the library's `films` lists; any
   other video that is no episode goes to Videos** (newest first, under its cleaned file name, found by Search, never on Home,
   no likes). With no readable library, all of them stay in Films.
@@ -928,8 +963,8 @@ the Drive pages are in its README.
 **The Vega app and the Android TV app get the same features and feel.** A change to one goes into the
 other; most files here name the Kotlin file they were ported from.
 
-- **Layout:** `src/api` (hub client, SSE, storage), `src/session` (address, pairing code, password and
-  authenticator), `src/shell` (launcher), `src/home` (Home Control, overlays, screensaver), `src/drive`,
+- **Layout:** `src/api` (hub client, SSE, storage), `src/session` (address, pairing code, who is
+  watching, name and avatar), `src/shell` (launcher), `src/home` (Home Control, overlays, screensaver), `src/drive`,
   `src/tv/keys.ts` (remote keys, idle time, the wake gate), `src/ui`.
 - **Shared code:** `src/shared.ts` is the only door to the web app: `lib/onCount.ts`,
   `lib/scheduleRules.ts`, `components/sleek/labels.ts` and types from `lib/types.ts`. **A change there
@@ -939,7 +974,7 @@ other; most files here name the Kotlin file they were ported from.
   `allowed-domains = ["*"]` because the hub's address can change and the list is fixed at build time;
   without it the player blocks plain HTTP without an error.
 - **Access:** a TV paired with a code always has standard access, whoever made the code (the hub's rule).
-  Admin parts (protected switches, Unlock, the protected-off alert) need a password sign-in. The token is
+  So the admin parts (protected switches, Unlock, the protected-off alert) never show on a TV signed in with one. The token is
   sent as `Authorization: Bearer`; the player gets it through `setSrcWithCustomHeaders`.
 - **Live state:** `/api/events` is read from an `XMLHttpRequest` (`src/api/sse.ts`), because `fetch`
   buffers a stream on Vega. 60 s of silence reopens it. A 204 (no gateway) means polling every 20 s and

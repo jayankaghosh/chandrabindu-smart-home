@@ -5,6 +5,8 @@ import {Image, ScrollView, StyleSheet, Text, View} from 'react-native';
 import {TVFocusGuideView} from '@amazon-devices/react-native-kepler';
 import {Session} from '../api/types';
 import {countsAsOn, offlineDevices, valueLabel} from '../shared';
+import {useMe} from '../session/me';
+import {AvatarStep, NameStep} from '../session/ProfileScreen';
 import {homeBack} from '../tv/nav';
 import {useBack} from '../tv/keys';
 import {Focusable} from '../ui/Focusable';
@@ -19,10 +21,12 @@ import {ScheduleSheet} from './ScheduleSheet';
 import {SettingsView} from './SettingsView';
 import {AllOffConfirm, Confirm, OfflineSheet, WhatsOnSheet} from './Sheets';
 import {ControlRef, House, MenuOpener, TileCtx} from './Tile';
-import {TileMenu} from './TileMenu';
+import {TileMenu, Trap} from './TileMenu';
 import {UsageView} from './UsageView';
 
 export type HomeViewKey = 'home' | {room: string} | 'routines' | 'schedules' | 'usage' | 'settings';
+
+type Sheet = 'whatsOn' | 'offline' | 'allOff' | 'name' | 'avatar';
 
 const keyOf = (v: HomeViewKey) => (typeof v === 'string' ? v : `room:${v.room}`);
 
@@ -45,12 +49,14 @@ type Props = {house: House; session: Session; driveEnabled: boolean | null; onDr
 
 export function HomeControl({house, session, driveEnabled, onDrive, onExit, onChangeHub, onSignOut}: Props) {
   const s = useTheme();
+  const me = useMe();
+  const [saving, setSaving] = useState(false);
   const [view, setView] = useState<HomeViewKey>('home');
   // Bumped to move focus into the content once the new view has rendered.
   const [enter, setEnter] = useState(1);
   const [menu, setMenu] = useState<{control: ControlRef; opener: MenuOpener} | null>(null);
   const [pending, setPending] = useState<{control: ControlRef; value: unknown} | null>(null);
-  const [sheet, setSheet] = useState<'whatsOn' | 'offline' | 'allOff' | null>(null);
+  const [sheet, setSheet] = useState<Sheet | null>(null);
   const [scheduling, setScheduling] = useState<ControlRef | null>(null);
   const railFocused = useRef(false);
   const railItems = useRef<Record<string, any>>({});
@@ -102,9 +108,19 @@ export function HomeControl({house, session, driveEnabled, onDrive, onExit, onCh
     // The tile may have left with the menu (no longer a favourite).
     setTimeout(() => (opener ?? lastTile.current?.current ?? firstRef.current)?.requestTVFocus?.(), 60);
   };
-  const openSheet = (which: 'whatsOn' | 'offline' | 'allOff', opener: any) => {
+  const openSheet = (which: Sheet, opener: any) => {
     sheetOpener.current = opener;
     setSheet(which);
+  };
+  const saveMe = async (more: {name?: string; avatar?: string}) => {
+    setSaving(true);
+    const ok = await me.save(more);
+    setSaving(false);
+    if (ok) closeOverlay();
+  };
+  const leaveMe = () => {
+    me.clearError();
+    closeOverlay();
   };
   const act = (control: ControlRef, value: unknown) => {
     if (needsConfirm(control.fn, house.isAdmin)) setPending({control, value});
@@ -156,7 +172,7 @@ export function HomeControl({house, session, driveEnabled, onDrive, onExit, onCh
   } else if (view === 'usage') {
     content = <UsageView session={session} firstRef={firstRef} />;
   } else {
-    content = <SettingsView session={session} rooms={rooms} isAdmin={house.isAdmin} onChangeHub={onChangeHub} onSignOut={onSignOut} firstRef={firstRef} />;
+    content = <SettingsView session={session} rooms={rooms} isAdmin={house.isAdmin} onChangeHub={onChangeHub} onSignOut={onSignOut} onEdit={openSheet} firstRef={firstRef} />;
   }
 
   return (
@@ -227,6 +243,16 @@ export function HomeControl({house, session, driveEnabled, onDrive, onExit, onCh
       {scheduling && scheduleFor && <ScheduleSheet control={scheduling} target={scheduleFor} house={house} onClose={closeOverlay} />}
       {sheet === 'whatsOn' && <WhatsOnSheet house={house} onClose={closeOverlay} />}
       {sheet === 'offline' && <OfflineSheet house={house} onClose={closeOverlay} />}
+      {sheet === 'name' && (
+        <Trap>
+          <NameStep initial={me.name} done="Save" busy={saving} error={me.error} onDone={name => saveMe({name})} onBack={leaveMe} />
+        </Trap>
+      )}
+      {sheet === 'avatar' && (
+        <Trap>
+          <AvatarStep address={me.address} avatars={me.avatars} current={me.avatar} busy={saving} error={me.error} onPick={avatar => saveMe({avatar})} onBack={leaveMe} />
+        </Trap>
+      )}
       {sheet === 'allOff' && <AllOffConfirm house={house} onClose={closeOverlay} />}
     </View>
   );

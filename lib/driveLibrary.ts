@@ -9,7 +9,7 @@ export const LIBRARY_FILE = "Library/library.json";
 export const LIBRARY_MAX_BYTES = 1024 * 1024;
 
 /** `id` is a film's path or a series' folder; `episodes` are a series' paths. */
-export interface LibraryItem { id: string; title: string; year: number | null; genres: string[]; keywords: string[]; episodes: string[] }
+export interface LibraryItem { id: string; title: string; year: number | null; genres: string[]; keywords: string[]; episodes: string[]; /** Its age rating, and what earned it (confirmations.ts). */ rating?: string; warnings?: string[] }
 
 const str = (x: unknown): string => (typeof x === "string" ? x.trim() : "");
 const list = (x: unknown): any[] => (Array.isArray(x) ? x : []);
@@ -25,6 +25,7 @@ export function parseLibrary(text: string): LibraryItem[] {
     return [{
       id, title, year: Number.isInteger(x.year) ? x.year : null, genres: words(x.genres), keywords: words(x.keywords),
       episodes: episodesOf(x).map((e) => str(e?.file)).filter(Boolean),
+      ...(str(x.rating) && { rating: str(x.rating) }), ...(words(x.warnings).length && { warnings: words(x.warnings) }),
     }];
   };
   return [...list(o?.films).flatMap((f) => item(f, str(f?.file))), ...list(o?.series).flatMap((s) => item(s, str(s?.folder)))];
@@ -52,7 +53,7 @@ export function checkLibrary(root: string, skip: string[]): string[] {
     for (const k of keys) if (Array.isArray(x?.[k]) ? !x[k].length : !x?.[k]) said.push(`${name} has no ${k}`);
   };
   const about = (x: any, name: string) => {
-    needs(x, name, ["title", "year", "description", "genres", "keywords", "poster", "backdrop"]);
+    needs(x, name, ["title", "year", "description", "genres", "keywords", "poster", "backdrop", "rating"]);
     for (const p of [x?.poster, x?.backdrop]) if (str(p)) exists(p);
   };
   const video = (rel: string) => {

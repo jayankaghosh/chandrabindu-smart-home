@@ -3,7 +3,7 @@
 // The film player: the TV app's controls, scan, panels, pause screen and Up next, for a mouse, touch or the arrow keys.
 // An MKV is read by the TV app's own reader (@tv/drive/mkv) and handed to the browser in pieces, so it can jump.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowLeft, Captions, FastForward, Gauge, Lightbulb, List, Maximize, Minimize, Pause, Play, Rewind, RotateCcw, SkipForward, Volume2, VolumeX, type LucideIcon } from "lucide-react";
+import { ArrowLeft, Captions, FastForward, Gauge, Lightbulb, List, Maximize, Minimize, Pause, Play, Rewind, RotateCcw, SkipForward, ThumbsDown, ThumbsUp, Volume2, VolumeX, type LucideIcon } from "lucide-react";
 import { openFeed, type Feed } from "@tv/drive/mkv/feed";
 import type { Track } from "@tv/drive/mkv/mkv";
 import { clock, parseResume, placeToKeep, seekTarget, shouldOffer } from "@tv/drive/resume";
@@ -15,6 +15,7 @@ import circuit from "@tv/../assets/player/circuit.png";
 import drawing from "@tv/../assets/player/house-draw.png";
 import houseLogo from "@tv/../assets/player/house.png";
 import { fileUrl, thumbUrl } from "../drive/driveApi";
+import { Gate } from "./Gate";
 import { moveFocus, type Way } from "./keys";
 import { bytesOf, filmKey, folder, frameUrl, savePlace, store } from "./media";
 import { EpisodesPanel, LightsPanel, SoundPanel, SpeedPanel, type CueSize } from "./panels";
@@ -29,6 +30,10 @@ type Props = Next & {
   house: House;
   onNext: (e: DriveEntry) => Next | null;
   onProgress: (e: DriveEntry, posMs: number, durMs: number) => void;
+  /** What a like goes to: the film, or the whole series. Null for someone's own video. */
+  rateId: (e: DriveEntry) => string | null;
+  ratings: Record<string, number>;
+  onRate: (id: string, rating: 1 | -1 | 0) => void;
   onClose: (last: DriveEntry) => void;
 };
 type PanelName = "episodes" | "sound" | "lights" | "speed";
@@ -53,7 +58,9 @@ export default function Player(props: Props) {
   const root = useRef<HTMLDivElement>(null);
   return (
     <div ref={root} className={s.player} tabIndex={-1}>
-      <FilmPlayer key={cur.entry.path} {...props} {...cur} kept={kept} screen={root} onAdvance={setCur} />
+      <Gate key={cur.entry.path} path={cur.entry.path} onLeave={() => props.onClose(cur.entry)}>
+        <FilmPlayer {...props} {...cur} kept={kept} screen={root} onAdvance={setCur} />
+      </Gate>
     </div>
   );
 }
@@ -84,13 +91,14 @@ function ScanShot({ path, sec }: { path: string; sec: number }) {
   );
 }
 
-function FilmPlayer({ entry, title, startAtMs, series, username, house, kept, screen, onNext, onProgress, onAdvance, onClose }: Props & { kept: Kept; screen: React.RefObject<HTMLDivElement>; onAdvance: (n: Next) => void }) {
+function FilmPlayer({ entry, title, startAtMs, series, username, house, kept, screen, rateId, ratings, onRate, onNext, onProgress, onAdvance, onClose }: Props & { kept: Kept; screen: React.RefObject<HTMLDivElement>; onAdvance: (n: Next) => void }) {
   const video = useRef<HTMLVideoElement>(null);
   const feed = useRef<Feed | null>(null);
   /** Holds the focus while no button has it: the keys are handled here, not on `screen` around it. */
   const stage = useRef<HTMLDivElement>(null);
   const buttons = useRef<HTMLDivElement>(null);
   const bar = useRef<HTMLDivElement>(null);
+  const rates = useRef<HTMLDivElement>(null);
   const [saved] = useState(() => {
     const r = startAtMs === null ? parseResume(store.get(filmKey(username, entry.path))) : null;
     return r && shouldOffer(r.pos, r.dur) ? r.pos : 0;
@@ -392,6 +400,15 @@ function FilmPlayer({ entry, title, startAtMs, series, username, house, kept, sc
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     const k = e.key;
     const first = !e.repeat;
+    // The pause screen stays while the keys are on its like and dislike.
+    const rating = !!rates.current?.contains(document.activeElement);
+    if (rates.current && (rating ? k !== "ArrowDown" && k !== "Escape" && k !== "Backspace" : k === "ArrowUp")) {
+      if (k === "Enter" || k === " ") return void (e.repeat && e.preventDefault());
+      e.preventDefault();
+      if (k === "ArrowUp") rating ? stage.current?.focus() : rates.current.querySelector("button")?.focus();
+      else if (k === "ArrowLeft" || k === "ArrowRight") moveFocus(rates.current, k);
+      return;
+    }
     touched();
     if (k === "Escape" || k === "Backspace") {
       e.preventDefault();
@@ -439,6 +456,7 @@ function FilmPlayer({ entry, title, startAtMs, series, username, house, kept, sc
   const along = (n: number) => (dur > 0 ? n / dur : 0);
   const remaining = Math.max(dur - from, 0);
   const word = title.episode ? "episode" : "film";
+  const rated = rateId(entry);
   const ui = showing && !upNext && !still && (!!mark || !!panel || !playing || awake);
   const now = new Date();
   const bars: { id: string; icon: LucideIcon; label: string; short?: string; act: () => void; right?: boolean; small?: boolean }[] = [
@@ -474,7 +492,7 @@ function FilmPlayer({ entry, title, startAtMs, series, username, house, kept, sc
   };
 
   return (
-    <div ref={stage} tabIndex={-1} className={cx(s.film, showing && playing && !awake && !panel && s.asleep)} data-playing={playing || undefined} onKeyDown={keys} onKeyUp={keyUp} onPointerMove={touched}>
+    <div ref={stage} tabIndex={-1} className={cx(s.film, showing && playing && !awake && !panel && s.asleep)} data-playing={playing || undefined} onKeyDown={keys} onKeyUp={keyUp} onPointerMove={() => { if (!resting) touched(); }}>
       <video
         ref={(v) => {
           (video as React.MutableRefObject<HTMLVideoElement | null>).current = v;
@@ -536,6 +554,15 @@ function FilmPlayer({ entry, title, startAtMs, series, username, house, kept, sc
               <h1>{title.name}</h1>
               {title.episode && <h3>{`${title.episode.long}: ${title.episode.label}`}</h3>}
               {title.description && <p className={s.restAbout}>{title.description}</p>}
+              {rated && (
+                <div className={s.restRates} ref={rates}>
+                  {([1, -1] as const).map((v) => {
+                    const on = ratings[rated] === v;
+                    const Icon = v > 0 ? ThumbsUp : ThumbsDown;
+                    return <button key={v} className={cx(s.pill, on && s.pillOn)} aria-pressed={on} onClick={() => onRate(rated, on ? 0 : v)}><Icon /><b>{v > 0 ? (on ? "Liked" : "Like") : on ? "Disliked" : "Dislike"}</b></button>;
+                  })}
+                </div>
+              )}
               <p>{[dur > 0 && `${Math.ceil(remaining / 60000)} min left`, next?.title.episode && `Next: ${next.title.episode.label}`].filter(Boolean).join("  ·  ")}</p>
             </div>
           )}

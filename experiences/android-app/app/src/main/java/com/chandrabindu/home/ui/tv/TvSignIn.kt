@@ -37,7 +37,6 @@ import com.chandrabindu.home.ui.sleek.BtnPrimary
 import com.chandrabindu.home.ui.sleek.BtnText
 import com.chandrabindu.home.ui.sleek.GlassField
 import com.chandrabindu.home.ui.sleek.LocalSleek
-import com.chandrabindu.home.ui.sleek.SleekLogin
 import com.chandrabindu.home.ui.sleek.SleekLogo
 import com.chandrabindu.home.ui.sleek.Spinner
 import com.chandrabindu.home.ui.sleek.Tw
@@ -46,15 +45,11 @@ import com.chandrabindu.home.ui.sleek.hostOf
 import com.chandrabindu.home.ui.sleek.tvInitialFocus
 import kotlinx.coroutines.launch
 
-/** Sign-in on a TV: a pairing code from a signed-in phone first, username and password as the fallback. */
+/** Sign-in on a TV: a pairing code from a signed-in phone or the web, the only way in. */
 @Composable
 fun TvSignIn(repo: HomeRepository, s: HomeState) {
-    var withPassword by rememberSaveable { mutableStateOf(false) }
-    if (withPassword) {
-        BackHandler { withPassword = false }
-        SleekLogin(repo, s) { repo.showServerScreen() }
-        return
-    }
+    val others = s.people.isNotEmpty()
+    BackHandler(enabled = others) { repo.cancelAddUser() }
     val sk = LocalSleek.current
     val scope = rememberCoroutineScope()
     var code by rememberSaveable { mutableStateOf("") }
@@ -93,8 +88,10 @@ fun TvSignIn(repo: HomeRepository, s: HomeState) {
                     BtnText("Sign in", 18)
                 }
                 Spacer(Modifier.height(10.dp))
-                BtnGhost(Modifier.fillMaxWidth(), onClick = { withPassword = true }) { BtnText("Use username and password", 16) }
-                Spacer(Modifier.height(10.dp))
+                if (others) {
+                    BtnGhost(Modifier.fillMaxWidth(), onClick = { repo.cancelAddUser() }) { BtnText("Back", 16) }
+                    Spacer(Modifier.height(10.dp))
+                }
                 BtnGhost(Modifier.fillMaxWidth(), onClick = { repo.showServerScreen() }) { BtnText("Change hub (${hostOf(s.serverAddress)})", 15) }
             }
         }

@@ -61,7 +61,7 @@ fun SleekServerScreen(repo: HomeRepository, s: HomeState) {
     var error by remember { mutableStateOf<String?>(null) }
     val lost = s.phase == Phase.UNREACHABLE || s.phase == Phase.NOT_HUB
     // Back works like Cancel when the screen was opened on purpose from a signed-in house.
-    androidx.activity.compose.BackHandler(enabled = s.phase == Phase.SERVER && s.session != null) { repo.cancelServerScreen() }
+    androidx.activity.compose.BackHandler(enabled = s.phase == Phase.SERVER && (s.session != null || s.people.isNotEmpty())) { repo.cancelServerScreen() }
 
     fun connect(a: String) {
         if (a.isBlank() || busy != null) return
@@ -108,7 +108,7 @@ fun SleekServerScreen(repo: HomeRepository, s: HomeState) {
                 if (busy == address) Spinner(18.dp, LocalContentColor.current)
                 BtnText("Connect", 16)
             }
-            if (s.phase == Phase.SERVER && s.session != null) {
+            if (s.phase == Phase.SERVER && (s.session != null || s.people.isNotEmpty())) {
                 Spacer(Modifier.height(8.dp))
                 BtnGhost(Modifier.fillMaxWidth(), onClick = { repo.cancelServerScreen() }) { BtnText("Cancel", 16) }
             }

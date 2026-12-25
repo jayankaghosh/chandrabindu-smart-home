@@ -76,7 +76,6 @@ import com.chandrabindu.home.ui.sleek.LocalSleek
 import com.chandrabindu.home.ui.sleek.Lucide
 import com.chandrabindu.home.ui.sleek.ModalCard
 import com.chandrabindu.home.ui.sleek.SIcon
-import com.chandrabindu.home.ui.sleek.SleekLogo
 import com.chandrabindu.home.ui.sleek.Tw
 import com.chandrabindu.home.ui.sleek.tvInitialFocus
 import kotlinx.coroutines.async
@@ -269,7 +268,10 @@ fun TvDrive(repo: HomeRepository, toHome: () -> Unit, onExit: () -> Unit) {
             val d = drive
             when (val o = over) {
                 is Over.Show -> return@Box TvSeriesScreen(repo, folders, o.series, o.playNow, taste.ratings, ::rate) { close(o.from) }
-                is Over.Play -> return@Box TvPlayer(repo, folders, o.entry, o.row) { last -> close(DriveAt(o.from.row, last.path)) }
+                is Over.Play -> return@Box TvPlayer(
+                    repo, folders, o.entry, o.row, ratings = taste.ratings, onRate = ::rate,
+                    rateId = { e -> e.path.takeIf { p -> d?.library?.others?.none { it.path == p } == true } },
+                ) { last -> close(DriveAt(o.from.row, last.path)) }
                 null -> Unit
             }
             if (d == null) {
@@ -344,9 +346,20 @@ private fun TvMenu(repo: HomeRepository, pages: List<Page>, page: Page, here: Fo
             .padding(horizontal = 14.dp, vertical = SafeY),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Row(Modifier.height(52.dp).padding(start = 6.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            SleekLogo(36, repo.current.serverAddress)
-            if (open) Text("Drive", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        // Who is watching: a press goes back to "Who's watching?".
+        val s by repo.state.collectAsState()
+        val name = s.session?.label.orEmpty()
+        TvPress("$name, switch user", 14.dp, Modifier.padding(bottom = 6.dp), onClick = { repo.switchUser() }) { on ->
+            Row(
+                Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(14.dp)).background(if (on) Color.White else Color.Transparent).padding(horizontal = 6.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                TvAvatar(s.serverAddress, s.session?.avatar, name, 36.dp)
+                if (open) Column {
+                    Text(name, color = if (on) Tw.slate900 else Color.White, fontSize = 18.sp, lineHeight = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("Switch user", color = if (on) Tw.slate900 else Color(0xFFA3AEBD), fontSize = 13.sp, lineHeight = 16.sp)
+                }
+            }
         }
         for (p in pages) MenuItem(p.label, p.icon, open, p == page, if (p == page) Modifier.focusRequester(here) else Modifier) { onPick(p) }
         Spacer(Modifier.weight(1f))

@@ -91,7 +91,7 @@ import java.util.Date
 
 /** The blue of the logo's circuit. */
 internal val Accent = Color(0xFF4C94FF)
-private val Ink = Color(0xFF0B0B0F)
+internal val Ink = Color(0xFF0B0B0F)
 internal val PanelBg = Ink.copy(alpha = 0.94f)
 internal val PicBg = Color(0xFF1E293B)
 private const val DRAW_FRAMES = 12
@@ -191,10 +191,10 @@ private fun ScanShot(repo: HomeRepository, path: String, ms: Long, modifier: Mod
 internal class BarButton(val id: String, val icon: ImageVector, val label: String, val right: Boolean = false, val onPress: () -> Unit)
 
 @Composable
-private fun Pill(icon: ImageVector?, label: String, on: Boolean) {
+private fun Pill(icon: ImageVector?, label: String, on: Boolean, picked: Boolean = false) {
     val fg = if (on) Tw.slate900 else Color.White
     Row(
-        Modifier.height(44.dp).clip(CircleShape).background(if (on) Color.White else Color.White.copy(alpha = 0.12f)).padding(horizontal = 14.dp),
+        Modifier.height(44.dp).clip(CircleShape).background(if (on) Color.White else if (picked) Accent.copy(alpha = 0.4f) else Color.White.copy(alpha = 0.12f)).padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         icon?.let { SIcon(it, 20.dp, fg) }
@@ -216,7 +216,13 @@ internal class ControlsView(
     /** Paused for a while: the pause screen. */
     val resting: Boolean,
     val next: String?,
+    /** 1 liked, -1 disliked, 0 neither; null for someone's own video, which has no like. */
+    val rating: Int? = null,
+    val onRate: (Int) -> Unit = {},
 )
+
+/** [ControlsView.row] while the remote is on the pause screen's like and dislike. */
+internal const val RATE = "rate"
 
 @Composable
 internal fun BoxScope.Controls(repo: HomeRepository, path: String, title: FilmTitle, v: ControlsView, buttons: List<BarButton>) {
@@ -250,10 +256,24 @@ internal fun BoxScope.Controls(repo: HomeRepository, path: String, title: FilmTi
                 modifier = Modifier.padding(top = 6.dp, bottom = 10.dp),
             )
             title.episode?.let { Text("${it.long}: ${it.label}", color = Color.White, fontSize = 22.sp, lineHeight = 30.sp, maxLines = if (about != null) 1 else 2, overflow = TextOverflow.Ellipsis) }
-            about?.let { Text(it, color = Tw.slate200, fontSize = 18.sp, lineHeight = 24.sp, maxLines = 4, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 10.dp)) }
+            about?.let { Text(it, color = Tw.slate200, fontSize = 18.sp, lineHeight = 24.sp, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 10.dp)) }
+            v.rating?.let { rating ->
+                val on = v.row == RATE
+                val start = rememberKeyFocus(on)
+                Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    for (r in listOf(1, -1)) {
+                        val picked = rating == r
+                        val icon = if (r > 0) Lucide.ThumbsUp else Lucide.ThumbsDown
+                        val label = if (r > 0) (if (picked) "Liked" else "Like") else if (picked) "Disliked" else "Dislike"
+                        if (!on) Pill(icon, label, false, picked)
+                        else PlayerPress(22.dp, if (r > 0) Modifier.focusRequester(start) else Modifier, { v.onRate(if (picked) 0 else r) }) { Pill(icon, label, it, picked) }
+                    }
+                    if (!on) Text("Press Up to choose", color = Tw.slate300, fontSize = 15.sp)
+                }
+            }
             Text(
                 listOfNotNull(if (v.durMs > 0) "${minutes(left)} min left" else null, v.next?.let { "Next: $it" }).joinToString("  ·  "),
-                color = Tw.slate300, fontSize = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 14.dp),
+                color = Tw.slate300, fontSize = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 10.dp),
             )
         }
     }
@@ -299,11 +319,12 @@ internal fun BoxScope.Controls(repo: HomeRepository, path: String, title: FilmTi
                 }
                 v.note != null -> Text(v.note, color = Tw.slate300, fontSize = 16.sp)
                 else -> {
-                    val start = rememberKeyFocus(v.row != null)
+                    val row = v.row.takeIf { it != RATE }
+                    val start = rememberKeyFocus(row != null)
                     buttons.forEachIndexed { i, b ->
                         if (b.right && buttons.getOrNull(i - 1)?.right != true) Spacer(Modifier.weight(1f))
-                        if (v.row == null) Pill(b.icon, b.label, false)
-                        else PlayerPress(22.dp, if (b.id == v.row) Modifier.focusRequester(start) else Modifier, b.onPress) { Pill(b.icon, b.label, it) }
+                        if (row == null) Pill(b.icon, b.label, false)
+                        else PlayerPress(22.dp, if (b.id == row) Modifier.focusRequester(start) else Modifier, b.onPress) { Pill(b.icon, b.label, it) }
                     }
                 }
             }
@@ -372,14 +393,15 @@ internal fun BoxScope.NextCard(repo: HomeRepository, entry: DriveEntry, title: F
 
 /** A question or a message; the first button has the focus. [solid] when there is no film to see behind it. */
 @Composable
-internal fun Ask(title: String, message: String?, solid: Boolean, vararg buttons: Pair<String, () -> Unit>) {
+internal fun Ask(title: String, message: String?, solid: Boolean, vararg buttons: Pair<String, () -> Unit>, /** In place of the logo, under the title. */ content: (@Composable () -> Unit)? = null) {
     val first = rememberKeyFocus()
     Column(
         Modifier.fillMaxSize().background(if (solid) Ink else Color(0xC7050509)).padding(horizontal = 200.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically),
     ) {
-        Logo(72.dp)
+        if (content == null) Logo(72.dp)
         Text(title, color = Color.White, fontSize = 30.sp, lineHeight = 35.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+        content?.invoke()
         message?.let { Text(it, color = Tw.slate300, fontSize = 18.sp, lineHeight = 25.sp, textAlign = TextAlign.Center) }
         Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             buttons.forEachIndexed { i, (label, press) ->

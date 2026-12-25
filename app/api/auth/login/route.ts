@@ -45,6 +45,10 @@ export async function POST(req: Request) {
     );
   }
 
+  if (identity.disabled) {
+    return NextResponse.json({ error: "This account is turned off. Ask your home's admin to turn it back on." }, { status: 403 });
+  }
+
   if (getTwoFactorRequired()) {
     return NextResponse.json({ username: identity.username, ...(await challengeFor(identity.username)) });
   }

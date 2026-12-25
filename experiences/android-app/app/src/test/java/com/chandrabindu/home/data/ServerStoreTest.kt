@@ -75,6 +75,28 @@ class ServerStoreTest {
         assertNull(s.session("addr:http://a.lan"))
     }
 
+    @Test fun aTvKeepsSeveralPeoplePerHubAndSignsOutOneAtATime() {
+        val s = store()
+        // The one session from before there could be several is the first person.
+        s.setSession("hub:h1", session)
+        assertEquals(listOf(session), s.people("hub:h1"))
+        val mia = StoredSession("m", "mia", "user", "Mia R", "fox", 5)
+        s.savePerson("hub:h1", mia)
+        assertNull("not kept twice", s.session("hub:h1"))
+        assertEquals("they survive a new store", listOf(session, mia), store().people("hub:h1"))
+        assertEquals("Mia R", mia.label)
+        assertEquals("joy", session.label)
+        // Signed in again: replaced in place, and the old token no longer removes them.
+        s.savePerson("hub:h1", session.copy(token = "t2"))
+        s.removePerson("hub:h1", "t")
+        assertEquals(listOf("t2", "m"), s.people("hub:h1").map { it.token })
+        s.removePerson("hub:h1", "t2")
+        assertEquals(listOf(mia), s.people("hub:h1"))
+        s.removePerson("hub:h1", "m")
+        assertEquals(emptyList<StoredSession>(), s.people("hub:h1"))
+        assertEquals("another hub never gets them", emptyList<StoredSession>(), s.people("hub:h2"))
+    }
+
     @Test fun cookieJarNeverKeepsTheSessionToken() {
         val jar = PersistentCookieJar(MemoryKV())
         val url = "http://hub.local/".toHttpUrl()

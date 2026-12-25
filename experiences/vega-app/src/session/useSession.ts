@@ -1,17 +1,25 @@
-// Which hub, who is signed in, and the LAN address for Drive. Port of HomeRepository.kt's checkAndLoad, route and account parts.
+// Which hub, who is signed in on this TV and which of them is watching, and the LAN address for Drive. Port of HomeRepository.kt's checkAndLoad, route and account parts.
 import {useCallback, useEffect, useRef, useState} from 'react';
-import {HubError, HubMeta, knock, normalizeAddress, onOtherHub, onUnauthorized, request, trustHub} from '../api/hub';
+import {AppState} from 'react-native';
+import {errorText, HubError, HubMeta, knock, normalizeAddress, onOtherHub, onUnauthorized, request, trustHub} from '../api/hub';
 import {probeLan} from '../api/lan';
 import {get, remove, sessionKey, set} from '../api/storage';
-import {loginError, pairingError, twoFactorError, twoFactorKind} from './pairing';
+import {pairingError} from './pairing';
 
-export type Phase = 'checking' | 'address' | 'unreachable' | 'notHub' | 'notOnboarded' | 'signIn' | 'twoFactor' | 'twoFactorSetup' | 'ready';
+export type Phase = 'checking' | 'address' | 'unreachable' | 'notHub' | 'notOnboarded' | 'who' | 'signIn' | 'profile' | 'ready';
 export type StoredSession = {token: string; username: string; role: 'admin' | 'user'};
+/** Someone signed in on this TV. The hub keeps the name and picture; these are the last ones it said. */
+export type Person = StoredSession & {name?: string; avatar?: string; /** When they were last picked. */ usedAt?: number};
+export type AvatarChoice = {id: string; name: string};
+export const NAME_MAX = 24;
 
 export const DEFAULT_ADDRESS = 'http://192.168.68.68';
 const RETRY_MS = 1500;
 const AWAY_PROBE_MS = 20000;
 const LOGOUT_MS = 4000;
+/** Away this long, whoever comes back may be someone else. */
+const ASK_AGAIN_MS = 30 * 60000;
+const PROFILE_MS = 8000;
 const ENDED = 'Your session ended. Please sign in again.';
 const NO_HUB = "Can't reach your home hub.";
 
@@ -33,6 +41,20 @@ function readJson<T>(raw: string | null, fallback: T): T {
   }
 }
 
+/** Everyone in a stored list. Before a TV could hold several people it was one session on its own. */
+export function parsePeople(raw: string | null): Person[] {
+  const v = readJson<unknown>(raw, null);
+  return (Array.isArray(v) ? v : [v]).flatMap(o => {
+    const p = parseSession(o);
+    if (!p) return [];
+    const text = (x: unknown) => (typeof x === 'string' && x ? x : undefined);
+    return [{...p, name: text(o.name), avatar: text(o.avatar), usedAt: typeof o.usedAt === 'number' ? o.usedAt : undefined}];
+  });
+}
+
+export const nameOf = (p: Person) => p.name || p.username || 'You';
+const samePerson = (a: Person, b: Person) => a.username.toLowerCase() === b.username.toLowerCase();
+
 const wait = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
 
 export function useSession() {
@@ -40,13 +62,16 @@ export function useSession() {
   const [address, setAddress] = useState(DEFAULT_ADDRESS);
   const [servers, setServers] = useState<string[]>([]);
   const [hubId, setHubId] = useState<string>();
-  const [session, setSession] = useState<StoredSession>();
+  const [people, setPeople] = useState<Person[]>([]);
+  /** Who is watching. */
+  const [session, setSession] = useState<Person>();
+  const [avatars, setAvatars] = useState<AvatarChoice[]>([]);
   const [lanBase, setLanBase] = useState<string | null>(null);
   const [error, setError] = useState<string>();
   // Read inside async callbacks, where state would be stale.
-  const live = useRef({address, hubId, session});
-  live.current = {address, hubId, session};
-  const challenge = useRef<{challenge: string; username: string} | null>(null);
+  const live = useRef({address, hubId, people, session});
+  live.current = {address, hubId, people, session};
+  const writes = useRef<Promise<unknown>>(Promise.resolve());
   const lanRun = useRef(0);
   /** The token being signed out, so a second press sends nothing. */
   const leaving = useRef<string | null>(null);
@@ -65,10 +90,20 @@ export function useSession() {
     setSession(undefined);
   };
 
-  /** Our hub answered at `addr`: its own session (looked up by hub id, never by address), or the next step. */
+  /** Changes a hub's stored people, one change at a time, and what's on screen when it is this hub. */
+  const change = useCallback((h: string, f: (now: Person[]) => Person[]) => {
+    const job = writes.current.then(async () => {
+      const next = f(parsePeople(await get(sessionKey(h))));
+      await (next.length ? set(sessionKey(h), JSON.stringify(next)) : remove(sessionKey(h)));
+      if (live.current.hubId === h) setPeople(next);
+    });
+    writes.current = job.catch(() => {});
+    return job;
+  }, []);
+
+  /** Our hub answered at `addr`: whoever was watching, the people signed in here (looked up by hub id, never by address), or sign-in. */
   const route = useCallback(
     async (addr: string, meta: HubMeta) => {
-      challenge.current = null;
       setError(undefined);
       trustHub();
       // Without an id there is nothing to key a token by, so never send one.
@@ -80,15 +115,16 @@ export function useSession() {
         forget();
         return setPhase('notOnboarded');
       }
-      const stored = parseSession(readJson(await get(sessionKey(meta.hubId)), null));
-      if (!stored) {
-        forget();
-        return setPhase('signIn');
+      await writes.current;
+      const here = parsePeople(await get(sessionKey(meta.hubId)));
+      setPeople(here);
+      if (live.current.session && here.some(p => p.token === live.current.session?.token)) {
+        setPhase('ready');
+        return refreshLan();
       }
-      live.current.session = stored;
-      setSession(stored);
-      setPhase('ready');
-      refreshLan();
+      live.current.session = undefined;
+      forget();
+      setPhase(here.length ? 'who' : 'signIn');
     },
     [refreshLan],
   );
@@ -130,14 +166,41 @@ export function useSession() {
     return () => clearInterval(t);
   }, [phase, route]);
 
+  /** Takes this person off the TV. Everyone else stays signed in. */
+  const leave = useCallback(
+    (h: string, p: Person, message?: (othersLeft: boolean) => string) => {
+      live.current.session = undefined;
+      forget();
+      const others = live.current.people.some(x => x.token !== p.token);
+      setError(message?.(others));
+      setPhase(now => (now === 'ready' || now === 'profile' || now === 'who' ? (others ? 'who' : 'signIn') : now));
+      change(h, now => now.filter(x => x.token !== p.token)).catch(() => {});
+    },
+    [change],
+  );
+
   const expire = useCallback(() => {
-    const h = live.current.hubId;
-    if (h) remove(sessionKey(h));
+    const {hubId: h, session: p} = live.current;
+    if (h && p) leave(h, p, others => (others ? `${nameOf(p)}'s session ended. Add them again with a new code.` : ENDED));
+  }, [leave]);
+
+  /** Back to "Who's watching?". Nobody is signed out. */
+  const switchUser = useCallback(() => {
     live.current.session = undefined;
     forget();
-    setError(ENDED);
-    setPhase('signIn');
+    setError(undefined);
+    setPhase(now => (now === 'ready' || now === 'profile' ? 'who' : now));
   }, []);
+
+  useEffect(() => {
+    let left: number | null = null;
+    const sub = AppState.addEventListener('change', state => {
+      if (state !== 'active') return void (left ??= Date.now());
+      if (left !== null && Date.now() - left >= ASK_AGAIN_MS && live.current.session) switchUser();
+      left = null;
+    });
+    return () => sub.remove();
+  }, [switchUser]);
 
   // A 401 on the current token, from any screen, ends the session. Late answers for an older token are ignored.
   useEffect(() => {
@@ -151,17 +214,64 @@ export function useSession() {
     return () => onOtherHub(null);
   }, [route]);
 
-  const adopt = async (r: unknown, username: string) => {
-    const h = live.current.hubId;
-    const s = parseSession(r, username);
-    if (!s || !h) return setError('Something went wrong.');
-    await set(sessionKey(h), JSON.stringify(s));
-    challenge.current = null;
-    live.current.session = s;
-    setSession(s);
+  const update = (h: string, p: Person, more: Partial<Person>) => {
+    if (live.current.session?.token === p.token) {
+      live.current.session = {...live.current.session, ...more};
+      setSession(live.current.session);
+    }
+    return change(h, now => now.map(x => (x.token === p.token ? {...x, ...more} : x)));
+  };
+
+  /** This person watches now. The name and picture are asked for after every sign-in, and for as long as either is missing. */
+  const enter = async (h: string, p: Person, ask: boolean) => {
+    live.current.session = p;
+    setSession(p);
     setError(undefined);
-    setPhase('ready');
     refreshLan();
+    update(h, p, {usedAt: Date.now()}).catch(() => {});
+    const known = !ask && !!p.name && !!p.avatar;
+    if (known) setPhase('ready');
+    const mine = await request<{name?: string | null; avatar?: string | null; avatars?: AvatarChoice[]}>(live.current.address, '/api/profile', {token: p.token, timeoutMs: PROFILE_MS}).catch(() => null);
+    // Signed out, switched or on another hub by now.
+    if (live.current.session?.token !== p.token || live.current.hubId !== h) return;
+    const next = (to: Phase) => !known && setPhase(now => (now === 'who' || now === 'signIn' ? to : now));
+    if (!mine || !Array.isArray(mine.avatars)) return next('ready');
+    setAvatars(mine.avatars);
+    update(h, p, {name: mine.name || undefined, avatar: mine.avatar || undefined}).catch(() => {});
+    next(ask || !mine.name || !mine.avatar ? 'profile' : 'ready');
+  };
+
+  const pick = async (username: string) => {
+    const {hubId: h, people: all} = live.current;
+    const p = all.find(x => x.username === username);
+    if (h && p) await enter(h, p, false);
+  };
+
+  /** Saves a new name, picture or both on the hub, for every TV. False (with `error` set) when it didn't. */
+  const saveProfile = async (more: {name?: string; avatar?: string}): Promise<boolean> => {
+    const {address: a, hubId: h, session: p} = live.current;
+    if (!h || !p) return false;
+    setError(undefined);
+    try {
+      await request(a, '/api/profile', {method: 'PUT', token: p.token, body: more});
+    } catch (e) {
+      if (!(e instanceof HubError && e.kind === 'unauthorized')) setError(errorText(e));
+      return false;
+    }
+    update(h, p, more).catch(() => {});
+    setPhase(now => (now === 'profile' ? 'ready' : now));
+    return true;
+  };
+
+  const adopt = async (r: unknown) => {
+    const h = live.current.hubId;
+    const p: Person | null = parseSession(r);
+    if (!p || !h) return setError('Something went wrong.');
+    const old = live.current.people.find(x => samePerson(x, p));
+    await change(h, now => (now.some(x => samePerson(x, p)) ? now.map(x => (samePerson(x, p) ? p : x)) : [...now, p]));
+    // Their last sign-in here would stay in their list of linked devices for a year.
+    if (old) request(live.current.address, '/api/auth/logout', {method: 'POST', token: old.token, timeoutMs: LOGOUT_MS}).catch(() => {});
+    await enter(h, p, true);
   };
 
   const connect = useCallback(
@@ -184,55 +294,25 @@ export function useSession() {
     setError(undefined);
     try {
       const r = await request(live.current.address, '/api/pairing/token', {method: 'POST', body: {code, client: 'vega-tv'}});
-      await adopt(r, '');
+      await adopt(r);
     } catch (e) {
       setError(e instanceof HubError && e.kind !== 'unreachable' ? pairingError(e.status ?? 0, e.message) : NO_HUB);
     }
   };
 
-  const signIn = async (username: string, password: string) => {
+  const addUser = () => {
     setError(undefined);
-    try {
-      const r = await request<{challenge?: string}>(live.current.address, '/api/auth/login', {method: 'POST', body: {username, password}});
-      const step = twoFactorKind(r);
-      if (step === 'verify') {
-        challenge.current = {challenge: r.challenge as string, username};
-        return setPhase('twoFactor');
-      }
-      if (step === 'setup') return setPhase('twoFactorSetup');
-      await adopt(r, username);
-    } catch (e) {
-      setError(e instanceof HubError ? loginError(e) : NO_HUB);
-    }
+    setPhase('signIn');
   };
-
-  const verify = async (code: string) => {
-    const c = challenge.current;
-    if (!c) return setPhase('signIn');
+  const cancelSignIn = () => {
     setError(undefined);
-    try {
-      const r = await request(live.current.address, '/api/auth/2fa', {method: 'POST', body: {challenge: c.challenge, code}});
-      await adopt(r, c.username);
-    } catch (e) {
-      const {expired, message} = twoFactorError(e);
-      setError(message);
-      if (expired) {
-        challenge.current = null;
-        setPhase('signIn');
-      }
-    }
+    setPhase('who');
   };
 
   /** "Change hub": the address screen on purpose; connecting (or cancelling with the current address) leaves it. */
   const changeHub = () => {
     setError(undefined);
     setPhase('address');
-  };
-
-  const cancelTwoFactor = () => {
-    challenge.current = null;
-    setError(undefined);
-    setPhase('signIn');
   };
 
   const signOut = async () => {
@@ -242,14 +322,9 @@ export function useSession() {
     // First, while the token still counts: the hub's answer clears the rooms unlocked on this TV.
     await request(a, '/api/auth/logout', {method: 'POST', token: s.token, timeoutMs: LOGOUT_MS}).catch(() => {});
     leaving.current = null;
-    // Another hub or another person may be signed in by now: end only the session this began with.
-    if (live.current.session?.token === s.token) {
-      live.current.session = undefined;
-      forget();
-      setError(undefined);
-      setPhase(p => (p === 'ready' ? 'signIn' : p));
-    }
-    if (h && parseSession(readJson(await get(sessionKey(h)), null))?.token === s.token) await remove(sessionKey(h));
+    // Another hub or another person may be watching by now: end only the session this began with.
+    if (h && live.current.session?.token === s.token) leave(h, s);
+    else if (h) await change(h, now => now.filter(x => x.token !== s.token));
   };
 
   return {
@@ -262,9 +337,14 @@ export function useSession() {
     error,
     connect,
     signInWithCode,
-    signIn,
-    verify,
-    cancelTwoFactor,
+    people,
+    avatars,
+    pick,
+    addUser,
+    cancelSignIn,
+    switchUser,
+    saveProfile,
+    clearError: () => setError(undefined),
     changeHub,
     signOut,
     expire,

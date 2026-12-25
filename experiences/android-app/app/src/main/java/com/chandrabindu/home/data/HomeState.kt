@@ -4,8 +4,15 @@ package com.chandrabindu.home.data
  * CHECKING: splash. SERVER: the address screen, on first launch or when asked for.
  * UNREACHABLE / NOT_HUB: the address screen saying the hub stopped answering.
  * ONBOARDING: the hub isn't set up yet.
+ * WHO / PROFILE (a TV only): "Who's watching?", and the name and picture asked for after a sign-in.
  */
-enum class Phase { CHECKING, SERVER, UNREACHABLE, NOT_HUB, ONBOARDING, NEEDS_LOGIN, READY }
+enum class Phase { CHECKING, SERVER, UNREACHABLE, NOT_HUB, ONBOARDING, NEEDS_LOGIN, WHO, PROFILE, READY }
+
+/** A picture a person can choose; the hub serves it at /avatars/<id>.png. */
+data class AvatarChoice(val id: String, val name: String)
+
+/** Waiting for someone at the app itself: nothing to load or retry until then. */
+val NEEDS_APP = setOf(Phase.NEEDS_LOGIN, Phase.SERVER, Phase.ONBOARDING, Phase.WHO, Phase.PROFILE)
 
 data class Toast(val id: Long, val text: String, val isError: Boolean)
 
@@ -30,6 +37,9 @@ data class HomeState(
     val editMode: Boolean = false,
     val hubId: String? = null,
     val session: StoredSession? = null,
+    /** Everyone signed in on this TV (always empty on a phone, which has one person). */
+    val people: List<StoredSession> = emptyList(),
+    val avatars: List<AvatarChoice> = emptyList(),
     /** Every room without the mains plug, which lives in the top bar only (so no surface lists it). */
     val rooms: List<Room> = emptyList(),
     /** Every room as the hub sends it. */
@@ -74,7 +84,7 @@ data class HomeState(
     val isAway: Boolean get() = phase == Phase.UNREACHABLE || phase == Phase.NOT_HUB
 
     /** Only the app itself can move on from here (sign in, pick a hub, set one up). */
-    val needsApp: Boolean get() = phase == Phase.NEEDS_LOGIN || phase == Phase.SERVER || phase == Phase.ONBOARDING
+    val needsApp: Boolean get() = phase in NEEDS_APP
 
     fun value(deviceId: String, code: String): JsonValue? = values[deviceId]?.get(code)
 

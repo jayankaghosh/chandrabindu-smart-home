@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { leaveIfSignedOut } from "./signedOut";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -295,6 +296,7 @@ export default function Dashboard({
         setLive(false);
         setQuality(null);
         es?.close();
+        leaveIfSignedOut();
         // Reconnect (covers a gateway restart). When there's no gateway the
         // endpoint returns 204 and this simply retries quietly in the background.
         if (!closed) retry = setTimeout(connect, 8000);

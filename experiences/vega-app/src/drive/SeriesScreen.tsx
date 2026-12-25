@@ -136,6 +136,9 @@ function Loaded({series, session, playNow, ratings, onRate, onClose, places}: Pr
           startAtMs={playing.startAtMs}
           title={episodeTitle(series, first)}
           series={series}
+          rateId={() => series.id}
+          ratings={ratings}
+          onRate={onRate}
           onProgress={(e, pos, dur) => {
             const p = {path: e.path, pos, dur, at: Date.now()};
             shared.save(session, 'series', series.id, formatSeries(p));

@@ -4,6 +4,8 @@ import { useCallback, useEffect, useState } from "react";
 import {
   Loader2,
   UserPlus,
+  UserCheck,
+  UserX,
   Trash2,
   KeyRound,
   ShieldCheck,
@@ -17,6 +19,7 @@ interface PublicUser {
   createdAt: number;
   role: "admin" | "user";
   twoFactor: boolean;
+  disabled: boolean;
 }
 
 const ROLES = [
@@ -116,6 +119,15 @@ export default function UsersManager() {
       body: JSON.stringify({ role }),
     }, "Failed to change the role");
 
+  const setDisabled = (u: PublicUser, disabled: boolean) => {
+    if (disabled && !confirm(`Turn off ${u.username}? They'll be signed out everywhere and can't sign in until you turn them on again. Nothing they saved is deleted.`)) return;
+    change(u.username, "", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ disabled }),
+    }, disabled ? "Failed to turn them off" : "Failed to turn them on");
+  };
+
   const resetTwoFactor = (u: PublicUser) => {
     if (!confirm(`Reset ${u.username}'s authenticator? They'll be signed out and set up a new one at their next sign-in.`)) return;
     change(u.username, "/2fa", { method: "DELETE" }, "Failed to reset");
@@ -149,7 +161,9 @@ export default function UsersManager() {
       <p className="mb-3 text-sm text-slate-500 dark:text-slate-400">
         Standard users can view rooms, run routines and control devices, but
         can&apos;t add or change anything. Admins can do everything the owner
-        can, including managing users. Nobody can delete themselves or the
+        can, including managing users. A user you turn off is signed out
+        everywhere and can&apos;t sign in, but keeps everything they saved for
+        when you turn them on again. Nobody can turn off or delete themselves or the
         owner&apos;s <span className="font-medium text-slate-700 dark:text-slate-200">admin</span> account.
       </p>
 
@@ -163,9 +177,12 @@ export default function UsersManager() {
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="flex min-w-0 items-center gap-1.5">
-                  <span className="truncate text-sm font-medium text-slate-800 dark:text-slate-200">
+                  <span className={`truncate text-sm font-medium text-slate-800 dark:text-slate-200 ${u.disabled ? "opacity-50" : ""}`}>
                     {u.username}
                   </span>
+                  {u.disabled && (
+                    <span className="shrink-0 rounded-md bg-amber-500/15 px-1.5 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-300">Off</span>
+                  )}
                   {u.username.toLowerCase() === me && (
                     <span className="text-xs text-slate-400">(you)</span>
                   )}
@@ -212,6 +229,17 @@ export default function UsersManager() {
                   >
                     <KeyRound size={13} />
                   </button>
+                  {u.username.toLowerCase() !== me && (
+                    <button
+                      onClick={() => setDisabled(u, !u.disabled)}
+                      disabled={busy === u.username}
+                      title={u.disabled ? "Turn on" : "Turn off"}
+                      aria-label={`${u.disabled ? "Turn on" : "Turn off"} ${u.username}`}
+                      className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 dark:text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700"
+                    >
+                      {u.disabled ? <UserCheck size={14} /> : <UserX size={14} />}
+                    </button>
+                  )}
                   {u.username.toLowerCase() !== me && (
                   <button
                     onClick={() => remove(u.username)}

@@ -126,6 +126,20 @@ class DriveApi(
     /** 1 likes it, -1 dislikes it, 0 takes that back. */
     suspend fun rate(id: String, rating: Int): Taste = Taste.parse(run(req(url("/api/drive/taste")), json(JSONObject().put("id", id).put("rating", rating)), "PUT"))
 
+    /** What this person still has to agree to before the video at [path] starts. A hub from before this (404) asks nothing. */
+    suspend fun confirmations(path: String): List<Confirmation> = try {
+        Confirmation.parse(run(req(url("/api/drive/confirm", "path" to path))))
+    } catch (e: DriveException) {
+        if (e.status == 404) emptyList() else throw e
+    }
+
+    suspend fun confirm(path: String, id: String) {
+        run(req(url("/api/drive/confirm")), json(JSONObject().put("path", path).put("id", id)), "POST")
+    }
+
+    /** A picture of the hub's own, by its path there. */
+    fun pictureUrl(src: String): String? = runCatching { url(src).toString() }.getOrNull()
+
     /** This TV's places in, this person's latest from every device out. */
     suspend fun places(mine: Places): Places = DrivePlaces.parse(run(req(url("/api/drive/places")), json(DrivePlaces.json(mine)), "PUT"))
 

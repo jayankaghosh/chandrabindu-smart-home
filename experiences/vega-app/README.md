@@ -47,8 +47,12 @@ typed on the TV.
 
 **A code gives standard access only**, even when an admin made it: the TV can run the house and
 play from the drive, but can't do what only admins can, such as switching a protected switch or
-unlocking the app. For admin access choose "Use username and password" (the authenticator code
-works too). This needs an up-to-date hub; an older one gives the code the access of whoever made it.
+unlocking the app. There is no password sign-in on the TV.
+
+**Several people.** Every time the app opens it asks "Who's watching?". Choose **Add user** and enter a code made in that
+person's own account; the TV then asks what to call them and for an avatar. Each has their own places, likes and
+favourites. Change the name or avatar, switch user or sign out (only the one watching) in Settings. On the web, Settings,
+Link a device lists the TVs you are signed in on, and can sign each of them out.
 
 ## Using it
 
@@ -97,7 +101,7 @@ not on Home, by its tidied file name ("The.Movie.2019.1080p.mkv" shows as "The M
 | Hold Left / Right | Scans: the film pauses and a marker runs along the bar with a small picture of that moment, faster the longer you hold (2x, 3x, 4x) |
 | While scanning | **Select plays from the marker**, **Back returns** to where the film was, a tap moves the marker 10 seconds |
 | Down | The buttons: Episodes (series), Audio and subtitles, Lights, Speed, Next episode, Start over. Up or Back leaves them |
-| Up | Audio and subtitles |
+| Up | Audio and subtitles (on the pause screen: Like and Dislike) |
 | Back | One step at a time: the open panel, the buttons, the controls, then the film |
 
 - **Lights** switches the house without leaving the film: this TV's room, then your favourites from other
@@ -106,7 +110,9 @@ not on Home, by its tidied file name ("The.Movie.2019.1080p.mkv" shows as "The M
   rooms with a password never show there.
 - **Speed** (0.75x to 2x) and the sound you chose carry over to the next film.
 - **Paused** for a few seconds, the film shows what is on, what it is about, how much is
-  left and what comes next.
+  left and what comes next. **Up** then goes to Like and Dislike; press the one you chose again to take it back.
+- **A question first.** Some films, such as those for adults, ask something before they start and play only after a yes. It is
+  asked once per person and film or series ("Asking before a film starts" in the main README).
 - **Resume.** The TV remembers where each film was left and offers "Resume from 41:20" or "Start
   over" (past the first 30 seconds and before the last 5%). Home pauses the film and keeps the place.
 - **Up next.** At the end, the next film in the row or the next episode starts after 10 seconds.

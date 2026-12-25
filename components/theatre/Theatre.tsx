@@ -230,6 +230,9 @@ export default function Theatre({ username, house, onClose }: { username: string
           {...playing}
           username={username}
           house={house}
+          ratings={taste.ratings}
+          rateId={(e) => (playing.series ? playing.series.id : drive?.library.others.some((o) => o.path === e.path) ? null : e.path)}
+          onRate={onRate}
           onNext={(e) => {
             if (playing.series) {
               const n = nextEpisode(playing.series, e.path);
