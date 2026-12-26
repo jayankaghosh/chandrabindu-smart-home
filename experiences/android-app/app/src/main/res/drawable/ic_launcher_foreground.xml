@@ -1,8 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- public/logo.png redrawn: same coordinates, with room around it for the launcher's mask. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
-    android:viewportWidth="108" android:viewportHeight="108">
-    <group android:translateX="30" android:translateY="30" android:scaleX="2" android:scaleY="2">
-        <path android:fillColor="#FFFFFF" android:pathData="M10,20v-6h4v6h5v-8h3L12,3 2,12h3v8z" />
+    android:viewportWidth="1500" android:viewportHeight="1500">
+    <group android:translateX="126.5" android:translateY="125">
+        <path android:strokeColor="#1A73E8" android:strokeWidth="28" android:strokeLineCap="round" android:strokeLineJoin="round"
+            android:pathData="M623.5,567V948M500,716L540,746Q566,767 566,805V904H512M747,716L707,746Q681,767 681,805V904H735" />
+        <path android:strokeColor="#1A73E8" android:strokeWidth="27"
+            android:pathData="M583.5,528a40,40 0,1 0,80 0a40,40 0,1 0,-80 0M588.5,984a35,35 0,1 0,70 0a35,35 0,1 0,-70 0M427.5,693a35,35 0,1 0,70 0a35,35 0,1 0,-70 0M749,693a35,35 0,1 0,70 0a35,35 0,1 0,-70 0" />
+        <path android:strokeColor="#20364B" android:strokeWidth="36" android:strokeLineCap="round" android:strokeLineJoin="round"
+            android:pathData="M509,904H372Q337,904 337,869V578H280C260,578 253,556 268,543L602,244Q622,228 642,244L820,403V314H882V458L978,543C993,556 987,578 967,578H910V869Q910,904 875,904H738" />
     </group>
 </vector>
