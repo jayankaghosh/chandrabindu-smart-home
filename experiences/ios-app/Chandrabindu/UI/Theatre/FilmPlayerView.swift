@@ -2,7 +2,7 @@ import SwiftUI
 
 extension FilmModel: Identifiable {}
 
-/// The film player with touch controls: tap to show them, double tap a side for ten seconds, drag the line to jump.
+/// The film player with touch controls: tap to show them, double tap a side for ten seconds, hold a side to move at twice the speed, drag the line to jump.
 struct FilmPlayerView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var phase
@@ -19,7 +19,7 @@ struct FilmPlayerView: View {
     private struct Puff: Equatable { var ms: Int; var at: Date }
 
     private var asking: Bool { model.upNext != nil || model.still != nil }
-    private var controls: Bool { !asking && (awake || !model.playing || drag != nil || voiceOver) }
+    private var controls: Bool { !asking && model.held == nil && (awake || !model.playing || drag != nil || voiceOver) }
 
     var body: some View {
         ZStack {
@@ -52,6 +52,7 @@ struct FilmPlayerView: View {
         }
         .onDisappear { Screens.turn(.portrait) }
         .sheet(isPresented: $episodes) { episodeList }
+        .onChange(of: episodes) { if episodes { model.letGo() } }
     }
 
     private func leave() {
@@ -106,23 +107,22 @@ struct FilmPlayerView: View {
     private var film: some View {
         ZStack {
             if let layer = model.layer { FilmLayer(layer: layer).ignoresSafeArea() }
-            GeometryReader { g in
-                Color.clear.contentShape(Rectangle())
-                    .gesture(SpatialTapGesture(count: 2).onEnded { tap in
-                        guard !asking else { return }
-                        let side = tap.location.x / g.size.width
-                        if side < 0.4 { step(-1) } else if side > 0.6 { step(1) } else { toggle() }
-                    }.exclusively(before: TapGesture().onEnded {
-                        guard !asking else { return }
-                        let hide = controls && model.playing
-                        touch()
-                        if hide { awake = false }
-                    }))
-                    .accessibilityHidden(true)
-            }
+            FilmTouch(tap: {
+                guard !asking else { return }
+                let hide = controls && model.playing
+                touch()
+                if hide { awake = false }
+            }, doubleTap: { side in
+                guard !asking else { return }
+                if side < 0.4 { step(-1) } else if side > 0.6 { step(1) } else { toggle() }
+            }, hold: { side in
+                if let side { model.hold(side < 0.5 ? .back : .forward) } else { model.letGo() }
+            })
             .ignoresSafeArea()
-            if model.waiting, !model.ended { ProgressView().controlSize(.large).allowsHitTesting(false).accessibilityLabel("Loading") }
-            if let puff { puffView(puff) }
+            .accessibilityHidden(true)
+            if model.waiting, !model.ended, model.held != .back { ProgressView().controlSize(.large).allowsHitTesting(false).accessibilityLabel("Loading") }
+            if let way = model.held { hint("2x", back: way == .back) }
+            else if let puff { hint("\(puff.ms < 0 ? "−" : "+")\(abs(puff.ms) / 1000) s", back: puff.ms < 0) }
             overlay
                 // Kept while hidden, so that an open menu isn't torn down.
                 .opacity(controls ? 1 : 0).allowsHitTesting(controls).accessibilityHidden(!controls)
@@ -169,11 +169,11 @@ struct FilmPlayerView: View {
         puff = Puff(ms: run + dir * 10_000, at: Date())
     }
 
-    private func puffView(_ p: Puff) -> some View {
-        Label("\(p.ms < 0 ? "−" : "+")\(abs(p.ms) / 1000) s", systemImage: p.ms < 0 ? "backward.fill" : "forward.fill")
+    private func hint(_ text: String, back: Bool) -> some View {
+        Label(text, systemImage: back ? "backward.fill" : "forward.fill")
             .font(.system(size: 20, weight: .bold)).padding(.horizontal, 20).padding(.vertical, 14)
             .background(.black.opacity(0.6), in: Capsule())
-            .frame(maxWidth: .infinity, alignment: p.ms < 0 ? .leading : .trailing).padding(.horizontal, 60)
+            .frame(maxWidth: .infinity, alignment: back ? .leading : .trailing).padding(.horizontal, 60)
             .allowsHitTesting(false)
     }
 
@@ -333,6 +333,47 @@ enum Screens {
         guard UIDevice.current.userInterfaceIdiom == .phone, let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first else { return }
         scene.requestGeometryUpdate(.iOS(interfaceOrientations: way)) { _ in }
     }
+}
+
+/// Taps and holds on the picture; `side` is how far across it, 0 to 1. UIKit's own, because a hold there says where it began,
+/// when it is cut short, and never counts as a tap.
+private struct FilmTouch: UIViewRepresentable {
+    let tap: () -> Void
+    let doubleTap: (_ side: Double) -> Void
+    /// nil when it ends.
+    let hold: (_ side: Double?) -> Void
+
+    @MainActor final class Coordinator: NSObject {
+        var now: FilmTouch
+        init(_ t: FilmTouch) { now = t }
+
+        private func side(_ g: UIGestureRecognizer) -> Double { g.view.map { $0.bounds.width > 0 ? g.location(in: $0).x / $0.bounds.width : 0.5 } ?? 0.5 }
+        @objc func tapped() { now.tap() }
+        @objc func tappedTwice(_ g: UIGestureRecognizer) { now.doubleTap(side(g)) }
+        @objc func pressed(_ g: UIGestureRecognizer) {
+            switch g.state {
+            case .began: now.hold(side(g))
+            case .ended, .cancelled, .failed: now.hold(nil)
+            default: break
+            }
+        }
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    func makeUIView(context: Context) -> UIView {
+        let v = UIView(), c = context.coordinator
+        let one = UITapGestureRecognizer(target: c, action: #selector(Coordinator.tapped))
+        let two = UITapGestureRecognizer(target: c, action: #selector(Coordinator.tappedTwice))
+        two.numberOfTapsRequired = 2
+        one.require(toFail: two)
+        let long = UILongPressGestureRecognizer(target: c, action: #selector(Coordinator.pressed))
+        long.minimumPressDuration = 0.4
+        [one, two, long].forEach(v.addGestureRecognizer)
+        return v
+    }
+
+    func updateUIView(_ v: UIView, context: Context) { context.coordinator.now = self }
 }
 
 /// The engine's own picture.

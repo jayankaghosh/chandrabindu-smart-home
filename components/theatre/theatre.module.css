@@ -139,6 +139,8 @@
 /* Player */
 .player, .film, .video { position: absolute; inset: 0; width: 100%; height: 100%; outline: none; }
 .player { background: #000; }
+/* Holding it is a control: no menu, no selection, no scrolling. */
+.video { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .asleep { cursor: none; }
 .opening { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0 10%; background: var(--ink); text-align: center; }
 .opening > .cover { opacity: 0.28; }

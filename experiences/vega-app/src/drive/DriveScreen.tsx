@@ -13,14 +13,14 @@ import {useToast} from '../ui/Toast';
 import {DriveAuth} from './art';
 import {CardMenu} from './CardMenu';
 import {Backdrop, Home} from './Home';
-import {cardId, DriveCard, filesOf, Restore} from './library';
+import {cardId, DriveCard, filesOf, forget, isContinuing, Places, Restore} from './library';
 import {Search} from './Search';
 import {Episode, Series} from './series';
 import {SeriesScreen} from './SeriesScreen';
 import {MenuItem, Page, SideMenu} from './SideMenu';
 import {DriveEntry, nextInRow, titleOf} from './titles';
 import {LAN_ONLY, Opened, openWith, useDrive, useTaste} from './useDrive';
-import {usePlaces} from './usePlaces';
+import {places as shared, usePlaces} from './usePlaces';
 import {VideoPlayer} from './VideoPlayer';
 
 type Drive = ReturnType<typeof useDrive>;
@@ -55,7 +55,7 @@ export function DriveScreen({session, refreshLan, onHome, onExit}: Props) {
   const [visit, setVisit] = useState(0);
   const [q, setQ] = useState('');
   const [over, setOver] = useState<Over | null>(null);
-  const [held, setHeld] = useState<{card: DriveCard; opener: 'hold' | 'menu'; from: any} | null>(null);
+  const [held, setHeld] = useState<{card: DriveCard; opener: 'hold' | 'menu'; places: Places; from: any} | null>(null);
   const [restore, setRestore] = useState<Restore | null>(null);
   const [hero, setHero] = useState<DriveCard | null>(null);
   const homeAt = useRef<Restore | null>(null);
@@ -116,7 +116,7 @@ export function DriveScreen({session, refreshLan, onHome, onExit}: Props) {
     setOver(null);
   };
 
-  const hold = (card: DriveCard, opener: 'hold' | 'menu') => setHeld({card, opener, from: lastFocused.current});
+  const hold = (places: Places) => (card: DriveCard, opener: 'hold' | 'menu') => setHeld({card, opener, places, from: lastFocused.current});
   const unhold = () => {
     const from = held?.from;
     setHeld(null);
@@ -132,6 +132,16 @@ export function DriveScreen({session, refreshLan, onHome, onExit}: Props) {
     [rate, toast],
   );
 
+  const onForget = ({card, places}: NonNullable<typeof held>) => {
+    setHeld(null);
+    shared.saveAll(session, forget(card, places, Date.now())).then(() => {
+      toast('Removed from Continue watching');
+      // The page is read again, which also tells the hub at once.
+      if (hasRows) setRestore(at.current);
+      setVisit(v => v + 1);
+    });
+  };
+
   const cardMenu = held ? (
     <CardMenu
       card={held.card}
@@ -142,6 +152,7 @@ export function DriveScreen({session, refreshLan, onHome, onExit}: Props) {
         onRate(cardId(held.card), r);
         unhold();
       }}
+      onForget={isContinuing(held.card, held.places) ? () => onForget(held) : undefined}
       onOpen={() => {
         setHeld(null);
         open(held.card, [held.card.entry], hasRows ? at.current?.row ?? '' : page);
@@ -207,7 +218,7 @@ export function DriveScreen({session, refreshLan, onHome, onExit}: Props) {
           </>
         ) : (
           <Listed key={visit} session={session}>
-            {places => <Search q={q} onQ={setQ} drive={drive} places={places} start={restore?.path ?? null} onOpen={(c, cards) => open(c, filesOf(cards), page)} onHold={hold} />}
+            {places => <Search q={q} onQ={setQ} drive={drive} places={places} start={restore?.path ?? null} onOpen={(c, cards) => open(c, filesOf(cards), page)} onHold={hold(places)} />}
           </Listed>
         )}
         <SideMenu

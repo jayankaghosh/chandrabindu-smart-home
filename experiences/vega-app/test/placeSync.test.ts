@@ -61,3 +61,13 @@ test("one person's places are never sent as another's", async () => {
   await jest.advanceTimersByTimeAsync(1000);
   expect(send.mock.calls).toEqual([[{hubId: 'h', username: 'dad'}, {films: {b: '1:9:1'}, series: {}}]]);
 });
+
+test('several places are kept at once and go to the hub together', async () => {
+  const send = jest.fn(async (_who: unknown, p: Places) => p);
+  const d = device(send);
+  const all = {films: {a: '0:0:9', b: '0:0:9'}, series: {Lost: '0:0:9:a'}};
+  await d.saveAll(mia, all);
+  expect(d.kept).toEqual(all);
+  await jest.advanceTimersByTimeAsync(1000);
+  expect(send.mock.calls).toEqual([[mia, all]]);
+});

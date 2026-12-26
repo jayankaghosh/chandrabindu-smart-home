@@ -90,6 +90,42 @@ final class DriveLibraryTests: XCTestCase {
         XCTAssertEqual(series.map { ids($0.cards) }, [["Lost/S1/1.mkv"], ["Lost"]])
     }
 
+    func testForgetting() {
+        let l = lib, lost = l.series[0], menu = DriveCard(l.plain[1])
+        let places = Places(films: ["Menu/m.mkv": "60000:100000:5", "Swan (2010)/s.mp4": "99000:100000:5", "Lost/S1/1.mkv": "990:1000:8", "Lost/S1/2.mkv": "400:1000:9"],
+                            series: ["Lost": "400:1000:9:Lost/S1/2.mkv"])
+        // A series wherever its card stands: in the row, in its own row, or an episode the search found.
+        let shows = [DriveCard(lost, lost.episodes[1]), DriveCard(lost), DriveCard(lost, lost.episodes[2])]
+        for c in [menu] + shows { XCTAssertTrue(DriveLibrary.isContinuing(c, places)) }
+        XCTAssertFalse(DriveLibrary.isContinuing(DriveCard(l.plain[0]), places))
+        XCTAssertFalse(DriveLibrary.isContinuing(DriveCard(l.plain[2]), places))
+
+        XCTAssertEqual(DriveLibrary.forget(menu, places, now: 77), Places(films: ["Menu/m.mkv": "0:0:77"]))
+        let gone = Places(films: ["Lost/S1/1.mkv": "0:0:77", "Lost/S1/2.mkv": "0:0:77"], series: ["Lost": "0:0:77:Lost/S1/2.mkv"])
+        for c in shows { XCTAssertEqual(DriveLibrary.forget(c, places, now: 77), gone) }
+
+        for c in [menu] + shows {
+            XCTAssertFalse(DriveLibrary.isContinuing(c, gone))
+            XCTAssertNil(CardWords(c, gone).progress)
+        }
+        XCTAssertFalse(l.rows(.home, places: gone, taste: Taste()).contains { $0.id == "continue" })
+        XCTAssertNil(lost.resume(SeriesPlace(gone.series["Lost"])))
+    }
+
+    func testAPlaceWithoutALengthIsNone() {
+        XCTAssertNil(SeriesPlace("0:0:77:Lost/S1/2.mkv"))
+        XCTAssertNil(SeriesPlace("5:-1:77:Lost/S1/2.mkv"))
+        XCTAssertEqual(SeriesPlace("0:1:77:a:b.mkv")?.path, "a:b.mkv")
+        let film = Place("0:0:77")
+        XCTAssertEqual([film?.offered, film?.finished], [false, false])
+    }
+
+    func testGoingBackTwiceAsFast() {
+        XCTAssertEqual(DriveTime.rewind(60_000, after: 0), 60_000)
+        XCTAssertEqual(DriveTime.rewind(60_000, after: 1_500), 57_000)
+        XCTAssertEqual(DriveTime.rewind(2_000, after: 1_500), 0)
+    }
+
     func testRecentlyAdded() {
         func show(_ t: String, _ times: Double...) -> Series {
             Series(id: "tv/\(t)", folder: "tv/\(t)", details: DriveDetails(title: t), episodes: times.enumerated().map { Episode(season: 1, number: $0 + 1, entry: video("tv/\(t)/S01E0\($0 + 1).mkv", $1)) })

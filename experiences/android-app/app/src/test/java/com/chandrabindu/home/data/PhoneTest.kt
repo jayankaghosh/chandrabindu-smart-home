@@ -42,6 +42,13 @@ class PhoneTest {
         assertEquals(1, FilmTouch.side(900f, 1000f))
     }
 
+    @Test fun holdingTheLeftGoesBackTwoSecondsASecondAndStopsAtTheStart() {
+        assertEquals(60_000L, FilmTouch.rewindTo(60_000, 0))
+        assertEquals(57_000L, FilmTouch.rewindTo(60_000, 1_500))
+        assertEquals(0L, FilmTouch.rewindTo(60_000, 30_000))
+        assertEquals(0L, FilmTouch.rewindTo(60_000, 45_000))
+    }
+
     @Test fun theLineCoversTheWholeFilmAndNoMore() {
         val dur = 7_200_000L
         assertEquals(0L, FilmTouch.placeAt(-20f, 1000f, dur))

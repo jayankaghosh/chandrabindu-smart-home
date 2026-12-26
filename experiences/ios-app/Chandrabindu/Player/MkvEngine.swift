@@ -67,6 +67,7 @@ final class MkvEngine: FilmEngine {
     var dur: Int { Int(film?.durationMs ?? 0) }
     var pos: Int { min(max(Int(posMs), 0), dur > 0 ? dur : .max) }
     var waiting: Bool { target != nil }
+    var seeking: Bool { target != nil }
     var speed: Float = 1 { didSet { if clock.rate != 0 { clock.rate = speed } } }
 
     private var posMs: Double { target ?? clock.currentTime().seconds * 1000 }

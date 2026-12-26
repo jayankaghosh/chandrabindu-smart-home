@@ -15,6 +15,8 @@ final class FilmModel {
         case showing
         case trouble(FilmTrouble)
     }
+    /// Which way it goes, twice as fast, while the picture is held down.
+    enum Hold { case forward, back }
     enum CueSize: String, CaseIterable {
         case small, medium, large
         var points: CGFloat { self == .small ? 15 : self == .medium ? 19 : 24 }
@@ -45,6 +47,8 @@ final class FilmModel {
     private(set) var still: DriveCard?
     private(set) var layer: CALayer?
     private(set) var speed: Float = 1
+    /// `playing` and `speed` meanwhile stay what they are to go back to.
+    private(set) var held: Hold?
     var size: CueSize { didSet { defaults.set(size.rawValue, forKey: Self.sizeKey) } }
 
     @ObservationIgnored private let store: TheatreStore
@@ -56,6 +60,7 @@ final class FilmModel {
     @ObservationIgnored private var engine: (any FilmEngine)?
     @ObservationIgnored private var loop: Task<Void, Never>?
     @ObservationIgnored private var counting: Task<Void, Never>?
+    @ObservationIgnored private var rewinding: Task<Void, Never>?
     @ObservationIgnored private var fileCues: [Cue] = []
     @ObservationIgnored private var savedAt = Date.distantPast
     @ObservationIgnored private var keptSound: String?
@@ -140,6 +145,7 @@ final class FilmModel {
     private func finish() {
         ended = true
         playing = false
+        letGo()
         awake()
         pos = dur
         save()
@@ -180,6 +186,8 @@ final class FilmModel {
 
     private func leaveFilm() {
         loop?.cancel()
+        rewinding?.cancel()
+        held = nil
         stay()
         still = nil
         engine?.close()
@@ -230,6 +238,7 @@ final class FilmModel {
     func touched() { unwatched = 0 }
 
     func play() {
+        letGo()
         if ended { seek(to: 0) }
         engine?.play()
         playing = engine != nil
@@ -237,6 +246,7 @@ final class FilmModel {
     }
 
     func pause() {
+        letGo()
         guard playing else { return }
         engine?.pause()
         playing = false
@@ -245,9 +255,10 @@ final class FilmModel {
     }
 
     /// The screen stays on while a film plays.
-    private func awake() { UIApplication.shared.isIdleTimerDisabled = playing }
+    private func awake() { UIApplication.shared.isIdleTimerDisabled = playing || held != nil }
 
     func seek(to ms: Int) {
+        letGo()
         stay()
         still = nil
         ended = false
@@ -257,7 +268,46 @@ final class FilmModel {
 
     func step(_ delta: Int) { seek(to: DriveTime.seek(pos, dur, by: delta)) }
 
+    /// Twice as fast, forwards or backwards, until letGo().
+    func hold(_ way: Hold) {
+        guard stage == .showing, held == nil, !ended, let e = engine else { return }
+        touched()
+        held = way
+        awake()
+        if way == .forward {
+            e.speed = 2
+            e.play()
+            return
+        }
+        // Few files, and no MKV, can be played backwards, so it is one jump back after another.
+        e.pause()
+        let from = e.pos, began = ContinuousClock.now
+        rewinding = Task {
+            while true {
+                // Long enough for the picture just reached to be seen.
+                try? await Task.sleep(for: .milliseconds(150))
+                if Task.isCancelled { return }
+                if e.seeking { continue }
+                pos = DriveTime.rewind(from, after: Int((ContinuousClock.now - began) / .milliseconds(1)))
+                e.seek(to: pos)
+                if pos == 0 { return }
+            }
+        }
+    }
+
+    /// Back to the speed chosen, and to paused if it was.
+    func letGo() {
+        guard held != nil, let e = engine else { return }
+        held = nil
+        rewinding?.cancel()
+        e.speed = speed
+        // Told to play at its end, an engine would start the film over.
+        if playing, !e.ended { e.play() } else { e.pause() }
+        awake()
+    }
+
     func pickSpeed(_ s: Float) {
+        letGo()
         speed = s
         engine?.speed = s
     }

@@ -15,10 +15,12 @@ type Props = {
   rating: number | undefined;
   onOpen: () => void;
   onRate: (rating: 1 | -1 | 0) => void;
+  /** Set for a film or series in Continue watching. */
+  onForget?: () => void;
   onClose: () => void;
 };
 
-export function CardMenu({card, opener, rating, onOpen, onRate, onClose}: Props) {
+export function CardMenu({card, opener, rating, onOpen, onRate, onForget, onClose}: Props) {
   const armed = useArmed(opener);
   useBack(() => {
     onClose();
@@ -43,6 +45,7 @@ export function CardMenu({card, opener, rating, onOpen, onRate, onClose}: Props)
             {!wanted && <Button label={series && !episode ? 'Seasons and episodes' : 'Play'} icon={series && !episode ? 'list' : 'play'} ghost preferred onPress={press(onOpen)} />}
             <Button label={rating === 1 ? 'You like this. Take it back' : 'Like'} icon="thumbs-up" ghost={rating !== 1} preferred={wanted} onPress={press(() => onRate(rating === 1 ? 0 : 1))} />
             <Button label={rating === -1 ? 'Not for you. Take it back' : wanted ? 'Not for me' : 'Dislike'} icon="thumbs-down" ghost={rating !== -1} onPress={press(() => onRate(rating === -1 ? 0 : -1))} />
+            {onForget && <Button label="Remove from Continue watching" icon="rotate-ccw" ghost onPress={press(onForget)} />}
             <Button label="Close" ghost onPress={press(onClose)} />
           </View>
         </View>

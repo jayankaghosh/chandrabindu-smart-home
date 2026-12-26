@@ -40,6 +40,14 @@ export function createPlaceSync<P extends Person>(io: Io<P>) {
     if (w) exchange(w.who, w.places).catch(() => {});
   };
 
+  const save = async (who: P, kind: keyof Places, key: string, value: string): Promise<void> => {
+    if (waiting?.who.hubId !== who.hubId || waiting.who.username !== who.username) waiting = {who, places: {films: {}, series: {}}};
+    waiting.who = who;
+    waiting.places[kind][key] = value;
+    timer ??= setTimeout(flush, Math.max(GATHER_MS, last + SEND_EVERY_MS - Date.now()));
+    await io.write(who, kind, key, value);
+  };
+
   return {
     /** This person's latest places, or the ones kept here when the hub doesn't answer. */
     async sync(who: P): Promise<Places> {
@@ -50,12 +58,8 @@ export function createPlaceSync<P extends Person>(io: Io<P>) {
       }
       return io.read(who);
     },
-    async save(who: P, kind: keyof Places, key: string, value: string): Promise<void> {
-      if (waiting?.who.hubId !== who.hubId || waiting.who.username !== who.username) waiting = {who, places: {films: {}, series: {}}};
-      waiting.who = who;
-      waiting.places[kind][key] = value;
-      timer ??= setTimeout(flush, Math.max(GATHER_MS, last + SEND_EVERY_MS - Date.now()));
-      await io.write(who, kind, key, value);
-    },
+    save,
+    /** Several at once. */
+    saveAll: (who: P, places: Places) => Promise.all(KINDS.flatMap(kind => Object.entries(places[kind]).map(([k, v]) => save(who, kind, k, v)))),
   };
 }

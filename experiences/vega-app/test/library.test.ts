@@ -1,4 +1,4 @@
-import {cardId, describe as say, DriveCard, findCards, genreRows, homeRows, pageRows, parseLibrary, withFound} from '../src/drive/library';
+import {cardId, describe as say, DriveCard, findCards, forget, genreRows, homeRows, isContinuing, pageRows, parseLibrary, withFound} from '../src/drive/library';
 import {DriveEntry, DriveKind, titleOf} from '../src/drive/titles';
 
 const e = (path: string, kind: DriveKind = 'video', extra: object = {}): DriveEntry => ({
@@ -147,4 +147,37 @@ test('what the AI search found is found by itself afterwards, and never shown', 
   const read = parseLibrary(JSON.stringify({...LIB, films: [{...LIB.films[0], found: ['aronofski']}]}), FILES);
   expect(find(read, 'aronofski')).toEqual(['Swan (2010)/s.mp4']);
   expect(JSON.stringify(say(findCards('aronofski', read)[0], {films: {}, series: {}}))).not.toContain('aronofski');
+});
+
+describe('taken out of Continue watching', () => {
+  const lost = lib.series[0];
+  const [film, show, ep]: DriveCard[] = [{entry: lib.plain[0]}, {entry: lost.episodes[0].entry, series: lost}, {entry: lost.episodes[1].entry, series: lost, episode: lost.episodes[1]}];
+  const [a, b] = lost.episodes.map(x => x.entry.path);
+  const places = {films: {[film.entry.path]: '60000:900000:5', [a]: '890000:900000:6', 'Menu/m.mkv': '60000:900000:4'}, series: {[lost.id]: `60000:900000:7:${b}`}};
+  const merged = (p: typeof places) => ({films: {...places.films, ...p.films}, series: {...places.series, ...p.series}});
+  const row = (p: typeof places) => homeRows(lib, p, {ratings: {}, suggested: [], wanted: []}).find(r => r.key === 'continue')?.cards.map(cardId);
+
+  test('it is offered only for what is in there', () => {
+    expect([film, show, ep].map(c => isContinuing(c, places))).toEqual([true, true, true]);
+    expect([film, show, ep].map(c => isContinuing(c, {films: {}, series: {}}))).toEqual([false, false, false]);
+    expect(isContinuing({...film, wanted: true}, places)).toBe(false);
+  });
+
+  test('a film was never played, and nothing else changes', () => {
+    const f = forget(film, places, 99);
+    expect(f).toEqual({films: {[film.entry.path]: '0:0:99'}, series: {}});
+    expect(row(merged(f as typeof places))).toEqual([b, 'Menu/m.mkv']);
+    expect(isContinuing(film, merged(f as typeof places))).toBe(false);
+  });
+
+  test('a series goes with every episode played, from either of its cards, and starts at the beginning again', () => {
+    for (const card of [show, ep]) {
+      const f = forget(card, places, 99);
+      expect(f).toEqual({films: {[a]: '0:0:99'}, series: {[lost.id]: `0:0:99:${b}`}});
+      const now = merged(f as typeof places);
+      expect(row(now)).toEqual([film.entry.path, 'Menu/m.mkv']);
+      expect(isContinuing(card, now)).toBe(false);
+      expect(say(card, now).progress).toBeNull();
+    }
+  });
 });

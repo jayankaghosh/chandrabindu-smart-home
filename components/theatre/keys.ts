@@ -43,3 +43,8 @@ export function moveFocus(root: HTMLElement, way: Way): boolean {
   to.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
   return true;
 }
+
+/** While the picture is held the film runs this fast, either way. */
+export const HOLD_SPEED = 2;
+/** Where a film held backwards for `heldMs` is. Browsers can't play backwards, so the player jumps there again and again. */
+export const heldBackTo = (fromMs: number, heldMs: number) => Math.max(fromMs - heldMs * HOLD_SPEED, 0);

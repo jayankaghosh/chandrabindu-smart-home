@@ -138,7 +138,7 @@ private struct EpisodeRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(PressableStyle(scale: 0.98))
-        .modifier(CardMenu(store: store, card: card, open: play))
+        .modifier(CardMenu(store: store, card: card, open: play, inSeries: true))
         .padding(.horizontal, 16)
     }
 }

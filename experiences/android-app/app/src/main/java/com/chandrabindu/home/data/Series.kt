@@ -53,9 +53,10 @@ data class SeriesProgress(val path: String, val pos: Long, val dur: Long, val at
 
         fun key(hubId: String?, username: String?, folder: String) = "${hubId.orEmpty()}|${username.orEmpty()}|$folder"
 
+        /** Null without a place, or with a length of 0: forgotten ([DriveLibrary.forget]). */
         fun parse(s: String?): SeriesProgress? {
             val p = s?.split(':', limit = 4)?.takeIf { it.size == 4 && it[3].isNotEmpty() } ?: return null
-            return SeriesProgress(p[3], p[0].toLongOrNull() ?: return null, p[1].toLongOrNull() ?: return null, p[2].toLongOrNull() ?: return null)
+            return SeriesProgress(p[3], p[0].toLongOrNull() ?: return null, p[1].toLongOrNull()?.takeIf { it > 0 } ?: return null, p[2].toLongOrNull() ?: return null)
         }
 
         /** Of [series], the ones with something to resume ([saved] is by series id), most recently watched first. */

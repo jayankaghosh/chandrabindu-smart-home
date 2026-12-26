@@ -31,6 +31,13 @@ final class DrivePlaces {
     func save(film path: String, _ place: Place) { save(\.films, path, place.text) }
     func save(series id: String, _ place: SeriesPlace) { save(\.series, id, place.text) }
 
+    /// Several at once, kept here; the next sync tells the hub.
+    func save(_ changed: Places) {
+        now.films.merge(changed.films) { $1 }
+        now.series.merge(changed.series) { $1 }
+        keep()
+    }
+
     private func save(_ kind: WritableKeyPath<Places, [String: String]>, _ id: String, _ text: String) {
         now[keyPath: kind][id] = text
         waiting[keyPath: kind][id] = text

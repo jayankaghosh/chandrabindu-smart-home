@@ -114,6 +114,42 @@ class DriveLibraryTest {
         assertEquals(listOf("Loose.2001.mkv", "Menu/m.mkv"), ids(lib.homeRows(places, Taste())[0].cards))
     }
 
+    @Test fun forgettingAFilmTakesItOutOfContinueWatching() {
+        val places = Places(mapOf("Menu/m.mkv" to "60000:600000:5", "Loose.2001.mkv" to "60000:600000:5"))
+        val menu = DriveCard(lib.plain[1])
+        assertEquals(listOf(true, false), listOf(menu, DriveCard(lib.plain[0])).map { DriveLibrary.isContinuing(it, places) })
+        val gone = DriveLibrary.forget(menu, places, 9)
+        assertEquals(Places(mapOf("Menu/m.mkv" to "0:0:9")), gone)
+        val after = Places(places.films + gone.films, places.series + gone.series)
+        assertFalse(DriveLibrary.isContinuing(menu, after))
+        assertEquals(listOf("Loose.2001.mkv"), ids(lib.homeRows(after, Taste())[0].cards))
+    }
+
+    @Test fun forgettingASeriesForgetsEveryEpisodeWithAPlace() {
+        val lost = lib.series.single()
+        val places = Places(mapOf("Menu/m.mkv" to "60000:600000:5", "Lost/S1/1.mkv" to "990000:1000000:6", "Lost/S1/2.mkv" to "400000:1000000:7"), mapOf("Lost" to "400000:1000000:7:Lost/S1/2.mkv"))
+        // The whole series, or the episode that stands for it in the row.
+        for (card in listOf(DriveCard(lost.entries[0], lost), DriveCard(lost.entries[1], lost, lost.episodes[1]))) {
+            assertEquals(true, DriveLibrary.isContinuing(card, places))
+            val gone = DriveLibrary.forget(card, places, 9)
+            assertEquals(Places(mapOf("Lost/S1/1.mkv" to "0:0:9", "Lost/S1/2.mkv" to "0:0:9"), mapOf("Lost" to "0:0:9:Lost/S1/2.mkv")), gone)
+            val after = Places(places.films + gone.films, places.series + gone.series)
+            assertFalse(DriveLibrary.isContinuing(card, after))
+            assertEquals(listOf("Menu/m.mkv"), ids(lib.homeRows(after, Taste())[0].cards))
+            assertEquals("2 episodes", Resume.seasonInfo(lost.season(1), after.films))
+        }
+    }
+
+    @Test fun onlyWhatTheRowWouldShowIsBeingContinued() {
+        val lost = lib.series.single()
+        val card = DriveCard(lost.entries[0], lost)
+        assertFalse(DriveLibrary.isContinuing(card, Places()))
+        // An episode's own place says nothing about the series, and after the last one there is nothing to go on with.
+        assertFalse(DriveLibrary.isContinuing(card, Places(mapOf("Lost/S1/1.mkv" to "60000:600000:5"))))
+        assertFalse(DriveLibrary.isContinuing(card, Places(series = mapOf("Lost" to "990:1000:5:Lost/S0/1.mkv"))))
+        assertFalse(DriveLibrary.isContinuing(DriveCard(lib.plain[1]), Places(mapOf("Menu/m.mkv" to "590000:600000:5"))))
+    }
+
     @Test fun search() {
         val (swan, menu, lost) = listOf("Swan (2010)/s.mp4", "Menu/m.mkv", "Lost")
         for ((q, found) in listOf(

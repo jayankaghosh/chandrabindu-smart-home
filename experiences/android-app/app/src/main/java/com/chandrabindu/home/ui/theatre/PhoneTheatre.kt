@@ -168,7 +168,10 @@ fun PhoneTheatre(repo: HomeRepository, s: HomeState, toHome: () -> Unit, onExit:
                 null -> Unit
             }
             held?.let { (c, cards) ->
-                CardMenu(c, t.taste.ratings[c.id] ?: 0, onOpen = { held = null; t.open(c, cards, page.name) }, onRate = { held = null; t.rate(c.id, it) }) { held = null }
+                CardMenu(
+                    c, t.taste.ratings[c.id] ?: 0, onOpen = { held = null; t.open(c, cards, page.name) }, onRate = { held = null; t.rate(c.id, it) },
+                    onForget = { held = null; visit++; t.forget(c) }.takeIf { places != null && DriveLibrary.isContinuing(c, places) },
+                ) { held = null }
             }
         }
     }

@@ -68,7 +68,8 @@ export function parseSeries(s: string | null | undefined): SeriesProgress | null
     rest = rest.slice(c + 1);
   }
   const [pos, dur, at] = parts.map(num);
-  return !rest || pos === null || dur === null || at === null ? null : {path: rest, pos, dur, at};
+  // No length: taken out of Continue watching (`forget` in library.ts).
+  return !rest || pos === null || !dur || at === null ? null : {path: rest, pos, dur, at};
 }
 
 /** The episode to play and where: the same one at its place, or the next from the start. */

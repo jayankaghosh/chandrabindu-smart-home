@@ -2,7 +2,7 @@
 
 // The pieces Theatre's pages are made of. Same look and sizes as the TV app's src/drive.
 import { memo, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { Check, ChevronLeft, ChevronRight, File, FileText, Film, Folder, Image as ImageIcon, List, Music, Play, ThumbsDown, ThumbsUp, Tv, type LucideIcon } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, File, FileText, Film, Folder, Image as ImageIcon, List, Music, Play, ThumbsDown, ThumbsUp, Tv, X, type LucideIcon } from "lucide-react";
 import { cardId, cardTitle, describe, type DriveCard, type Places, type Row } from "@tv/drive/library";
 import { episodeCode, episodeLabel } from "@tv/drive/series";
 import type { DriveKind } from "@tv/drive/titles";
@@ -126,9 +126,9 @@ export function Button({ icon: Icon, children, on, onClick, focus }: { icon?: Lu
   return <button className={cx(s.button, on && s.buttonOn)} autoFocus={focus} onClick={onClick}>{Icon && <Icon />}<span>{children}</span></button>;
 }
 
-type MenuProps = { card: DriveCard; rating: number | undefined; onOpen: () => void; onRate: (r: 1 | -1 | 0) => void; onClose: () => void };
+type MenuProps = { card: DriveCard; rating: number | undefined; onOpen: () => void; onRate: (r: 1 | -1 | 0) => void; /** Set for a film or series in Continue watching. */ onForget?: () => void; onClose: () => void };
 /** Hold or right-click a film, series or episode: play it, or say whether you like it. */
-export function CardMenu({ card, rating, onOpen, onRate, onClose }: MenuProps) {
+export function CardMenu({ card, rating, onOpen, onRate, onForget, onClose }: MenuProps) {
   const { series, episode, wanted, entry } = card;
   const info = episode ? `${episodeCode(episode)}, ${episodeLabel(episode)}` : wanted ? entry.description : null;
   const whole = series && !episode;
@@ -142,6 +142,7 @@ export function CardMenu({ card, rating, onOpen, onRate, onClose }: MenuProps) {
         {!wanted && <Button focus icon={whole ? List : Play} onClick={onOpen}>{whole ? "Seasons and episodes" : "Play"}</Button>}
         <Button focus={wanted} icon={ThumbsUp} on={rating === 1} onClick={() => onRate(rating === 1 ? 0 : 1)}>{rating === 1 ? "You like this. Take it back" : "Like"}</Button>
         <Button icon={ThumbsDown} on={rating === -1} onClick={() => onRate(rating === -1 ? 0 : -1)}>{rating === -1 ? "Not for you. Take it back" : wanted ? "Not for me" : "Dislike"}</Button>
+        {onForget && <Button icon={X} onClick={onForget}>Remove from Continue watching</Button>}
         <Button onClick={onClose}>Close</Button>
       </div>
     </div>

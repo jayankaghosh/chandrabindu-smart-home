@@ -40,6 +40,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
@@ -142,7 +143,7 @@ private fun HideBars() {
     }
 }
 
-/** Tap for the controls, tap again to put them away; a double tap on a side skips 10 seconds, in the middle it plays and pauses. */
+/** Tap for the controls, tap again to put them away; a double tap on a side skips 10 seconds, in the middle it plays and pauses. Holding the right half plays at 2x, the left half goes back at 2x. */
 @Composable
 private fun PhoneVideo(
     repo: HomeRepository, folders: DriveFolders, entry: DriveEntry, next: DriveEntry?, series: Series?, startAt: Long?, kept: Kept,
@@ -168,13 +169,15 @@ private fun PhoneVideo(
         film.noJump = false
     }
     // Paused and left alone: the pause screen.
-    val idle = showing && !film.playing && !film.over && panel == null && drag == null
+    val idle = showing && !film.playing && film.held == 0 && !film.over && panel == null && drag == null
     LaunchedEffect(idle, poke) {
         resting = false
         if (!idle) return@LaunchedEffect
         delay(REST_MS)
         resting = true
     }
+    LaunchedEffect(film.held) { film.rewind() }
+    LaunchedEffect(panel) { if (panel != null) film.letGo() }
     fun press(act: () -> Unit) {
         poke++
         act()
@@ -191,6 +194,13 @@ private fun PhoneVideo(
     Box(
         Modifier.fillMaxSize().pointerInput(showing) {
             if (showing) detectTapGestures(
+                // Lifted, or taken away by the system: either ends a hold.
+                onPress = { try { tryAwaitRelease() } finally { film.letGo() } },
+                onLongPress = {
+                    if (panel == null && film.upNext == null && film.still == null && !film.over) film.hold(if (it.x < size.width / 2f) -1 else 1)
+                    if (film.noJump) bar = true
+                    poke++
+                },
                 onDoubleTap = {
                     when (val dir = FilmTouch.side(it.x, size.width.toFloat())) {
                         0 -> film.toggle()
@@ -208,7 +218,7 @@ private fun PhoneVideo(
         },
         contentAlignment = Alignment.Center,
     ) {
-        val ui = showing && film.upNext == null && film.still == null && panel == null && (!film.playing || bar || drag != null)
+        val ui = showing && film.upNext == null && film.still == null && panel == null && film.held == 0 && (!film.playing || bar || drag != null)
         // Above the controls.
         FilmPicture(film, subs = showing && !resting && drag == null && film.upNext == null && film.still == null, cue = film.cueSize.phone, bottom = if (ui) 0.36f else 0.07f)
         if (!film.opened && film.trouble == null && !(film.asking && film.ready)) {
@@ -222,7 +232,11 @@ private fun PhoneVideo(
             onDrop = { drag?.let(film::jumpTo); drag = null; poke++ },
             onPanel = { press { panel = it } }, episodes = series != null, onNext = next?.takeIf { series != null }?.let { n -> { onPlay(n) } }, press = ::press,
         )
-        if (showing && panel == null && film.upNext == null) film.puff?.let { PuffView(it) }
+        if (showing && panel == null && film.upNext == null) film.puff?.takeIf { film.held == 0 }?.let { PuffView(it) }
+        // At the top of its half, clear of the finger.
+        if (film.held != 0) Box(Modifier.align(BiasAlignment(0.5f * film.held, -1f)).playerEdges().clip(CircleShape).background(Color(0x9E050509))) {
+            Pill(if (film.held < 0) Lucide.Rewind else Lucide.FastForward, "2x", false)
+        }
 
         val shut = { panel = null }
         when (panel) {

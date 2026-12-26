@@ -90,7 +90,9 @@ the pages; one with nothing on it is left out.
   remembers it, so typing the same finds it next time. It needs AI features turned on in Settings.
 
 Select plays or opens. **Holding Select** on a film, series or episode offers Like and Dislike; the hub keeps
-them per person, so every TV shares them, and suggests from them. Back goes to Home, then to the menu, then out.
+them per person, so every TV shares them, and suggests from them. On something in
+Continue watching it also offers Remove from Continue watching: every device then forgets it was played, and the likes stay.
+Back goes to Home, then to the menu, then out.
 
 Titles, pictures, genres and descriptions come from the drive's `Theatre/Library/library.json` (see "Adding films and shows"
 in the main README). A video it doesn't list and that is no episode, such as

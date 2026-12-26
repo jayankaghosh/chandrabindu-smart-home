@@ -45,9 +45,10 @@ struct SeriesPlace: Equatable {
 
     init(path: String, place: Place) { self.path = path; self.place = place }
 
+    /// A length of 0 is a series that was forgotten: no place at all.
     init?(_ s: String?) {
         guard let p = s?.split(separator: ":", maxSplits: 3, omittingEmptySubsequences: false), p.count == 4, !p[3].isEmpty,
-              let place = Place(p[..<3].joined(separator: ":")) else { return nil }
+              let place = Place(p[..<3].joined(separator: ":")), place.dur > 0 else { return nil }
         self.init(path: String(p[3]), place: place)
     }
 
@@ -81,4 +82,7 @@ enum DriveTime {
         let t = max(pos + delta, 0)
         return dur > 0 ? min(t, dur) : t
     }
+
+    /// Where going back at twice the speed has got to, `held` ms after it began.
+    static func rewind(_ from: Int, after held: Int) -> Int { max(from - 2 * held, 0) }
 }

@@ -591,7 +591,11 @@ real time when the gateway is up.
     Each device also keeps its own copy, for when the hub doesn't answer. It exchanges places when a rows page or series
     opens, before a film asks to resume, on coming back to the app or tab, and at most every 30 s while playing. A place under 30 s is
     kept as 0, never removed, so the other devices hear it was started over. Client side: `placeSync.ts` (Vega app and
-    web) and `data/DrivePlaces.kt` (Android TV): change both together.
+    web), `data/DrivePlaces.kt` (Android) and `State/DrivePlaces.swift` (iOS): change them together.
+  - **Remove from Continue watching** (a card's hold menu, every app and the web; only on what is in that row): `forget`
+    in `library.ts`, `DriveLibrary.kt` and `DriveLibrary.swift` saves a place with **length 0**, `0:0:<now>`, for the film,
+    or for the series (its last episode's path at the end) and every episode of it with a place. Length 0 = never played: no
+    row, no resume, no Watched ticks. Never delete a place, or another device brings it back. Likes (`driveTaste`) stay.
   - **Log actions:** `DRIVE_UPLOAD`, `DRIVE_FOLDER`, `DRIVE_RENAME`, `DRIVE_MOVE`,
     `DRIVE_DELETE`, `DRIVE_SHARE`, `DRIVE_UNSHARE`.
   - **UI:** Sleek "Drive" tile + screen (`DriveBrowser`), Nebula dock panel. Off the
@@ -617,6 +621,9 @@ real time when the gateway is up.
   - **Player** (`Player.tsx`, `panels.tsx`): an MKV goes through the reader into MediaSource (`ManagedMediaSource` on
     iPhones), so it can jump and change sound track; anything else, or an MKV the reader refuses, is given to the browser
     as it is. AC3 / DTS sound plays only in browsers that have it.
+  - **Hold the picture** (web, Android phone, iOS; not the TVs): the right half plays at 2x, the left half goes back at
+    2x, until let go; then the chosen speed, and paused if it was. No player here plays backwards, so going back is a jump
+    at a time, each worked out from the clock and made only once the last has landed.
   - Works with a mouse, touch (hold a card for its menu) or the arrow keys (`keys.ts` `nearest`). Sizes are in `--u`, one
     of the TV's 960 x 540 units; under 720 px the menu goes to the bottom.
   - Places are shared with the TVs (see Places above); the browser's copy is `localStorage` `theatre-film:` / `theatre-series:` + username.

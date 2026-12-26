@@ -41,3 +41,10 @@ test("places from before the films moved into Theatre/ come along, the latest wi
   assert.deepEqual(mergePlaces("ann", { films: { "B/b.mkv": "2:9:60" } }, NOW),
     { films: { "Theatre/A/a.mkv": "7:9:200", "Theatre/B/b.mkv": "2:9:60" }, series: { "Theatre/Lost": "5:9:400:Theatre/Lost/1.mkv" } });
 });
+
+test("a film or series taken out of Continue watching stays out on every device", () => {
+  mergePlaces("zoe", { films: { "Theatre/a.mkv": "50000:900000:100" }, series: { "Theatre/Lost": "5:9:100:Theatre/Lost/1.mkv" } }, NOW);
+  const gone = { films: { "Theatre/a.mkv": "0:0:200" }, series: { "Theatre/Lost": "0:0:200:Theatre/Lost/1.mkv" } };
+  assert.deepEqual(mergePlaces("zoe", gone, NOW), gone);
+  assert.deepEqual(mergePlaces("zoe", { films: { "Theatre/a.mkv": "50000:900000:100" } }, NOW), gone);
+});
