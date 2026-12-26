@@ -155,9 +155,10 @@ folder into `Drive/`, and put `Theatre/` in front of every path in `Theatre/Libr
 What to put on the drive so a film or show looks and plays right on the TVs. Never
 overwrite a video that is already there.
 
-1. **Subtitles are always English.** A film or show that isn't in English gets a second file, its own language
+1. **Subtitles are always English.** A film or show in an Indian language gets a second file, that language
    written in English letters and not in its own script: a Hindi film has `<video name>.en.srt` and
-   `<video name>.hi.srt`, and the second reads "kitne aadmi the". Any other language only when it is asked for.
+   `<video name>.hi.srt`, and the second reads "kitne aadmi the". For everything else (a Japanese film, say)
+   English is enough. Any other language only when it is asked for.
 2. **Video.** In the drive's `Theatre` folder, one folder per film ("Corpse Bride (2005)"), one folder per show with one per season.
    AC3 and DTS sound doesn't play on the Fire TV Stick with Vega: make it AAC before copying.
 3. **Subtitles.** Check the video for English text subtitles inside it (`ffprobe`). If there
