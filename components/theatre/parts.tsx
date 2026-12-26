@@ -1,12 +1,12 @@
 "use client";
 
 // The pieces Theatre's pages are made of. Same look and sizes as the TV app's src/drive.
-import { memo, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Check, ChevronLeft, ChevronRight, File, FileText, Film, Folder, Image as ImageIcon, List, Music, Play, ThumbsDown, ThumbsUp, Tv, X, type LucideIcon } from "lucide-react";
 import { cardId, cardTitle, describe, type DriveCard, type Places, type Row } from "@tv/drive/library";
 import { episodeCode, episodeLabel } from "@tv/drive/series";
 import type { DriveKind } from "@tv/drive/titles";
-import { More, useSome } from "../More";
+import { More, scrollerOf, useSome } from "../More";
 import { useLongPress } from "../useLongPress";
 import { usePictures } from "./media";
 import s from "./theatre.module.css";
@@ -59,36 +59,63 @@ export const Card = memo(function Card({ card, places, tall, words, onOpen, onHo
 
 type Over = Omit<CardProps, "card" | "tall" | "words" | "onOpen" | "onAim">;
 
-/** One row of Home, Films or Series. The arrows at its ends are for a mouse; touch scrolls it and keys move along it. */
-export function RowView({ row, onOpen, onAim, ...rest }: Over & { row: Row; onOpen: (c: DriveCard, row: Row) => void; onAim: (c: DriveCard, row: Row) => void }) {
+/** Whether a row is on screen or within one screen of it. */
+function useNear(at: RefObject<HTMLElement>): boolean {
+  const [near, setNear] = useState(false);
+  useEffect(() => {
+    const e = at.current!;
+    const eye = new IntersectionObserver((l) => setNear(l[l.length - 1].isIntersecting), { root: scrollerOf(e), rootMargin: "100%" });
+    eye.observe(e);
+    return () => eye.disconnect();
+  }, [at]);
+  return near;
+}
+
+/**
+ * One row of Home, Films or Series. The arrows at its ends are for a mouse; touch scrolls it and keys move along it.
+ * Away from the screen only its name is drawn: with every row's posters a phone's browser runs out of memory.
+ */
+export const RowView = memo(function RowView({ row, beside, onOpen, onAim, ...rest }: Over & { row: Row; /** Has the focus or is next to it: drawn even before the scrolling gets there, or held arrow keys would stop. */ beside: boolean; onOpen: (c: DriveCard, row: Row) => void; onAim: (c: DriveCard, row: Row) => void }) {
+  const box = useRef<HTMLElement>(null);
+  const near = useNear(box) || beside;
   const strip = useRef<HTMLDivElement>(null);
+  const along = useRef(0);
   const [n, more] = useSome(24);
   const [ends, setEnds] = useState({ left: false, right: false });
   const look = useCallback(() => {
     const e = strip.current;
-    if (e) setEnds({ left: e.scrollLeft > 4, right: e.scrollLeft + e.clientWidth < e.scrollWidth - 4 });
+    if (!e) return;
+    along.current = e.scrollLeft;
+    setEnds({ left: e.scrollLeft > 4, right: e.scrollLeft + e.clientWidth < e.scrollWidth - 4 });
   }, []);
+  useLayoutEffect(() => {
+    if (near) strip.current!.scrollLeft = along.current;
+    // Its focused card is gone, and keys are heard only inside Theatre.
+    else if (document.activeElement === document.body) box.current!.closest<HTMLElement>("[data-theatre]")?.focus({ preventScroll: true });
+  }, [near]);
   useEffect(() => {
     look();
     addEventListener("resize", look);
     return () => removeEventListener("resize", look);
-  }, [look, row.cards.length, n]);
+  }, [look, row.cards.length, n, near]);
   const page = (dir: 1 | -1) => strip.current?.scrollBy({ left: dir * strip.current.clientWidth * 0.8, behavior: "smooth" });
   const lying = row.key === "continue";
   const open = useCallback((c: DriveCard) => onOpen(c, row), [onOpen, row]);
   const aim = useCallback((c: DriveCard) => onAim(c, row), [onAim, row]);
   return (
-    <section className={s.row} aria-label={row.label}>
+    <section ref={box} className={s.row} aria-label={row.label}>
       <h2>{row.label}</h2>
-      <div className={s.strip} ref={strip} onScroll={look}>
-        {row.cards.slice(0, n).map((c) => <Card key={cardId(c)} card={c} tall={!lying} words={lying} onOpen={open} onAim={aim} {...rest} />)}
-        {n < row.cards.length && <More drawn={n} onMore={more} />}
-      </div>
-      {ends.left && <button tabIndex={-1} aria-label={`Back along ${row.label}`} className={cx(s.pager, s.pagerLeft)} onClick={() => page(-1)}><ChevronLeft /></button>}
-      {ends.right && <button tabIndex={-1} aria-label={`More of ${row.label}`} className={cx(s.pager, s.pagerRight)} onClick={() => page(1)}><ChevronRight /></button>}
+      {near && <>
+        <div className={s.strip} ref={strip} onScroll={look}>
+          {row.cards.slice(0, n).map((c) => <Card key={cardId(c)} card={c} tall={!lying} words={lying} onOpen={open} onAim={aim} {...rest} />)}
+          {n < row.cards.length && <More drawn={n} onMore={more} />}
+        </div>
+        {ends.left && <button tabIndex={-1} aria-label={`Back along ${row.label}`} className={cx(s.pager, s.pagerLeft)} onClick={() => page(-1)}><ChevronLeft /></button>}
+        {ends.right && <button tabIndex={-1} aria-label={`More of ${row.label}`} className={cx(s.pager, s.pagerRight)} onClick={() => page(1)}><ChevronRight /></button>}
+      </>}
     </section>
   );
-}
+});
 
 export function Grid({ cards, ...rest }: Over & { cards: DriveCard[]; onOpen: (c: DriveCard) => void; onAim?: (c: DriveCard) => void }) {
   const [n, more] = useSome(60);

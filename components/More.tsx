@@ -9,7 +9,7 @@ export function useSome(step: number): [number, () => void, () => void] {
 }
 
 /** The box that scrolls `e`, or null for the page itself. */
-function scrollerOf(e: Element): Element | null {
+export function scrollerOf(e: Element): Element | null {
   for (let p = e.parentElement; p && p !== document.body; p = p.parentElement) if (/auto|scroll/.test(getComputedStyle(p).overflow)) return p;
   return null;
 }

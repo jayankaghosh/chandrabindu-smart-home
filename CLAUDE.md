@@ -557,6 +557,8 @@ real time when the gateway is up.
     Theatre and both TV apps load the text of the whole list, so rows and search are instant, but draw cards and fetch
     pictures only near the screen: `components/More.tsx` on the web (also the Drive section), lazy lists on the TVs. Never
     `map` a whole list of files into cards. `library.json` may be up to 16 MiB (`LIBRARY_MAX_BYTES`, in three places).
+  - **Theatre's rows on the web** (`RowView` in `components/theatre/parts.tsx`): away from the screen a row is only its name, and
+    comes back at the same card. The rows beside the focused one are always drawn, or held arrow keys outrun the scrolling and stop.
   - **The library file** (`Theatre/Library/library.json`, format in README, `lib/driveLibrary.ts`): the one place that says
     what the drive's films and shows are. **Any change to a film's or show's files (added, renamed, moved, removed)
     changes this file and `Theatre/Library/pictures` in the same go.** Film and season folders hold only videos and their
