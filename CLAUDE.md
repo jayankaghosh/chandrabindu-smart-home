@@ -529,9 +529,10 @@ real time when the gateway is up.
     time, do all of these steps, in this order, without asking first** (the details are in README, "Adding films and shows"):
     1. **Look it up online:** real title, year, genres, director, lead actors; for a series also every season's episode
        numbers, titles and what happens in each. If the user says a download is finished, take their word: no frame by frame check.
-    2. **Subtitles:** English, checked against that very copy. **A film or show that isn't in English gets a second file:** its own
-       language written in English letters, never in its own script (Hindi: `<video>.hi.srt`, "kitne aadmi the"). Any other
-       language only when it is named.
+    2. **Subtitles:** English, checked against that very copy. **Only a film or show in an Indian
+       language gets a second file:** that language written in English letters, never in its own script (Hindi:
+       `<video>.hi.srt`, "kitne aadmi the"). Everything else (Japanese, French, ...) gets English only, unless another
+       language is named.
     3. **Sound and video the Vega stick can play** (AC3 / DTS become AAC). Convert on the Mac, before copying: the hub's
        disk is failing, so only copy to it.
     4. **Pictures:** poster and fanart in `Theatre/Library/pictures`.
