@@ -1054,6 +1054,10 @@ other; most files here name the Kotlin file they were ported from.
 - **Drive code** (`src/drive/`): `library.ts` (parsing, rows, search, what a card says; pure, tested), `useDrive.ts` (loading,
   likes), `DriveScreen` (shell), `SideMenu`, `Home` + `Rows`, `Grid`, `Search`, `CardMenu`, `SeriesScreen`, `art.ts` (pictures).
   Descriptions also show in the player's Episodes panel and on the pause screen.
+- **Rows of cards (`src/drive/Rows.tsx`):** only the row in focus and the one on each side are drawn, the rest are empty boxes
+  of the same height; each row remembers its last card. A stick has 1 GB for everything: with all 35 rows drawn Vega closed the
+  app ("AppNotResponding"). Pass rows functions through the `latest` ref, or every redraw of the page redraws every card.
+  Crash records: `vega device copy-logs -d <ip> -a SYSTEM_TOMBSTONE/acr --dir <folder>`.
 - **Focus on Vega:** a focus group forgets a card that got the focus back by itself, so rows call `setDestinations` on every
   focus. Right from the side menu is sent back in code (`lastInPage`): nothing is at the same height as most names.
 - **Player** (`src/drive/VideoPlayer.tsx`):

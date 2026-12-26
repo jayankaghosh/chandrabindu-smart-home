@@ -1,6 +1,7 @@
 // Home's rows of cards. Exactly one whole row shows at a time, always in the same place, with the next one's name below it.
-// Port of TvRows in TvLibrary.kt.
-import React, {memo, useEffect, useRef, useState} from 'react';
+// Port of TvRows in TvLibrary.kt. Only the row in focus and its two neighbours, where Up and Down lead, are drawn: a Fire TV Stick
+// has 1 GB for everything, and with all of them (35 rows, some 470 posters) the app was closed for not answering.
+import React, {memo, useEffect, useMemo, useRef, useState} from 'react';
 import {TVFocusGuideView} from '@amazon-devices/react-native-kepler';
 import {FlatList, ScrollView, StyleSheet, Text, View} from 'react-native';
 import {lastFocused} from '../ui/Focusable';
@@ -29,7 +30,7 @@ type Common = {
 /** Continue watching lies down, as it shows how far in you are; every other row stands. */
 const sizeOf = (row: Row) => (row.key === 'continue' ? {width: 212, height: 119} : {width: 120, height: 180});
 
-export function Rows({rows, restore, onFocus, ...rest}: Common & {rows: Row[]; restore: Restore | null}) {
+export function Rows({rows, places, restore, onFocus, onOpen, onHold}: Common & {rows: Row[]; restore: Restore | null}) {
   // Chosen once per mount, then dropped, so a card scrolled back into view later never grabs focus.
   const [target, setTarget] = useState<Restore | null>(() => {
     const p = pickIn(rows, restore);
@@ -39,6 +40,8 @@ export function Rows({rows, restore, onFocus, ...rest}: Common & {rows: Row[]; r
   const column = useRef<ScrollView>(null);
   const at = useRef<{row: string; r: number; path: string; i: number} | null>(null);
   const cards = useRef(new Map<string, any>());
+  /** The card last focused in each row, by the row's key: a row is taken away and drawn again as the focus moves. */
+  const left = useRef(new Map<string, string>()).current;
   useEffect(() => {
     const t = setTimeout(() => setTarget(null), 1000);
     return () => clearTimeout(t);
@@ -56,34 +59,49 @@ export function Rows({rows, restore, onFocus, ...rest}: Common & {rows: Row[]; r
     return () => clearTimeout(t);
   }, [rows]);
 
-  const latest = useRef({rows, onFocus});
-  latest.current = {rows, onFocus};
+  // The page gives new functions each time it's drawn; the rows keep the same ones, or every card would be drawn again.
+  const latest = useRef({rows, onFocus, onOpen, onHold});
+  latest.current = {rows, onFocus, onOpen, onHold};
+  const open = useRef((card: DriveCard, row: Row) => latest.current.onOpen(card, row)).current;
+  const hold = useRef((card: DriveCard, opener: 'hold' | 'menu') => latest.current.onHold(card, opener)).current;
   const focused = useRef((card: DriveCard, i: number, key: string) => {
     const all = latest.current.rows;
     const r = all.findIndex(x => x.key === key);
     if (r < 0) return;
     at.current = {row: key, r, path: cardId(card), i};
+    left.set(key, cardId(card));
     // Said outright: the platform scrolls only as far as the card needs, which would slice the rows.
     column.current?.scrollTo({y: r * PAGE});
     setActive(key);
     latest.current.onFocus(card, all[r]);
   }).current;
 
+  const found = rows.findIndex(r => r.key === active);
+  // Its row has gone: the one that takes the focus instead.
+  const here = found >= 0 ? found : Math.min(at.current?.r ?? 0, rows.length - 1);
   return (
     <ScrollView ref={column} style={styles.page} contentContainerStyle={styles.column} showsVerticalScrollIndicator={false}>
-      {rows.map((row, r) => (
-        <RowView
-          key={row.key}
-          row={row}
-          first={r === 0}
-          last={r === rows.length - 1}
-          active={row.key === active}
-          target={target?.row === row.key ? target.path : null}
-          cards={cards.current}
-          onCard={focused}
-          {...rest}
-        />
-      ))}
+      {rows.map((row, r) =>
+        Math.abs(r - here) > 1 ? (
+          <View key={row.key} style={styles.row} />
+        ) : (
+          <RowView
+            key={row.key}
+            row={row}
+            places={places}
+            // The focus may not go to a row that isn't drawn yet either: it would end up in the menu.
+            first={r === 0 || r < here}
+            last={r === rows.length - 1 || r > here}
+            active={row.key === active}
+            target={target?.row === row.key ? target.path : null}
+            left={left}
+            cards={cards.current}
+            onCard={focused}
+            onOpen={open}
+            onHold={hold}
+          />
+        ),
+      )}
     </ScrollView>
   );
 }
@@ -94,22 +112,28 @@ type RowProps = Omit<Common, 'onFocus'> & {
   last: boolean;
   active: boolean;
   target: string | null;
+  left: Map<string, string>;
   cards: Map<string, any>;
   onCard: (card: DriveCard, i: number, row: string) => void;
 };
 
-const RowView = memo(({row, first, last, active, target, cards, places, onCard, onOpen, onHold}: RowProps) => {
+const RowView = memo(({row, first, last, active, target, left, cards, places, onCard, onOpen, onHold}: RowProps) => {
   const s = useTheme();
   const list = useRef<FlatList>(null);
   const guide = useRef<Guide>(null);
   const size = sizeOf(row);
   const step = size.width + GAP;
-  const at = target === null ? -1 : row.cards.findIndex(c => cardId(c) === target);
-  return (
-    // Up and Down come back to the card last focused in the row. Nothing past its last card, above the first row or
-    // below the last one may take the focus: that would be the menu, or a row that isn't on screen.
-    <TVFocusGuideView ref={guide} autoFocus trapFocusRight trapFocusUp={first} trapFocusDown={last} style={[styles.row, !active && styles.next]}>
-      <Text style={[styles.label, {color: s.title}]}>{row.label}</Text>
+  // Once the focus has been in the row, the card it was on counts, not the first one asked for.
+  const at = target === null || left.has(row.key) ? -1 : row.cards.findIndex(c => cardId(c) === target);
+  // Drawn again: it starts at the card it was left on, and leads the focus there.
+  const [start] = useState(() => (at >= 0 ? at : row.cards.findIndex(c => cardId(c) === left.get(row.key))));
+  useEffect(() => {
+    const card = left.has(row.key) && cards.get(`${row.key}|${left.get(row.key)}`);
+    if (card) guide.current?.setDestinations([card]);
+  }, [row.key, left, cards]);
+  // Kept while only the brightness of the row changes.
+  const line = useMemo(
+    () => (
       <FlatList
         ref={list}
         horizontal
@@ -118,10 +142,10 @@ const RowView = memo(({row, first, last, active, target, cards, places, onCard, 
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.cards}
         getItemLayout={(_, i) => ({length: step, offset: step * i, index: i})}
-        initialScrollIndex={at > 0 ? at : undefined}
+        initialScrollIndex={start > 0 ? start : undefined}
         initialNumToRender={8}
         maxToRenderPerBatch={4}
-        windowSize={3}
+        windowSize={2}
         ItemSeparatorComponent={Gap}
         renderItem={({item, index}) => {
           const d = describe(item, places);
@@ -133,7 +157,8 @@ const RowView = memo(({row, first, last, active, target, cards, places, onCard, 
                 else cards.delete(key);
               }}
               card={item}
-              {...size}
+              width={size.width}
+              height={size.height}
               under={row.key === 'continue' ? d.under : null}
               progress={d.progress}
               preferred={index === at}
@@ -150,6 +175,15 @@ const RowView = memo(({row, first, last, active, target, cards, places, onCard, 
           );
         }}
       />
+    ),
+    [row, places, at, start, step, size.width, size.height, cards, onCard, onOpen, onHold],
+  );
+  return (
+    // Up and Down come back to the card last focused in the row. Nothing past its last card, above the first row or
+    // below the last one may take the focus: that would be the menu, or a row that isn't on screen.
+    <TVFocusGuideView ref={guide} autoFocus trapFocusRight trapFocusUp={first} trapFocusDown={last} style={[styles.row, !active && styles.next]}>
+      <Text style={[styles.label, {color: s.title}]}>{row.label}</Text>
+      {line}
     </TVFocusGuideView>
   );
 });

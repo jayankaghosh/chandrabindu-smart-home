@@ -15,6 +15,7 @@ afterEach(() => {
 });
 
 import {DriveAuth} from '../src/drive/art';
+import {Card} from '../src/drive/Card';
 import {Backdrop, Home, nextLayers} from '../src/drive/Home';
 import {NO_TASTE, parseLibrary} from '../src/drive/library';
 import {PAGE, Rows} from '../src/drive/Rows';
@@ -152,5 +153,64 @@ describe('rows', () => {
     const card = {};
     fireEvent(view.getAllByLabelText('B')[0], 'focus', {currentTarget: card});
     expect(setDestinations.mock.lastCall[0][0]).toBe(card);
+  });
+
+  describe('with as many films as the house has', () => {
+    const many: any[] = Array.from({length: 35}, (_, r) => ({key: `r${r}`, label: `Row ${r}`, cards: Array.from({length: 60}, (_, i) => ({entry: v(`${r}/${i}.mp4`, 1)}))}));
+    /** The rows that have any card on them. */
+    const drawn = (view: any) => [...new Set(view.UNSAFE_getAllByType(Card).map((c: any) => Number(c.props.card.entry.path.split('/')[0])))];
+    const card = (view: any, path: string) => view.UNSAFE_getAllByType(Card).find((c: any) => c.props.card.entry.path === path)!;
+    const focus = (view: any, path: string) => act(() => card(view, path).props.onFocus());
+
+    test('only the row in focus and its neighbours are drawn; the others are taken away again', () => {
+      const view = render(React.createElement(Rows, {rows: many, ...props}));
+      expect(drawn(view)).toEqual([0, 1]);
+      expect(view.UNSAFE_getAllByType(Card).length).toBeLessThanOrEqual(2 * 16);
+      focus(view, '1/0.mp4');
+      expect(drawn(view)).toEqual([0, 1, 2]);
+      focus(view, '2/0.mp4');
+      expect(drawn(view)).toEqual([1, 2, 3]);
+      // Every row keeps its place, so nothing on screen moves.
+      const column = view.UNSAFE_getAllByType(ScrollView).find((x: any) => !x.props.horizontal)!;
+      expect(React.Children.count(column.props.children)).toBe(35);
+    });
+
+    test('Down never leaves the rows while the next one is still to be drawn', () => {
+      const view = render(React.createElement(Rows, {rows: many, ...props}));
+      focus(view, '1/0.mp4');
+      expect(view.UNSAFE_getAllByType(TVFocusGuideView).map(g => [g.props.trapFocusUp, g.props.trapFocusDown])).toEqual([[true, false], [false, false], [false, true]]);
+    });
+
+    test('a row that was taken away comes back at the card last focused in it', () => {
+      const {setDestinations} = require('@amazon-devices/react-native-kepler');
+      const view = render(React.createElement(Rows, {rows: many, ...props}));
+      focus(view, '0/5.mp4');
+      focus(view, '1/0.mp4');
+      focus(view, '2/0.mp4');
+      expect(drawn(view)).not.toContain(0);
+      setDestinations.mockClear();
+      focus(view, '1/0.mp4');
+      expect(card(view, '0/5.mp4')).toBeTruthy();
+      expect(view.UNSAFE_getAllByType(FlatList)[0].props.initialScrollIndex).toBe(5);
+      expect(setDestinations.mock.calls.some(([d]: any) => d[0])).toBe(true);
+    });
+
+    test('moving on draws no card again that has not changed', () => {
+      let drawnTimes = 0;
+      const counted = [0, 1].map(r => ({...many[r], cards: many[r].cards.map(({entry}: any) => ({entry: Object.defineProperty({...entry}, 'title', {get: () => (drawnTimes++, 'T')})}))}));
+      const view = render(React.createElement(Rows, {rows: counted, ...props}));
+      drawnTimes = 0;
+      // What the page above does each time the words follow the focus.
+      view.rerender(React.createElement(Rows, {rows: counted, ...props, onOpen: () => {}, onHold: () => {}, onFocus: () => {}}));
+      expect(drawnTimes).toBe(0);
+    });
+
+    test('when the whole row in focus goes, its neighbour is there to take the focus', () => {
+      const view = render(React.createElement(Rows, {rows: many, ...props}));
+      focus(view, '1/0.mp4');
+      focus(view, '2/0.mp4');
+      view.rerender(React.createElement(Rows, {rows: many.filter(r => r.key !== 'r2'), ...props}));
+      expect(drawn(view)).toEqual([1, 3, 4]);
+    });
   });
 });
