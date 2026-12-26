@@ -93,11 +93,7 @@ data class DriveLibrary(val videos: List<DriveEntry>, val plain: List<DriveEntry
 
     /** Films with a place to offer, and the episode to carry on with of each series in progress, the one watched last first. */
     private fun continueRow(places: Places): List<DriveCard> {
-        val films = plain.mapNotNull { v ->
-            val s = places.films[v.path] ?: return@mapNotNull null
-            val (pos, dur) = Resume.parse(s) ?: return@mapNotNull null
-            if (Resume.shouldOffer(pos, dur)) DriveCard(v) to Resume.watchedAt(s) else null
-        }
+        val films = fileCards(plain).filter { isContinuing(it, places) }.map { it to Resume.watchedAt(places.films.getValue(it.id)) }
         val shows = SeriesProgress.inProgress(places.series, series).mapNotNull { (s, p) -> s.resume(p)?.let { (ep, _) -> DriveCard(ep.entry, s, ep) to p.at } }
         return (films + shows).sortedByDescending { it.second }.map { it.first }
     }
@@ -184,6 +180,25 @@ data class DriveLibrary(val videos: List<DriveEntry>, val plain: List<DriveEntry
 
         fun fileCards(entries: List<DriveEntry>) = entries.map { DriveCard(it) }
         fun seriesCards(series: List<Series>) = series.map { DriveCard(it.episodes.first().entry, it) }
+
+        /** Whether Continue watching has this film, or the series this card is of. */
+        fun isContinuing(card: DriveCard, places: Places): Boolean =
+            if (card.series != null) card.series.resume(SeriesProgress.parse(places.series[card.series.id])) != null
+            else Resume.parse(places.films[card.entry.path])?.let { (pos, dur) -> Resume.shouldOffer(pos, dur) } == true
+
+        /**
+         * What to save so that this film, or the whole series this card is of, was never played: a length of 0 says so.
+         * Nothing is deleted, as the other devices must hear of it. Only the changed places.
+         */
+        fun forget(card: DriveCard, places: Places, now: Long): Places {
+            val gone = Resume.format(0, 0, now)
+            val series = card.series ?: return Places(mapOf(card.entry.path to gone))
+            val last = SeriesProgress.parse(places.series[series.id])?.path
+            return Places(
+                series.entries.filter { it.path in places.films }.associate { it.path to gone },
+                last?.let { mapOf(series.id to SeriesProgress(it, 0, 0, now).format()) }.orEmpty(),
+            )
+        }
 
         /** The files alone: what the players move through. */
         fun filesOf(cards: List<DriveCard>) = cards.filter { it.series == null && !it.wanted }.map { it.entry }

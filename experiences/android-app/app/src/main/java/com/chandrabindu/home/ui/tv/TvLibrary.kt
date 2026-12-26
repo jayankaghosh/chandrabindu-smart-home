@@ -201,7 +201,7 @@ internal fun TvRows(
     var active by remember { mutableStateOf(want?.row) }
     val spot = remember { arrayOfNulls<Spot>(1) }
     val column = rememberLazyListState(rows.indexOfFirst { it.key == want?.row }.coerceAtLeast(0))
-    // A dislike can take the focused card away: its neighbour gets the focus.
+    // A dislike, or Remove from Continue watching, can take the focused card or its whole row away: its neighbour gets the focus.
     LaunchedEffect(rows) {
         val now = spot[0] ?: return@LaunchedEffect
         val same = rows.firstOrNull { it.key == now.row }

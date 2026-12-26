@@ -69,6 +69,12 @@ class SeriesTest {
         assertNull(SeriesProgress.parse(null))
     }
 
+    @Test fun aForgottenSeriesHasNoPlace() {
+        assertNull(SeriesProgress.parse("0:0:5:${lost[1].path}"))
+        assertNull(SeriesProgress.parse("10:-1:5:${lost[1].path}"))
+        assertEquals(emptyList<Any>(), SeriesProgress.inProgress(mapOf("joy/Shows/Lost" to "0:0:5:${lost[1].path}"), SeriesFinder.detect(lost, emptyList())))
+    }
+
     @Test fun pathsWithColonsSurviveStorage() {
         val p = SeriesProgress("joy/Shows/Star Trek: TNG/a.S01E01.mkv", 1, 2, 3)
         assertEquals(p, SeriesProgress.parse(p.format()))

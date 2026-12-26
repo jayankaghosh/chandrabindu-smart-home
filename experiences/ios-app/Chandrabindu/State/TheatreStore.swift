@@ -98,6 +98,14 @@ final class TheatreStore {
         if let s = card.series { kept.save(series: s.id, SeriesPlace(path: card.entry.path, place: place)) }
     }
 
+    /// As if the card's film or series was never played. Its rating stays.
+    func forget(_ card: DriveCard) async {
+        kept.save(DriveLibrary.forget(card, kept.now, now: Int(Date().timeIntervalSince1970 * 1000)))
+        showPlaces()
+        toast = "Removed from Continue watching"
+        await syncPlaces()
+    }
+
     /// Shows what the player saved; not while it plays, as every row would be made again each time.
     func showPlaces() { if kept.now != places { places = kept.now } }
 

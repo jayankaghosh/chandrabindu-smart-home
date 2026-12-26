@@ -43,6 +43,7 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.PlayerView
 import com.chandrabindu.home.data.DriveEntry
+import com.chandrabindu.home.data.FilmTouch
 import com.chandrabindu.home.data.HomeRepository
 import com.chandrabindu.home.data.MediaTitles
 import com.chandrabindu.home.data.Resume
@@ -65,6 +66,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 private const val SUBS_PREFS = "drive-subs"
 private const val UP_NEXT_SECONDS = 10
 private const val PUFF_MS = 800L
+private const val REWIND_MS = 250L
 
 /** Films in a row with nothing pressed before it asks whether anyone is there. */
 internal const val UNWATCHED = 3
@@ -185,6 +187,11 @@ internal class Film(
     private var resumed = saved?.first ?: 0L
     private val mended = mutableListOf<Long>()
 
+    /** A finger held on the phone's picture: 1 plays at 2x, -1 goes back at 2x, 0 when there is none. */
+    var held by mutableIntStateOf(0)
+        private set
+    private var playAfter = false
+
     private fun refusesJumps(): Boolean {
         val t = player.currentTimeline
         if (t.isEmpty) return false
@@ -203,6 +210,7 @@ internal class Film(
     }
     private fun fail(why: Trouble) {
         if (trouble != null) return
+        letGo()
         save()
         trouble = why
         player.pause()
@@ -221,7 +229,11 @@ internal class Film(
         }
     }
     override fun onRenderedFirstFrame() { opened = true }
-    override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) { wanted = playWhenReady }
+    override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+        wanted = playWhenReady
+        // A call, or headphones pulled out, during a hold: it stays paused after it.
+        if (!playWhenReady && reason != Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST) playAfter = false
+    }
     override fun onIsPlayingChanged(isPlaying: Boolean) {
         rolling = isPlaying
         if (isPlaying) opened = true else save()
@@ -230,6 +242,7 @@ internal class Film(
         buffering = state == Player.STATE_BUFFERING
         over = state == Player.STATE_ENDED
         if (!over) return
+        letGo()
         onStopped()
         save()
         if (next != null && ++kept.unwatched >= UNWATCHED) still = next else upNext = next
@@ -284,6 +297,34 @@ internal class Film(
         player.seekTo(ms)
         pos = ms
     }
+    /** Until [letGo]: 2x forward (1), or back (-1), which [rewind] does as the player can't. */
+    fun hold(dir: Int) {
+        noJump = dir < 0 && refusesJumps()
+        if (noJump) return
+        playAfter = player.playWhenReady
+        held = dir
+        if (dir > 0) player.setPlaybackSpeed(2f)
+        player.playWhenReady = dir > 0
+    }
+    /** Back to the speed chosen, and paused if it was. */
+    fun letGo() {
+        if (held == 0) return
+        held = 0
+        player.setPlaybackSpeed(speed)
+        player.playWhenReady = playAfter
+    }
+    /** Steps back while held, the next only once the last one's picture is there. The player's seeks are exact unless told otherwise, so every step moves. */
+    suspend fun rewind() {
+        val from = player.currentPosition
+        val since = SystemClock.elapsedRealtime()
+        while (held < 0) {
+            val to = FilmTouch.rewindTo(from, SystemClock.elapsedRealtime() - since)
+            if (to != player.currentPosition) player.seekTo(to)
+            pos = to
+            delay(REWIND_MS)
+            while (held < 0 && player.playbackState == Player.STATE_BUFFERING) delay(50)
+        }
+    }
     /** 10 seconds back (-1) or forward (1); presses in a row add up. */
     fun skip(dir: Int) {
         val by = dir * TvScan.TAP_MS
@@ -310,6 +351,7 @@ internal fun rememberFilm(
     DisposableEffect(player) {
         player.addListener(film)
         onDispose {
+            film.letGo()
             film.save()
             player.removeListener(film)
         }
@@ -345,10 +387,11 @@ internal fun rememberFilm(
     // Leaving the app stops the sound and remembers the place. Up next stops too: it would play on unseen.
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
         film.upNext = null
+        film.letGo()
         player.pause()
         film.save()
     }
-    IdleWhilePlaying(film.rolling)
+    IdleWhilePlaying(film.rolling || film.held != 0)
     LaunchedEffect(Unit) {
         var ticks = 0
         while (true) {
@@ -402,7 +445,7 @@ internal fun FilmPicture(film: Film, subs: Boolean, cue: Float, bottom: Float, r
             }
         },
         update = { v ->
-            v.keepScreenOn = film.rolling
+            v.keepScreenOn = film.rolling || film.held != 0
             v.subtitleView?.apply {
                 visibility = if (subs) View.VISIBLE else View.INVISIBLE
                 setFixedTextSize(TypedValue.COMPLEX_UNIT_DIP, cue)

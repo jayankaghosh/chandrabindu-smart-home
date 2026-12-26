@@ -12,12 +12,12 @@ private final class FakeEngine: FilmEngine {
     var speed: Float = 1
     var sounds = ["English", "Hindi"], sound: Int? = 0
     var texts: [Subtitle] = []
-    var openedAt: Int?, closed = false
+    var openedAt: Int?, closed = false, running = false, seeking = false, seeks: [Int] = []
     func cues(_ track: Int) -> [Cue] { [] }
     func open(at ms: Int) async { openedAt = ms; pos = ms }
-    func play() {}
-    func pause() {}
-    func seek(to ms: Int) { pos = ms; ended = false }
+    func play() { running = true }
+    func pause() { running = false }
+    func seek(to ms: Int) { pos = ms; ended = false; seeks.append(ms) }
     func pickSound(_ i: Int) { sound = i }
     func close() { closed = true }
 }
@@ -194,6 +194,102 @@ final class TheatreTests: XCTestCase {
         engine().trouble = .lost
         await wait { model.stage == .trouble(.lost) }
         XCTAssertTrue(engine().closed)
+    }
+
+    // MARK: - Held down
+
+    private func showing(_ card: DriveCard = DriveCard(video("a.mkv"))) async -> (FilmModel, () -> FakeEngine) {
+        let (model, _, engine) = player(card)
+        model.agreed()
+        await wait { model.stage == .showing && model.playing }
+        engine().pos = 50_000
+        return (model, engine)
+    }
+
+    func testHeldOnTheRightItPlaysTwiceAsFastAndThenAsBefore() async {
+        let (model, engine) = await showing()
+        model.pickSpeed(1.25)
+        model.hold(.forward)
+        XCTAssertEqual(model.held, .forward)
+        XCTAssertEqual(engine().speed, 2)
+        XCTAssertEqual(model.speed, 1.25)
+        model.letGo()
+        XCTAssertNil(model.held)
+        XCTAssertEqual(engine().speed, 1.25)
+        XCTAssertTrue(engine().running)
+        model.pause()
+        model.hold(.forward)
+        XCTAssertTrue(engine().running)
+        model.letGo()
+        XCTAssertFalse(engine().running)
+        XCTAssertFalse(model.playing)
+        model.close()
+    }
+
+    func testHeldOnTheLeftItGoesBackOneJumpAtATime() async {
+        let (model, engine) = await showing()
+        model.hold(.back)
+        XCTAssertFalse(engine().running)
+        await wait { !engine().seeks.isEmpty }
+        engine().seeking = true
+        let asked = engine().seeks.count
+        try? await Task.sleep(for: .milliseconds(500))
+        XCTAssertEqual(engine().seeks.count, asked, "the last jump hasn't ended")
+        engine().seeking = false
+        await wait { engine().seeks.count > asked }
+        // What the wait took is made up for.
+        XCTAssertLessThan(engine().seeks.last!, 49_000)
+        XCTAssertEqual(engine().seeks, engine().seeks.sorted(by: >))
+        model.letGo()
+        XCTAssertTrue(engine().running)
+        let after = engine().seeks.count
+        try? await Task.sleep(for: .milliseconds(400))
+        XCTAssertEqual(engine().seeks.count, after)
+        engine().pos = 100
+        model.hold(.back)
+        await wait { engine().seeks.last == 0 }
+        model.close()
+    }
+
+    func testNothingLeavesItHeld() async {
+        let (model, engine) = await showing()
+        // Another control, and a call or leaving the app, which pause it.
+        for end in [{ model.seek(to: 10_000) }, { model.pickSpeed(1) }, { model.play() }, { model.pause() }] {
+            model.play()
+            model.hold(.forward)
+            end()
+            XCTAssertNil(model.held)
+            XCTAssertEqual(engine().speed, 1)
+            XCTAssertEqual(engine().running, model.playing)
+        }
+        // The film ends.
+        model.play()
+        model.hold(.forward)
+        engine().ended = true
+        await wait { model.ended }
+        XCTAssertNil(model.held)
+        XCTAssertEqual(engine().speed, 1)
+        XCTAssertFalse(engine().running)
+        model.hold(.back)
+        XCTAssertNil(model.held, "nothing to hold after the end")
+        model.close()
+    }
+
+    // MARK: - Out of Continue watching
+
+    func testForgettingTakesItOutOfTheRowAndKeepsTheLikes() async {
+        let s = series(), card = DriveCard(s, s.episodes[1])
+        let (_, store, _) = player(card)
+        store.save(card, Place(pos: 40_000, dur: 100_000, at: 1))
+        store.showPlaces()
+        let taste = store.taste
+        XCTAssertTrue(DriveLibrary.isContinuing(card, store.places))
+        await store.forget(card)
+        XCTAssertFalse(DriveLibrary.isContinuing(card, store.places))
+        XCTAssertTrue(store.places.films["Lost/2.mkv"]!.hasPrefix("0:0:"))
+        XCTAssertTrue(store.places.series["Lost"]!.hasPrefix("0:0:") && store.places.series["Lost"]!.hasSuffix(":Lost/2.mkv"))
+        XCTAssertEqual(store.taste, taste)
+        XCTAssertEqual(store.toast, "Removed from Continue watching")
     }
 
     // MARK: - The start screen

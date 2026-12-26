@@ -14,8 +14,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -62,6 +64,7 @@ import com.chandrabindu.home.ui.sleek.ModalCard
 import com.chandrabindu.home.ui.sleek.SIcon
 import com.chandrabindu.home.ui.sleek.Tw
 import com.chandrabindu.home.ui.sleek.icon
+import com.chandrabindu.home.ui.sleek.isTv
 import com.chandrabindu.home.ui.sleek.tvInitialFocus
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -228,9 +231,9 @@ private val HomeFade = listOf(Brush.horizontalGradient(*fade(0.92f, 0.3f, 0.4f, 
 /** A series has words all over the screen: its picture only glows through. */
 internal val SeriesFade = listOf(Brush.horizontalGradient(listOf(DriveBg.copy(alpha = 0.95f), DriveBg.copy(alpha = 0.82f))))
 
-/** Hold Select on a film, series or episode: play it, or say whether you like it. [rating] is 1 liked, -1 disliked. */
+/** Hold Select on a film, series or episode: play it, or say whether you like it. [rating] is 1 liked, -1 disliked. [onForget] is for one in Continue watching. */
 @Composable
-internal fun CardMenu(card: DriveCard, rating: Int, onOpen: () -> Unit, onRate: (Int) -> Unit, onClose: () -> Unit) {
+internal fun CardMenu(card: DriveCard, rating: Int, onOpen: () -> Unit, onRate: (Int) -> Unit, onForget: (() -> Unit)? = null, onClose: () -> Unit) {
     val whole = card.series != null && card.episode == null
     ModalCard(onDismiss = onClose, maxWidth = 440) {
         // The hold that opened this is still going: its repeats and its release press nothing.
@@ -238,7 +241,8 @@ internal fun CardMenu(card: DriveCard, rating: Int, onOpen: () -> Unit, onRate: 
         Column(Modifier.onPreviewKeyEvent { e ->
             if (e.isSelect() && e.type == KeyEventType.KeyDown && e.repeat() == 0) armed = true
             e.isSelect() && !armed
-        }) {
+            // A phone lying down is too low for all of it.
+        }.then(if (isTv()) Modifier else Modifier.verticalScroll(rememberScrollState()))) {
             Text(card.title, color = Color.White, fontSize = 24.sp, lineHeight = 29.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             (card.episode?.let { "${it.code}, ${it.label}" } ?: card.entry.description?.takeIf { card.wanted })?.let {
                 Text(it, color = Tw.slate300, fontSize = 16.sp, lineHeight = 21.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
@@ -247,6 +251,7 @@ internal fun CardMenu(card: DriveCard, rating: Int, onOpen: () -> Unit, onRate: 
                 if (!card.wanted) MenuButton(if (whole) "Seasons and episodes" else "Play", if (whole) Lucide.List else Lucide.Play, false, Modifier.tvInitialFocus(), onOpen)
                 MenuButton(if (rating > 0) "You like this. Take it back" else "Like", Lucide.ThumbsUp, rating > 0, if (card.wanted) Modifier.tvInitialFocus() else Modifier) { onRate(if (rating > 0) 0 else 1) }
                 MenuButton(if (rating < 0) "Not for you. Take it back" else if (card.wanted) "Not for me" else "Dislike", Lucide.ThumbsDown, rating < 0) { onRate(if (rating < 0) 0 else -1) }
+                onForget?.let { MenuButton("Remove from Continue watching", Lucide.X, false, onClick = it) }
                 MenuButton("Close", null, false, onClick = onClose)
             }
         }

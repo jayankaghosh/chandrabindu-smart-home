@@ -114,10 +114,10 @@ export async function openFeed(fetch: Fetch, MediaSource: SourceKind) {
     });
   };
 
-  const has = (b: Buffer, sec: number) => {
+  const has = (b: Buffer, sec: number, early = 0.3) => {
     const r = b.buffered;
     // Films often begin a few frames in.
-    for (let i = 0; i < r.length; i++) if (sec + 0.3 >= r.start(i) && sec + 0.5 <= r.end(i)) return true;
+    for (let i = 0; i < r.length; i++) if (sec + early >= r.start(i) && sec + 0.5 <= r.end(i)) return true;
     return false;
   };
 
@@ -247,7 +247,7 @@ export async function openFeed(fetch: Fetch, MediaSource: SourceKind) {
     },
     seek(ms: number) {
       if (!player) return;
-      if (sinks.length && targetMs === null && sinks.every(s => has(s.buf, ms / 1000))) player.currentTime = ms / 1000;
+      if (sinks.length && targetMs === null && sinks.every(s => has(s.buf, ms / 1000, ms < 300 ? 0.3 : 0))) player.currentTime = ms / 1000;
       else restart(Math.min(ms, film.durationMs - 1000));
     },
     audio: () => audio,

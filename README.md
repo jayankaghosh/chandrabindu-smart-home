@@ -111,6 +111,8 @@ Wi-Fi only. It is off until `DRIVE_ROOT` is set.
 **Theatre** (its own tile next to Drive) shows the drive's films and series the way the TV apps do: Home, Films and
 Series, with the same player, subtitles and "up next"; everything else is behind "All files". It works with a mouse, touch or the arrow keys.
 Continue watching belongs to the person: what they start on one TV goes on on the other TV or here.
+Hold or right-click a card there to remove it from Continue watching: every device forgets it was played, and your likes stay.
+In the player, hold the right half of the picture for 2x forward, the left half for 2x back.
 
 Optional env: `HUB_LAN_URL` (the hub's address on the home Wi-Fi, used by "Open on
 home Wi-Fi" links; defaults to the first LAN IPv4) and `LAN_SUBNETS` (comma-separated

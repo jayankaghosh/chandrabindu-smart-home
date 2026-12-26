@@ -37,8 +37,8 @@ const library = parseLibrary(JSON.stringify(LIB), files);
 const flat = (x: any): any => StyleSheet.flatten(x) ?? {};
 
 async function home(props: object = {}) {
-  const spies = {onHero: jest.fn(), onOpen: jest.fn(), onHold: jest.fn(), onFocus: jest.fn()};
-  const view = render(React.createElement(Remote, null, React.createElement(Home, {page: 'home', library, taste: NO_TASTE, session: {address: 'http://h', lanBase: null, token: 't', hubId: 'h', username: 'mia', role: 'user'}, restore: null, ...spies, ...props})));
+  const spies = {onHero: jest.fn(), onOpen: jest.fn(), held: jest.fn(), onFocus: jest.fn()};
+  const view = render(React.createElement(Remote, null, React.createElement(Home, {page: 'home', library, taste: NO_TASTE, session: {address: 'http://h', lanBase: null, token: 't', hubId: 'h', username: 'mia', role: 'user'}, restore: null, ...spies, onHold: () => spies.held, ...props})));
   await act(async () => {});
   return {view, ...spies};
 }
@@ -58,7 +58,7 @@ test('one whole row and the words above it fit the screen', async () => {
 
 test('the words and the picture follow focus after 300 ms; Select opens the card, holding it does not', async () => {
   jest.useFakeTimers();
-  const {view, onHero, onOpen, onHold} = await home();
+  const {view, onHero, onOpen, held} = await home();
   expect(onHero.mock.calls.map(c => c[0].entry.path)).toEqual(['Films/A.mp4']);
   const lost = view.getAllByLabelText('Lost')[0];
   fireEvent(lost, 'focus', {});
@@ -70,7 +70,7 @@ test('the words and the picture follow focus after 300 ms; Select opens the card
   const {sendKey} = require('@amazon-devices/react-native-kepler');
   act(() => sendKey('select', 0));
   act(() => jest.advanceTimersByTime(700));
-  expect(onHold.mock.calls[0][1]).toBe('hold');
+  expect(held.mock.calls[0][1]).toBe('hold');
   act(() => sendKey('select', 1));
   expect(onOpen).not.toHaveBeenCalled();
   act(() => sendKey('select', 0));

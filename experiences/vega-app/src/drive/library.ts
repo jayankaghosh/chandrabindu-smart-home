@@ -1,7 +1,7 @@
 // Theatre/Library/library.json, the one file that says what the films and series on the drive are, and what the Drive's pages
 // make of it: Home's rows, the genres and the search. Its paths start from the top of the drive (README, "Adding films
 // and shows"). Port of DriveLibrary.kt.
-import {continueWatching, inProgress, parseResume, seriesResume, shouldOffer, timeLeft} from './resume';
+import {continueWatching, formatResume, formatSeries, inProgress, parseResume, parseSeries, seriesResume, shouldOffer, timeLeft} from './resume';
 import {detectSeries, Episode, episodeCode, episodeLabel, plainVideos, Series, seriesInfo, sorted} from './series';
 import {DriveEntry, titleOf} from './titles';
 
@@ -108,6 +108,26 @@ function continueRow({plain, series}: Library, places: Places): DriveCard[] {
   ]
     .sort((a, b) => b.at - a.at)
     .map(x => x.card);
+}
+
+/** Whether this film, or the series of this card, is in Continue watching. */
+export function isContinuing({entry, series, wanted}: DriveCard, places: Places): boolean {
+  if (wanted) return false;
+  return series ? inProgress(places.series, [series]).length > 0 : continueWatching(places.films, [entry]).length > 0;
+}
+
+/**
+ * The places to save so that a film, or a whole series, was never played. They say "no length" instead of going away: the place
+ * saved last wins, so this person's other devices forget it too. Likes are kept elsewhere and stay.
+ */
+export function forget({entry, series}: DriveCard, places: Places, now: number): Places {
+  const never = formatResume(0, 0, now);
+  if (!series) return {films: {[entry.path]: never}, series: {}};
+  const last = parseSeries(places.series[series.id])?.path ?? entry.path;
+  return {
+    films: Object.fromEntries(series.episodes.filter(e => places.films[e.entry.path]).map(e => [e.entry.path, never])),
+    series: {[series.id]: formatSeries({path: last, pos: 0, dur: 0, at: now})},
+  };
 }
 
 /** All the thrillers together, all the horrors together: the genre with most in it first. Films without one end up in "More films". */

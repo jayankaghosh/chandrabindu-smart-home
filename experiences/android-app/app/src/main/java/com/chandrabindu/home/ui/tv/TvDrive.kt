@@ -46,6 +46,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.chandrabindu.home.data.DriveAt
 import com.chandrabindu.home.data.DriveCard
+import com.chandrabindu.home.data.DriveLibrary
 import com.chandrabindu.home.data.HomeRepository
 import com.chandrabindu.home.data.TvSides
 import com.chandrabindu.home.ui.sleek.DarkSleek
@@ -77,6 +78,8 @@ fun TvDrive(repo: HomeRepository, toHome: () -> Unit, onExit: () -> Unit) {
     var page by remember { mutableStateOf(Page.HOME) }
     // A new visit composes the page again, so its first card takes the focus and the places are read again.
     var visit by remember { mutableIntStateOf(0) }
+    // Bumped when something is forgotten: the places are read again on the same page, so the rows can move the focus to a neighbour.
+    var forgot by remember { mutableIntStateOf(0) }
     var held by remember { mutableStateOf<DriveCard?>(null) }
     var restore by remember { mutableStateOf<DriveAt?>(null) }
     var hero by remember { mutableStateOf<DriveCard?>(null) }
@@ -134,7 +137,7 @@ fun TvDrive(repo: HomeRepository, toHome: () -> Unit, onExit: () -> Unit) {
             if (d == null) return@Box NoDrive(t, lan, 18)
             if (page.hasRows && !d.homeEmpty) Backdrop(repo, folders, hero)
             key(visit) {
-                rememberPlaces(repo)?.let { places ->
+                rememberPlaces(repo, forgot)?.let { places ->
                     val key = page.name
                     when (page) {
                         Page.HOME, Page.FILMS, Page.SERIES -> {
@@ -157,6 +160,7 @@ fun TvDrive(repo: HomeRepository, toHome: () -> Unit, onExit: () -> Unit) {
                 c, t.taste.ratings[c.id] ?: 0,
                 onOpen = { held = null; t.open(c, listOf(c), if (page.hasRows) rowAt?.row.orEmpty() else page.name) },
                 onRate = { held = null; t.rate(c.id, it) },
+                onForget = { held = null; forgot++; t.forget(c) }.takeIf { remember(c) { DriveLibrary.isContinuing(c, repo.places.read()) } },
             ) { held = null }
         }
     }

@@ -150,6 +150,13 @@ internal class Theatre(private val repo: HomeRepository, private val scope: Coro
             }
         }
     }
+    /** Out of Continue watching, as if never played; the ratings stay. The hub hears when the page reads its places again. */
+    fun forget(card: DriveCard) {
+        val gone = DriveLibrary.forget(card, repo.places.read(), System.currentTimeMillis())
+        gone.films.forEach(repo.places::saveFilm)
+        gone.series.forEach(repo.places::saveSeries)
+        repo.show("Removed from Continue watching")
+    }
 
     suspend fun load() {
         error = null

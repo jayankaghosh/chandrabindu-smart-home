@@ -148,11 +148,13 @@ struct TheatreCard: View {
     private var symbol: String { card.series != nil && card.episode == nil ? "tv" : "film" }
 }
 
-/// Held down, a film, series or episode can be played, or liked and disliked.
+/// Held down, a film, series or episode can be played, liked and disliked, or taken out of Continue watching.
 struct CardMenu: ViewModifier {
     let store: TheatreStore
     let card: DriveCard
     let open: () -> Void
+    /// Among a series' episodes, where one can't be taken out by itself.
+    var inSeries = false
 
     func body(content: Content) -> some View {
         let rating = store.taste.ratings[card.id]
@@ -163,6 +165,9 @@ struct CardMenu: ViewModifier {
             }
             Button(rating == 1 ? "You like this. Take it back" : "Like", systemImage: rating == 1 ? "hand.thumbsup.fill" : "hand.thumbsup") { rate(rating == 1 ? 0 : 1) }
             Button(rating == -1 ? "Not for you. Take it back" : card.wanted ? "Not for me" : "Dislike", systemImage: rating == -1 ? "hand.thumbsdown.fill" : "hand.thumbsdown") { rate(rating == -1 ? 0 : -1) }
+            if !inSeries, DriveLibrary.isContinuing(card, store.places) {
+                Button("Remove from Continue watching", systemImage: "xmark.circle") { Task { await store.forget(card) } }
+            }
         }
     }
 

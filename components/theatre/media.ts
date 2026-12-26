@@ -101,6 +101,8 @@ const shared = createPlaceSync({
 });
 /** The latest places from every device of theirs. */
 export const syncPlaces = (username: string) => shared.sync({ hubId: "", username });
+/** Several at once, and the hub hears of it now. */
+export const savePlaces = (username: string, places: Places) => shared.saveAll({ hubId: "", username }, places).then(() => syncPlaces(username));
 export const savePlace = (username: string, kind: keyof Places, key: string, value: string) => shared.save({ hubId: "", username }, kind, key, value);
 
 const folders = new Map<string, Promise<DriveEntry[]>>();

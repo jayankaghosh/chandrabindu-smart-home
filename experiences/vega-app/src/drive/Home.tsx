@@ -8,7 +8,7 @@ import {Tw, useTheme} from '../ui/theme';
 import {backdrops, DriveAuth, useArt} from './art';
 import {authImageSource} from './authImage';
 import {tileColor} from './Card';
-import {cardId, cardTitle, describe, DriveCard, Library, pageRows, pickIn, Restore, Row, RowsPage, Taste} from './library';
+import {cardId, cardTitle, describe, DriveCard, Library, pageRows, pickIn, Places, Restore, Row, RowsPage, Taste} from './library';
 import {LEFT, NEXT, PAGE, Rows} from './Rows';
 import {usePlaces} from './usePlaces';
 import {Session} from '../api/types';
@@ -119,7 +119,7 @@ type Props = {
   onHero: (card: DriveCard) => void;
   onFocus: (at: Restore) => void;
   onOpen: (card: DriveCard, row: Row) => void;
-  onHold: (card: DriveCard, opener: 'hold' | 'menu') => void;
+  onHold: (places: Places) => (card: DriveCard, opener: 'hold' | 'menu') => void;
 };
 
 export function Home({page, library, taste, session, restore, onHero, onFocus, onOpen, onHold}: Props) {
@@ -134,6 +134,8 @@ export function Home({page, library, taste, session, restore, onHero, onFocus, o
     return () => clearTimeout(t);
   }, [focused]);
   const hero = useMemo(() => pickIn(rows, settled)?.card, [rows, settled]);
+  // The same one while the focus moves, or every row would be drawn again.
+  const hold = useMemo(() => onHold(places ?? {films: {}, series: {}}), [onHold, places]);
   useEffect(() => {
     if (hero) onHero(hero);
   }, [hero, onHero]);
@@ -176,7 +178,7 @@ export function Home({page, library, taste, session, restore, onHero, onFocus, o
         places={places}
         restore={restore}
         onOpen={onOpen}
-        onHold={onHold}
+        onHold={hold}
         onFocus={(card, row) => {
           const at = {row: row.key, path: cardId(card), series: card.series?.id};
           setFocused(at);

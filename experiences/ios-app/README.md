@@ -140,11 +140,13 @@ Theatre (the Drive side of the start screen, and a tile in Home Control; home Wi
 only): the same films and series as Theatre on the web, always dark. The bar at the
 bottom has Search, Home, Films, Series, All files (the Home Drive screen) and Home
 Control. Only films and series: anything else is in All files. Hold a card
-to like or dislike it. Where you stopped is kept on the hub, so a film started on the
+to like or dislike it. A film or series in Continue watching also has Remove from Continue
+watching there: its place is forgotten on every device, its rating stays. Where you stopped is kept on the hub, so a film started on the
 TV carries on here. Search with AI needs AI features turned on in the hub's Settings.
 
 The player turns to landscape and keeps the screen on. Tap for the controls, double tap
-a side to skip 10 seconds, drag the bar to move, and pick subtitles, sound and speed
+a side to skip 10 seconds, hold the right or left half to go forwards or backwards at 2x
+until you let go, drag the bar to move, and pick subtitles, sound and speed
 from the menus. Subtitles come from `.srt` files beside the film or from inside an MKV.
 
 - MP4, M4V and MOV play through AVPlayer.

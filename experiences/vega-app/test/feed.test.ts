@@ -135,6 +135,14 @@ it('jumps within what it has without reading or emptying anything', async () => 
   expect(source.buffers.every(b => !b.removed.length)).toBe(true);
 });
 
+it('reads again for a place just before what it has, which the player would wait at for ever', async () => {
+  const {feed} = await start({secs: 600});
+  source.buffers.forEach(b => [...b.frames].forEach(([k, s]) => s.ms < 10000 && b.frames.delete(k)));
+  feed.seek(9800);
+  await settle();
+  for (const b of source.buffers) expect(b.ranges.some(([from, to]) => from <= 9.8 && to > 10)).toBe(true);
+});
+
 it('starts where it was left', async () => {
   const {p} = await start({}, 60000);
   expect(p.currentTime).toBe(60);

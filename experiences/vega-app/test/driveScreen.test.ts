@@ -171,6 +171,37 @@ test('holding Select offers Like, which is saved on the hub', async () => {
   expect(mockPlayer).not.toHaveBeenCalled();
 });
 
+test('a film taken out of Continue watching leaves the row, and the hub hears of it; the others have no such choice', async () => {
+  let films: Record<string, string> = {'Swan/s.mp4': '600000:7200000:9'};
+  const plain = (globalThis as any).fetch;
+  (globalThis as any).fetch = jest.fn((url: string, o: any) => {
+    if (!url.endsWith('/places')) return plain(url, o);
+    films = {...films, ...JSON.parse(o.body).films};
+    return json({films, series: {}});
+  });
+  const {view} = await drive();
+  const hold = async (label: string) => {
+    fireEvent(view.getAllByLabelText(label)[0], 'focus', {});
+    act(() => kepler.sendKey('select', 0));
+    await act(() => jest.advanceTimersByTimeAsync(700));
+    act(() => kepler.sendKey('select', 1));
+    await act(() => jest.advanceTimersByTimeAsync(300));
+    fireEvent(view.getAllByLabelText(label)[0], 'blur', {});
+  };
+  await hold('The Menu');
+  expect(view.queryByLabelText('Remove from Continue watching')).toBeNull();
+  fireEvent.press(view.getByLabelText('Close'));
+  await act(() => jest.advanceTimersByTimeAsync(100));
+  await hold('Black Swan');
+  fireEvent.press(view.getByLabelText('Remove from Continue watching'));
+  await act(() => jest.advanceTimersByTimeAsync(400));
+  expect(films['Swan/s.mp4']).toMatch(/^0:0:\d+$/);
+  expect(view.queryByText('Continue watching')).toBeNull();
+  expect(view.getAllByLabelText('Black Swan').length).toBeGreaterThan(0);
+  expect(mockToast).toHaveBeenCalledWith('Removed from Continue watching');
+  expect(put).not.toHaveBeenCalled();
+});
+
 test('coming back to the app shows what was watched on another device meanwhile', async () => {
   let change: (s: any) => void = () => {};
   const on = jest.spyOn(AppState, 'addEventListener').mockImplementation((_n, f: any) => ((change = f), {remove: () => {}} as any));

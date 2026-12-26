@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { nearest } from "../components/theatre/keys.ts";
+import { heldBackTo, nearest } from "../components/theatre/keys.ts";
 
 const box = (left, top, w = 100, h = 100) => ({ left, top, right: left + w, bottom: top + h });
 
@@ -18,3 +18,9 @@ test("down takes the nearest line first, then the card most in line", () => {
 });
 
 test("there is nowhere to go past the edge", () => assert.equal(nearest(box(0, 0), [box(120, 0)], "ArrowLeft"), -1));
+
+test("holding the left half goes back two seconds a second, and stops at the start", () => {
+  assert.equal(heldBackTo(60_000, 0), 60_000);
+  assert.equal(heldBackTo(60_000, 5_000), 50_000);
+  assert.equal(heldBackTo(3_000, 5_000), 0);
+});

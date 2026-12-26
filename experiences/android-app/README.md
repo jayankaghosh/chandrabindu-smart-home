@@ -75,12 +75,13 @@ everything the Sleek view has:
 - **Drive side (Theatre)**: always dark, the same pages as the web's Theatre on a phone, over a
   bottom bar that slides sideways: Search, Home, Films, Series,
   All files (the Drive browser below) and Home Control. Only films and series: anything else is in All files. Hold a card to like
-  or dislike. Search matches title, genre or year; "Search with AI" asks the hub. Series have their
-  seasons and episodes. Also opened by the Theatre tile on Home, where Back returns.
+  or dislike; a film or series you are part-way through also has **Remove from Continue watching**, which forgets it was
+  ever played, on every device, and keeps its rating.
+  Search matches title, genre or year; "Search with AI" asks the hub. Series have their seasons and episodes. Also opened by the Theatre tile on Home, where Back returns.
 - **Film player**: full screen, lying down. Tap for the controls (they hide after 4 seconds), double
   tap a side to skip 10 seconds or the middle to pause, drag the line to move with a picture of the
-  place. Episodes, sound track, subtitles and their size, lights, speed, next episode, start over,
-  resume, and the hub's question before some films (such as "For adults only").
+  place. Hold the right half of the picture to play at 2x, the left half to go back at 2x, for as long as you hold.
+  Episodes, sound track, subtitles and their size, lights, speed, next episode, start over, resume, and the hub's question before some films (such as "For adults only").
 - **Home**: greeting and house name, sun/moon theme toggle (defaults to the system,
   remembered), settings, log out, the "N on" pill, Cloud sync (admins in Edit Mode),
   and the section tiles: Favourites, Rooms, Goodnight, Routines, Automations,
@@ -301,7 +302,8 @@ edge holds the pages; one with nothing on it is left out:
   remembers it, so typing the same finds it next time. It needs AI features turned on in Settings.
 
 Select plays or opens. **Holding Select** on a film, series or episode offers Like and Dislike; the hub keeps them
-per person, so every TV shares them, and suggests from them. Back goes to Home, then to the menu, then out.
+per person, so every TV shares them, and suggests from them. One in Continue watching also has **Remove from Continue watching**, which
+forgets it was ever played, on every device, and keeps its rating. Back goes to Home, then to the menu, then out.
 On the TV the drive is for watching: uploads, new folders, renaming, moving and deleting stay on the phone and the web.
 
 A **series** opens with Resume or Play, Like and Dislike and its seasons on the left, and all its episodes in one list

@@ -16,7 +16,7 @@ import drawing from "@tv/../assets/player/house-draw.png";
 import houseLogo from "@tv/../assets/player/house.png";
 import { fileUrl, thumbUrl } from "../drive/driveApi";
 import { Gate } from "./Gate";
-import { moveFocus, type Way } from "./keys";
+import { heldBackTo, HOLD_SPEED, moveFocus, type Way } from "./keys";
 import { bytesOf, filmKey, folder, frameUrl, savePlace, store } from "./media";
 import { EpisodesPanel, LightsPanel, SoundPanel, SpeedPanel, type CueSize } from "./panels";
 import { Button, cx, part, Picture } from "./parts";
@@ -45,6 +45,7 @@ type Kept = { speed: number; audio: string | null; muted: boolean; /** Films end
 const BAR_MS = 4000;
 const REST_MS = 3500;
 const PUFF_MS = 800;
+const HOLD_MS = 400;
 const UP_NEXT_SECONDS = 10;
 const UNWATCHED = 3;
 const SUBS_KEY = "theatre-subs";
@@ -162,6 +163,9 @@ function FilmPlayer({ entry, title, startAtMs, series, username, house, kept, sc
   const [left, setLeft] = useState(UP_NEXT_SECONDS);
   const scan = useRef(createScan()).current;
   const scanTimer = useRef<ReturnType<typeof setInterval> | null>(null);
+  /** A finger or the mouse button is down on the picture. `dir` once that has become a hold. */
+  const held = useRef<{ x: number; y: number; dir: 0 | 1 | -1; wasPlaying: boolean; timer: ReturnType<typeof setTimeout>; back?: ReturnType<typeof setInterval> } | null>(null);
+  const [fast, setFast] = useState<0 | 1 | -1>(0);
   /** The film has shown a picture, so its place is worth keeping. */
   const played = useRef(false);
 
@@ -323,7 +327,7 @@ function FilmPlayer({ entry, title, startAtMs, series, username, house, kept, sc
     }, BAR_MS);
     return () => clearTimeout(t);
   }, [poke, playing, panel, screen]);
-  const idle = opened && !playing && !over && !mark && !panel;
+  const idle = opened && !playing && !over && !mark && !panel && !fast;
   useEffect(() => {
     setResting(false);
     if (!idle) return;
@@ -397,6 +401,58 @@ function FilmPlayer({ entry, title, startAtMs, series, username, house, kept, sc
     if (accept || end.wasPlaying) video.current?.play().catch(() => {});
   };
 
+  // Hold the right half of the picture for 2x forward, the left half for 2x back.
+  const holdStart = (dir: 1 | -1) => {
+    const v = video.current, h = held.current;
+    if (!v || !h || (dir > 0 && v.ended)) return;
+    h.dir = dir;
+    h.wasPlaying = !v.paused;
+    setFast(dir);
+    setNote(null);
+    if (dir > 0) {
+      v.playbackRate = HOLD_SPEED;
+      if (!h.wasPlaying) v.play().catch(() => {});
+      return;
+    }
+    v.pause();
+    setOver(false);
+    const from = ms(v.currentTime), since = Date.now();
+    let to = from;
+    h.back = setInterval(() => {
+      // One jump at a time: the last one has to be on the screen first.
+      if (v.seeking || Math.abs(ms(v.currentTime) - to) > 1500) return;
+      to = heldBackTo(from, Date.now() - since);
+      if (feed.current) feed.current.seek(to);
+      else v.currentTime = to / 1000;
+      setPos(to);
+    }, 100);
+  };
+  /** True if it was a hold: then letting go is no press. */
+  const holdEnd = (goOn = true): boolean => {
+    const v = video.current, h = held.current;
+    held.current = null;
+    if (!h) return false;
+    clearTimeout(h.timer);
+    clearInterval(h.back);
+    if (!h.dir) return false;
+    setFast(0);
+    if (!v) return true;
+    v.playbackRate = kept.speed;
+    if (!h.wasPlaying) v.pause();
+    else if (goOn) v.play().catch(() => {});
+    return true;
+  };
+  const letGo = useRef(holdEnd);
+  letGo.current = holdEnd;
+  useEffect(() => {
+    const away = () => { if (document.visibilityState === "hidden") letGo.current(); };
+    document.addEventListener("visibilitychange", away);
+    return () => {
+      document.removeEventListener("visibilitychange", away);
+      letGo.current(false);
+    };
+  }, []);
+
   const fullscreen = () => {
     if (document.fullscreenElement) return void document.exitFullscreen();
     const v = video.current as any;
@@ -438,6 +494,7 @@ function FilmPlayer({ entry, title, startAtMs, series, username, house, kept, sc
       return;
     }
     touched();
+    holdEnd();
     if (k === "Escape" || k === "Backspace") {
       e.preventDefault();
       if (first) back();
@@ -485,7 +542,7 @@ function FilmPlayer({ entry, title, startAtMs, series, username, house, kept, sc
   const remaining = Math.max(dur - from, 0);
   const word = title.episode ? "episode" : "film";
   const rated = rateId(entry);
-  const ui = showing && !upNext && !still && (!!mark || !!panel || !playing || awake);
+  const ui = showing && !upNext && !still && !fast && (!!mark || !!panel || !playing || awake);
   const now = new Date();
   const bars: { id: string; icon: LucideIcon; label: string; short?: string; act: () => void; right?: boolean; small?: boolean }[] = [
     { id: "back10", icon: Rewind, label: "Back 10 seconds", act: () => step(-1), small: true },
@@ -508,6 +565,18 @@ function FilmPlayer({ entry, title, startAtMs, series, username, house, kept, sc
     setAudio(t);
   }, [kept]);
 
+  const down = (e: React.PointerEvent) => {
+    if (e.button !== 0 || !e.isPrimary || !showing || panel || upNext || still || scan.active()) return;
+    holdEnd();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const r = e.currentTarget.getBoundingClientRect();
+    const dir = e.clientX - r.left < r.width / 2 ? -1 : 1;
+    held.current = { x: e.clientX, y: e.clientY, dir: 0, wasPlaying: false, timer: setTimeout(() => holdStart(dir), HOLD_MS) };
+  };
+  const drift = (e: React.PointerEvent) => {
+    const h = held.current;
+    if (h && !h.dir && Math.hypot(e.clientX - h.x, e.clientY - h.y) > 10) clearTimeout(h.timer);
+  };
   // A touch first brings the controls up; a mouse has them up already.
   const press = (e: React.PointerEvent) => {
     const hidden = playing && !awake;
@@ -524,12 +593,16 @@ function FilmPlayer({ entry, title, startAtMs, series, username, house, kept, sc
       <video
         ref={(v) => {
           (video as React.MutableRefObject<HTMLVideoElement | null>).current = v;
-          if (v) v.playbackRate = speed;
+          if (v) v.playbackRate = fast > 0 ? HOLD_SPEED : speed;
         }}
         className={s.video}
         playsInline
         muted={muted}
-        onPointerUp={press}
+        onPointerDown={down}
+        onPointerMove={drift}
+        onPointerUp={(e) => { if (!holdEnd()) press(e); }}
+        onPointerCancel={() => holdEnd()}
+        onContextMenu={(e) => { if (held.current) e.preventDefault(); }}
         onDoubleClick={fullscreen}
         onWaiting={() => setBuffering(true)}
         onCanPlay={() => { setBuffering(false); setOpened(true); }}
@@ -539,11 +612,12 @@ function FilmPlayer({ entry, title, startAtMs, series, username, house, kept, sc
           setOver(false);
           setOpened(true);
           played.current = true;
-          e.currentTarget.playbackRate = kept.speed;
+          e.currentTarget.playbackRate = held.current?.dir ? HOLD_SPEED : kept.speed;
           if (scan.active()) leaveScan(false);
         }}
         onPause={() => { setPlaying(false); save(); }}
         onEnded={() => {
+          holdEnd(false);
           setPlaying(false);
           setOver(true);
           setPanel(null);
@@ -563,7 +637,7 @@ function FilmPlayer({ entry, title, startAtMs, series, username, house, kept, sc
           <button className={cx(s.back, s.openBack)} onClick={close}><ArrowLeft /> Back</button>
         </div>
       )}
-      {showing && buffering && !mark && !over && <span className={s.spinner} aria-label="Loading" />}
+      {showing && buffering && !mark && !over && !fast && <span className={s.spinner} aria-label="Loading" />}
       {showing && cue && !mark && !resting && !upNext && !still && <p className={cx(s.cue, s[size], ui && !panel && s.cueRaised, panel && s.cueAside)}><span>{cue}</span></p>}
 
       {ui && (
@@ -640,7 +714,8 @@ function FilmPlayer({ entry, title, startAtMs, series, username, house, kept, sc
           )}
         </div>
       )}
-      {showing && puff && !panel && !upNext && <span className={cx(s.puff, puff.side < 0 && s.puffLeft, puff.side > 0 && s.puffRight)}><puff.icon />{puff.text}</span>}
+      {fast !== 0 && <span className={cx(s.puff, fast < 0 ? s.puffLeft : s.puffRight)} role="status">{fast < 0 ? <Rewind /> : <FastForward />}{`${HOLD_SPEED}x`}</span>}
+      {showing && puff && !fast && !panel && !upNext && <span className={cx(s.puff, puff.side < 0 && s.puffLeft, puff.side > 0 && s.puffRight)}><puff.icon />{puff.text}</span>}
 
       {panel === "speed" && <SpeedPanel speed={speed} onClose={() => setPanel(null)} onPick={(v) => { kept.speed = v; setSpeed(v); }} />}
       {panel === "sound" && (

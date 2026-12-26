@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Film, HardDrive, House, Lightbulb, Loader2, RefreshCw, Search as SearchIcon, Sparkles, Tv, type LucideIcon } from "lucide-react";
-import { cardId, describe, filesOf, findCards, foundText, pageRows, pickIn, type DriveCard, type Places, type Row } from "@tv/drive/library";
+import { cardId, describe, filesOf, findCards, forget, foundText, isContinuing, pageRows, pickIn, type DriveCard, type Places, type Row } from "@tv/drive/library";
 import { formatSeries } from "@tv/drive/resume";
 import { episodeTitle, nextEpisode, type Episode, type FilmTitle, type Series } from "@tv/drive/series";
 import { nextInRow, titleOf, type DriveEntry } from "@tv/drive/titles";
@@ -17,7 +17,7 @@ import { DriveError } from "../drive/driveApi";
 import { moveFocus, type Way } from "./keys";
 import { fileKey, go, leave, readPlace, swap, theatreUrl, up, type TheatrePage } from "../pages";
 import { usePageTitle } from "../pageTitle";
-import { forgetFolders, readPlaces, savePlace, syncPlaces, useDrive, useTaste } from "./media";
+import { forgetFolders, readPlaces, savePlace, savePlaces, syncPlaces, useDrive, useTaste } from "./media";
 import { Backdrop, Button, CardMenu, cx, Grid, Rated, RowView } from "./parts";
 import Player from "./Player";
 import SeriesPage from "./SeriesPage";
@@ -150,6 +150,11 @@ export default function Theatre({ username, house, onClose }: { username: string
   };
   const onRate = (id: string, r: 1 | -1 | 0) =>
     rate(id, r).then(() => say(r > 0 ? "Liked" : r < 0 ? "You will see less like this" : "Taken back"), () => say("That couldn't be saved. Try again."));
+
+  const onForget = (card: DriveCard) => {
+    unhold();
+    savePlaces(username, forget(card, places, Date.now())).then((p) => { setPlaces(p); say("Removed from Continue watching"); });
+  };
 
   // Picking a page closes the menu, though the mouse is still over it, until the mouse leaves or the arrow keys come back.
   const [tucked, setTucked] = useState(false);
@@ -307,6 +312,7 @@ export default function Theatre({ username, house, onClose }: { username: string
           rating={taste.ratings[cardId(held.card)]}
           onClose={unhold}
           onRate={(r) => { onRate(cardId(held.card), r); unhold(); }}
+          onForget={!series && isContinuing(held.card, places) ? () => onForget(held.card) : undefined}
           onOpen={() => { setHeld(null); open(held.card, [held.card]); }}
         />
       )}

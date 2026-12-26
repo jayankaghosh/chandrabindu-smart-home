@@ -19,6 +19,8 @@ protocol FilmEngine: AnyObject {
     var opened: Bool { get }
     /// Wants to play but has nothing to play yet.
     var waiting: Bool { get }
+    /// A jump hasn't ended yet.
+    var seeking: Bool { get }
     var ended: Bool { get }
     var trouble: FilmTrouble? { get }
     /// Something to tell once, such as sound that can't be played.
@@ -74,6 +76,7 @@ final class SystemEngine: FilmEngine {
     var pos: Int { target ?? Self.ms(player.currentTime()) }
     var dur: Int { Self.ms(item.duration) }
     var waiting: Bool { player.timeControlStatus == .waitingToPlayAtSpecifiedRate || !opened }
+    var seeking: Bool { target != nil }
     var trouble: FilmTrouble? {
         if picture.isReadyForDisplay { opened = true }
         guard item.status == .failed || player.status == .failed else { return nil }

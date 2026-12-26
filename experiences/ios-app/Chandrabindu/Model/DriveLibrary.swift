@@ -165,12 +165,28 @@ struct DriveLibrary: Equatable {
 
     /// Films with a place to offer, and the episode to carry on with of each series in progress, the one watched last first.
     private func continueCards(_ places: Places) -> [DriveCard] {
-        let films = plain.compactMap { v in Place(places.films[v.path]).flatMap { $0.offered ? (card: DriveCard(v), at: $0.at) : nil } }
-        let shows = series.compactMap { s in
-            let p = SeriesPlace(places.series[s.id])
-            return s.resume(p).map { (card: DriveCard(s, $0.episode), at: p!.place.at) }
-        }
-        return (films + shows).sortedDescending { $0.at }.map(\.card)
+        (plain.map { DriveCard($0) } + series.map { DriveCard($0) }).compactMap { Self.carryOn($0, places) }.sortedDescending { $0.at }.map(\.card)
+    }
+
+    /// What Continue watching shows for a card's film or series, and when that was watched; nil when it isn't there.
+    private static func carryOn(_ c: DriveCard, _ places: Places) -> (card: DriveCard, at: Int)? {
+        guard let s = c.series else { return Place(places.films[c.entry.path]).flatMap { $0.offered ? (c, $0.at) : nil } }
+        let p = SeriesPlace(places.series[s.id])
+        return s.resume(p).map { (DriveCard(s, $0.episode), p!.place.at) }
+    }
+
+    /// Whether the card's film or series is in Continue watching.
+    static func isContinuing(_ c: DriveCard, _ places: Places) -> Bool { carryOn(c, places) != nil }
+
+    /// What to save so that a card's film, or its whole series, was never played. Nothing is deleted: the latest save wins
+    /// between devices, so the others must hear of it, and a length of 0 says it.
+    static func forget(_ c: DriveCard, _ places: Places, now: Int) -> Places {
+        let none = Place(pos: 0, dur: 0, at: now)
+        let paths = c.series?.episodes.map(\.entry.path) ?? [c.entry.path]
+        var out = Places()
+        for path in paths where places.films[path] != nil { out.films[path] = none.text }
+        if let s = c.series, let p = SeriesPlace(places.series[s.id]) { out.series[s.id] = SeriesPlace(path: p.path, place: none).text }
+        return out
     }
 
     /// Films and series mixed, newest first, `limit` in all. A series is one card, as new as its newest episode.
