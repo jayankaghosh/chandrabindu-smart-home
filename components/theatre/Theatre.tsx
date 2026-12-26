@@ -82,6 +82,7 @@ export default function Theatre({ username, house, onClose }: { username: string
 
   const rows = useMemo(() => (drive && page !== "search" ? pageRows(page, drive.library, places, taste) : null), [drive, page, places, taste]);
   const hero = useMemo(() => pickIn(rows ?? [], settled)?.card ?? null, [rows, settled]);
+  const aimed = Math.max(rows?.findIndex((r) => r.key === aim?.row) ?? 0, 0);
   const cards = useMemo((): DriveCard[] => (drive && page === "search" ? findCards(q, drive.library) : []), [drive, page, q]);
   const menu = useMemo(() => {
     const items: ({ key: Page; label: string; icon: LucideIcon } | false)[] = [
@@ -246,7 +247,7 @@ export default function Theatre({ username, house, onClose }: { username: string
             </p>
           </div>
           <div className={s.rows} key={page}>
-            {rows.map((r) => <RowView key={r.key} row={r} places={places} onOpen={openInRow} onHold={hold} onAim={aimAt} />)}
+            {rows.map((r, i) => <RowView key={r.key} row={r} beside={Math.abs(i - aimed) < 2} places={places} onOpen={openInRow} onHold={hold} onAim={aimAt} />)}
           </div>
         </div>
       );
