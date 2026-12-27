@@ -538,8 +538,11 @@ real time when the gateway is up.
     4. **Pictures:** poster and fanart in `Theatre/Library/pictures`.
     5. **Description** in our own words, never copied, giving nothing away.
        **Groups** go in the same `genres` list, after the real genres: every one already in the file that fits ("Anime",
-       "Based on a book", "Under 100 minutes" by its real running time), so each row on Home stays complete. Start a new group
-       once three titles share it ("Hitchcock classics", "Disney classics"), and never one whose name gives a story away.
+       "Based on a book", "Under 100 minutes" by its real running time), so each row on Home stays complete. **Every title is in
+       at least one narrow group** ("Eerie vibes", "First love", "Under the sea": about 3 to 12 titles), as wide ones ("Disney
+       movies", "Animation") are too long to find anything in. Start a new narrow one once three titles share it, never one
+       whose name gives a story away, and add its name to `rows` at the top of the file: each person sees the ones
+       that suit them first (`groupsFor`), and every other row follows with the widest last.
     6. **Rating and warnings:** `rating` is its age certificate (India's CBFC first: U, UA 13+, A...; else the UK's or the
        US's), from a source that says so, never guessed. **If it is for adults** (A, 18, R18, NC-17, TV-MA), add `warnings`,
        the reasons in a few plain words each ("strong violence", "drug use"): together they make the "For adults only"
@@ -577,7 +580,9 @@ real time when the gateway is up.
     kept for those words; an empty or broken answer changes nothing. **Keep every `found` when editing `library.json` by hand**, and
     start from the hub's current file, since the hub writes to it too.
   - **Likes and suggestions** (`lib/driveTaste.ts`, `/api/drive/taste`, `data/driveTaste/<username>.json`): GET gives
-    `{ratings, suggested, wanted, due}`, PUT `{id, rating: 1|-1|0}` (allowed for a paired TV, unlike other Drive
+    `{ratings, suggested, wanted, rows, due}` (`rows`: `groupsFor` picks up to 15 of the library's narrow groups for this person, a
+    like or dislike weighing 3, watching now 2, watched 1, a title their likes suggest 0.5, over the root of the group's size; below
+    zero is left out. Clients hide the other narrow groups, and keep the rows as they are until the Drive is opened again), PUT `{id, rating: 1|-1|0}` (allowed for a paired TV, unlike other Drive
     writes; home network only). An id is a file path, a series folder or `wanted:Title (Year)`. `suggested` (on the drive)
     is worked out here from shared genres and keywords, without AI. `wanted` (not on the drive) is one short titles-only
     question to the configured LLM (`feature: "drive"` in AI usage), asked only by `GET ?wait=1` when
@@ -982,7 +987,7 @@ the app:
 - **TV Drive** (both TV apps alike): always dark, for watching only. A menu at the left edge (Search, Home, Films, Series,
   only those with something in them; **no videos of one's own, photos, music or documents**) and one page beside it. Back: page -> Home -> menu ->
   launcher. Home = the focused title over its picture and one row of posters at a time: Continue watching, Recently
-  added, You might like, Worth adding to the drive, Series, one row per genre, More films. Films and Series are the same
+  added, You might like, Worth adding to the drive, Series, one row per genre or group (the narrow ones that suit this person first, then the widest last), More films. Films and Series are the same
   screen with their own rows (`pageRows`: Continue watching, Recently added, You might like, All films / All series, genres).
   The shade over the picture keeps the words readable on a white picture: check any change to it on one. **Never show folder names.**
   Holding Select (or Menu) on a film, series or episode opens Play / Like / Dislike. The pause screen has Like / Dislike under

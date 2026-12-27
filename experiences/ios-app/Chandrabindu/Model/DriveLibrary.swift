@@ -43,6 +43,8 @@ struct Taste: Decodable, Equatable {
     var suggested: [String] = []
     var wanted: [Wanted] = []
     var due: Bool?
+    /// The narrow groups that suit them, best first. An older hub doesn't say.
+    var rows: [String]?
 }
 
 /// The hub's answer to an AI search: the films (by path) and series (by folder) that fit, and the words it keeps on them.
@@ -61,6 +63,8 @@ struct DriveLibrary: Equatable {
     /// Films.
     var plain: [DriveEntry] = []
     var series: [Series] = []
+    /// The narrow groups. Each person sees the ones that suit them.
+    var narrow: [String] = []
 
     static let file = "Theatre/Library/library.json"
     static let maxBytes = 16 << 20
@@ -122,6 +126,7 @@ struct DriveLibrary: Equatable {
         let taken = Set(series.flatMap { $0.episodes.map(\.entry.path) })
         // Without a readable library nothing says which are films, so all of them stay with the films.
         let told = o?["films"] is [Any] || o?["series"] is [Any]
+        narrow = Self.words(o?["rows"])
         plain = all.filter { !taken.contains($0.path) && (!told || $0.details != nil) }
     }
 
@@ -140,7 +145,9 @@ struct DriveLibrary: Equatable {
         var taste = taste
         taste.wanted = []
         // A row that only holds all of them again is left out.
-        let rows = DriveLibrary(plain: films ? plain : [], series: films ? [] : series).homeRows(places, taste).filter {
+        var own = self
+        if films { own.series = [] } else { own.plain = [] }
+        let rows = own.homeRows(places, taste).filter {
             $0.id == "continue" || ($0.id == "recent" ? all.cards.count > 1 : $0.cards.count < all.cards.count && $0.id != "more")
         }
         return rows.filter { !$0.id.hasPrefix("genre/") } + [all] + rows.filter { $0.id.hasPrefix("genre/") }
@@ -155,7 +162,7 @@ struct DriveLibrary: Equatable {
             DriveRow(id: "suggested", label: "You might like", cards: Self.once(taste.suggested.compactMap { byId[$0] })),
             DriveRow(id: "wanted", label: "Worth adding to the drive", cards: Self.once(taste.wanted.map { DriveCard($0) })),
             DriveRow(id: "series", label: "Series", cards: series.map { DriveCard($0) }),
-        ] + Self.genreRows(cards)).filter { !$0.cards.isEmpty }
+        ] + Self.genreRows(cards, narrow: narrow, first: taste.rows ?? narrow)).filter { !$0.cards.isEmpty }
     }
 
     private static func once(_ cards: [DriveCard]) -> [DriveCard] {
@@ -195,8 +202,13 @@ struct DriveLibrary: Equatable {
         return Array(cards.sortedDescending { c in c.series?.episodes.map(\.entry.mtime).max() ?? c.entry.mtime }.prefix(limit))
     }
 
-    /// All the thrillers together, all the horrors together: the genre with most in it first. Films without one end up in "More films".
-    static func genreRows(_ cards: [DriveCard]) -> [DriveRow] {
+    /// All the thrillers together, all the horrors together: the groups in `first` in that order, then the rest, the widest last.
+    /// A narrow group that isn't in `first` is left out: it doesn't suit this person.
+    /// Films without a genre end up in "More films".
+    static func genreRows(_ cards: [DriveCard], narrow: [String] = [], first: [String] = []) -> [DriveRow] {
+        let place = Dictionary(first.enumerated().map { ("genre/\($1.lowercased())", $0) }, uniquingKeysWith: { a, _ in a })
+        let hidden = Set(narrow.map { "genre/\($0.lowercased())" }).subtracting(place.keys)
+        func at(_ r: DriveRow) -> Int { place[r.id] ?? first.count }
         var rows: [String: DriveRow] = [:]
         var more: [DriveCard] = []
         for c in cards {
@@ -209,7 +221,7 @@ struct DriveLibrary: Equatable {
                 rows[id]!.label = label
             }
         }
-        return rows.values.sorted { ($1.cards.count, $0.label) < ($0.cards.count, $1.label) }
+        return rows.values.filter { !hidden.contains($0.id) }.sorted { (at($0), $0.cards.count, $0.label) < (at($1), $1.cards.count, $1.label) }
             + (more.isEmpty ? [] : [DriveRow(id: "more", label: "More films", cards: more)])
     }
 

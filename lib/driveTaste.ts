@@ -4,6 +4,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { LibraryItem } from "./driveLibrary.ts";
+import type { Places } from "./drivePlaces.ts";
 
 export type Rating = 1 | -1;
 /** By film or episode path, series folder, or "wanted:Title (Year)" for one that isn't on the drive. */
@@ -16,6 +17,7 @@ const MIN_RATINGS = 3;
 const MAX_RATINGS = 2000;
 const WANTED = "wanted:";
 const PICKS = 10;
+const GROUPS = 15;
 
 const fileFor = (user: string) =>
   path.join(process.cwd(), "data", "driveTaste", `${user.toLowerCase().replace(/[^a-z0-9._-]/g, "_").slice(0, 64) || "user"}.json`);
@@ -65,6 +67,33 @@ export function suggest(library: LibraryItem[], ratings: Ratings, limit = 20): s
     .sort((a, b) => b.score - a.score)
     .slice(0, limit)
     .map((x) => x.id);
+}
+
+/** What watching something says: 2 when it is being watched now, 1 when that was over a month ago or it was seen to the end. */
+function watched(item: LibraryItem, places: Places, now: number): number {
+  const [pos, dur, at = 0] = (places.series[item.id] ?? places.films[item.id] ?? "").split(":", 3).map(Number);
+  // A length of 0 was taken out of Continue watching. Under 30 seconds was only a look.
+  if (!dur || (pos < 30_000 && !item.episodes.length)) return 0;
+  const over = !item.episodes.length && pos >= dur * 0.95;
+  return !over && now - at < 30 * DAY ? 2 : 1;
+}
+
+/**
+ * The narrow groups to show this person, best first: a like or dislike weighs most, then what they are watching, then what
+ * their likes suggest. A big group needs more to win. One they mostly dislike is left out, and the library's order fills the rest.
+ */
+export function groupsFor(library: LibraryItem[], groups: string[], ratings: Ratings, places: Places, now = Date.now(), limit = GROUPS): string[] {
+  const like = new Set(suggest(library, ratings));
+  const says = library.map((i) => ({ in: new Set(i.genres.map((g) => g.toLowerCase())), weight: verdict(i, ratings) * 3 || watched(i, places, now) || (like.has(i.id) ? 0.5 : 0) }));
+  return groups
+    .map((name) => {
+      const own = says.filter((s) => s.in.has(name.toLowerCase()));
+      return { name, score: own.reduce((n, s) => n + s.weight, 0) / Math.sqrt(own.length || 1) };
+    })
+    .filter((g) => g.score >= 0)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, limit)
+    .map((g) => g.name);
 }
 
 const named = (x: { title: string; year: number | null }) => (x.year ? `${x.title} (${x.year})` : x.title);

@@ -62,16 +62,27 @@ final class DriveLibraryTests: XCTestCase {
         XCTAssertEqual(DriveLibrary(json: Data(("\u{FEFF}" + json).utf8), videos: self.files).series.count, 1)
     }
 
-    func testOneRowPerGenreTheFullestFirst() {
+    func testOneRowPerGenreTheWidestLast() {
         let rows = DriveLibrary.genreRows(lib.plain.map { DriveCard($0) } + lib.series.map { DriveCard($0) })
-        XCTAssertEqual(rows.map(\.label), ["Thriller", "Horror", "Mystery", "More films"])
-        XCTAssertEqual(rows.map { ids($0.cards) }, [["Swan (2010)/s.mp4", "Menu/m.mkv", "Lost"], ["Swan (2010)/s.mp4"], ["Lost"], ["Loose.2001.mkv"]])
+        XCTAssertEqual(rows.map(\.label), ["Horror", "Mystery", "Thriller", "More films"])
+        XCTAssertEqual(rows.map { ids($0.cards) }, [["Swan (2010)/s.mp4"], ["Lost"], ["Swan (2010)/s.mp4", "Menu/m.mkv", "Lost"], ["Loose.2001.mkv"]])
+        // The narrow groups come first, in the library's order; a name nothing has is no row.
+        var first = lib
+        first.narrow = ["mystery", "Eerie", "Thriller"]
+        XCTAssertEqual(first.rows(.home, places: Places(), taste: Taste()).map(\.label).suffix(4), ["Mystery", "Thriller", "Horror", "More films"])
+        XCTAssertEqual(first.rows(.films, places: Places(), taste: Taste()).map(\.label).suffix(2), ["Thriller", "Horror"])
+        XCTAssertEqual(DriveLibrary(json: Data(#"{"films": [], "rows": ["Eerie", 3, " "]}"#.utf8), videos: []).narrow, ["Eerie"])
+        // This person's own choice and order of them; the ones that don't suit them are gone, the rest stay.
+        let own = { (rows: [String]) in Array(first.rows(.home, places: Places(), taste: Taste(rows: rows)).map(\.label).dropFirst(2)) }
+        XCTAssertEqual(own(["Thriller", "Mystery"]), ["Thriller", "Mystery", "Horror", "More films"])
+        XCTAssertEqual(own(["thriller"]), ["Thriller", "Horror", "More films"])
+        XCTAssertEqual(own([]), ["Horror", "More films"])
     }
 
     func testHomeRows() {
         let places = Places(films: ["Menu/m.mkv": "60000:100000:5", "Lost/S1/1.mkv": "400:1000:9"], series: ["Lost": "400:1000:9:Lost/S1/1.mkv"])
         let rows = lib.rows(.home, places: places, taste: Taste(suggested: ["Lost", "gone.mkv", "Lost"], wanted: [Wanted(title: "Heat", year: 1995, why: "Tense.")]))
-        XCTAssertEqual(rows.map(\.label), ["Continue watching", "Recently added", "You might like", "Worth adding to the drive", "Series", "Thriller", "Horror", "Mystery", "More films"])
+        XCTAssertEqual(rows.map(\.label), ["Continue watching", "Recently added", "You might like", "Worth adding to the drive", "Series", "Horror", "Mystery", "Thriller", "More films"])
         // Carries on with the episode itself.
         XCTAssertEqual(ids(rows[0].cards), ["Lost/S1/1.mkv", "Menu/m.mkv"])
         XCTAssertEqual(rows[0].cards[0].episode?.number, 1)
@@ -86,7 +97,7 @@ final class DriveLibraryTests: XCTestCase {
         let taste = Taste(suggested: ["Lost", "Menu/m.mkv"], wanted: [Wanted(title: "Heat", year: 1995, why: "Tense.")])
         let places = Places(films: ["Menu/m.mkv": "60000:100000:5"], series: ["Lost": "400:1000:9:Lost/S1/1.mkv"])
         let films = lib.rows(.films, places: places, taste: taste)
-        XCTAssertEqual(films.map(\.label), ["Continue watching", "Recently added", "You might like", "All films", "Thriller", "Horror"])
+        XCTAssertEqual(films.map(\.label), ["Continue watching", "Recently added", "You might like", "All films", "Horror", "Thriller"])
         XCTAssertEqual(ids(films[3].cards), ["Swan (2010)/s.mp4", "Loose.2001.mkv", "Menu/m.mkv"])
         // One series is not listed again under each of its genres.
         let series = lib.rows(.series, places: places, taste: taste)

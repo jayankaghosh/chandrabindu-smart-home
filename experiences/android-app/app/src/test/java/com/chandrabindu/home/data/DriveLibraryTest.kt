@@ -68,21 +68,31 @@ class DriveLibraryTest {
         assertEquals(1, DriveLibrary.genreRows(r.plain, r.series).first().cards.size)
     }
 
-    @Test fun oneRowPerGenreTheFullestFirstAndFilmsWithoutOneAtTheEnd() {
+    @Test fun oneRowPerGenreTheWidestLastAndFilmsWithoutOneAtTheEnd() {
         assertEquals(
             listOf(
-                "Thriller" to listOf("Swan (2010)/s.mp4", "Menu/m.mkv", "Lost"), "Horror" to listOf("Swan (2010)/s.mp4"),
-                "Mystery" to listOf("Lost"), "More films" to listOf("Loose.2001.mkv"),
+                "Horror" to listOf("Swan (2010)/s.mp4"), "Mystery" to listOf("Lost"),
+                "Thriller" to listOf("Swan (2010)/s.mp4", "Menu/m.mkv", "Lost"), "More films" to listOf("Loose.2001.mkv"),
             ),
             DriveLibrary.genreRows(lib.plain, lib.series).map { it.label to ids(it.cards) },
         )
+        // The narrow groups come first, in the library's order; a name nothing has is no row.
+        val first = lib.copy(narrow = listOf("mystery", "Eerie", "Thriller"))
+        assertEquals(listOf("Mystery", "Thriller", "Horror", "More films"), first.homeRows(Places(), Taste()).map { it.label }.takeLast(4))
+        assertEquals(listOf("Thriller", "Horror"), first.filmRows(Places(), Taste()).map { it.label }.takeLast(2))
+        assertEquals(listOf("Eerie"), DriveLibrary.parse("""{"films": [], "rows": ["Eerie", 3, " "]}""", emptyList()).narrow)
+        // This person's own choice and order of them; the ones that don't suit them are gone, the rest stay.
+        fun own(vararg rows: String) = first.homeRows(Places(), Taste(rows = rows.toList())).map { it.label }.drop(2)
+        assertEquals(listOf("Thriller", "Mystery", "Horror", "More films"), own("Thriller", "Mystery"))
+        assertEquals(listOf("Thriller", "Horror", "More films"), own("thriller"))
+        assertEquals(listOf("Horror", "More films"), own())
     }
 
     @Test fun homeIsContinueWatchingRecentlyAddedSuggestionsSeriesThenGenres() {
         val places = Places(mapOf("Menu/m.mkv" to "60000:100000:5", "Lost/S1/1.mkv" to "400:1000:9"), mapOf("Lost" to "400:1000:9:Lost/S1/1.mkv"))
         val rows = lib.homeRows(places, Taste(suggested = listOf("Lost", "gone.mkv", "Lost"), wanted = listOf(Wanted("Heat", 1995, "Tense."))))
         assertEquals(
-            listOf("Continue watching", "Recently added", "You might like", "Worth adding to the drive", "Series", "Thriller", "Horror", "Mystery", "More films"),
+            listOf("Continue watching", "Recently added", "You might like", "Worth adding to the drive", "Series", "Horror", "Mystery", "Thriller", "More films"),
             rows.map { it.label },
         )
         // Carries on with the episode itself.
@@ -101,7 +111,7 @@ class DriveLibraryTest {
         assertEquals(
             listOf(
                 "Continue watching" to listOf(menu), "Recently added" to listOf(swan, menu, loose), "You might like" to listOf(menu),
-                "All films" to listOf(swan, loose, menu), "Thriller" to listOf(swan, menu), "Horror" to listOf(swan),
+                "All films" to listOf(swan, loose, menu), "Horror" to listOf(swan), "Thriller" to listOf(swan, menu),
             ),
             lib.filmRows(places, taste).map { it.label to ids(it.cards) },
         )
@@ -208,8 +218,8 @@ class DriveLibraryTest {
     }
 
     @Test fun tasteFromTheHub() {
-        val t = Taste.parse(JSONObject("""{"ratings": {"a.mkv": 1, "Lost": -1}, "suggested": ["b.mkv", 3], "wanted": [{"title": "Heat", "year": 1995, "kind": "film", "why": "Tense."}, {"year": 1}, null], "due": true}"""))
-        assertEquals(Taste(mapOf("a.mkv" to 1, "Lost" to -1), listOf("b.mkv"), listOf(Wanted("Heat", 1995, "Tense.")), true), t)
+        val t = Taste.parse(JSONObject("""{"ratings": {"a.mkv": 1, "Lost": -1}, "suggested": ["b.mkv", 3], "wanted": [{"title": "Heat", "year": 1995, "kind": "film", "why": "Tense."}, {"year": 1}, null], "due": true, "rows": ["Eerie"]}"""))
+        assertEquals(Taste(mapOf("a.mkv" to 1, "Lost" to -1), listOf("b.mkv"), listOf(Wanted("Heat", 1995, "Tense.")), true, listOf("Eerie")), t)
         assertEquals(Taste(), Taste.parse(JSONObject("{}")))
     }
 
