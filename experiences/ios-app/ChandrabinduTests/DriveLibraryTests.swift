@@ -20,11 +20,15 @@ final class DriveLibraryTests: XCTestCase {
      "series": [
       {"folder": "Lost", "title": "Lost", "year": 2004, "description": "On an island.", "genres": ["Mystery", "Thriller"], "keywords": ["plane crash"], "poster": "Library/pictures/lost.jpg", "seasons": [
         {"season": 0, "episodes": [{"episode": 1, "file": "Lost/S0/1.mkv", "title": "Recap"}]},
-        {"season": 1, "episodes": [{"episode": 2, "file": "Lost/S1/2.mkv", "title": "Walkabout", "description": "Locke hunts."}, {"episode": 1, "file": "Lost/S1/1.mkv", "title": "Pilot"}, {"episode": 3, "file": "Lost/S1/3.mkv"}]}]},
+        {"season": 1, "episodes": [{"episode": 2, "file": "Lost/S1/2.mkv", "title": "Walkabout", "description": "Locke hunts.", "nextAt": 2465}, {"episode": 1, "file": "Lost/S1/1.mkv", "title": "Pilot"}, {"episode": 3, "file": "Lost/S1/3.mkv"}]}]},
       {"folder": "Empty", "title": "Empty", "seasons": []}]}
     """#
     private var lib: DriveLibrary { DriveLibrary(json: Data(json.utf8), videos: files) }
     private func ids(_ cards: [DriveCard]) -> [String] { cards.map(\.id) }
+
+    func testAnEpisodeSaysWhenTheNextOneIsOffered() {
+        XCTAssertEqual(lib.series[0].episodes.map(\.nextAt), [nil, 2465, nil])
+    }
 
     func testFilmsGetTheirDetailsByPath() {
         let swan = lib.plain[0]

@@ -65,6 +65,10 @@ final class FilmModel {
     @ObservationIgnored private var savedAt = Date.distantPast
     @ObservationIgnored private var keptSound: String?
     @ObservationIgnored private var unwatched = 0
+    /// The next episode was offered before the end of this one.
+    @ObservationIgnored private var offered = false
+    /// A list or the like is open over it: the next episode waits.
+    @ObservationIgnored var busy = false
     @ObservationIgnored private var watches: [NSObjectProtocol] = []
 
     init(store: TheatreStore, card: DriveCard, row: [DriveCard], startAt: Int?, defaults: UserDefaults = .standard, makeEngine: ((DriveCard) -> (any FilmEngine)?)? = nil) {
@@ -139,8 +143,20 @@ final class FilmModel {
         let line = chosen.flatMap { Cue.at($0.track.map(e.cues) ?? fileCues, Double(e.pos) / 1000) }
         if line != cue { cue = line }
         if playing, -savedAt.timeIntervalSinceNow > 5 { save() }
-        if e.ended, !ended { finish() }
+        if e.ended, !ended { finish() } else { offer(e) }
     }
+
+    /// The next episode, once this one's story is over.
+    private func offer(_ e: any FilmEngine) {
+        guard e.pos >= offerAt(e) else { offered = false; return }
+        // Whether anyone is still there is asked at the end.
+        guard !offered, !ended, playing, held == nil, still == nil, !busy, !e.seeking, unwatched + 1 < Self.unwatchedMost, let n = next else { return }
+        offered = true
+        unwatched += 1
+        count(to: n, from: min(Self.upNextSeconds, max(1, (e.dur - e.pos + 999) / 1000)))
+    }
+
+    private func offerAt(_ e: any FilmEngine) -> Int { card.episode?.offerAt(e.dur) ?? .max }
 
     private func finish() {
         ended = true
@@ -149,16 +165,24 @@ final class FilmModel {
         awake()
         pos = dur
         save()
+        // Already being counted down to, or said no to a moment ago.
+        if upNext != nil { return }
+        if offered, let e = engine, e.dur - offerAt(e) <= Self.upNextSeconds * 1000 { return }
         guard let n = next else { return }
         unwatched += 1
         if unwatched >= Self.unwatchedMost { still = n; return }
+        count(to: n, from: Self.upNextSeconds)
+    }
+
+    private func count(to n: DriveCard, from seconds: Int) {
         upNext = n
-        countdown = Self.upNextSeconds
+        countdown = seconds
         counting = Task {
             while countdown > 0 {
                 try? await Task.sleep(for: .seconds(1))
                 if Task.isCancelled { return }
-                countdown -= 1
+                // It waits while this one is paused.
+                if playing || ended { countdown -= 1 }
             }
             turn(to: n)
         }
@@ -190,6 +214,7 @@ final class FilmModel {
         held = nil
         stay()
         still = nil
+        offered = false
         engine?.close()
         engine = nil
         layer = nil
@@ -214,7 +239,7 @@ final class FilmModel {
 
     /// Only a film that has shown a picture has a place worth keeping.
     private func save() {
-        guard stage == .showing, let e = engine, let place = Place.toKeep(pos: ended ? e.dur : e.pos, dur: e.dur, at: Int(Date().timeIntervalSince1970 * 1000)) else { return }
+        guard stage == .showing, let e = engine, let place = Place.toKeep(pos: ended || e.pos >= offerAt(e) ? e.dur : e.pos, dur: e.dur, at: Int(Date().timeIntervalSince1970 * 1000)) else { return }
         savedAt = Date()
         store.save(card, place)
     }

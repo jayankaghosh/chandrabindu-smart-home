@@ -112,7 +112,7 @@ struct DriveLibrary: Equatable {
                     // Listed twice, a file or a folder would be two cards with one id.
                     guard let season = Self.nat(n["season"]), let number = Self.nat(e["episode"]), let entry = (e["file"] as? String).flatMap({ byPath[$0] }),
                           paths.insert(entry.path).inserted else { return nil }
-                    return Episode(season: season, number: number, title: Self.str(e["title"]), description: Self.str(e["description"]), entry: entry)
+                    return Episode(season: season, number: number, title: Self.str(e["title"]), description: Self.str(e["description"]), nextAt: Self.nat(e["nextAt"]), entry: entry)
                 }
             }
             guard !episodes.isEmpty, folders.insert(folder).inserted else { return nil }

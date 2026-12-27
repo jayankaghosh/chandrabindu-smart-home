@@ -20,7 +20,7 @@ import {EpisodesPanel, LightsPanel, SoundPanel, SpeedPanel} from './PlayerPanels
 import {ACCENT, Ask, BarButton, Controls, CUE_SIZES, CueSize, CueText, NextCard, Opening, Puff, PuffView, ResumeAsk} from './PlayerParts';
 import {parseResume, placeToKeep, seekTarget, shouldOffer} from './resume';
 import {createScan, SCAN_TICK_MS, ScanView, TAP_MS} from './scan';
-import {episodeTitle, FilmTitle, Series} from './series';
+import {countFrom, episodeTitle, FilmTitle, offerAt, offersAgain, Series, UP_NEXT_SECONDS} from './series';
 import {Cue, cueAt, insideSubs, parseCues, pickSidecar, Sidecar, sidecars, subsChoice, trackLabels} from './subtitles';
 import {DriveEntry} from './titles';
 import {loadFolder} from './useFolder';
@@ -57,7 +57,6 @@ const PUFF_MS = 800;
 const SAME_RUN_MS = 900;
 /** A jump that hasn't landed by now didn't. */
 const LAND_MS = 4000;
-const UP_NEXT_SECONDS = 10;
 /** Films in a row with no key pressed before it asks whether anyone is there. */
 const UNWATCHED = 3;
 const SUBS_KEY = 'drive-subs';
@@ -159,8 +158,10 @@ function Film(props: Props & {kept: Kept; onAdvance: (next: Next) => void}) {
   // Select went down on the up next card. The next film waits for it to come up, or the release would answer its question.
   const taking = useRef(false);
   const keepsLeft = useRef<string | null>(null);
-  const latest = useRef({onProgress, onNext});
-  latest.current = {onProgress, onNext};
+  /** The next episode was offered before the end of this one. */
+  const offered = useRef(false);
+  const latest = useRef({onProgress, onNext, upNext, free: true});
+  latest.current = {onProgress, onNext, upNext, free: !upNext && !still && !panel && !row};
 
   const subs = [...files, ...inside];
   const chosen = picked === undefined ? pickSidecar(choice, subs) : picked;
@@ -193,7 +194,7 @@ function Film(props: Props & {kept: Kept; onAdvance: (next: Next) => void}) {
     // A film read in pieces always goes where it is told, so a jump counts before it has played on from there.
     const to = place.current.trusted() ? ms(p.currentTime) : target.current;
     if (to === null) return;
-    const posMs = to, durMs = ms(p.duration);
+    const durMs = ms(p.duration), posMs = to >= offerAt(series, entry.path, durMs) ? durMs : to;
     const value = placeToKeep(posMs, durMs, Date.now());
     if (!value) return;
     places.save({hubId, username, lanBase, token}, 'films', entry.path, value);
@@ -347,6 +348,9 @@ function Film(props: Props & {kept: Kept; onAdvance: (next: Next) => void}) {
         place.current.ended(p.currentTime, p.duration);
         save();
         if (closed.current) return;
+        const dur = ms(p.duration);
+        if (latest.current.upNext || (offered.current && !offersAgain(offerAt(series, entry.path, dur), dur))) return;
+        setLeft(UP_NEXT_SECONDS);
         const next = latest.current.onNext?.(entry) ?? null;
         if (next && ++kept.unwatched >= UNWATCHED) setStill(next);
         else setUpNext(next);
@@ -420,6 +424,18 @@ function Film(props: Props & {kept: Kept; onAdvance: (next: Next) => void}) {
         target.current = null;
         stalls.current = 0;
       }
+      const at = where(p), dur = ms(p.duration);
+      if (at < offerAt(series, entry.path, dur)) offered.current = false;
+      else if (!offered.current && !p.paused && !p.ended && latest.current.free && !scan.active()) {
+        const next = latest.current.onNext?.(entry) ?? null;
+        // Whether anyone is still there is asked at the end.
+        if (next && kept.unwatched + 1 < UNWATCHED) {
+          offered.current = true;
+          kept.unwatched++;
+          setLeft(countFrom(at, dur));
+          setUpNext(next);
+        }
+      }
       // A slow network is no format this TV can't play; the feed itself says when the hub is gone.
       if (feed.current?.starved() && !p.paused) watch(p);
       else if (watchdog.tick(sec, now)) return void stopped('stalled');
@@ -490,13 +506,13 @@ function Film(props: Props & {kept: Kept; onAdvance: (next: Next) => void}) {
     return () => clearInterval(t);
   }, [cues, track, phase]);
 
-  // Up next: 10 to 1, then the next film plays here.
+  // Up next: `left` down to 1, then the next film plays here. It waits while this one is paused.
   useEffect(() => {
     if (!upNext) return;
-    let n = UP_NEXT_SECONDS;
-    setLeft(n);
+    let n = left;
     const t = setInterval(() => {
-      if (taking.current) return;
+      const p = player.current;
+      if (taking.current || (p?.paused && !p.ended)) return;
       if (--n > 0) setLeft(n);
       else {
         clearInterval(t);
@@ -504,6 +520,8 @@ function Film(props: Props & {kept: Kept; onAdvance: (next: Next) => void}) {
       }
     }, 1000);
     return () => clearInterval(t);
+    // `left` was set together with the card.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [upNext, onAdvance]);
 
   // Leaving by any route (unmount included) still saves and releases the player.
@@ -767,7 +785,7 @@ function Film(props: Props & {kept: Kept; onAdvance: (next: Next) => void}) {
 
       {(phase === 'loading' || (phase === 'play' && !opened)) && <Opening entry={entry} title={title} {...source} />}
       {showing && buffering && !mark && !over && <ActivityIndicator style={styles.spinner} size="large" color={ACCENT} />}
-      {showing && cue && !mark && !resting && !upNext && !still && <CueText text={cue} size={cueSize} raised={ui && !panel} panel={!!panel} />}
+      {showing && cue && !mark && !resting && !(upNext && over) && !still && <CueText text={cue} size={cueSize} raised={(ui && !panel) || !!upNext} panel={!!panel} />}
 
       {ui && (
         <Controls

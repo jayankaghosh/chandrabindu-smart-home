@@ -5,8 +5,17 @@ struct Episode: Equatable, Identifiable {
     var number: Int
     var title: String?
     var description: String?
+    /// Seconds in: where its story is over and only credits are left.
+    var nextAt: Int?
     var entry: DriveEntry
     var id: String { entry.path }
+
+    /// From here on the next episode is offered and this one counts as watched: `nextAt`, or 5 seconds before the end.
+    func offerAt(_ dur: Int) -> Int {
+        guard dur > 0 else { return .max }
+        if let nextAt, nextAt > 0, nextAt * 1000 < dur { return nextAt * 1000 }
+        return max(dur - 5000, 0)
+    }
 
     var label: String { title ?? "Episode \(number)" }
     /// Season 0 holds the specials.

@@ -187,6 +187,36 @@ final class TheatreTests: XCTestCase {
         model.close()
     }
 
+    func testTheNextEpisodeIsOfferedAtTheCreditsAndThisOneCountsAsWatched() async {
+        var s = series()
+        s.episodes[0].nextAt = 60
+        let (model, store, engine) = player(DriveCard(s, s.episodes[0]))
+        model.agreed()
+        await wait { model.stage == .showing && model.playing }
+        engine().pos = 59_000
+        try? await Task.sleep(for: .milliseconds(300))
+        XCTAssertNil(model.upNext)
+        engine().pos = 60_000
+        await wait { model.upNext != nil }
+        XCTAssertEqual(model.upNext?.episode?.number, 2)
+        XCTAssertFalse(model.ended)
+        model.stay()
+        try? await Task.sleep(for: .milliseconds(300))
+        XCTAssertNil(model.upNext, "a no holds until the end")
+        engine().ended = true
+        await wait { model.upNext != nil }
+        model.turn(to: model.upNext!)
+        XCTAssertEqual(store.place(of: "Lost/1.mkv")?.finished, true)
+        model.close()
+    }
+
+    func testWithoutATimeItIsOfferedFiveSecondsBeforeTheEnd() {
+        var e = series().episodes[0]
+        XCTAssertEqual([e.offerAt(100_000), e.offerAt(3000), e.offerAt(0)], [95_000, 0, .max])
+        e.nextAt = 60
+        XCTAssertEqual([e.offerAt(100_000), e.offerAt(50_000)], [60_000, 45_000], "a time past the end is no time")
+    }
+
     func testTroubleEndsTheFilmAndSaysWhich() async {
         let (model, _, engine) = player(DriveCard(video("a.mkv")))
         model.agreed()

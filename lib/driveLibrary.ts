@@ -69,6 +69,7 @@ export function checkLibrary(root: string): string[] {
     about(s, str(s?.folder) || "A series without a folder");
     for (const e of episodesOf(s)) {
       needs(e, str(e?.file) || `An episode of ${s?.title}`, ["file", "episode", "title", "description"]);
+      if (e?.nextAt !== undefined && !(Number.isInteger(e.nextAt) && e.nextAt > 0)) said.push(`${str(e?.file)}: nextAt must be whole seconds`);
       if (str(e?.file)) video(e.file);
     }
   }

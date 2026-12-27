@@ -52,6 +52,7 @@ struct FilmPlayerView: View {
         }
         .onDisappear { Screens.turn(.portrait) }
         .sheet(isPresented: $episodes) { episodeList }
+        .onChange(of: episodes || drag != nil) { _, busy in model.busy = busy }
         .onChange(of: episodes) { if episodes { model.letGo() } }
     }
 
@@ -127,13 +128,13 @@ struct FilmPlayerView: View {
                 // Kept while hidden, so that an open menu isn't torn down.
                 .opacity(controls ? 1 : 0).allowsHitTesting(controls).accessibilityHidden(!controls)
                 .animation(.easeOut(duration: 0.2), value: controls)
-            if let cue = model.cue, !asking {
+            if let cue = model.cue, model.still == nil, model.upNext == nil || !model.ended {
                 Text(cue).font(.system(size: model.size.points, weight: .semibold)).multilineTextAlignment(.center)
                     .padding(.horizontal, 10).padding(.vertical, 4)
                     .background(.black.opacity(0.55), in: RoundedRectangle(cornerRadius: 6))
                     .frame(maxWidth: 640)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-                    .padding(.horizontal, 24).padding(.bottom, controls ? 118 : 20)
+                    .padding(.horizontal, 24).padding(.bottom, controls ? 118 : model.upNext != nil ? 136 : 20)
                     .allowsHitTesting(false)
             }
             if let n = model.upNext { upNext(n) }

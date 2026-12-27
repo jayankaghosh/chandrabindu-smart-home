@@ -1,7 +1,7 @@
 // Finds TV series among the drive's videos. Port of Series.kt (Episode, Series, SeriesFinder).
 import {cleanTitle, DriveEntry} from './titles';
 
-export interface Episode {season: number; number: number; title: string | null; description?: string | null; entry: DriveEntry}
+export interface Episode {season: number; number: number; title: string | null; description?: string | null; /** Seconds in: where its story is over and only credits are left. */ nextAt?: number; entry: DriveEntry}
 export interface Series {folder: string; title: string; description?: string | null; episodes: Episode[]; id: string; year?: number; genres?: string[]; keywords?: string[]; found?: string[]; poster?: string; backdrop?: string}
 
 export const episodeLabel = (e: Episode) => e.title ?? `Episode ${e.number}`;
@@ -34,6 +34,22 @@ export function nextEpisode(s: Series, path: string): Episode | null {
   const i = s.episodes.findIndex(e => e.entry.path === path);
   return i < 0 ? null : s.episodes[i + 1] ?? null;
 }
+
+/** The countdown to the next episode. */
+export const UP_NEXT_SECONDS = 10;
+const BEFORE_END_MS = 5000;
+
+/** From here on the next episode is offered and this one counts as watched: its `nextAt`, or 5 seconds before the end. Never for a film. */
+export function offerAt(s: Series | undefined, path: string, durMs: number): number {
+  const e = durMs > 0 && s?.episodes.find(x => x.entry.path === path);
+  if (!e) return Infinity;
+  const at = (e.nextAt ?? 0) * 1000;
+  return at > 0 && at < durMs ? at : Math.max(durMs - BEFORE_END_MS, 0);
+}
+/** Whether to offer it again at the very end after a no: only when the first time was well before it. */
+export const offersAgain = (offeredMs: number, durMs: number) => durMs - offeredMs > UP_NEXT_SECONDS * 1000;
+/** The countdown, cut short where the episode ends sooner. */
+export const countFrom = (posMs: number, durMs: number) => Math.min(UP_NEXT_SECONDS, Math.max(1, Math.ceil((durMs - posMs) / 1000)));
 
 // No lookbehind (Hermes): the prefix character is matched and skipped via its length.
 const SXE = /(?:^|[^a-z0-9])s(\d{1,2})[ ._-]?e(\d{1,3})(?!\d)/i;
