@@ -19,6 +19,7 @@ const WANTED = "wanted:";
 const PICKS = 10;
 const GROUPS = 15;
 const BEST = 500;
+const PER_SERIES = 2;
 
 const fileFor = (user: string) =>
   path.join(process.cwd(), "data", "driveTaste", `${user.toLowerCase().replace(/[^a-z0-9._-]/g, "_").slice(0, 64) || "user"}.json`);
@@ -92,10 +93,30 @@ function matches(library: LibraryItem[], ratings: Ratings, places: Places, now: 
     .sort((a, b) => b.score - a.score);
 }
 
-/** Ids of what they haven't rated or watched, best match first. */
+/** "Home Alone 4: Taking Back the House" is "home alone". */
+const seriesName = (title: string) => title.toLowerCase().split(":")[0].replace(/ (\d+½?|[ivx]+)$/, "");
+
+/** The film series a title belongs to: the shortest film name on the drive that its title starts with or its keywords name. */
+function seriesOf(library: LibraryItem[]): (item: LibraryItem) => string {
+  const names = new Set(library.map((i) => seriesName(i.title)));
+  return (item) => {
+    const own = seriesName(item.title), words = own.split(" ");
+    return [...words.map((_, n) => words.slice(0, n + 1).join(" ")), ...item.keywords.map((k) => k.toLowerCase())]
+      .filter((n) => names.has(n))
+      .reduce((a, b) => (b.length < a.length ? b : a), own);
+  };
+}
+
+/** Ids of what they haven't rated or watched, best match first, at most two from one film series. */
 export function suggest(library: LibraryItem[], ratings: Ratings, places = NOWHERE, now = Date.now(), limit = 20): string[] {
+  const series = seriesOf(library), taken = new Map<string, number>();
   return matches(library, ratings, places, now)
     .filter(({ item, own }) => !own && !ratings[item.id] && !item.episodes.some((e) => ratings[e]))
+    .filter(({ item }) => {
+      const name = series(item), n = (taken.get(name) ?? 0) + 1;
+      taken.set(name, n);
+      return n <= PER_SERIES;
+    })
     .slice(0, limit)
     .map((x) => x.item.id);
 }

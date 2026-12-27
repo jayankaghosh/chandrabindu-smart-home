@@ -64,6 +64,16 @@ test("what is watched suggests too, and rare tags say more than common ones", ()
   assert.deepEqual(t.best(items, {}), []);
 });
 
+test("at most two of one film series are suggested, the best matches", () => {
+  const items = parseLibrary(JSON.stringify({ films: [
+    film("Liked", ["Funny"], ["burglar", "snow"]),
+    film("Home Alone", ["Funny"], ["burglar", "snow"]), film("Home Alone 2: Lost in New York", ["Funny"], ["burglar"]),
+    film("Home Alone 3", ["Funny"]), film("Kevin's Return", ["Funny"], ["Home Alone"]), film("Homeward", ["Funny"]),
+    film("Other", ["Sad"]),
+  ] }));
+  assert.deepEqual(t.suggest(items, { [id("Liked")]: 1 }), [id("Home Alone"), id("Home Alone 2: Lost in New York"), id("Homeward")]);
+});
+
 test("the narrow groups weigh likes, dislikes and what is being watched", () => {
   const now = 1e12, day = 86_400_000, none = { films: {}, series: {} };
   const items = parseLibrary(JSON.stringify({
