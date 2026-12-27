@@ -585,7 +585,8 @@ real time when the gateway is up.
     zero is left out. `best`: ids that go first in every genre row, best match first. Titles match by shared genres (1) and keywords (3), each times
     how rare it is on the drive (`matches`), counting likes, dislikes and viewing. Clients hide the other narrow groups, and keep the rows as they are until the Drive is opened again), PUT `{id, rating: 1|-1|0}` (allowed for a paired TV, unlike other Drive
     writes; home network only). An id is a file path, a series folder or `wanted:Title (Year)`. `suggested` (on the drive)
-    is worked out here from shared genres and keywords, without AI. `wanted` (not on the drive) is one short titles-only
+    is worked out here from shared genres and keywords, without AI. At most two come from one film series
+    (`seriesOf`: by title, or a keyword that names the first film). `wanted` (not on the drive) is one short titles-only
     question to the configured LLM (`feature: "drive"` in AI usage), asked only by `GET ?wait=1` when
     `due`: at least 3 ratings, changed since the last time, at most once a day.
   - **Asking before it starts** (`lib/confirmations.ts`, `data/confirmations.json`, `/api/drive/confirm`): questions a
