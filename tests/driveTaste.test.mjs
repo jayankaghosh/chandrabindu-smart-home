@@ -45,6 +45,25 @@ test("liked episodes speak for their series until the series itself is rated", (
   assert.deepEqual(t.suggest(lib, { "Lost/1.mkv": 1, Lost: -1 }), []);
 });
 
+test("what is watched suggests too, and rare tags say more than common ones", () => {
+  const now = 1e12, seen = { films: { [id("Swan")]: `500000:1000000:${now}` }, series: {} };
+  const got = t.suggest(lib, {}, seen, now);
+  assert.equal(got[0], id("Drive"));
+  assert.ok(!got.includes(id("Swan"))); // already being watched
+  // A dislike says more than having watched it.
+  assert.deepEqual(t.suggest(lib, { [id("Swan")]: -1 }, seen, now), []);
+  // One rare genre beats two that nearly everything has.
+  const items = parseLibrary(JSON.stringify({ films: [
+    film("Liked", ["Big", "Wide", "Rare"]), film("Common", ["Big", "Wide"]), film("Match", ["Rare"]), film("X", ["Big", "Wide"]), film("Y", ["Big", "Wide"]), film("Z", ["Other"]),
+  ] }));
+  assert.equal(t.suggest(items, { [id("Liked")]: 1 })[0], id("Match"));
+  // Rows start with the matches; a title is no match for itself, and a disliked one is never put first.
+  assert.equal(t.best(items, { [id("Liked")]: 1 })[0], id("Match"));
+  assert.ok(!t.best(items, { [id("Liked")]: 1 }).includes(id("Liked")));
+  assert.ok(!t.best(items, { [id("Liked")]: 1, [id("Match")]: -1 }).includes(id("Match")));
+  assert.deepEqual(t.best(items, {}), []);
+});
+
 test("the narrow groups weigh likes, dislikes and what is being watched", () => {
   const now = 1e12, day = 86_400_000, none = { films: {}, series: {} };
   const items = parseLibrary(JSON.stringify({

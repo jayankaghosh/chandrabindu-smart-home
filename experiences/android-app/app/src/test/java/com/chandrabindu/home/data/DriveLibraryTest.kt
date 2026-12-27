@@ -86,6 +86,9 @@ class DriveLibraryTest {
         assertEquals(listOf("Thriller", "Mystery", "Horror", "More films"), own("Thriller", "Mystery"))
         assertEquals(listOf("Thriller", "Horror", "More films"), own("thriller"))
         assertEquals(listOf("Horror", "More films"), own())
+        // The best matches start each row; the others keep the library's order.
+        val thrillers = lib.homeRows(Places(), Taste(best = listOf("Lost", "gone.mkv", "Menu/m.mkv"))).single { it.label == "Thriller" }
+        assertEquals(listOf("Lost", "Menu/m.mkv", "Swan (2010)/s.mp4"), ids(thrillers.cards))
     }
 
     @Test fun homeIsContinueWatchingRecentlyAddedSuggestionsSeriesThenGenres() {
@@ -218,8 +221,8 @@ class DriveLibraryTest {
     }
 
     @Test fun tasteFromTheHub() {
-        val t = Taste.parse(JSONObject("""{"ratings": {"a.mkv": 1, "Lost": -1}, "suggested": ["b.mkv", 3], "wanted": [{"title": "Heat", "year": 1995, "kind": "film", "why": "Tense."}, {"year": 1}, null], "due": true, "rows": ["Eerie"]}"""))
-        assertEquals(Taste(mapOf("a.mkv" to 1, "Lost" to -1), listOf("b.mkv"), listOf(Wanted("Heat", 1995, "Tense.")), true, listOf("Eerie")), t)
+        val t = Taste.parse(JSONObject("""{"ratings": {"a.mkv": 1, "Lost": -1}, "suggested": ["b.mkv", 3], "wanted": [{"title": "Heat", "year": 1995, "kind": "film", "why": "Tense."}, {"year": 1}, null], "due": true, "rows": ["Eerie"], "best": ["c.mkv"]}"""))
+        assertEquals(Taste(mapOf("a.mkv" to 1, "Lost" to -1), listOf("b.mkv"), listOf(Wanted("Heat", 1995, "Tense.")), true, listOf("Eerie"), listOf("c.mkv")), t)
         assertEquals(Taste(), Taste.parse(JSONObject("{}")))
     }
 

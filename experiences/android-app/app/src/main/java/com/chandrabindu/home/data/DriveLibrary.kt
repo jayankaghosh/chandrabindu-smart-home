@@ -31,8 +31,8 @@ data class Found(val ids: Set<String>, val words: List<String>) {
 data class Wanted(val title: String, val year: Int?, val why: String)
 
 /** From the hub: this person's likes (1) and dislikes (-1) by card id, and what they suggest. [due]: ask again and wait for new titles.
- * [rows]: the narrow groups that suit them, best first; null from an older hub. */
-data class Taste(val ratings: Map<String, Int> = emptyMap(), val suggested: List<String> = emptyList(), val wanted: List<Wanted> = emptyList(), val due: Boolean = false, val rows: List<String>? = null) {
+ * [rows]: the narrow groups that suit them, best first; null from an older hub. [best]: ids that go first in each row, best match first. */
+data class Taste(val ratings: Map<String, Int> = emptyMap(), val suggested: List<String> = emptyList(), val wanted: List<Wanted> = emptyList(), val due: Boolean = false, val rows: List<String>? = null, val best: List<String> = emptyList()) {
     companion object {
         fun parse(o: JSONObject): Taste {
             val ratings = o.optJSONObject("ratings")
@@ -46,6 +46,7 @@ data class Taste(val ratings: Map<String, Int> = emptyMap(), val suggested: List
                 },
                 o.optBoolean("due"),
                 o.optJSONArray("rows")?.let(::strings),
+                strings(o.optJSONArray("best")),
             )
         }
     }
@@ -75,7 +76,7 @@ data class DriveLibrary(val videos: List<DriveEntry>, val plain: List<DriveEntry
                 DriveRow("suggested", "You might like", taste.suggested.distinct().mapNotNull { byId[it] }),
                 DriveRow("wanted", "Worth adding to the drive", taste.wanted.map(::wantedCard).distinctBy { it.id }),
                 DriveRow("series", "Series", seriesCards(series)),
-            ) + genreRows(plain, series, narrow, taste.rows ?: narrow)
+            ) + genreRows(plain, series, narrow, taste.rows ?: narrow, taste.best)
             ).filter { it.cards.isNotEmpty() }
     }
 
@@ -219,12 +220,14 @@ data class DriveLibrary(val videos: List<DriveEntry>, val plain: List<DriveEntry
         /**
          * All the thrillers together, all the horrors together: the groups in [first] in that order, then the rest, the widest last.
          * A narrow group that isn't in [first] is left out: it doesn't suit this person.
+         * In each row the ones in [best] come first, in that order.
          * Films without a genre end up in "More films".
          */
-        fun genreRows(films: List<DriveEntry>, series: List<Series>, narrow: List<String> = emptyList(), first: List<String> = narrow): List<DriveRow> {
+        fun genreRows(films: List<DriveEntry>, series: List<Series>, narrow: List<String> = emptyList(), first: List<String> = narrow, best: List<String> = emptyList()): List<DriveRow> {
+            val rank = best.withIndex().associate { (i, id) -> id to i }
             val place = first.withIndex().associate { (i, label) -> "genre/${label.lowercase()}" to i }
             val hidden = narrow.map { "genre/${it.lowercase()}" } - place.keys
-            return (fileCards(films) + seriesCards(series)).flatMap { c -> (c.series?.genres ?: c.entry.genres).distinctBy { it.lowercase() }.map { it to c } }
+            return (fileCards(films) + seriesCards(series)).sortedBy { rank[it.id] ?: best.size }.flatMap { c -> (c.series?.genres ?: c.entry.genres).distinctBy { it.lowercase() }.map { it to c } }
                 .groupBy({ it.first.lowercase() }) { it }
                 .map { (key, l) -> DriveRow("genre/$key", l.last().first, l.map { it.second }) }
                 .filter { it.key !in hidden }

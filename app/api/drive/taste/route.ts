@@ -5,7 +5,7 @@ import { getLlm } from "@/lib/config";
 import { requireDrive } from "@/lib/driveApi";
 import { narrowGroups, readLibrary } from "@/lib/driveLibrary";
 import { mergePlaces } from "@/lib/drivePlaces";
-import { due, groupsFor, rate, ratingsOf, refresh, suggest, wanted } from "@/lib/driveTaste";
+import { best, due, groupsFor, rate, ratingsOf, refresh, suggest, wanted } from "@/lib/driveTaste";
 import { driveRoot } from "@/lib/drive";
 import { homeOnly } from "@/lib/lanGuard";
 
@@ -15,10 +15,10 @@ export const maxDuration = 200;
 const view = (user: string, root: string) => {
   const library = readLibrary(root);
   const ratings = ratingsOf(user);
-  return { ratings, suggested: suggest(library, ratings), wanted: getLlm() ? wanted(user, library) : [] };
+  return { ratings, suggested: suggest(library, ratings, mergePlaces(user, {})), wanted: getLlm() ? wanted(user, library) : [] };
 };
 
-/** This person's likes, suggestions and `rows`, the narrow groups that suit them. `?wait=1` first gets new ideas from the AI, when some are due (`due`). */
+/** This person's likes, suggestions, `rows` (the narrow groups that suit them) and `best` (what goes first in each row). `?wait=1` first gets new ideas from the AI, when some are due (`due`). */
 export async function GET(req: Request) {
   const ctx = requireDrive(req);
   if (ctx instanceof NextResponse) return ctx;
@@ -29,11 +29,12 @@ export async function GET(req: Request) {
     await refresh(user, readLibrary(ctx.root), (q) => callLlm(llm, q, { maxTokens: 700, temperature: 0.7, jsonObject: true, feature: "drive" }));
     return NextResponse.json({ ...view(user, ctx.root), due: false });
   }
-  const rows = groupsFor(readLibrary(ctx.root), narrowGroups(ctx.root), ratingsOf(user), mergePlaces(user, {}));
-  return NextResponse.json({ ...view(user, ctx.root), rows, due: ask });
+  const library = readLibrary(ctx.root), ratings = ratingsOf(user), places = mergePlaces(user, {});
+  const rows = groupsFor(library, narrowGroups(ctx.root), ratings, places);
+  return NextResponse.json({ ...view(user, ctx.root), rows, best: best(library, ratings, places), due: ask });
 }
 
-/** PUT {id, rating: 1 | -1 | 0}. No `rows`: they stay put until the Drive is opened again, so none goes from under the remote. Not requireDrive: a paired TV may not change the drive, but it may say what it likes. */
+/** PUT {id, rating: 1 | -1 | 0}. No `rows` or `best`: the rows stay put until the Drive is opened again, so nothing goes from under the remote. Not requireDrive: a paired TV may not change the drive, but it may say what it likes. */
 export async function PUT(req: Request) {
   const denied = guard() ?? homeOnly(req);
   if (denied) return denied;

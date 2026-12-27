@@ -133,14 +133,17 @@ export function forget({entry, series}: DriveCard, places: Places, now: number):
 /**
  * All the thrillers together, all the horrors together: the groups in `first` in that order, then the rest, the widest last.
  * A narrow group that isn't in `first` is left out: it doesn't suit this person.
+ * In each row the ones in `best` come first, in that order.
  * Films without a genre end up in "More films".
  */
-export function genreRows(films: DriveEntry[], series: Series[], narrow: string[] = [], first = narrow): Row[] {
+export function genreRows(films: DriveEntry[], series: Series[], narrow: string[] = [], first = narrow, best: string[] = []): Row[] {
+  const rank = new Map(best.map((id, i) => [id, i]));
+  const rankOf = (c: DriveCard) => rank.get(cardId(c)) ?? best.length;
   const place = new Map(first.map((label, i) => [`genre/${label.toLowerCase()}`, i]));
   const hidden = new Set(narrow.map(label => `genre/${label.toLowerCase()}`).filter(key => !place.has(key)));
   const at = (r: Row) => place.get(r.key) ?? first.length;
   const rows = new Map<string, Row>();
-  for (const c of [...fileCards(films), ...seriesCards(series)])
+  for (const c of [...fileCards(films), ...seriesCards(series)].sort((a, b) => rankOf(a) - rankOf(b)))
     for (const label of c.series?.genres ?? c.entry.genres ?? []) {
       const key = `genre/${label.toLowerCase()}`;
       const row = rows.get(key) ?? {key, label, cards: []};
@@ -154,7 +157,7 @@ export function genreRows(films: DriveEntry[], series: Series[], narrow: string[
 
 export type Wanted = {title: string; year: number | null; kind: 'film' | 'series'; why: string};
 /** From the hub: this person's likes (1) and dislikes (-1) by card id, and what they suggest. */
-export type Taste = {ratings: Record<string, number>; suggested: string[]; wanted: Wanted[]; /** The narrow groups that suit them, best first. An older hub doesn't say. */ rows?: string[]};
+export type Taste = {ratings: Record<string, number>; suggested: string[]; wanted: Wanted[]; /** The narrow groups that suit them, best first. An older hub doesn't say. */ rows?: string[]; /** Ids that go first in each row, best match first. */ best?: string[]};
 export const NO_TASTE: Taste = {ratings: {}, suggested: [], wanted: []};
 
 /** The hub knows it by this name too (lib/driveTaste.ts). */
@@ -171,7 +174,7 @@ export function homeRows(lib: Library, places: Places, taste: Taste): Row[] {
     {key: 'suggested', label: 'You might like', cards: taste.suggested.flatMap(id => byId.get(id) ?? [])},
     {key: 'wanted', label: 'Worth adding to the drive', cards: taste.wanted.map(wantedCard)},
     {key: 'series', label: 'Series', cards: seriesCards(lib.series)},
-    ...genreRows(lib.plain, lib.series, lib.narrow, taste.rows),
+    ...genreRows(lib.plain, lib.series, lib.narrow, taste.rows, taste.best),
   ].filter(r => r.cards.length);
 }
 

@@ -119,7 +119,7 @@ final class TheatreStore {
         do {
             guard let drive = home.drive else { throw DriveError.offLan }
             var new = try await drive.rate(id, rating)
-            new.rows = taste.rows // The groups stay put until the Theatre is opened again.
+            (new.rows, new.best) = (taste.rows, taste.best) // The rows stay put until the Theatre is opened again.
             taste = new
             toast = rating > 0 ? "Liked" : rating < 0 ? "You will see less like this" : "Taken back"
         } catch { toast = "That couldn't be saved. Try again." }

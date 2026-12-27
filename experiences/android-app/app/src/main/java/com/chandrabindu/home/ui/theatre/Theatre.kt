@@ -143,7 +143,7 @@ internal class Theatre(private val repo: HomeRepository, private val scope: Coro
     fun rate(id: String, rating: Int) {
         scope.launch {
             try {
-                taste = repo.drive.rate(id, rating).copy(rows = taste.rows) // The groups stay put until the Drive is opened again.
+                taste = repo.drive.rate(id, rating).copy(rows = taste.rows, best = taste.best) // The rows stay put until the Drive is opened again.
                 repo.show(if (rating > 0) "Liked" else if (rating < 0) "You will see less like this" else "Taken back")
             } catch (_: DriveException) {
                 repo.show("That couldn't be saved. Try again.", error = true)

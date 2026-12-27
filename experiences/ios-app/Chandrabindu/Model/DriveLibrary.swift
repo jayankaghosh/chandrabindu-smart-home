@@ -45,6 +45,8 @@ struct Taste: Decodable, Equatable {
     var due: Bool?
     /// The narrow groups that suit them, best first. An older hub doesn't say.
     var rows: [String]?
+    /// Ids that go first in each row, best match first.
+    var best: [String]?
 }
 
 /// The hub's answer to an AI search: the films (by path) and series (by folder) that fit, and the words it keeps on them.
@@ -162,7 +164,7 @@ struct DriveLibrary: Equatable {
             DriveRow(id: "suggested", label: "You might like", cards: Self.once(taste.suggested.compactMap { byId[$0] })),
             DriveRow(id: "wanted", label: "Worth adding to the drive", cards: Self.once(taste.wanted.map { DriveCard($0) })),
             DriveRow(id: "series", label: "Series", cards: series.map { DriveCard($0) }),
-        ] + Self.genreRows(cards, narrow: narrow, first: taste.rows ?? narrow)).filter { !$0.cards.isEmpty }
+        ] + Self.genreRows(cards, narrow: narrow, first: taste.rows ?? narrow, best: taste.best ?? [])).filter { !$0.cards.isEmpty }
     }
 
     private static func once(_ cards: [DriveCard]) -> [DriveCard] {
@@ -204,11 +206,15 @@ struct DriveLibrary: Equatable {
 
     /// All the thrillers together, all the horrors together: the groups in `first` in that order, then the rest, the widest last.
     /// A narrow group that isn't in `first` is left out: it doesn't suit this person.
+    /// In each row the ones in `best` come first, in that order.
     /// Films without a genre end up in "More films".
-    static func genreRows(_ cards: [DriveCard], narrow: [String] = [], first: [String] = []) -> [DriveRow] {
+    static func genreRows(_ cards: [DriveCard], narrow: [String] = [], first: [String] = [], best: [String] = []) -> [DriveRow] {
         let place = Dictionary(first.enumerated().map { ("genre/\($1.lowercased())", $0) }, uniquingKeysWith: { a, _ in a })
         let hidden = Set(narrow.map { "genre/\($0.lowercased())" }).subtracting(place.keys)
         func at(_ r: DriveRow) -> Int { place[r.id] ?? first.count }
+        let rank = Dictionary(best.enumerated().map { ($1, $0) }, uniquingKeysWith: { a, _ in a })
+        // The place in the library breaks a tie: Swift's sort may not keep it.
+        let cards = cards.enumerated().sorted { (rank[$0.element.id] ?? best.count, $0.offset) < (rank[$1.element.id] ?? best.count, $1.offset) }.map(\.element)
         var rows: [String: DriveRow] = [:]
         var more: [DriveCard] = []
         for c in cards {
