@@ -77,6 +77,9 @@ final class DriveLibraryTests: XCTestCase {
         XCTAssertEqual(own(["Thriller", "Mystery"]), ["Thriller", "Mystery", "Horror", "More films"])
         XCTAssertEqual(own(["thriller"]), ["Thriller", "Horror", "More films"])
         XCTAssertEqual(own([]), ["Horror", "More films"])
+        // The best matches start each row; the others keep the library's order.
+        let thrillers = lib.rows(.home, places: Places(), taste: Taste(best: ["Lost", "gone.mkv", "Menu/m.mkv"])).first { $0.label == "Thriller" }!
+        XCTAssertEqual(ids(thrillers.cards), ["Lost", "Menu/m.mkv", "Swan (2010)/s.mp4"])
     }
 
     func testHomeRows() {

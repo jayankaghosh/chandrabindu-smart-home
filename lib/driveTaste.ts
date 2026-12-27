@@ -18,6 +18,7 @@ const MAX_RATINGS = 2000;
 const WANTED = "wanted:";
 const PICKS = 10;
 const GROUPS = 15;
+const BEST = 500;
 
 const fileFor = (user: string) =>
   path.join(process.cwd(), "data", "driveTaste", `${user.toLowerCase().replace(/[^a-z0-9._-]/g, "_").slice(0, 64) || "user"}.json`);
@@ -52,22 +53,7 @@ function verdict(item: LibraryItem, ratings: Ratings): number {
   return ratings[item.id] ?? Math.sign(item.episodes.reduce((n, e) => n + (ratings[e] ?? 0), 0));
 }
 
-/** Ids of unrated films and series on the drive, best match first. A shared keyword says more than a shared genre. */
-export function suggest(library: LibraryItem[], ratings: Ratings, limit = 20): string[] {
-  const tags = (i: LibraryItem): [string, number][] => [
-    ...i.genres.map((g): [string, number] => [`g:${g.toLowerCase()}`, 1]),
-    ...i.keywords.map((k): [string, number] => [`k:${k.toLowerCase()}`, 3]),
-  ];
-  const taste = new Map<string, number>();
-  for (const i of library) for (const [t, w] of tags(i)) taste.set(t, (taste.get(t) ?? 0) + w * verdict(i, ratings));
-  return library
-    .filter((i) => !ratings[i.id] && !i.episodes.some((e) => ratings[e]))
-    .map((i) => ({ id: i.id, score: tags(i).reduce((n, [t]) => n + (taste.get(t) ?? 0), 0) }))
-    .filter((x) => x.score > 0)
-    .sort((a, b) => b.score - a.score)
-    .slice(0, limit)
-    .map((x) => x.id);
-}
+const NOWHERE: Places = { films: {}, series: {} };
 
 /** What watching something says: 2 when it is being watched now, 1 when that was over a month ago or it was seen to the end. */
 function watched(item: LibraryItem, places: Places, now: number): number {
@@ -78,13 +64,53 @@ function watched(item: LibraryItem, places: Places, now: number): number {
   return !over && now - at < 30 * DAY ? 2 : 1;
 }
 
+/** What this person said about a title: a like (3) or dislike (-3), else what watching it says. */
+const points = (item: LibraryItem, ratings: Ratings, places: Places, now: number) => verdict(item, ratings) * 3 || watched(item, places, now);
+
+/**
+ * Everything like what this person likes and watches, best match first: titles are alike by the genres and keywords they
+ * share. A keyword says more than a genre, and a rare one more than one that half the drive has.
+ */
+function matches(library: LibraryItem[], ratings: Ratings, places: Places, now: number): { item: LibraryItem; own: number }[] {
+  const all = library.map((item) => ({
+    item, own: points(item, ratings, places, now),
+    tags: [...new Set([...item.genres.map((g) => `g:${g.toLowerCase()}`), ...item.keywords.map((k) => `k:${k.toLowerCase()}`)])],
+  }));
+  const taste = new Map<string, { sum: number; on: number }>();
+  for (const { own, tags } of all) for (const t of tags) {
+    const was = taste.get(t) ?? { sum: 0, on: 0 };
+    taste.set(t, { sum: was.sum + own, on: was.on + 1 });
+  }
+  const says = (t: string, own: number) => {
+    const { sum, on } = taste.get(t)!;
+    // Its own points don't count: a title is no match for itself.
+    return (sum - own) * (t.startsWith("k:") ? 3 : 1) * Math.log(library.length / on);
+  };
+  return all
+    .map(({ item, own, tags }) => ({ item, own, score: tags.reduce((n, t) => n + says(t, own), 0) }))
+    .filter((x) => x.score > 0)
+    .sort((a, b) => b.score - a.score);
+}
+
+/** Ids of what they haven't rated or watched, best match first. */
+export function suggest(library: LibraryItem[], ratings: Ratings, places = NOWHERE, now = Date.now(), limit = 20): string[] {
+  return matches(library, ratings, places, now)
+    .filter(({ item, own }) => !own && !ratings[item.id] && !item.episodes.some((e) => ratings[e]))
+    .slice(0, limit)
+    .map((x) => x.item.id);
+}
+
+/** Ids to put first in every row, best match first. What they dislike isn't among them. */
+export const best = (library: LibraryItem[], ratings: Ratings, places = NOWHERE, now = Date.now()): string[] =>
+  matches(library, ratings, places, now).filter((x) => x.own >= 0).slice(0, BEST).map((x) => x.item.id);
+
 /**
  * The narrow groups to show this person, best first: a like or dislike weighs most, then what they are watching, then what
- * their likes suggest. A big group needs more to win. One they mostly dislike is left out, and the library's order fills the rest.
+ * those suggest. A big group needs more to win. One they mostly dislike is left out, and the library's order fills the rest.
  */
 export function groupsFor(library: LibraryItem[], groups: string[], ratings: Ratings, places: Places, now = Date.now(), limit = GROUPS): string[] {
-  const like = new Set(suggest(library, ratings));
-  const says = library.map((i) => ({ in: new Set(i.genres.map((g) => g.toLowerCase())), weight: verdict(i, ratings) * 3 || watched(i, places, now) || (like.has(i.id) ? 0.5 : 0) }));
+  const like = new Set(suggest(library, ratings, places, now));
+  const says = library.map((i) => ({ in: new Set(i.genres.map((g) => g.toLowerCase())), weight: points(i, ratings, places, now) || (like.has(i.id) ? 0.5 : 0) }));
   return groups
     .map((name) => {
       const own = says.filter((s) => s.in.has(name.toLowerCase()));

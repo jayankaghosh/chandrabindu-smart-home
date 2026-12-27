@@ -79,6 +79,9 @@ test('one row per genre, the widest last, films without one at the end, never a 
   expect(own(['Thriller', 'Mystery'])).toEqual(['Thriller', 'Mystery', 'Horror', 'More films']);
   expect(own(['thriller'])).toEqual(['Thriller', 'Horror', 'More films']);
   expect(own([])).toEqual(['Horror', 'More films']);
+  // The best matches start each row; the others keep the library's order.
+  const thrillers = homeRows(lib, none, {...taste, best: ['Lost', 'gone.mkv', 'Menu/m.mkv']}).find(r => r.label === 'Thriller')!;
+  expect(ids(thrillers.cards)).toEqual(['Lost', 'Menu/m.mkv', 'Swan (2010)/s.mp4']);
 });
 
 test('home: continue watching, recently added, suggestions, series, then genres', () => {

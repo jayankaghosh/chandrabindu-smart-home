@@ -122,8 +122,8 @@ export function useTaste(lanBase: string | null, token: string) {
     async (id: string, rating: number) => {
       if (!lanBase) throw new HubError('server', LAN_ONLY);
       const t = await request<Taste>(lanBase, TASTE, {token, method: 'PUT', body: {id, rating}});
-      // The groups stay as they are until the Drive is opened again.
-      setTaste(now => ({...t, rows: now.rows}));
+      // The rows stay as they are until the Drive is opened again.
+      setTaste(now => ({...t, rows: now.rows, best: now.best}));
     },
     [lanBase, token],
   );

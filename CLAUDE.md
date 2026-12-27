@@ -580,9 +580,10 @@ real time when the gateway is up.
     kept for those words; an empty or broken answer changes nothing. **Keep every `found` when editing `library.json` by hand**, and
     start from the hub's current file, since the hub writes to it too.
   - **Likes and suggestions** (`lib/driveTaste.ts`, `/api/drive/taste`, `data/driveTaste/<username>.json`): GET gives
-    `{ratings, suggested, wanted, rows, due}` (`rows`: `groupsFor` picks up to 15 of the library's narrow groups for this person, a
-    like or dislike weighing 3, watching now 2, watched 1, a title their likes suggest 0.5, over the root of the group's size; below
-    zero is left out. Clients hide the other narrow groups, and keep the rows as they are until the Drive is opened again), PUT `{id, rating: 1|-1|0}` (allowed for a paired TV, unlike other Drive
+    `{ratings, suggested, wanted, rows, best, due}` (`rows`: `groupsFor` picks up to 15 of the library's narrow groups for this person, a
+    like or dislike weighing 3, watching now 2, watched 1, a title those suggest 0.5, over the root of the group's size; below
+    zero is left out. `best`: ids that go first in every genre row, best match first. Titles match by shared genres (1) and keywords (3), each times
+    how rare it is on the drive (`matches`), counting likes, dislikes and viewing. Clients hide the other narrow groups, and keep the rows as they are until the Drive is opened again), PUT `{id, rating: 1|-1|0}` (allowed for a paired TV, unlike other Drive
     writes; home network only). An id is a file path, a series folder or `wanted:Title (Year)`. `suggested` (on the drive)
     is worked out here from shared genres and keywords, without AI. `wanted` (not on the drive) is one short titles-only
     question to the configured LLM (`feature: "drive"` in AI usage), asked only by `GET ?wait=1` when
