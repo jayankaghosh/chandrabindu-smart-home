@@ -45,6 +45,32 @@ test("liked episodes speak for their series until the series itself is rated", (
   assert.deepEqual(t.suggest(lib, { "Lost/1.mkv": 1, Lost: -1 }), []);
 });
 
+test("the narrow groups weigh likes, dislikes and what is being watched", () => {
+  const now = 1e12, day = 86_400_000, none = { films: {}, series: {} };
+  const items = parseLibrary(JSON.stringify({
+    films: [film("A", ["Eerie", "Drama"]), film("B", ["Eerie"]), film("C", ["Cosy"]), film("D", ["Cosy"]), film("E", ["Space"]), film("F", ["Heist"])],
+    series: [{ ...LIB.series[0], genres: ["Island"] }],
+  }));
+  const names = ["Eerie", "Cosy", "Space", "Heist", "Island"];
+  const got = (ratings, places = none, limit) => t.groupsFor(items, names, ratings, { ...none, ...places }, now, limit);
+  // Nobody said anything yet: the library's own order.
+  assert.deepEqual(got({}), names);
+  assert.deepEqual(got({}, none, 2), ["Eerie", "Cosy"]);
+  assert.equal(got({ [id("F")]: 1 })[0], "Heist");
+  // Disliked groups go; one like against one dislike stays, but wins nothing.
+  assert.deepEqual(got({ [id("C")]: -1 }), ["Eerie", "Space", "Heist", "Island"]);
+  assert.ok(got({ [id("C")]: -1, [id("D")]: 1 }).includes("Cosy"));
+  // Being watched counts, less than a like, less once it is old or over, and not at all when only looked at or taken out.
+  const at = (pos, ago = 1) => `${pos}:1000000:${now - ago * day}`;
+  assert.equal(got({}, { series: { Lost: `${at(5000)}:Lost/1.mkv` } })[0], "Island");
+  assert.deepEqual(got({ [id("F")]: 1 }, { films: { [id("E")]: at(500000) } }).slice(0, 2), ["Heist", "Space"]);
+  assert.deepEqual(got({}, { films: { [id("E")]: at(500000, 60), [id("F")]: at(500000) } }).slice(0, 2), ["Heist", "Space"]);
+  assert.deepEqual(got({}, { films: { [id("E")]: at(990000), [id("F")]: at(500000) } }).slice(0, 2), ["Heist", "Space"]);
+  assert.deepEqual(got({}, { films: { [id("E")]: at(1000), [id("F")]: `0:0:${now}` } }), names);
+  // A dislike says more than having watched it.
+  assert.ok(!got({ [id("E")]: -1 }, { films: { [id("E")]: at(500000) } }).includes("Space"));
+});
+
 test("ratings are kept per person, change and clear", () => {
   t.rate("Mia", "a", 1);
   t.rate("mia", "b", -1);
@@ -116,6 +142,8 @@ test("the check names broken paths, missing details and unlisted videos", () => 
   const save = (o) => put("Theatre/Library/library.json", typeof o === "string" ? o : JSON.stringify(o));
   save({ films: [good], series: [] });
   assert.deepEqual(checkLibrary(root), ["Not in the library: Theatre/New/New.mkv"]);
+  save({ films: [good], rows: ["Drama", "Eerie"] });
+  assert.deepEqual(checkLibrary(root), ['Nothing is in the row "Eerie"', "Not in the library: Theatre/New/New.mkv"]);
   save({ films: [good, { ...good, file: "Theatre/Gone/Gone.mp4", poster: "Theatre/Library/pictures/no.jpg", genres: [] }] });
   const said = checkLibrary(root).join("\n");
   assert.match(said, /Missing file: Theatre\/Gone\/Gone\.mp4/);

@@ -9,7 +9,7 @@ export const LIBRARY_FILE = 'Theatre/Library/library.json';
 export const LIBRARY_MAX_BYTES = 16 * 1024 * 1024;
 
 /** `videos` are all of them, with their details; `plain` the ones that are no episode of `series`. */
-export type Library = {/** Every film and episode. */ videos: DriveEntry[]; /** Films. */ plain: DriveEntry[]; series: Series[]};
+export type Library = {/** Every film and episode. */ videos: DriveEntry[]; /** Films. */ plain: DriveEntry[]; series: Series[]; /** The narrow groups. Each person sees the ones that suit them. */ narrow?: string[]};
 
 const str = (x: unknown): string | undefined => (typeof x === 'string' && x.trim() ? x.trim() : undefined);
 const nat = (x: unknown): number | undefined => (typeof x === 'number' && Number.isInteger(x) && x >= 0 ? x : undefined);
@@ -47,7 +47,7 @@ export function parseLibrary(text: string | null, videos: DriveEntry[]): Library
   const isFilm = (v: DriveEntry) => !told || films.has(v.path);
   // Someone's own videos are nobody's film: they are watched from the Drive on the web and the phones.
   const own = new Set(loose.filter(v => !isFilm(v)));
-  return {videos: all.filter(v => !own.has(v)), series, plain: loose.filter(isFilm)};
+  return {videos: all.filter(v => !own.has(v)), series, plain: loose.filter(isFilm), narrow: words(o?.rows)};
 }
 
 /** A long list from the hub, part by part. An older hub gives no total, and only the first part. */
@@ -130,8 +130,15 @@ export function forget({entry, series}: DriveCard, places: Places, now: number):
   };
 }
 
-/** All the thrillers together, all the horrors together: the genre with most in it first. Films without one end up in "More films". */
-export function genreRows(films: DriveEntry[], series: Series[]): Row[] {
+/**
+ * All the thrillers together, all the horrors together: the groups in `first` in that order, then the rest, the widest last.
+ * A narrow group that isn't in `first` is left out: it doesn't suit this person.
+ * Films without a genre end up in "More films".
+ */
+export function genreRows(films: DriveEntry[], series: Series[], narrow: string[] = [], first = narrow): Row[] {
+  const place = new Map(first.map((label, i) => [`genre/${label.toLowerCase()}`, i]));
+  const hidden = new Set(narrow.map(label => `genre/${label.toLowerCase()}`).filter(key => !place.has(key)));
+  const at = (r: Row) => place.get(r.key) ?? first.length;
   const rows = new Map<string, Row>();
   for (const c of [...fileCards(films), ...seriesCards(series)])
     for (const label of c.series?.genres ?? c.entry.genres ?? []) {
@@ -142,12 +149,12 @@ export function genreRows(films: DriveEntry[], series: Series[]): Row[] {
       rows.set(key, row);
     }
   const more: Row = {key: 'more', label: 'More films', cards: fileCards(films.filter(f => !f.genres?.length))};
-  return [...[...rows.values()].sort((a, b) => b.cards.length - a.cards.length || (a.label < b.label ? -1 : 1)), more].filter(r => r.cards.length);
+  return [...[...rows.values()].filter(r => !hidden.has(r.key)).sort((a, b) => at(a) - at(b) || a.cards.length - b.cards.length || (a.label < b.label ? -1 : 1)), more].filter(r => r.cards.length);
 }
 
 export type Wanted = {title: string; year: number | null; kind: 'film' | 'series'; why: string};
 /** From the hub: this person's likes (1) and dislikes (-1) by card id, and what they suggest. */
-export type Taste = {ratings: Record<string, number>; suggested: string[]; wanted: Wanted[]};
+export type Taste = {ratings: Record<string, number>; suggested: string[]; wanted: Wanted[]; /** The narrow groups that suit them, best first. An older hub doesn't say. */ rows?: string[]};
 export const NO_TASTE: Taste = {ratings: {}, suggested: [], wanted: []};
 
 /** The hub knows it by this name too (lib/driveTaste.ts). */
@@ -164,7 +171,7 @@ export function homeRows(lib: Library, places: Places, taste: Taste): Row[] {
     {key: 'suggested', label: 'You might like', cards: taste.suggested.flatMap(id => byId.get(id) ?? [])},
     {key: 'wanted', label: 'Worth adding to the drive', cards: taste.wanted.map(wantedCard)},
     {key: 'series', label: 'Series', cards: seriesCards(lib.series)},
-    ...genreRows(lib.plain, lib.series),
+    ...genreRows(lib.plain, lib.series, lib.narrow, taste.rows),
   ].filter(r => r.cards.length);
 }
 

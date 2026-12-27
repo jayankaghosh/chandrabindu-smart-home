@@ -61,14 +61,24 @@ test('without a readable library everything is still there, series found by thei
   expect(parseLibrary('\uFEFF' + JSON.stringify(LIB), FILES).series).toHaveLength(1);
 });
 
-test('one row per genre, the fullest first, films without one at the end, never a folder name', () => {
+test('one row per genre, the widest last, films without one at the end, never a folder name', () => {
   const rows = genreRows(lib.plain, lib.series);
   expect(rows.map(r => [r.label, ids(r.cards)])).toEqual([
-    ['Thriller', ['Swan (2010)/s.mp4', 'Menu/m.mkv', 'Lost']],
     ['Horror', ['Swan (2010)/s.mp4']],
     ['Mystery', ['Lost']],
+    ['Thriller', ['Swan (2010)/s.mp4', 'Menu/m.mkv', 'Lost']],
     ['More films', ['Loose.2001.mkv']],
   ]);
+  // The narrow groups come first, in the library's order; a name nothing has is no row.
+  const none = {films: {}, series: {}}, taste = {ratings: {}, suggested: [], wanted: []};
+  const first = read({...LIB, rows: ['mystery', 'Eerie', 'Thriller']});
+  expect(homeRows(first, none, taste).map(r => r.label).slice(-4)).toEqual(['Mystery', 'Thriller', 'Horror', 'More films']);
+  expect(pageRows('films', first, none, taste).map(r => r.label).slice(-2)).toEqual(['Thriller', 'Horror']);
+  // This person's own choice and order of them; the ones that don't suit them are gone, the rest stay.
+  const own = (rows: string[]) => homeRows(first, none, {...taste, rows}).map(r => r.label).slice(2);
+  expect(own(['Thriller', 'Mystery'])).toEqual(['Thriller', 'Mystery', 'Horror', 'More films']);
+  expect(own(['thriller'])).toEqual(['Thriller', 'Horror', 'More films']);
+  expect(own([])).toEqual(['Horror', 'More films']);
 });
 
 test('home: continue watching, recently added, suggestions, series, then genres', () => {
@@ -76,7 +86,7 @@ test('home: continue watching, recently added, suggestions, series, then genres'
   const started = {Lost: '400:1000:9:Lost/S1/1.mkv'};
   const taste = {ratings: {}, suggested: ['Lost', 'gone.mkv'], wanted: [{title: 'Heat', year: 1995, kind: 'film' as const, why: 'Tense.'}]};
   const rows = homeRows(lib, {films: places, series: started}, taste);
-  expect(rows.map(r => r.label)).toEqual(['Continue watching', 'Recently added', 'You might like', 'Worth adding to the drive', 'Series', 'Thriller', 'Horror', 'Mystery', 'More films']);
+  expect(rows.map(r => r.label)).toEqual(['Continue watching', 'Recently added', 'You might like', 'Worth adding to the drive', 'Series', 'Horror', 'Mystery', 'Thriller', 'More films']);
   // Carries on with the episode itself.
   expect(ids(rows[0].cards)).toEqual(['Lost/S1/1.mkv', 'Menu/m.mkv']);
   expect(rows[0].cards[0]).toMatchObject({series: {id: 'Lost'}, episode: {number: 1}});
@@ -94,8 +104,8 @@ test('Films and Series have rows like Home, of their own kind alone', () => {
     ['Recently added', ['Swan (2010)/s.mp4', 'Menu/m.mkv', 'Loose.2001.mkv']],
     ['You might like', ['Menu/m.mkv']],
     ['All films', ['Swan (2010)/s.mp4', 'Loose.2001.mkv', 'Menu/m.mkv']],
-    ['Thriller', ['Swan (2010)/s.mp4', 'Menu/m.mkv']],
     ['Horror', ['Swan (2010)/s.mp4']],
+    ['Thriller', ['Swan (2010)/s.mp4', 'Menu/m.mkv']],
   ]);
   // One series is not listed again under each of its genres.
   expect(pageRows('series', lib, places, taste).map(r => [r.label, ids(r.cards)])).toEqual([['Continue watching', ['Lost/S1/1.mkv']], ['All series', ['Lost']]]);

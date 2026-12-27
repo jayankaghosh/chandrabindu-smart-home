@@ -60,7 +60,9 @@ export function useTaste() {
   }, []);
   /** 1 likes it, -1 dislikes it, 0 takes that back. */
   const rate = useCallback(async (id: string, rating: number) => {
-    setTaste(await call<Taste>(TASTE, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, rating }) }));
+    const t = await call<Taste>(TASTE, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, rating }) });
+    // The groups stay as they are until Theatre is opened again.
+    setTaste((now) => ({ ...t, rows: now.rows }));
   }, []);
   return { taste, rate };
 }

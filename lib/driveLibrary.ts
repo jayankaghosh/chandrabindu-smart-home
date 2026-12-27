@@ -35,6 +35,11 @@ export function readLibrary(root: string): LibraryItem[] {
   try { return parseLibrary(fs.readFileSync(path.join(root, LIBRARY_FILE), "utf8")); } catch { return []; }
 }
 
+/** The narrow groups ("Eerie vibes"), in the library's own order. Each person sees the ones that suit them (driveTaste.ts). */
+export function narrowGroups(root: string): string[] {
+  try { return words(JSON.parse(fs.readFileSync(path.join(root, LIBRARY_FILE), "utf8").replace(/^\uFEFF/, "")).rows); } catch { return []; }
+}
+
 /** What is wrong with the library, in plain words; empty when all is well. People's own folders are left out. */
 export function checkLibrary(root: string): string[] {
   let text: string;
@@ -73,6 +78,8 @@ export function checkLibrary(root: string): string[] {
       if (str(e?.file)) video(e.file);
     }
   }
+  const used = new Set([...list(o.films), ...list(o.series)].flatMap((x) => words(x?.genres)));
+  for (const r of words(o.rows)) if (!used.has(r)) said.push(`Nothing is in the row "${r}"`);
   const walk = (rel: string) => {
     for (const d of fs.readdirSync(path.join(root, rel), { withFileTypes: true })) {
       if (d.name.startsWith(".")) continue;

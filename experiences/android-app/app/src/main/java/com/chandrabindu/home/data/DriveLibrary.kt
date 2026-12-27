@@ -30,8 +30,9 @@ data class Found(val ids: Set<String>, val words: List<String>) {
 
 data class Wanted(val title: String, val year: Int?, val why: String)
 
-/** From the hub: this person's likes (1) and dislikes (-1) by card id, and what they suggest. [due]: ask again and wait for new titles. */
-data class Taste(val ratings: Map<String, Int> = emptyMap(), val suggested: List<String> = emptyList(), val wanted: List<Wanted> = emptyList(), val due: Boolean = false) {
+/** From the hub: this person's likes (1) and dislikes (-1) by card id, and what they suggest. [due]: ask again and wait for new titles.
+ * [rows]: the narrow groups that suit them, best first; null from an older hub. */
+data class Taste(val ratings: Map<String, Int> = emptyMap(), val suggested: List<String> = emptyList(), val wanted: List<Wanted> = emptyList(), val due: Boolean = false, val rows: List<String>? = null) {
     companion object {
         fun parse(o: JSONObject): Taste {
             val ratings = o.optJSONObject("ratings")
@@ -44,6 +45,7 @@ data class Taste(val ratings: Map<String, Int> = emptyMap(), val suggested: List
                     Wanted(str(w, "title") ?: return@mapNotNull null, nat(w, "year"), str(w, "why").orEmpty())
                 },
                 o.optBoolean("due"),
+                o.optJSONArray("rows")?.let(::strings),
             )
         }
     }
@@ -58,9 +60,9 @@ private fun objects(o: JSONObject?, name: String): List<JSONObject> = o?.optJSON
  * Theatre/Library/library.json, the one file that says what the films and series on the drive are, and what the Drive's pages
  * make of it: Home's rows, the genres and the search. Its paths start from the top of the drive (main README, "Adding
  * films and shows"). [videos] are all of them, with their details; [plain] the films. A video that is neither a listed film
- * nor an episode of [series] is in none of them.
+ * nor an episode of [series] is in none of them. [narrow]: the narrow groups; each person sees the ones that suit them.
  */
-data class DriveLibrary(val videos: List<DriveEntry>, val plain: List<DriveEntry>, val series: List<Series>) {
+data class DriveLibrary(val videos: List<DriveEntry>, val plain: List<DriveEntry>, val series: List<Series>, val narrow: List<String> = emptyList()) {
     /** Nothing for Home's rows. */
     val homeEmpty = plain.isEmpty() && series.isEmpty()
 
@@ -73,7 +75,7 @@ data class DriveLibrary(val videos: List<DriveEntry>, val plain: List<DriveEntry
                 DriveRow("suggested", "You might like", taste.suggested.distinct().mapNotNull { byId[it] }),
                 DriveRow("wanted", "Worth adding to the drive", taste.wanted.map(::wantedCard).distinctBy { it.id }),
                 DriveRow("series", "Series", seriesCards(series)),
-            ) + genreRows(plain, series)
+            ) + genreRows(plain, series, narrow, taste.rows ?: narrow)
             ).filter { it.cards.isNotEmpty() }
     }
 
@@ -175,7 +177,7 @@ data class DriveLibrary(val videos: List<DriveEntry>, val plain: List<DriveEntry
             // Without a readable library nothing says which are films, so all of them stay with the films.
             val told = o?.optJSONArray("films") != null || o?.optJSONArray("series") != null
             val plain = SeriesFinder.plain(all, series).filter { v -> !told || films[v.path]?.let { str(it, "title") } != null }
-            return DriveLibrary(all, plain, series)
+            return DriveLibrary(all, plain, series, strings(o?.optJSONArray("rows")))
         }
 
         fun fileCards(entries: List<DriveEntry>) = entries.map { DriveCard(it) }
@@ -214,13 +216,21 @@ data class DriveLibrary(val videos: List<DriveEntry>, val plain: List<DriveEntry
         fun recentlyAdded(films: List<DriveEntry>, series: List<Series>, limit: Int): List<DriveCard> =
             (fileCards(films) + seriesCards(series)).sortedByDescending { c -> c.series?.episodes?.maxOf { it.entry.mtime } ?: c.entry.mtime }.take(limit)
 
-        /** All the thrillers together, all the horrors together: the genre with most in it first. Films without one end up in "More films". */
-        fun genreRows(films: List<DriveEntry>, series: List<Series>): List<DriveRow> =
-            (fileCards(films) + seriesCards(series)).flatMap { c -> (c.series?.genres ?: c.entry.genres).distinctBy { it.lowercase() }.map { it to c } }
+        /**
+         * All the thrillers together, all the horrors together: the groups in [first] in that order, then the rest, the widest last.
+         * A narrow group that isn't in [first] is left out: it doesn't suit this person.
+         * Films without a genre end up in "More films".
+         */
+        fun genreRows(films: List<DriveEntry>, series: List<Series>, narrow: List<String> = emptyList(), first: List<String> = narrow): List<DriveRow> {
+            val place = first.withIndex().associate { (i, label) -> "genre/${label.lowercase()}" to i }
+            val hidden = narrow.map { "genre/${it.lowercase()}" } - place.keys
+            return (fileCards(films) + seriesCards(series)).flatMap { c -> (c.series?.genres ?: c.entry.genres).distinctBy { it.lowercase() }.map { it to c } }
                 .groupBy({ it.first.lowercase() }) { it }
                 .map { (key, l) -> DriveRow("genre/$key", l.last().first, l.map { it.second }) }
-                .sortedWith(compareBy({ -it.cards.size }, { it.label })) +
+                .filter { it.key !in hidden }
+                .sortedWith(compareBy({ place[it.key] ?: first.size }, { it.cards.size }, { it.label })) +
                 listOf(DriveRow("more", "More films", fileCards(films.filter { it.genres.isEmpty() }))).filter { it.cards.isNotEmpty() }
+        }
 
         /** The hub knows it by this name too (lib/driveTaste.ts). */
         private fun wantedCard(w: Wanted) = DriveCard(

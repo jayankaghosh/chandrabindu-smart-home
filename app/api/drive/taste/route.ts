@@ -3,8 +3,9 @@ import { callLlm } from "@/lib/ai";
 import { getSession, guard } from "@/lib/auth";
 import { getLlm } from "@/lib/config";
 import { requireDrive } from "@/lib/driveApi";
-import { readLibrary } from "@/lib/driveLibrary";
-import { due, rate, ratingsOf, refresh, suggest, wanted } from "@/lib/driveTaste";
+import { narrowGroups, readLibrary } from "@/lib/driveLibrary";
+import { mergePlaces } from "@/lib/drivePlaces";
+import { due, groupsFor, rate, ratingsOf, refresh, suggest, wanted } from "@/lib/driveTaste";
 import { driveRoot } from "@/lib/drive";
 import { homeOnly } from "@/lib/lanGuard";
 
@@ -17,7 +18,7 @@ const view = (user: string, root: string) => {
   return { ratings, suggested: suggest(library, ratings), wanted: getLlm() ? wanted(user, library) : [] };
 };
 
-/** This person's likes and suggestions. `?wait=1` first gets new ideas from the AI, when some are due (`due`). */
+/** This person's likes, suggestions and `rows`, the narrow groups that suit them. `?wait=1` first gets new ideas from the AI, when some are due (`due`). */
 export async function GET(req: Request) {
   const ctx = requireDrive(req);
   if (ctx instanceof NextResponse) return ctx;
@@ -28,10 +29,11 @@ export async function GET(req: Request) {
     await refresh(user, readLibrary(ctx.root), (q) => callLlm(llm, q, { maxTokens: 700, temperature: 0.7, jsonObject: true, feature: "drive" }));
     return NextResponse.json({ ...view(user, ctx.root), due: false });
   }
-  return NextResponse.json({ ...view(user, ctx.root), due: ask });
+  const rows = groupsFor(readLibrary(ctx.root), narrowGroups(ctx.root), ratingsOf(user), mergePlaces(user, {}));
+  return NextResponse.json({ ...view(user, ctx.root), rows, due: ask });
 }
 
-/** PUT {id, rating: 1 | -1 | 0}. Not requireDrive: a paired TV may not change the drive, but it may say what it likes. */
+/** PUT {id, rating: 1 | -1 | 0}. No `rows`: they stay put until the Drive is opened again, so none goes from under the remote. Not requireDrive: a paired TV may not change the drive, but it may say what it likes. */
 export async function PUT(req: Request) {
   const denied = guard() ?? homeOnly(req);
   if (denied) return denied;

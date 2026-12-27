@@ -190,7 +190,10 @@ overwrite a video that is already there.
    - **Descriptions**: one to three short sentences in your own words, about 200 characters, with nothing given away.
    - **Genres**: two or three, the main one first, in words already used in the file where they fit. Each genre is a row.
      After them, in the same list, every **group** that fits ("Mind-benders", "Christmas films", "From great directors",
-     "Under 100 minutes"): each is a row too, for someone who doesn't know what to watch. Three titles make a new group.
+     "Under 100 minutes"): each is a row too, for someone who doesn't know what to watch. Three titles make a new group; the narrower, the better.
+   - **`rows`** (at the top of the file, beside `films`): the narrow groups ("Eerie vibes", "First love", "Under the sea").
+     Each person sees up to 15 of them, first on the page: the hub weighs their likes and dislikes and what they are watching.
+     Until they like or watch something, it is this order. Every other row follows, the widest last, so "Animation" ends up at the bottom.
    - **Keywords**: about ten things someone might search for: subject, place, mood, director, lead actors.
    - **Rating**: its age certificate, from a source that says so: India's (U, UA 13+, A) if you can find it, else the UK's
      or the US's. For one meant for adults also `"warnings": ["strong violence", "drug use"]`, the reasons in a few words

@@ -118,7 +118,9 @@ final class TheatreStore {
     func rate(_ id: String, _ rating: Int) async {
         do {
             guard let drive = home.drive else { throw DriveError.offLan }
-            taste = try await drive.rate(id, rating)
+            var new = try await drive.rate(id, rating)
+            new.rows = taste.rows // The groups stay put until the Theatre is opened again.
+            taste = new
             toast = rating > 0 ? "Liked" : rating < 0 ? "You will see less like this" : "Taken back"
         } catch { toast = "That couldn't be saved. Try again." }
     }
