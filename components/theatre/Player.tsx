@@ -8,7 +8,7 @@ import { openFeed, type Feed } from "@tv/drive/mkv/feed";
 import type { Track } from "@tv/drive/mkv/mkv";
 import { clock, parseResume, placeToKeep, seekTarget, shouldOffer, timeLeft } from "@tv/drive/resume";
 import { createScan, SCAN_TICK_MS, TAP_MS, type ScanView } from "@tv/drive/scan";
-import { episodeTitle, type FilmTitle, type Series } from "@tv/drive/series";
+import { countFrom, episodeTitle, offerAt, offersAgain, UP_NEXT_SECONDS, type FilmTitle, type Series } from "@tv/drive/series";
 import { cueAt, insideSubs, parseCues, pickSidecar, sidecars, subsChoice, trackLabels, type Cue, type Sidecar } from "@tv/drive/subtitles";
 import type { DriveEntry } from "@tv/drive/titles";
 import circuit from "@tv/../assets/player/circuit.png";
@@ -46,7 +46,6 @@ const BAR_MS = 4000;
 const REST_MS = 3500;
 const PUFF_MS = 800;
 const HOLD_MS = 400;
-const UP_NEXT_SECONDS = 10;
 const UNWATCHED = 3;
 const SUBS_KEY = "theatre-subs";
 const SIZE_KEY = "theatre-cue-size";
@@ -176,14 +175,16 @@ function FilmPlayer({ entry, title, startAtMs, series, username, house, kept, sc
   const save = () => {
     const v = video.current;
     if (!v || !played.current) return;
-    const at = ms(v.currentTime), length = ms(v.duration);
+    const length = ms(v.duration), now = ms(v.currentTime), at = now >= offerAt(series, entry.path, length) ? length : now;
     const place = placeToKeep(at, length, Date.now());
     if (!place) return;
     savePlace(username, "films", entry.path, place);
     onProgress(entry, at, length);
   };
-  const latest = useRef({ save, onNext });
-  latest.current = { save, onNext };
+  /** The next episode was offered before the end of this one. */
+  const offered = useRef(false);
+  const latest = useRef({ save, onNext, upNext, free: true });
+  latest.current = { save, onNext, upNext, free: !upNext && !still && !panel && !fast };
 
   const touched = () => {
     kept.unwatched = 0;
@@ -270,9 +271,23 @@ function FilmPlayer({ entry, title, startAtMs, series, username, house, kept, sc
       let to = 0;
       for (let i = 0; i < b.length; i++) if (b.start(i) <= v.currentTime + 0.3) to = Math.max(to, b.end(i));
       setReady(feed.current?.readyMs() ?? ms(to));
+      const at = ms(v.currentTime), length = ms(v.duration);
+      if (at < offerAt(series, entry.path, length)) offered.current = false;
+      else if (!offered.current && !v.paused && !v.ended && latest.current.free && !scan.active()) {
+        const n = latest.current.onNext(entry);
+        // Whether anyone is still there is asked at the end.
+        if (n && kept.unwatched + 1 < UNWATCHED) {
+          offered.current = true;
+          kept.unwatched++;
+          setLeft(countFrom(at, length));
+          setUpNext(n);
+        }
+      }
       if (!v.paused && ++ticks % 10 === 0) latest.current.save();
     }, 500);
     return () => clearInterval(t);
+    // One player per film, so `series` and `entry` stay the same.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [opened]);
   // Closing the tab keeps the place.
   useEffect(() => {
@@ -308,14 +323,18 @@ function FilmPlayer({ entry, title, startAtMs, series, username, house, kept, sc
 
   useEffect(() => {
     if (!upNext) return;
-    let n = UP_NEXT_SECONDS;
-    setLeft(n);
+    let n = left;
     const t = setInterval(() => {
+      // It waits while this one is paused.
+      const v = video.current;
+      if (v?.paused && !v.ended) return;
       if (--n > 0) return setLeft(n);
       clearInterval(t);
       onAdvance(upNext);
     }, 1000);
     return () => clearInterval(t);
+    // `left` was set together with the card.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [upNext, onAdvance]);
 
   useEffect(() => {
@@ -622,6 +641,9 @@ function FilmPlayer({ entry, title, startAtMs, series, username, house, kept, sc
           setOver(true);
           setPanel(null);
           save();
+          const length = ms(video.current?.duration ?? 0);
+          if (latest.current.upNext || (offered.current && !offersAgain(offerAt(series, entry.path, length), length))) return;
+          setLeft(UP_NEXT_SECONDS);
           const n = latest.current.onNext(entry);
           if (n && ++kept.unwatched >= UNWATCHED) setStill(n);
           else setUpNext(n);
@@ -638,7 +660,7 @@ function FilmPlayer({ entry, title, startAtMs, series, username, house, kept, sc
         </div>
       )}
       {showing && buffering && !mark && !over && !fast && <span className={s.spinner} aria-label="Loading" />}
-      {showing && cue && !mark && !resting && !upNext && !still && <p className={cx(s.cue, s[size], ui && !panel && s.cueRaised, panel && s.cueAside)}><span>{cue}</span></p>}
+      {showing && cue && !mark && !resting && !(upNext && over) && !still && <p className={cx(s.cue, s[size], ui && !panel && s.cueRaised, upNext && s.cueOver, panel && s.cueAside)}><span>{cue}</span></p>}
 
       {ui && (
         <div className={cx(s.controls, resting && s.shade)}>

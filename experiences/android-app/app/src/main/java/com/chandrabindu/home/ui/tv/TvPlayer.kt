@@ -183,6 +183,7 @@ private fun TvVideo(
         row = null
         panel = null
     }
+    film.busy = { scan.active || scan.holding || row != null || panel != null }
     // A scan ends as the app is left, with the film where it was before.
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { dropScan() }
     // The value as drawn, not the live one: a release and a new press between two frames must not end the timer.
@@ -346,8 +347,8 @@ private fun TvVideo(
         val ui = showing && upNext == null && still == null && (mark != null || row != null || panel != null || !playing || bar)
         // Above the controls, and beside an open panel.
         FilmPicture(
-            film, subs = showing && mark == null && !resting && upNext == null && still == null, cue = film.cueSize.tv,
-            bottom = (if (ui && panel == null) 168f else 47f) / 540f, right = if (panel != null) 400 else 0,
+            film, subs = showing && mark == null && !resting && !(over && upNext != null) && still == null, cue = film.cueSize.tv,
+            bottom = (if ((ui && panel == null) || upNext != null) 168f else 47f) / 540f, right = if (panel != null) 400 else 0,
         )
         if (!opened && trouble == null && !(asking && film.ready)) Opening(repo, entry, title)
         if (showing && playing && (buffering || film.mending) && mark == null && !over) Spinner(48.dp, Accent)

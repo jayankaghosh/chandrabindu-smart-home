@@ -43,6 +43,13 @@ class SeriesTest {
         assertEquals("The Office US (2005)", SeriesFinder.detect(l, emptyList())[0].title)
     }
 
+    @Test fun theNextEpisodeIsOfferedAtItsTimeOrFiveSecondsBeforeTheEnd() {
+        fun at(nextAt: Int?, dur: Long) = Series("Lost", "Lost", listOf(Episode(1, 1, null, v("a.mkv"), nextAt = nextAt))).offerAt("a.mkv", dur)
+        assertEquals(listOf(95_000L, 60_000L, 45_000L, Long.MAX_VALUE), listOf(at(null, 100_000), at(60, 100_000), at(60, 50_000), at(60, 0)))
+        assertEquals(listOf(10, 5, 1), listOf(Series.countFrom(60_000, 100_000), Series.countFrom(95_200, 100_000), Series.countFrom(100_000, 100_000)))
+        assertEquals(listOf(true, false), listOf(Series.offersAgain(60_000, 100_000), Series.offersAgain(95_000, 100_000)))
+    }
+
     @Test fun nextEpisodeRunsAcrossSeasons() {
         val s = SeriesFinder.detect(lost, emptyList())[0]
         assertEquals("joy/Shows/Lost/Season 2/Lost.S02E01.mkv", MediaTitles.nextInRow(s.entries, "joy/Shows/Lost/Season 1/Lost.S01E02.mkv")?.path)

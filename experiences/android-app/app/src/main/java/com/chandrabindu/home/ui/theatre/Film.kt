@@ -64,7 +64,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withTimeoutOrNull
 
 private const val SUBS_PREFS = "drive-subs"
-private const val UP_NEXT_SECONDS = 10
 private const val PUFF_MS = 800L
 private const val REWIND_MS = 250L
 
@@ -146,6 +145,10 @@ internal class Film(
 
     /** The film ended or broke: whatever is open over it goes away. */
     var onStopped: () -> Unit = {}
+    /** A panel, a scan or the like is open over it: the next episode waits. */
+    var busy: () -> Boolean = { false }
+    // The next episode was offered before the end of this one.
+    private var offered = false
     // Resume on a series screen already chose the place: no question.
     var asking by mutableStateOf(saved != null && startAt == null)
     var trouble by mutableStateOf(if (url == null) Trouble.HUB else null)
@@ -181,7 +184,7 @@ internal class Film(
         private set
     var upNext by mutableStateOf<DriveEntry?>(null)
     var still by mutableStateOf<DriveEntry?>(null)
-    var left by mutableIntStateOf(UP_NEXT_SECONDS)
+    var left by mutableIntStateOf(Series.UP_NEXT_SECONDS)
     var noJump by mutableStateOf(false)
     // Where the film was asked to resume from; 0 once it starts over.
     private var resumed = saved?.first ?: 0L
@@ -205,8 +208,20 @@ internal class Film(
         if (asking || trouble != null || d <= 0) return
         val p = player.currentPosition
         if (!Resume.counts(p, resumed, refusesJumps())) return
-        repo.places.saveFilm(entry.path, Resume.toKeep(p, d))
-        onProgress(entry, p, d)
+        val at = if (p >= offerAt(d)) d else p
+        repo.places.saveFilm(entry.path, Resume.toKeep(at, d))
+        onProgress(entry, at, d)
+    }
+    private fun offerAt(dur: Long) = series?.offerAt(entry.path, dur) ?: Long.MAX_VALUE
+    /** The next episode, once this one's story is over. */
+    fun offer() {
+        if (pos < offerAt(dur)) { offered = false; return }
+        // Whether anyone is still there is asked at the end.
+        if (offered || next == null || over || !rolling || held != 0 || still != null || busy() || kept.unwatched + 1 >= UNWATCHED) return
+        offered = true
+        kept.unwatched++
+        left = Series.countFrom(pos, dur)
+        upNext = next
     }
     private fun fail(why: Trouble) {
         if (trouble != null) return
@@ -245,6 +260,9 @@ internal class Film(
         letGo()
         onStopped()
         save()
+        val d = player.duration.coerceAtLeast(0)
+        if (upNext != null || (offered && !Series.offersAgain(offerAt(d), d))) return
+        left = Series.UP_NEXT_SECONDS
         if (next != null && ++kept.unwatched >= UNWATCHED) still = next else upNext = next
     }
     override fun onTracksChanged(t: Tracks) {
@@ -398,6 +416,7 @@ internal fun rememberFilm(
             film.pos = player.currentPosition
             film.dur = player.duration.coerceAtLeast(0)
             film.loaded = player.bufferedPosition
+            film.offer()
             // Also every 5 s, in case the TV is switched off at the wall mid-film.
             if (film.rolling && ++ticks % 10 == 0) film.save()
             delay(500)
@@ -418,9 +437,12 @@ internal fun rememberFilm(
     }
     LaunchedEffect(film.upNext) {
         val n = film.upNext ?: return@LaunchedEffect
-        for (s in UP_NEXT_SECONDS downTo 1) {
-            film.left = s
+        while (true) {
             delay(1_000)
+            // It waits while this one is paused.
+            if (!film.wanted && !film.over) continue
+            if (film.left <= 1) break
+            film.left--
         }
         onPlay(n)
     }

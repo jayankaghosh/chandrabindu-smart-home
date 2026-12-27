@@ -161,7 +161,7 @@ data class DriveLibrary(val videos: List<DriveEntry>, val plain: List<DriveEntry
                     objects(n, "episodes").mapNotNull { e ->
                         Episode(
                             nat(n, "season") ?: return@mapNotNull null, nat(e, "episode") ?: return@mapNotNull null, str(e, "title"),
-                            byPath[e.optString("file")] ?: return@mapNotNull null, str(e, "description"),
+                            byPath[e.optString("file")] ?: return@mapNotNull null, str(e, "description"), nat(e, "nextAt"),
                         )
                     }
                 }

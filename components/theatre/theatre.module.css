@@ -202,6 +202,7 @@
 .medium { font-size: calc(var(--u) * 32); }
 .large { font-size: calc(var(--u) * 40); }
 .cueRaised { bottom: calc(var(--u) * 150); }
+.cueOver { bottom: calc(var(--u) * 230); }
 .cueAside { left: 4%; right: calc(var(--u) * 420); }
 .ask { position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(var(--u) * 14); padding: 0 8%; background: rgb(5 5 9 / 0.78); text-align: center; }
 .solid { background: var(--ink); }

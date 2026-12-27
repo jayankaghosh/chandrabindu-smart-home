@@ -1,7 +1,10 @@
 package com.chandrabindu.home.data
 
 /** One episode of a [Series]. [title] and [description] are from the library; without a title it shows as "Episode N". */
-data class Episode(val season: Int, val number: Int, val title: String?, val entry: DriveEntry, val description: String? = null) {
+data class Episode(
+    val season: Int, val number: Int, val title: String?, val entry: DriveEntry, val description: String? = null,
+    /** Seconds in: where its story is over and only credits are left. */ val nextAt: Int? = null,
+) {
     val label: String get() = title ?: "Episode $number"
 
     /** "S1 E2", or "Special 2" in season 0. */
@@ -34,7 +37,22 @@ data class Series(val folder: String, val title: String, val episodes: List<Epis
         return if (p.finished) episodes.getOrNull(i + 1)?.let { it to 0L } else episodes[i] to p.pos
     }
 
+    /** From here on the next episode is offered and this one counts as watched: its [Episode.nextAt], or 5 seconds before the end. */
+    fun offerAt(path: String, durMs: Long): Long {
+        val e = episodes.firstOrNull { it.entry.path == path }?.takeIf { durMs > 0 } ?: return Long.MAX_VALUE
+        return e.nextAt?.let { it * 1000L }?.takeIf { it in 1 until durMs } ?: (durMs - 5_000).coerceAtLeast(0)
+    }
+
     companion object {
+        /** The countdown to the next episode. */
+        const val UP_NEXT_SECONDS = 10
+
+        /** Whether to offer it again at the very end after a no: only when the first time was well before it. */
+        fun offersAgain(offeredMs: Long, durMs: Long) = durMs - offeredMs > UP_NEXT_SECONDS * 1000
+
+        /** The countdown, cut short where the episode ends sooner. */
+        fun countFrom(posMs: Long, durMs: Long) = ((durMs - posMs + 999) / 1000).toInt().coerceIn(1, UP_NEXT_SECONDS)
+
         /** Season 0 holds the specials. */
         fun seasonLabel(season: Int) = if (season == 0) "Specials" else "Season $season"
     }

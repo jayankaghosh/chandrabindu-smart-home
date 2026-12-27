@@ -178,6 +178,7 @@ private fun PhoneVideo(
     }
     LaunchedEffect(film.held) { film.rewind() }
     LaunchedEffect(panel) { if (panel != null) film.letGo() }
+    film.busy = { panel != null || drag != null }
     fun press(act: () -> Unit) {
         poke++
         act()
@@ -220,7 +221,7 @@ private fun PhoneVideo(
     ) {
         val ui = showing && film.upNext == null && film.still == null && panel == null && film.held == 0 && (!film.playing || bar || drag != null)
         // Above the controls.
-        FilmPicture(film, subs = showing && !resting && drag == null && film.upNext == null && film.still == null, cue = film.cueSize.phone, bottom = if (ui) 0.36f else 0.07f)
+        FilmPicture(film, subs = showing && !resting && drag == null && !(film.over && film.upNext != null) && film.still == null, cue = film.cueSize.phone, bottom = if (ui || film.upNext != null) 0.36f else 0.07f)
         if (!film.opened && film.trouble == null && !(film.asking && film.ready)) {
             Opening(repo, entry, title)
             Box(Modifier.align(Alignment.TopStart).playerEdges()) { RoundButton(Lucide.ChevronLeft, "Back", onClick = onClose) }

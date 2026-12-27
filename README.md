@@ -184,7 +184,7 @@ overwrite a video that is already there.
                    "genres": ["Drama", "Mystery"], "keywords": ["island"], "poster": "…", "backdrop": "…",
                    "seasons": [ { "season": 1, "episodes": [
                      { "episode": 1, "file": "Theatre/Lost/Season 1/Lost.S01E01.mkv", "title": "Pilot",
-                       "description": "What the episode is about." } ] } ] } ] }
+                       "description": "What the episode is about.", "nextAt": 2465 } ] } ] } ] }
    ```
 
    - **Descriptions**: one to three short sentences in your own words, about 200 characters, with nothing given away.
@@ -197,6 +197,9 @@ overwrite a video that is already there.
      each: it then asks before it starts (below).
    - `found` is the hub's own: the words "Search with AI" found a title by, so the ordinary search finds it too. Nothing
      shows it. Leave it as it is, and start each edit from the hub's current file.
+   - **`nextAt`** (optional, episodes only): how many whole seconds into the episode the players offer the next one, so nobody
+     has to sit through the credits. Set it to where the story is over: after any scene that follows the credits. The episode
+     counts as watched from there. Without it the next episode is offered 5 seconds before the end.
    - Never change a series' `folder`: saved places and likes hang on it. Season 0 is Specials.
 6. **Check.** The checksums match, then `node scripts/check-library.mjs <the drive's folder>` says
    "The library is complete." It names broken paths, missing details and videos nobody listed. Those show nowhere

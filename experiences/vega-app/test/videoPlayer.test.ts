@@ -880,6 +880,71 @@ describe('the buttons', () => {
     expect(view.queryByText('Still watching Lost?')).toBeNull();
     expect(onClose).not.toHaveBeenCalled();
   });
+  describe('the next episode before the end', () => {
+    const CARD = /^Next episode in/;
+    afterEach(() => eps.forEach((e: any) => delete e.nextAt));
+    const at = async (sec: number) => {
+      act(() => void (MockPlayer.last.currentTime = sec));
+      await pass(1);
+    };
+    const no = async () => {
+      await tap('back');
+      back();
+    };
+    it('comes at its time, counts this one as watched and turns to it', async () => {
+      (eps[0] as any).nextAt = 7000;
+      const {view} = await show();
+      await pass(3);
+      await at(6990);
+      expect(view.queryByText(CARD)).toBeNull();
+      await pass(10);
+      expect(view.getByText(CARD)).toBeTruthy();
+      await pass(12);
+      expect(MockPlayer.last.src).toContain('Lost%2F2.mp4');
+      expect(mockStore['drive-resume:h1|mia|Lost/1.mp4']).toMatch(/^7200000:7200000:/);
+    });
+    it('comes 5 seconds before the end without one, and turns as it ends', async () => {
+      const {view} = await show();
+      await pass(3);
+      await at(7190);
+      expect(view.queryByText(CARD)).toBeNull();
+      await pass(5);
+      expect(view.getByText(/^Next episode in [45]$/)).toBeTruthy();
+      await pass(5);
+      expect(MockPlayer.last.src).toContain('Lost%2F2.mp4');
+    });
+    it('after a no at the credits it comes back only at the end, and a jump back starts over', async () => {
+      (eps[0] as any).nextAt = 7000;
+      const {view} = await show();
+      await pass(3);
+      await at(7001);
+      expect(view.getByText(CARD)).toBeTruthy();
+      await no();
+      await pass(20);
+      expect(view.queryByText(CARD)).toBeNull();
+      const p = MockPlayer.last;
+      act(() => p.finish());
+      expect(view.getByText('Next episode in 10')).toBeTruthy();
+      await no();
+      await at(6000);
+      expect(view.queryByText(CARD)).toBeNull();
+      act(() => p.play());
+      p.ended = false;
+      await at(7001);
+      expect(view.getByText(CARD)).toBeTruthy();
+    });
+    it('waits while the episode is paused', async () => {
+      (eps[0] as any).nextAt = 7000;
+      const {view} = await show();
+      await pass(3);
+      await at(7001);
+      const p = MockPlayer.last;
+      act(() => p.pause());
+      await pass(30);
+      expect(MockPlayer.last).toBe(p);
+      expect(view.getByText(CARD)).toBeTruthy();
+    });
+  });
   it('waits for the answer, then goes on', async () => {
     const {view} = await show();
     await finish();

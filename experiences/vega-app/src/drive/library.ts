@@ -35,7 +35,7 @@ export function parseLibrary(text: string | null, videos: DriveEntry[]): Library
       list(n?.episodes).flatMap((e): Episode[] => {
         const season = nat(n.season), number = nat(e?.episode), entry = byPath.get(e?.file);
         if (season === undefined || number === undefined || !entry) return [];
-        return [{season, number, title: str(e.title) ?? null, description: str(e.description) ?? null, entry}];
+        return [{season, number, title: str(e.title) ?? null, description: str(e.description) ?? null, nextAt: nat(e.nextAt), entry}];
       }),
     );
     return episodes.length ? [{folder, id: folder, title, ...details(s), episodes: sorted(episodes)}] : [];

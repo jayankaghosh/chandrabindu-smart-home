@@ -546,8 +546,9 @@ real time when the gateway is up.
        question come up before it starts. Tell the user which certificate was used, and when none could be found.
     7. **Copy** the folder into **`Theatre/`** on the drive (`/home/joy/shared/Theatre/<film or show>/`, never beside it), each file under a hidden name (`.incoming.part`), compare checksums, then rename it. Never overwrite a video.
     8. **Put all of it in the JSON,** `Theatre/Library/library.json`, every path in it starting with `Theatre/`: for a film, title, year, description, genres, keywords, poster,
-       backdrop, rating and warnings; for a series the same, plus `seasons` with every episode's number, file, title and
-       description. Copy the old `library.json` aside before replacing it.
+       backdrop, rating and warnings; for a series the same, plus `seasons` with every episode's number, file, title,
+       description and `nextAt` (the second its credits start, found by looking at that very file's last minutes; if a scene
+       follows the credits, where that scene ends). Copy the old `library.json` aside before replacing it.
     9. **Check:** `node scripts/check-library.mjs <the drive's folder>` on the hub, until no film or show is named (it looks
        only in Theatre; someone's own videos belong in their folder in `Drive/`).
     10. **Delete it from the Mac:** once the checksums match, the download and anything made from it go to the Mac's Trash.
@@ -564,6 +565,9 @@ real time when the gateway is up.
     changes this file and `Theatre/Library/pictures` in the same go.** Film and season folders hold only videos and their
     subtitles. Older `film.json`, `series.json`, `poster.jpg` and `fanart.jpg` files are no longer read when
     a film is in the library; they stay only until every TV has an app that reads the library.
+  - **Next episode** (`offerAt` in `series.ts` and `Series.kt`, `Episode.offerAt` in `DriveSeries.swift`): all players offer it at the
+    episode's `nextAt` (seconds, `library.json`), else 5 seconds before the end, with a 10 second countdown cut short by the end. From there
+    the episode is saved as watched. "Stay" at a `nextAt` is asked once more at the end. Films in a row still wait for the end.
   - **Search with AI** (`lib/driveAiSearch.ts`, `POST /api/drive/ai-search {q}` -> `{ids, words}`, allowed for a paired TV): a
     button beside the web Theatre's search box and under both TVs' keyboards. The LLM set in Settings picks from the numbered
     titles, years and keywords (400 at a time), names titles from memory beside that, and then **checks its own picks**, since small
