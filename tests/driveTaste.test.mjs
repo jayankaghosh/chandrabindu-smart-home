@@ -96,6 +96,8 @@ test("the narrow groups weigh likes, dislikes and what is being watched", () => 
   assert.deepEqual(got({}, { films: { [id("E")]: at(500000, 60), [id("F")]: at(500000) } }).slice(0, 2), ["Heist", "Space"]);
   assert.deepEqual(got({}, { films: { [id("E")]: at(990000), [id("F")]: at(500000) } }).slice(0, 2), ["Heist", "Space"]);
   assert.deepEqual(got({}, { films: { [id("E")]: at(1000), [id("F")]: `0:0:${now}` } }), names);
+  // Seen to the end once still counts when it was barely started again.
+  assert.equal(got({}, { films: { [id("F")]: at(1000), [`seen:${id("F")}`]: at(990000) } })[0], "Heist");
   // A dislike says more than having watched it.
   assert.ok(!got({ [id("E")]: -1 }, { films: { [id("E")]: at(500000) } }).includes("Space"));
 });

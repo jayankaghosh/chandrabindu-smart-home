@@ -108,6 +108,30 @@ final class DriveLibraryTests: XCTestCase {
         XCTAssertEqual(series.map { ids($0.cards) }, [["Lost/S1/1.mkv"], ["Lost"]])
     }
 
+    func testWhatWasSeenIsOnlyInWatchItAgain() {
+        let swan = "Swan (2010)/s.mp4", menu = "Menu/m.mkv", loose = "Loose.2001.mkv", taste = Taste(suggested: [swan, "Lost"])
+        // Swan was seen, Loose was seen and barely started again, and The Menu is being watched a second time.
+        let places = Places(films: [swan: "99000:100000:5", loose: "0:100000:8", "seen:\(loose)": "99000:100000:7", menu: "60000:100000:9", "seen:\(menu)": "99000:100000:3"])
+        let home = lib.rows(.home, places: places, taste: taste)
+        XCTAssertEqual(home.map(\.label), ["Continue watching", "Recently added", "You might like", "Watch it again", "Series", "Mystery", "Thriller"])
+        XCTAssertEqual(home.map { ids($0.cards) }, [[menu], ["Lost"], ["Lost"], [loose, swan], ["Lost"], ["Lost"], ["Lost"]])
+        let films = lib.rows(.films, places: places, taste: taste)
+        XCTAssertEqual(films.map(\.label), ["Continue watching", "Watch it again"])
+        XCTAssertEqual(films.map { ids($0.cards) }, [[menu], [loose, swan]])
+        XCTAssertEqual(ids(DriveFinder(lib).find("swan")), [swan])
+    }
+
+    func testASeriesIsSeenAfterItsLastEpisodeOrOnceEveryEpisodeWas() {
+        func shown(_ films: [String: String], _ series: [String: String] = [:]) -> [String] {
+            lib.rows(.series, places: Places(films: films, series: series), taste: Taste()).map(\.label)
+        }
+        XCTAssertEqual(shown([:], ["Lost": "990:1000:5:Lost/S0/1.mkv"]), ["Watch it again"])
+        XCTAssertEqual(shown([:], ["Lost": "990:1000:5:Lost/S1/2.mkv"]), ["Continue watching", "All series"])
+        let every = ["Lost/S1/1.mkv": "400:1000:9", "seen:Lost/S1/1.mkv": "990:1000:1", "seen:Lost/S1/2.mkv": "990:1000:2", "Lost/S0/1.mkv": "990:1000:3"]
+        XCTAssertEqual(shown(every, ["Lost": "400:1000:9:Lost/S1/1.mkv"]), ["Continue watching"])
+        XCTAssertEqual(shown(every), ["Watch it again"])
+    }
+
     func testForgetting() {
         let l = lib, lost = l.series[0], menu = DriveCard(l.plain[1])
         let places = Places(films: ["Menu/m.mkv": "60000:100000:5", "Swan (2010)/s.mp4": "99000:100000:5", "Lost/S1/1.mkv": "990:1000:8", "Lost/S1/2.mkv": "400:1000:9"],

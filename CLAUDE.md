@@ -621,6 +621,10 @@ real time when the gateway is up.
     in `library.ts`, `DriveLibrary.kt` and `DriveLibrary.swift` saves a place with **length 0**, `0:0:<now>`, for the film,
     or for the series (its last episode's path at the end) and every episode of it with a place. Length 0 = never played: no
     row, no resume, no Watched ticks. Never delete a place, or another device brings it back. Likes (`driveTaste`) stay.
+  - **Watched titles** (`seenAt` in `library.ts`, `DriveLibrary.kt` and `DriveLibrary.swift`: change them together): a film or series this
+    person has seen to the end (the last 5 %; a series: its last episode, or every episode) is in **no row but Watch it again** (in the
+    middle of each rows page, last seen first), Continue watching while it is watched again, and Search. The hub keeps a finished film's
+    place a second time under `seen:<path>` in `films` (`mergePlaces`), so starting it again doesn't make it look new. Nothing takes that back.
   - **Log actions:** `DRIVE_UPLOAD`, `DRIVE_FOLDER`, `DRIVE_RENAME`, `DRIVE_MOVE`,
     `DRIVE_DELETE`, `DRIVE_SHARE`, `DRIVE_UNSHARE`.
   - **UI:** Sleek "Drive" tile + screen (`DriveBrowser`), Nebula dock panel. Off the
@@ -1028,7 +1032,7 @@ the app:
   only those with something in them; **no videos of one's own, photos, music or documents**) and one page beside it. Back: page -> Home -> menu ->
   launcher. Home = the focused title over its picture and one row of posters at a time: Continue watching, Recently
   added, You might like, Worth adding to the drive, Series, one row per genre or group (the narrow ones that suit this person first, then the widest last), More films. Films and Series are the same
-  screen with their own rows (`pageRows`: Continue watching, Recently added, You might like, All films / All series, genres).
+  screen with their own rows (`pageRows`: Continue watching, Recently added, You might like, All films / All series, genres), all without what was watched, which is in Watch it again.
   The shade over the picture keeps the words readable on a white picture: check any change to it on one. **Never show folder names.**
   Holding Select (or Menu) on a film, series or episode opens Play / Like / Dislike. The pause screen has Like / Dislike under
   the description too (Up reaches them; pressing the chosen one again takes it back; an episode's goes to its series). Search looks through titles, episodes,

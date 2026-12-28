@@ -122,6 +122,33 @@ class DriveLibraryTest {
         assertEquals(listOf("Continue watching" to listOf("Lost/S1/1.mkv"), "All series" to listOf("Lost")), lib.seriesRows(places, taste).map { it.label to ids(it.cards) })
     }
 
+    @Test fun whatWasSeenIsOnlyInWatchItAgainInTheMiddle() {
+        val taste = Taste(suggested = listOf("Swan (2010)/s.mp4", "Lost"))
+        val (swan, menu, loose) = listOf("Swan (2010)/s.mp4", "Menu/m.mkv", "Loose.2001.mkv")
+        // Swan was seen, Loose was seen and barely started again, and The Menu is being watched a second time.
+        val places = Places(mapOf(swan to "99000:100000:5", loose to "0:100000:8", "seen:$loose" to "99000:100000:7", menu to "60000:100000:9", "seen:$menu" to "99000:100000:3"))
+        val lost = listOf("Lost")
+        assertEquals(
+            listOf(
+                "Continue watching" to listOf(menu), "Recently added" to lost, "You might like" to lost,
+                "Watch it again" to listOf(loose, swan), "Series" to lost, "Mystery" to lost, "Thriller" to lost,
+            ),
+            lib.homeRows(places, taste).map { it.label to ids(it.cards) },
+        )
+        assertEquals(listOf("Continue watching" to listOf(menu), "Watch it again" to listOf(loose, swan)), lib.filmRows(places, taste).map { it.label to ids(it.cards) })
+        assertEquals(listOf(swan), ids(lib.find("swan")))
+    }
+
+    @Test fun aSeriesIsSeenAfterItsLastEpisodeOrOnceEveryEpisodeWas() {
+        fun shown(films: Map<String, String>, series: Map<String, String> = emptyMap()) = lib.seriesRows(Places(films, series), Taste()).map { it.label to ids(it.cards) }
+        val again = listOf("Watch it again" to listOf("Lost"))
+        assertEquals(again, shown(emptyMap(), mapOf("Lost" to "990:1000:5:Lost/S0/1.mkv")))
+        assertEquals(listOf("Continue watching" to listOf("Lost/S0/1.mkv"), "All series" to listOf("Lost")), shown(emptyMap(), mapOf("Lost" to "990:1000:5:Lost/S1/2.mkv")))
+        val every = mapOf("Lost/S1/1.mkv" to "400:1000:9", "seen:Lost/S1/1.mkv" to "990:1000:1", "seen:Lost/S1/2.mkv" to "990:1000:2", "Lost/S0/1.mkv" to "990:1000:3")
+        assertEquals(listOf("Continue watching" to listOf("Lost/S1/1.mkv")), shown(every, mapOf("Lost" to "400:1000:9:Lost/S1/1.mkv")))
+        assertEquals(again, shown(every))
+    }
+
     @Test fun continueWatchingDropsWhatIsBarelyStartedAndPutsOldPlacesLast() {
         val places = Places(mapOf("Menu/m.mkv" to "60000:600000", "Loose.2001.mkv" to "60000:600000:5", "Swan (2010)/s.mp4" to "1000:600000:9", "gone.mkv" to "60000:600000:9"))
         assertEquals(listOf("Loose.2001.mkv", "Menu/m.mkv"), ids(lib.homeRows(places, Taste())[0].cards))

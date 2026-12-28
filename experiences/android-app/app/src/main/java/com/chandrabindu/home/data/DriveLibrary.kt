@@ -67,7 +67,23 @@ data class DriveLibrary(val videos: List<DriveEntry>, val plain: List<DriveEntry
     /** Nothing for Home's rows. */
     val homeEmpty = plain.isEmpty() && series.isEmpty()
 
-    fun homeRows(places: Places, taste: Taste): List<DriveRow> {
+    fun homeRows(places: Places, taste: Taste) = withAgain(newRows(places, taste), places)
+
+    /** Without what this person has seen: that is only in Continue watching, Watch it again and Search. */
+    private fun unseen(places: Places) = copy(plain = plain.filter { seenAt(DriveCard(it), places) == 0L }, series = series.filter { seenAt(seriesCards(listOf(it)).first(), places) == 0L })
+
+    /** The [rows] with Watch it again in the middle, the one seen last first. */
+    private fun withAgain(rows: List<DriveRow>, places: Places): List<DriveRow> {
+        val cards = (fileCards(plain) + seriesCards(series)).map { it to seenAt(it, places) }
+            .filter { (card, at) -> at > 0 && !isContinuing(card, places) }.sortedByDescending { it.second }.map { it.first }
+        if (cards.isEmpty()) return rows
+        val middle = (rows.size + 1) / 2
+        return rows.take(middle) + DriveRow("again", "Watch it again", cards) + rows.drop(middle)
+    }
+
+    /** All but Watch it again. */
+    private fun newRows(places: Places, taste: Taste): List<DriveRow> {
+        val (_, plain, series) = unseen(places)
         val byId = (fileCards(plain) + seriesCards(series)).associateBy { it.id }
         return (
             listOf(
@@ -82,16 +98,17 @@ data class DriveLibrary(val videos: List<DriveEntry>, val plain: List<DriveEntry
 
     /** Films and Series are laid out like Home, with all of them in one row, in order of title, before the genres. */
     fun filmRows(places: Places, taste: Taste) =
-        pageRows(copy(series = emptyList()), DriveRow("all", "All films", fileCards(plain.sortedBy { MediaTitles.titleOf(it).lowercase() })), places, taste)
+        copy(series = emptyList()).pageRows("All films", places, taste) { new -> fileCards(new.plain.sortedBy { MediaTitles.titleOf(it).lowercase() }) }
 
-    fun seriesRows(places: Places, taste: Taste) = pageRows(copy(plain = emptyList()), DriveRow("all", "All series", seriesCards(series)), places, taste)
+    fun seriesRows(places: Places, taste: Taste) = copy(plain = emptyList()).pageRows("All series", places, taste) { seriesCards(it.series) }
 
-    private fun pageRows(own: DriveLibrary, all: DriveRow, places: Places, taste: Taste): List<DriveRow> {
+    private fun pageRows(label: String, places: Places, taste: Taste, cards: (DriveLibrary) -> List<DriveCard>): List<DriveRow> {
+        val all = DriveRow("all", label, cards(unseen(places)))
         // A row that only holds all of them again is left out.
-        val (genres, rest) = own.homeRows(places, taste.copy(wanted = emptyList())).filter {
+        val (genres, rest) = newRows(places, taste.copy(wanted = emptyList())).filter {
             it.key == "continue" || if (it.key == "recent") all.cards.size > 1 else it.cards.size < all.cards.size && it.key != "more"
         }.partition { it.key.startsWith("genre/") }
-        return rest + all + genres
+        return withAgain((rest + all + genres).filter { it.cards.isNotEmpty() }, places)
     }
 
     /** Films with a place to offer, and the episode to carry on with of each series in progress, the one watched last first. */
@@ -188,6 +205,22 @@ data class DriveLibrary(val videos: List<DriveEntry>, val plain: List<DriveEntry
         fun isContinuing(card: DriveCard, places: Places): Boolean =
             if (card.series != null) card.series.resume(SeriesProgress.parse(places.series[card.series.id])) != null
             else Resume.parse(places.films[card.entry.path])?.let { (pos, dur) -> Resume.shouldOffer(pos, dur) } == true
+
+        /**
+         * When this film, or the whole series, was last watched to the end; 0 when it wasn't. The hub keeps "seen:" places, so one being
+         * watched again still counts (lib/drivePlaces.ts). A series is over after its last episode, or once each one was seen.
+         */
+        private fun seenAt(card: DriveCard, places: Places): Long {
+            fun end(path: String) = listOf(path, "seen:$path").maxOf { k ->
+                val saved = places.films[k]
+                if (Resume.parse(saved)?.let { (pos, dur) -> dur > 0 && pos >= dur * 0.95 } == true) Resume.watchedAt(saved!!).coerceAtLeast(1) else 0
+            }
+            val series = card.series ?: return end(card.entry.path)
+            val ends = series.episodes.map { end(it.entry.path) }
+            if (ends.all { it > 0 }) return ends.max()
+            val p = SeriesProgress.parse(places.series[series.id])
+            return if (p != null && p.finished && p.path == series.episodes.last().entry.path) p.at.coerceAtLeast(1) else 0
+        }
 
         /**
          * What to save so that this film, or the whole series this card is of, was never played: a length of 0 says so.
