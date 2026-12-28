@@ -79,9 +79,9 @@ test("keys go out in each TV's own words, connecting when needed", async () => {
   adb("connected to 192.168.68.61:5555");
   assert.deepEqual(await press("192.168.68.61", "volumeUp"), [200, undefined]);
   assert.deepEqual(asked().slice(-1), ["-s 192.168.68.61:5555 shell input keyevent 24"]);
-  adb("connected to 192.168.68.56:5555", "Injecting Button Press As Driver: KEY_SELECT State: short");
+  adb("connected to 192.168.68.56:5555", "Injecting Button Press As Driver: KEY_ENTER State: short");
   assert.deepEqual(await press("192.168.68.56", "ok"), [200, undefined]);
-  assert.deepEqual(asked().slice(-1), ["-s 192.168.68.56:5555 shell inputd-cli button_press KEY_SELECT"]);
+  assert.deepEqual(asked().slice(-1), ["-s 192.168.68.56:5555 shell inputd-cli button_press KEY_ENTER"]);
 });
 
 test("nothing but the known keys, and only to a known TV", async () => {
