@@ -15,4 +15,14 @@ class HouseTvTest {
         )
         assertEquals(emptyList<HouseTv>(), HouseTv.list(JSONObject("{}")))
     }
+
+    @Test fun theCheckOfItsSet() {
+        val d = JSONObject("""{"id":"a","name":"TV","model":"","roomId":null,"set":{"state":"unsupported","name":"LG","note":"No."}}""")
+        assertEquals(HouseTv("a", "TV", "", null, "unsupported", "LG", "No."), HouseTv.from(d))
+        assertEquals(HouseTv("a", "TV", "", null, "unchecked", null, "Check it."), HouseTv.from(d.put("set", JSONObject("""{"state":"unchecked","name":null,"note":"Check it."}"""))))
+        assertEquals(
+            listOf(SetChoice("1.2.3.4", "LG", "Not supported", false)),
+            SetChoice.list(JSONObject("""{"choices":[{"id":"1.2.3.4","name":"LG","detail":"Not supported","works":false}]}""")),
+        )
+    }
 }

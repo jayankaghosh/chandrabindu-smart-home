@@ -1,14 +1,25 @@
 import SwiftUI
 
-/// One of the house's TVs (GET /api/tvs), with a remote at POST /api/tvs/{id}/key.
+/// One of the house's TVs (GET /api/tvs), with a remote at POST /api/tvs/{id}/key once the TV set it is plugged into
+/// passed the hub's check.
 struct HouseTv: Decodable, Identifiable, Equatable {
     let id: String
     let name: String
     let model: String
     let roomId: String?
+    /// Missing from a hub that has no check yet: its remotes work as they did.
+    var set: Check?
+
+    struct Check: Decodable, Equatable { let state: String; let name: String?; let note: String? }
+    var checked: String { self.set?.state ?? "ok" }
 }
 
-struct TvsResponse: Decodable { let tvs: [HouseTv] }
+struct TvsResponse: Decodable { let tvs: [HouseTv]; var canSetUp: Bool? }
+
+/// A TV set a stick could be plugged into (GET /api/tvs/{id}/set), already checked.
+struct SetChoice: Decodable, Identifiable { let id, name, detail: String; let works: Bool }
+struct SetChoices: Decodable { let choices: [SetChoice] }
+struct ChosenSet: Decodable { let tv: HouseTv }
 
 /// The house's TVs, each opening its remote (TvCards.tsx). With `roomId`, only that room's, and nothing when it has none.
 struct TvCards: View {
@@ -18,6 +29,7 @@ struct TvCards: View {
     @State private var tvs: [HouseTv]?
     @State private var failed = false
     @State private var open: HouseTv?
+    @State private var canSetUp = false
 
     var body: some View {
         let shown = (tvs ?? []).filter { roomId == nil || $0.roomId == roomId }
@@ -35,7 +47,7 @@ struct TvCards: View {
             }
         }
         .task { await load() }
-        .sheet(item: $open) { TvRemote(store: store, tv: $0) }
+        .sheet(item: $open) { TvRemote(store: store, tv: $0, canSetUp: canSetUp) { tv in tvs = tvs?.map { $0.id == tv.id ? tv : $0 } } }
     }
 
     private func load() async {
@@ -43,6 +55,7 @@ struct TvCards: View {
             guard let client = store.client else { return }
             let r: TvsResponse = try await client.get("/api/tvs")
             tvs = r.tvs
+            canSetUp = r.canSetUp ?? false
         } catch { failed = !(error is CancellationError) }
     }
 
@@ -69,19 +82,104 @@ struct TvCards: View {
     }
 }
 
-/// One TV's remote (TvRemote.tsx).
+/// Which TV set a stick is plugged into: what the hub finds on the network, each already checked (TvSetPicker.tsx).
+private struct TvSetPicker: View {
+    @Environment(\.sleek) private var s
+    let store: HomeStore
+    let tv: HouseTv
+    let done: (HouseTv?) -> Void
+    @State private var choices: [SetChoice]?
+    @State private var saving: String?
+    @State private var error: String?
+    @State private var round = 0
+    private var path: String { "/api/tvs/\(tv.id)/set" }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("First, which TV is it plugged into?").font(.headline).foregroundStyle(s.title)
+            Text("Each TV is checked to see if it can be controlled from here. It has to be on, and on the same Wi-Fi as the hub.")
+                .font(.subheadline).foregroundStyle(s.muted).padding(.bottom, 8)
+            if choices == nil, error == nil {
+                HStack(spacing: 8) { ProgressView(); Text("Checking the TVs on your Wi-Fi…").font(.subheadline).foregroundStyle(s.muted) }
+                    .frame(maxWidth: .infinity).padding(.vertical, 28)
+            }
+            ForEach(choices ?? []) { c in
+                Button { choose(c.id) } label: {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(c.name).fontWeight(.medium).foregroundStyle(s.title).lineLimit(1)
+                            Text(c.detail).font(.caption).foregroundStyle(!c.works ? s.muted : s.dark ? Tw.emerald400 : Color(red: 4 / 255, green: 120 / 255, blue: 87 / 255))
+                        }
+                        Spacer(minLength: 0)
+                        if saving == c.id { ProgressView() }
+                    }
+                    .multilineTextAlignment(.leading).padding(14).glass(s, radius: 16).contentShape(Rectangle())
+                }
+                .buttonStyle(PressableStyle(scale: 0.98))
+            }
+            if let error { Text(error).font(.subheadline).foregroundStyle(s.danger) }
+            HStack {
+                GhostButton(title: "Back") { done(nil) }
+                Spacer()
+                GhostButton(title: "Check again") { round += 1 }.disabled(choices == nil && error == nil)
+            }
+            .padding(.top, 8)
+        }
+        .disabled(saving != nil)
+        .task(id: round) { await look() }
+    }
+
+    private func look() async {
+        choices = nil
+        error = nil
+        do {
+            guard let client = store.client else { return }
+            let r: SetChoices = try await client.get(path)
+            choices = r.choices
+        } catch { if !Task.isCancelled { self.error = "The TVs couldn’t be checked. Try again." } }
+    }
+
+    private func choose(_ id: String) {
+        saving = id
+        error = nil
+        Task {
+            defer { saving = nil }
+            do {
+                guard let client = store.client else { return }
+                let r: ChosenSet = try await client.call(path, method: "PUT", body: ["choice": id])
+                done(r.tv)
+            } catch { self.error = error.localizedDescription }
+        }
+    }
+}
+
+/// One TV's remote, once its set passed the check (TvRemote.tsx).
 struct TvRemote: View {
     @Environment(\.sleek) private var s
     @Environment(\.dismiss) private var dismiss
     let store: HomeStore
-    let tv: HouseTv
+    @State var tv: HouseTv
+    let canSetUp: Bool
+    let changed: (HouseTv) -> Void
+    @State private var choosing: Bool
     @State private var error: String?
+
+    init(store: HomeStore, tv: HouseTv, canSetUp: Bool, changed: @escaping (HouseTv) -> Void) {
+        self.store = store
+        self.canSetUp = canSetUp
+        self.changed = changed
+        _tv = State(initialValue: tv)
+        _choosing = State(initialValue: canSetUp && tv.checked == "unchecked")
+    }
 
     var body: some View {
         ScrollView {
             VStack(spacing: 8) {
                 HStack(spacing: 12) {
-                    key("power", "Power", "power", tint: Tw.rose500, radius: 24).frame(width: 48)
+                    Group {
+                        if tv.checked == "ok", !choosing { key("power", "Power", "power", tint: Tw.rose500, radius: 24) } else { Color.clear }
+                    }
+                    .frame(width: 48)
                     VStack(spacing: 2) {
                         Text(tv.name).font(.headline).foregroundStyle(s.title)
                         if !tv.model.isEmpty, tv.model != tv.name { Text(tv.model).font(.caption).foregroundStyle(s.muted) }
@@ -92,45 +190,65 @@ struct TvRemote: View {
                 .frame(height: 48)
                 .padding(.bottom, 12)
 
-                ZStack {
-                    side("up", "Up", "chevron.up", .top)
-                    side("right", "Right", "chevron.right", .trailing)
-                    side("down", "Down", "chevron.down", .bottom)
-                    side("left", "Left", "chevron.left", .leading)
-                    Button { press("ok") } label: {
-                        Text("OK").font(.title3.weight(.semibold)).foregroundStyle(s.primaryFg)
-                            .frame(width: 118, height: 118).background(s.primaryBg, in: Circle()).contentShape(Circle())
+                if choosing {
+                    TvSetPicker(store: store, tv: tv) { new in
+                        choosing = false
+                        error = nil
+                        if let new { tv = new; changed(new) }
                     }
-                    .buttonStyle(PressableStyle(scale: 0.95))
+                } else if tv.checked == "ok" {
+                    keys
+                } else {
+                    Text((tv.set?.note ?? "") + (tv.checked == "unchecked" && !canSetUp ? " Ask an admin to open it once." : ""))
+                        .foregroundStyle(s.muted).multilineTextAlignment(.center).padding(.vertical, 16)
+                    if canSetUp { PrimaryButton(title: "Check another TV") { choosing = true } }
                 }
-                .frame(width: 236, height: 236)
-                .clipShape(Circle())
-                .glass(s, radius: 118)
-                .padding(.bottom, 8)
-
-                row {
-                    key("back", "Back", "arrow.uturn.backward")
-                    key("home", "Home", "house")
-                }
-                row {
-                    key("rewind", "Rewind", "backward.fill")
-                    key("playPause", "Play or pause", "playpause.fill")
-                    key("forward", "Fast forward", "forward.fill")
-                }
-                row {
-                    key("volumeDown", "Volume down", "minus")
-                    key("mute", "Mute or unmute", "speaker.slash.fill")
-                    key("volumeUp", "Volume up", "plus")
-                }
-                if let error { Text(error).font(.subheadline).foregroundStyle(s.danger).multilineTextAlignment(.center).padding(.top, 4) }
             }
             .frame(maxWidth: 320)
             .padding(24)
             .frame(maxWidth: .infinity)
         }
         .scrollBounceBehavior(.basedOnSize)
-        .presentationDetents([.height(640), .large])
+        .presentationDetents([.height(690), .large])
         .presentationDragIndicator(.visible)
+    }
+
+    @ViewBuilder private var keys: some View {
+        ZStack {
+            side("up", "Up", "chevron.up", .top)
+            side("right", "Right", "chevron.right", .trailing)
+            side("down", "Down", "chevron.down", .bottom)
+            side("left", "Left", "chevron.left", .leading)
+            Button { press("ok") } label: {
+                Text("OK").font(.title3.weight(.semibold)).foregroundStyle(s.primaryFg)
+                    .frame(width: 118, height: 118).background(s.primaryBg, in: Circle()).contentShape(Circle())
+            }
+            .buttonStyle(PressableStyle(scale: 0.95))
+        }
+        .frame(width: 236, height: 236)
+        .clipShape(Circle())
+        .glass(s, radius: 118)
+        .padding(.bottom, 8)
+
+        row {
+            key("back", "Back", "arrow.uturn.backward")
+            key("home", "Home", "house")
+        }
+        row {
+            key("rewind", "Rewind", "backward.fill")
+            key("playPause", "Play or pause", "playpause.fill")
+            key("forward", "Fast forward", "forward.fill")
+        }
+        row {
+            key("volumeDown", "Volume down", "minus")
+            key("mute", "Mute or unmute", "speaker.slash.fill")
+            key("volumeUp", "Volume up", "plus")
+        }
+        if let error { Text(error).font(.subheadline).foregroundStyle(s.danger).multilineTextAlignment(.center).padding(.top, 4) }
+        if canSetUp {
+            Button(tv.set?.name.map { "Plugged into \($0). Change" } ?? "Change the TV it is plugged into") { choosing = true }
+                .font(.subheadline).foregroundStyle(s.muted).multilineTextAlignment(.center).frame(minHeight: 44)
+        }
     }
 
     private func row(@ViewBuilder _ keys: () -> some View) -> some View { HStack(spacing: 8, content: keys).frame(height: 56) }

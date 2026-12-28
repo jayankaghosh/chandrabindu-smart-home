@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { guard, isRoomAccessible } from "@/lib/auth";
+import { getSession, guard, isRoomAccessible } from "@/lib/auth";
 import { listRooms } from "@/lib/store";
 import { listTvs } from "@/lib/tvs";
 
@@ -9,5 +9,5 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   const denied = guard();
   if (denied) return denied;
-  return NextResponse.json({ tvs: listTvs(await listRooms()).filter((t) => !t.roomId || isRoomAccessible(t.roomId)) });
+  return NextResponse.json({ tvs: listTvs(await listRooms()).filter((t) => !t.roomId || isRoomAccessible(t.roomId)), canSetUp: getSession()?.role === "admin" });
 }

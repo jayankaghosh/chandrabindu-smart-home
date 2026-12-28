@@ -10,11 +10,12 @@ export default function TvCards({ roomId, title }: { roomId?: string; title?: st
   const [tvs, setTvs] = useState<Tv[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [open, setOpen] = useState<Tv | null>(null);
+  const [canSetUp, setCanSetUp] = useState(false);
 
   useEffect(() => {
     fetch("/api/tvs")
       .then((r) => (r.ok ? r.json() : Promise.reject()))
-      .then((d) => setTvs(d.tvs))
+      .then((d) => { setTvs(d.tvs); setCanSetUp(d.canSetUp); })
       .catch(() => setFailed(true));
   }, []);
 
@@ -48,7 +49,14 @@ export default function TvCards({ roomId, title }: { roomId?: string; title?: st
           </button>
         ))}
       </div>
-      {open && <TvRemote tv={open} onClose={() => setOpen(null)} />}
+      {open && (
+        <TvRemote
+          tv={open}
+          canSetUp={canSetUp}
+          onChange={(tv) => { setOpen(tv); setTvs((all) => all?.map((t) => (t.id === tv.id ? tv : t)) ?? null); }}
+          onClose={() => setOpen(null)}
+        />
+      )}
     </div>
   );
 }

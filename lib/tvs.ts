@@ -6,6 +6,8 @@ import os from "node:os";
 import path from "node:path";
 import { ipInCidr } from "./lanNet";
 import { linkedTvs } from "./linkedDevices";
+import { TvError } from "./tvError";
+import { isSetKey, pressSet, setOf } from "./tvSets";
 
 export interface Tv {
   /** Its address at home. */
@@ -16,6 +18,15 @@ export interface Tv {
   /** Null when no room is picked in its settings, or that room is gone. */
   roomId: string | null;
   room: string;
+  /** The check of the TV set it is plugged into. The apps show the remote once it is "ok", and `note` when it isn't. */
+  set: { state: "unchecked" | "ok" | "unsupported"; name: string | null; note: string | null };
+}
+
+function theSet(id: string): Tv["set"] {
+  const s = setOf(id), name = s?.name || null;
+  if (!s) return { state: "unchecked", name, note: "This TV has to be checked before it can be controlled from here." };
+  if (s.works) return { state: "ok", name, note: null };
+  return { state: "unsupported", name, note: `This TV can't be controlled from this app, because ${name ?? "its model"} isn't supported.` };
 }
 
 const HOME_NETS = ["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"];
@@ -38,7 +49,7 @@ export function listTvs(rooms: { id: string; name: string }[]): Tv[] {
     }
     // The same TV at an address it had before.
     if (said && tvs.some((t) => t.kind === d.client && t.model === model && same(t.room, said))) continue;
-    tvs.push({ id, name: "", model, kind: d.client, roomId: room?.id ?? null, room: room?.name ?? said });
+    tvs.push({ id, name: "", model, kind: d.client, roomId: room?.id ?? null, room: room?.name ?? said, set: theSet(id) });
   }
   for (const t of tvs) t.name = !t.room ? t.model || "TV" : /\btv\b/i.test(t.room) ? t.room : `${t.room} TV`;
   return tvs.sort((a, b) => a.name.localeCompare(b.name));
@@ -54,7 +65,7 @@ const KEYS = {
 export type TvKey = keyof typeof KEYS;
 export const isTvKey = (k: unknown): k is TvKey => typeof k === "string" && Object.hasOwn(KEYS, k);
 
-export class TvError extends Error {}
+export { TvError };
 
 function adbPath(): string {
   const own = path.join(os.homedir(), "platform-tools", "adb");
@@ -72,6 +83,9 @@ const adb = (args: string[], timeout: number) =>
   );
 
 async function send(tv: Tv, key: TvKey) {
+  // An Android device may pass these on, or be the TV itself; a Vega stick only ever turns itself up.
+  if (isSetKey(key) && (tv.set.state === "unsupported" || (tv.set.state === "unchecked" && tv.kind === "vega-tv"))) throw new TvError(tv.set.note!);
+  if (await pressSet(tv.id, key)) return;
   const at = `${tv.id}:5555`;
   const [code, name] = KEYS[key];
   const press = () => adb(["-s", at, "shell", ...(tv.kind === "vega-tv" ? ["inputd-cli", "button_press", `KEY_${name}`] : ["input", "keyevent", String(code)])], 6000);

@@ -140,6 +140,7 @@ to the browser), `app/api/gateway/route.ts` + `app/api/gateway/reinit/route.ts`
 | `screensaver/<id>.<ext>` | Admin-uploaded screensaver images | `/api/screensaver/images` |
 | `driveTaste/<username>.json` | That person's likes and dislikes on the drive and the last suggestions of what to add | `lib/driveTaste.ts` |
 | `profiles/<username>.json` | The name and avatar that person goes by on the TVs, and how they read the time: `{name, avatar, timeFormat: "12"\|"24"}` | `lib/profiles.ts` |
+| `tvSets.json` | Which TV set each TV stick is plugged into, and the token that set gave the hub (a secret) | `lib/tvSets.ts` |
 | `linkedDevices.json` | Devices signed in with a code: whose, what they are, when linked and last seen (never the token) | `lib/linkedDevices.ts` |
 | `confirmations.json` | What to ask before a film or series starts. Written once with the 18+ question, then **edited by hand** (README, "Asking before a film starts") | `lib/confirmations.ts` |
 | `confirmations/` | Pictures for those questions, put there by hand (not in backups) | by hand |
@@ -662,8 +663,15 @@ real time when the gateway is up.
   - Hub setup: Android platform-tools in `~/platform-tools` (or `ADB_PATH`), ADB debugging on in each TV's developer
     options, and "Allow" chosen once on the TV for the hub's key (`~/.android/adbkey`, a secret). The key stays valid
     until the TV forgets it; without it the remote says to choose Allow.
-  - **Volume, mute and power don't reach the TV set from a Vega stick.** They only reach the stick; its own remote talks to the
-    set itself. Sending HDMI (CEC) messages needs `com.amazon.hdmi.privilege.cecrawmessage`, for Amazon-signed apps only.
+  - **A TV is checked before its remote shows** (`lib/tvSets.ts`, `GET/PUT /api/tvs/[id]/set`, admin; `TvSetPicker`). A stick
+    can't pass volume, mute and power on to its set (on Vega, HDMI messages need `com.amazon.hdmi.privilege.cecrawmessage`, for
+    Amazon-signed apps only), so the hub sends those to the set itself. An admin picks the set from what the hub finds on the
+    network (SSDP), each already checked; it is searched and checked again on saving, never taken from the request. "It is a TV
+    by itself" (Android only) leaves those keys to the device. `/api/tvs` gives each TV `set: {state: unchecked|ok|unsupported,
+    name, note}`; the apps show the remote only on `ok`, else the note.
+  - **Samsung only so far** (Tizen sets with token sign-in): WebSocket on 8002, the TV asks "Allow" once and its token (a
+    secret) is saved in `data/tvSets.json`. Power wakes a sleeping set with a wake-on-LAN packet. Another brand needs its test
+    in `check` and its own key press in `pressSet`. The choice goes by address, so a stick or set that moves is picked again.
   - The arrows are quarters of one ring round OK. Their boxes overlap, so each is clipped to its triangle, and on Android
     the arrow icon, not the quarter, is what TalkBack sees.
 - **Nearby Share** (`lib/shareNames.ts`, `shareSdp.ts`, `sharePresence.ts`,

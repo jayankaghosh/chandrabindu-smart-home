@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.chandrabindu.home.data.HomeRepository
 import com.chandrabindu.home.data.HouseTv
+import com.chandrabindu.home.data.SetChoice
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 
@@ -63,8 +64,9 @@ fun SleekTvs(repo: HomeRepository, roomId: String? = null) {
     var tvs by remember { mutableStateOf<List<HouseTv>?>(null) }
     var failed by remember { mutableStateOf(false) }
     var open by remember { mutableStateOf<HouseTv?>(null) }
+    var canSetUp by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
-        repo.call("/api/tvs", "GET").onSuccess { tvs = HouseTv.list(it) }.onFailure { failed = true }
+        repo.call("/api/tvs", "GET").onSuccess { tvs = HouseTv.list(it); canSetUp = it.optBoolean("canSetUp") }.onFailure { failed = true }
     }
     val shown = tvs.orEmpty().filter { roomId == null || it.roomId == roomId }
     if (shown.isEmpty()) {
@@ -97,7 +99,7 @@ fun SleekTvs(repo: HomeRepository, roomId: String? = null) {
             }
         }
     }
-    open?.let { TvRemote(repo, it) { open = null } }
+    open?.let { TvRemote(repo, it, canSetUp, onChange = { tv -> open = tv; tvs = tvs?.map { t -> if (t.id == tv.id) tv else t } }) { open = null } }
 }
 
 /** The triangle from the middle to one side; taps outside it go to the quarter they are in. */
@@ -114,9 +116,60 @@ private fun quarter(side: Alignment) = GenericShape { size, _ ->
     close()
 }
 
-/** One TV's remote (TvRemote.tsx). */
+/** Which TV set a stick is plugged into: what the hub finds on the network, each already checked (TvSetPicker.tsx). */
 @Composable
-private fun TvRemote(repo: HomeRepository, tv: HouseTv, onClose: () -> Unit) {
+private fun TvSetPicker(repo: HomeRepository, tv: HouseTv, onDone: (HouseTv?) -> Unit) {
+    val sk = LocalSleek.current
+    val scope = rememberCoroutineScope()
+    var choices by remember { mutableStateOf<List<SetChoice>?>(null) }
+    var saving by remember { mutableStateOf<String?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var round by remember { mutableStateOf(0) }
+    val path = "/api/tvs/${tv.id}/set"
+    LaunchedEffect(round) {
+        choices = null
+        error = null
+        repo.call(path, "GET").onSuccess { choices = SetChoice.list(it) }.onFailure { error = "The TVs couldn't be checked. Try again." }
+    }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("First, which TV is it plugged into?", color = sk.title, fontWeight = FontWeight.SemiBold)
+        Text("Each TV is checked to see if it can be controlled from here. It has to be on, and on the same Wi-Fi as the hub.", color = sk.muted, fontSize = 14.sp, modifier = Modifier.padding(bottom = 8.dp))
+        if (choices == null && error == null) Row(
+            Modifier.fillMaxWidth().padding(vertical = 28.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        ) {
+            Spinner(18.dp, sk.muted)
+            Text("Checking the TVs on your Wi-Fi…", color = sk.muted, fontSize = 14.sp)
+        }
+        for (c in choices.orEmpty()) Row(
+            Modifier.fillMaxWidth().pressable(saving == null) {
+                saving = c.id
+                error = null
+                scope.launch {
+                    repo.call(path, "PUT", JSONObject().put("choice", c.id))
+                        .onSuccess { onDone(it.optJSONObject("tv")?.let(HouseTv::from)) }
+                        .onFailure { error = it.message ?: "That didn't work. Try again."; saving = null }
+                }
+            }.tileOff(sk, Rounded2xl).padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(c.name, color = sk.title, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(c.detail, color = if (!c.works) sk.muted else if (sk.dark) Tw.emerald400 else Color(0xFF047857), fontSize = 12.sp)
+            }
+            if (saving == c.id) Spinner(18.dp, sk.muted)
+        }
+        error?.let { Text(it, color = if (sk.dark) Tw.rose400 else Tw.rose600, fontSize = 14.sp, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            BtnGhost(Modifier.weight(1f), onClick = { onDone(null) }) { BtnText("Back") }
+            BtnGhost(Modifier.weight(1f), enabled = saving == null && (choices != null || error != null), onClick = { round++ }) { BtnText("Check again") }
+        }
+    }
+}
+
+/** One TV's remote, once its set passed the check (TvRemote.tsx). */
+@Composable
+private fun TvRemote(repo: HomeRepository, tv: HouseTv, canSetUp: Boolean, onChange: (HouseTv) -> Unit, onClose: () -> Unit) {
+    var choosing by remember { mutableStateOf(canSetUp && tv.check == "unchecked") }
     val sk = LocalSleek.current
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
@@ -162,12 +215,22 @@ private fun TvRemote(repo: HomeRepository, tv: HouseTv, onClose: () -> Unit) {
     ModalCard(onDismiss = onClose, maxWidth = 340) {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Key("power", "Power", Lucide.Power, Modifier.size(48.dp), Tw.rose500, round = true)
+                if (tv.check == "ok" && !choosing) Key("power", "Power", Lucide.Power, Modifier.size(48.dp), Tw.rose500, round = true) else Spacer(Modifier.size(48.dp))
                 Column(Modifier.weight(1f).padding(horizontal = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(tv.name, color = sk.title, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (tv.model.isNotEmpty() && tv.model != tv.name) Text(tv.model, color = sk.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 IconBtn(Lucide.X, "Close", big = true, onClick = onClose)
+            }
+            if (choosing) {
+                TvSetPicker(repo, tv) { choosing = false; error = null; if (it != null) onChange(it) }
+                return@Column
+            }
+            if (tv.check != "ok") {
+                val ask = if (tv.check == "unchecked" && !canSetUp) " Ask an admin to open it once." else ""
+                Text(tv.note.orEmpty() + ask, color = sk.muted, textAlign = TextAlign.Center, modifier = Modifier.padding(vertical = 16.dp))
+                if (canSetUp) BtnPrimary(Modifier.fillMaxWidth(), onClick = { choosing = true }) { BtnText("Check another TV") }
+                return@Column
             }
             Box(Modifier.size(232.dp).tileOff(sk, CircleShape), contentAlignment = Alignment.Center) {
                 val sides = listOf(
@@ -200,6 +263,11 @@ private fun TvRemote(repo: HomeRepository, tv: HouseTv, onClose: () -> Unit) {
                 Key("mute", "Mute or unmute", Lucide.VolumeX, wide.weight(1f))
                 Key("volumeUp", "Volume up", Lucide.Plus, wide.weight(1f))
             }
+            if (canSetUp) Text(
+                tv.setName?.let { "Plugged into $it. Change" } ?: "Change the TV it is plugged into",
+                color = sk.muted, fontSize = 14.sp, textAlign = TextAlign.Center,
+                modifier = Modifier.padding(top = 4.dp).clip(Rounded2xl).clickable(role = Role.Button) { choosing = true }.padding(horizontal = 12.dp, vertical = 14.dp),
+            )
             error?.let {
                 Text(it, color = if (sk.dark) Tw.rose400 else Tw.rose600, fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp).semantics { liveRegion = LiveRegionMode.Polite })
             }

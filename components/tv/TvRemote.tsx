@@ -4,9 +4,11 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, FastForward, Home, Minus, Play, Plus, Power, Rewind, Undo2, VolumeX, X, type LucideIcon } from "lucide-react";
 import type { Tv, TvKey } from "@/lib/tvs";
+import TvSetPicker from "./TvSetPicker";
 
-/** One TV's remote. Each press goes to the TV over the hub (POST /api/tvs/[id]/key). */
-export default function TvRemote({ tv, onClose }: { tv: Tv; onClose: () => void }) {
+/** One TV's remote, once the TV set has passed its check (TvSetPicker). Each press goes to the TV over the hub (POST /api/tvs/[id]/key). */
+export default function TvRemote({ tv, canSetUp, onChange, onClose }: { tv: Tv; canSetUp: boolean; onChange: (tv: Tv) => void; onClose: () => void }) {
+  const [choosing, setChoosing] = useState(canSetUp && tv.set.state === "unchecked");
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -58,7 +60,7 @@ export default function TvRemote({ tv, onClose }: { tv: Tv; onClose: () => void 
     <div className="fixed inset-0 z-[70] flex items-center justify-center overflow-y-auto bg-slate-900/60 p-4 backdrop-blur-md" onClick={onClose}>
       <div role="dialog" aria-modal="true" aria-label={`${tv.name} remote`} onClick={(e) => e.stopPropagation()} className="card m-auto w-full max-w-xs p-5">
         <div className="mb-5 flex items-center justify-between gap-3">
-          {key("power", "Power", Power, "h-12 w-12 shrink-0 rounded-full !text-rose-500")}
+          {tv.set.state === "ok" && !choosing ? key("power", "Power", Power, "h-12 w-12 shrink-0 rounded-full !text-rose-500") : <span className="w-12 shrink-0" />}
           <div className="min-w-0 text-center">
             <p className="truncate font-semibold text-slate-900 dark:text-slate-100">{tv.name}</p>
             {tv.model && tv.model !== tv.name && <p className="truncate text-xs text-slate-500 dark:text-slate-400">{tv.model}</p>}
@@ -68,6 +70,13 @@ export default function TvRemote({ tv, onClose }: { tv: Tv; onClose: () => void 
           </button>
         </div>
 
+        {tv.set.note && !choosing && (
+          <div className="py-6 text-center">
+            <p className="text-slate-600 dark:text-slate-300">{tv.set.note}{tv.set.state === "unchecked" && !canSetUp && " Ask an admin to open it once."}</p>
+            {canSetUp && <button type="button" onClick={() => setChoosing(true)} className="btn-primary mt-5 h-12 w-full">Check another TV</button>}
+          </div>
+        )}
+        {choosing ? <TvSetPicker tv={tv} onDone={(t) => { setChoosing(false); setError(null); if (t) onChange(t); }} /> : tv.set.state === "ok" && <>
         <div className="tile-off relative mx-auto mb-5 aspect-square w-full max-w-[232px] overflow-hidden rounded-full">
           {side("up", "Up", ChevronUp, "items-start justify-center pt-3 [clip-path:polygon(0_0,100%_0,50%_50%)]")}
           {side("right", "Right", ChevronRight, "items-center justify-end pr-3 [clip-path:polygon(100%_0,100%_100%,50%_50%)]")}
@@ -92,7 +101,13 @@ export default function TvRemote({ tv, onClose }: { tv: Tv; onClose: () => void 
           <div className="col-span-2">{key("mute", "Mute or unmute", VolumeX)}</div>
           <div className="col-span-2">{key("volumeUp", "Volume up", Plus)}</div>
         </div>
+        {canSetUp && (
+          <button type="button" onClick={() => setChoosing(true)} className="mx-auto mt-3 block rounded-lg px-3 py-2 text-sm text-slate-500 underline-offset-4 hover:underline dark:text-slate-400">
+            {tv.set.name ? `Plugged into ${tv.set.name}. Change` : "Change the TV it is plugged into"}
+          </button>
+        )}
         <p role="status" className="mt-3 text-center text-sm text-rose-600 empty:hidden dark:text-rose-400">{error}</p>
+        </>}
       </div>
     </div>,
     document.body,
