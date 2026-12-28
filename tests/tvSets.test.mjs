@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
+import http from "node:http";
 import https from "node:https";
 import os from "node:os";
 import path from "node:path";
@@ -56,15 +57,40 @@ await new Promise((r) => server.listen(0, "127.0.0.1", r));
 after(() => { tv.socks.forEach((s) => s.destroy()); server.close(); });
 
 const STICK = "192.168.68.56";
-const save = (o = {}) => fs.writeFileSync("data/tvSets.json", JSON.stringify({ [STICK]: { ip: "127.0.0.1", port: server.address().port, mac: "70:2a:d5:f7:09:66", ...o } }));
+const save = (o = {}) => fs.writeFileSync("data/tvSets.json", JSON.stringify({ [STICK]: { name: "Samsung", brand: "samsung", ip: "127.0.0.1", port: server.address().port, mac: "70:2a:d5:f7:09:66", ...o } }));
 const saved = () => JSON.parse(fs.readFileSync("data/tvSets.json", "utf8"))[STICK];
 const hangUp = async () => { tv.socks.splice(0).forEach((s) => s.destroy()); await new Promise((r) => setTimeout(r, 50)); Object.assign(tv, { mode: "allow", keys: [], tokens: [], names: [] }); };
 const soon = async (f) => { for (let i = 0; i < 100 && !f(); i++) await new Promise((r) => setTimeout(r, 20)); assert.ok(f()); };
-const { pressSet, sets } = await import("../lib/tvSets.ts");
+const { findSets, pressSet, sets } = await import("../lib/tvSets.ts");
 sets.allowMs = 300;
 sets.wakeMs = 300;
 const woken = [];
 sets.wake = (mac) => woken.push(mac);
+
+test("finds what is on the network and checks what each one can do", async () => {
+  const xml = (name, maker, model) => `<root><device><friendlyName>${name}</friendlyName><manufacturer>${maker}</manufacturer><modelName>${model}</modelName></device></root>`;
+  const web = http.createServer((q, r) => {
+    if (q.url === "/samsung.xml") return r.end(xml("[TV] Den &amp; Hall", "Samsung Electronics", "UA43"));
+    if (q.url === "/lg.xml") return r.end(xml("LG webOS TV", "LG Electronics", "OLED55"));
+    if (q.url === "/api/v2/") return r.end(JSON.stringify({ device: { type: "Samsung SmartTV", name: "[TV] Den", TokenAuthSupport: tv.old ? "false" : "true", wifiMac: "70:2A:D5:F7:09:66" } }));
+    r.statusCode = 404; r.end();
+  });
+  await new Promise((r) => web.listen(0, "127.0.0.1", r));
+  const at = web.address().port, real = sets.search;
+  sets.samsungInfoPort = at;
+  const search = (file, from = "127.0.0.1", host = "127.0.0.1") => { sets.search = async () => [{ ip: from, location: `http://${host}:${at}/${file}.xml` }]; };
+  search("samsung");
+  assert.deepEqual(await findSets([]), [{ ip: "127.0.0.1", name: "Den & Hall", model: "UA43", brand: "samsung", mac: "70:2A:D5:F7:09:66" }]);
+  tv.old = true;
+  assert.equal((await findSets([]))[0].brand, undefined, "a Samsung without this kind of remote");
+  search("lg");
+  assert.deepEqual(await findSets([]), [{ ip: "127.0.0.1", name: "LG webOS TV", model: "OLED55" }]);
+  assert.deepEqual(await findSets(["127.0.0.1"]), [], "the stick itself isn't a set");
+  search("lg", "192.168.250.250");
+  assert.deepEqual(await findSets([]), [], "a device can only describe itself, not send the hub elsewhere");
+  sets.search = real;
+  web.close();
+});
 
 test("only volume, mute and power, and only for a stick with a set", async () => {
   assert.equal(await pressSet(STICK, "volumeUp"), false);

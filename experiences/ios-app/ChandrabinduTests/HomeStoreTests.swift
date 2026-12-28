@@ -50,6 +50,10 @@ final class HomeStoreTests: XCTestCase {
     func testTvRemoteSaysWhatTheHubSaid() async throws {
         let r = try JSONDecoder().decode(TvsResponse.self, from: Data(#"{"tvs":[{"id":"10.0.0.5","name":"Fire TV","model":"Fire TV","kind":"vega-tv","roomId":null,"room":""}]}"#.utf8))
         XCTAssertEqual(r.tvs, [HouseTv(id: "10.0.0.5", name: "Fire TV", model: "Fire TV", roomId: nil)])
+        XCTAssertEqual(r.tvs[0].checked, "ok")
+        let checked = try JSONDecoder().decode(HouseTv.self, from: Data(#"{"id":"a","name":"TV","model":"","roomId":null,"set":{"state":"unsupported","name":"LG","note":"No."}}"#.utf8))
+        XCTAssertEqual(checked.checked, "unsupported")
+        XCTAssertEqual(checked.set?.note, "No.")
         StubProtocol.queued["/api/tvs/10.0.0.5/key"] = [.init(status: 200, body: #"{"ok":true}"#), .init(status: 502, body: #"{"error":"Choose Allow on Fire TV's screen, then try again."}"#)]
         let first = await store.pressTvKey("10.0.0.5", "ok")
         XCTAssertNil(first)

@@ -68,10 +68,11 @@ const press = async (id, key) => {
   return [r.status, (await r.json()).error];
 };
 
+const unchecked = { state: "unchecked", name: null, note: "This TV has to be checked before it can be controlled from here." };
 test("each TV once, in its room, at home only", async () => {
   assert.deepEqual(await list(), [
-    { id: "192.168.68.56", name: "Bedroom TV", model: "Fire TV", kind: "vega-tv", roomId: "r2", room: "Bedroom" },
-    { id: "192.168.68.61", name: "Living Room TV", model: "Amazon X", kind: "android-tv", roomId: "r1", room: "Living Room" },
+    { id: "192.168.68.56", name: "Bedroom TV", model: "Fire TV", kind: "vega-tv", roomId: "r2", room: "Bedroom", set: unchecked },
+    { id: "192.168.68.61", name: "Living Room TV", model: "Amazon X", kind: "android-tv", roomId: "r1", room: "Living Room", set: unchecked },
   ]);
 });
 
@@ -86,11 +87,41 @@ test("keys go out in each TV's own words, connecting when needed", async () => {
 
 test("volume goes to the TV set, not the stick, once the set is known", async () => {
   adb("connected", "ok");
-  save("tvSets", { "192.168.68.56": { ip: "127.0.0.1", port: 1, mac: "00:00:00:00:00:00" } });
+  save("tvSets", { "192.168.68.56": { name: "Samsung 6", brand: "samsung", ip: "127.0.0.1", port: 1, mac: "00:00:00:00:00:00" } });
   assert.deepEqual(await press("192.168.68.56", "volumeUp"), [502, "The TV can't be reached. Is it on?"]);
   assert.ok(!fs.existsSync("asked"));
   assert.equal((await press("192.168.68.56", "ok"))[0], 200);
   fs.rmSync("data/tvSets.json");
+});
+
+test("choosing the set checks it first, and says when it can't be controlled", async () => {
+  const { sets } = await import("../lib/tvSets.ts");
+  const route = await import("../app/api/tvs/[id]/set/route.ts");
+  const id = "192.168.68.56", at = { params: { id } };
+  const choose = async (choice) => { const r = await route.PUT(new Request("http://hub/x", { method: "PUT", body: JSON.stringify({ choice }) }), at); return [r.status, await r.json()]; };
+  const user = ctx.token;
+  assert.equal((await route.GET(new Request("http://hub/x"), at)).status, 403);
+  assert.equal((await choose("none"))[0], 403);
+  assert.equal((await (await GET()).json()).canSetUp, false);
+  ctx.token = auth.createSessionToken({ username: "admin", role: "admin" });
+  assert.equal((await (await GET()).json()).canSetUp, true);
+  sets.find = async () => [{ ip: "192.168.68.78", name: "Samsung 6", model: "UA43", brand: "samsung", mac: "00:00:00:00:00:00" }, { ip: "192.168.68.79", name: "LG webOS TV", model: "OLED55" }];
+  assert.deepEqual((await (await route.GET(new Request("http://hub/x"), at)).json()).choices.map((c) => [c.id, c.name, c.works]),
+    [["192.168.68.78", "Samsung 6", true], ["192.168.68.79", "LG webOS TV", false], ["none", "My TV isn't here", false]]);
+  assert.deepEqual((await (await route.GET(new Request("http://hub/x"), { params: { id: "192.168.68.61" } })).json()).choices.at(-1).id, "self");
+  const own = await route.PUT(new Request("http://hub/x", { method: "PUT", body: JSON.stringify({ choice: "self" }) }), { params: { id: "192.168.68.61" } });
+  assert.deepEqual((await own.json()).tv.set, { state: "ok", name: null, note: null });
+  assert.deepEqual((await choose("192.168.68.78"))[1].tv.set, { state: "ok", name: "Samsung 6", note: null });
+  const lg = "This TV can't be controlled from this app, because LG webOS TV isn't supported.";
+  assert.deepEqual((await choose("192.168.68.79"))[1].tv.set, { state: "unsupported", name: "LG webOS TV", note: lg });
+  adb("connected", "ok");
+  assert.deepEqual(await press(id, "volumeUp"), [502, lg]);
+  assert.ok(!fs.existsSync("asked"));
+  assert.match((await choose("none"))[1].tv.set.note, /its model isn't supported/);
+  for (const bad of ["8.8.8.8", "self", "__proto__", 5, null]) assert.equal((await choose(bad))[0], 400);
+  fs.rmSync("data/tvSets.json");
+  assert.match((await press(id, "mute"))[1], /has to be checked/);
+  ctx.token = user;
 });
 
 test("nothing but the known keys, and only to a known TV", async () => {
