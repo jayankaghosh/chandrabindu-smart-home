@@ -1,17 +1,18 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { Star, LayoutGrid, Play, Zap, Sparkles, Lightbulb, WifiOff, Mic, Link2, BarChart3, Monitor, Command, Moon, AlarmClock, GraduationCap, HardDrive, Share2, Clapperboard } from "lucide-react";
+import { Star, LayoutGrid, Play, Zap, Sparkles, Lightbulb, WifiOff, Mic, Link2, BarChart3, Monitor, Command, Moon, AlarmClock, GraduationCap, HardDrive, Share2, Clapperboard, Tv } from "lucide-react";
 import NavTile from "./NavTile";
 import { gridContainer } from "./motion";
 import { useSchedules } from "../schedules";
 import { useDriveEnabled } from "../drive/useDriveEnabled";
 
-export type Section = "favourites" | "rooms" | "goodnight" | "routines" | "automations" | "shortcuts" | "switchGroups" | "schedules" | "usage" | "screensaver" | "insights" | "voice" | "learn" | "drive" | "theatre" | "share";
+export type Section = "favourites" | "rooms" | "tvs" | "goodnight" | "routines" | "automations" | "shortcuts" | "switchGroups" | "schedules" | "usage" | "screensaver" | "insights" | "voice" | "learn" | "drive" | "theatre" | "share";
 
 const SECTIONS: { key: Section; title: string; subtitle: string; icon: any; accent: string; adminOnly?: boolean; driveOnly?: boolean }[] = [
   { key: "favourites", title: "Favourites", subtitle: "Your starred switches", icon: Star, accent: "from-amber-400 to-orange-500" },
   { key: "rooms", title: "Rooms", subtitle: "Browse by room", icon: LayoutGrid, accent: "from-brand-500 to-brand-400" },
+  { key: "tvs", title: "TVs", subtitle: "A remote for every TV", icon: Tv, accent: "from-violet-500 to-indigo-600" },
   { key: "goodnight", title: "Goodnight", subtitle: "A calm walk round the house", icon: Moon, accent: "from-indigo-600 to-slate-700" },
   { key: "routines", title: "Routines", subtitle: "Run a scene", icon: Play, accent: "from-fuchsia-500 to-pink-500" },
   { key: "automations", title: "Automations", subtitle: "If this, then that", icon: Zap, accent: "from-emerald-400 to-teal-500" },

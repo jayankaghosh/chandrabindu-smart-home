@@ -21,6 +21,7 @@ import type { Room, UiDevice } from "@/lib/types";
 import ControlTile from "./ControlTile";
 import FavouritableControl from "./FavouritableControl";
 import PanelLockToggle from "./PanelLockToggle";
+import TvCards from "./tv/TvCards";
 import { favKey } from "./favKey";
 import { isChildLock } from "@/lib/panelLock";
 import { countsAsOn } from "@/lib/onCount";
@@ -270,6 +271,7 @@ function RoomCardInner({
               onChanged={onChanged}
             />
           ))}
+          <TvCards roomId={room.id} />
         </div>
       )}
     </section>

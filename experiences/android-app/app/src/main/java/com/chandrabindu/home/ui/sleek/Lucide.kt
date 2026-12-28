@@ -549,6 +549,21 @@ object Lucide {
         )
     }
 
+    val ArrowLeft: ImageVector by lazy {
+        icon(
+            "arrow-left",
+            "m12 19-7-7 7-7",
+            "M19 12H5",
+        )
+    }
+
+    val ChevronUp: ImageVector by lazy {
+        icon(
+            "chevron-up",
+            "m18 15-6-6-6 6",
+        )
+    }
+
     val Tv: ImageVector by lazy {
         icon(
             "tv",

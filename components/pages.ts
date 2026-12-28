@@ -7,7 +7,7 @@ export type Place = Screen | { k: "goodnight" } | { k: "theatre"; page: TheatreP
 export type DriveFolder = { scope: "mine" | "others" | "theatre"; path: string };
 
 const SECTIONS: Record<string, Exclude<Screen["k"], "home" | "room" | "drive"> | "goodnight"> = {
-  favourites: "favourites", rooms: "rooms", routines: "routines", automations: "automations", shortcuts: "shortcuts", "switch-groups": "switchGroups",
+  favourites: "favourites", rooms: "rooms", tvs: "tvs", routines: "routines", automations: "automations", shortcuts: "shortcuts", "switch-groups": "switchGroups",
   schedules: "schedules", usage: "usage", screensaver: "screensaver", insights: "insights", voice: "voice", learn: "learn", "nearby-share": "share", goodnight: "goodnight",
 };
 /** How many folders of a path are only where its scope starts: Drive/<person>, Drive, Theatre. */

@@ -194,6 +194,7 @@ fun SleekRoomDetail(
                 }
             }
         }
+        SleekTvs(repo, room.id)
     }
 }
 

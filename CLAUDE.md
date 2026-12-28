@@ -643,6 +643,17 @@ real time when the gateway is up.
   - Works with a mouse, touch (hold a card for its menu) or the arrow keys (`keys.ts` `nearest`). Sizes are in `--u`, one
     of the TV's 960 x 540 units; under 720 px the menu goes to the bottom.
   - Places are shared with the TVs (see Places above); the browser's copy is `localStorage` `theatre-film:` / `theatre-series:` + username.
+- **TV remote** (`lib/tvs.ts`, `GET /api/tvs`, `POST /api/tvs/[id]/key {key}`, `components/tv/`; Android `SleekTvs.kt`,
+  iOS `TvViews.swift`): every TV signed in with a code (`linkedDevices.json`, clients `android-tv` and `vega-tv`) shows in
+  the room picked in its own Theatre settings and in the home section "TVs", and opens a remote. The hub sends the key over
+  the TV's developer connection with `adb` (`input keyevent` on Android TV, `inputd-cli button_press KEY_X` on Vega, which
+  exits 0 even for a bad key, so its reply is read), so it works whatever app is on screen.
+  - A TV's id is its LAN address, always looked up in that list (never an address from the request); only the fixed `KEYS`
+    are sent. The room is matched by name. The same TV counts once however many people use it.
+  - Any signed-in user; a TV in a locked room is hidden until unlocked; the app lock stops it (423). Only power is logged.
+  - Hub setup: Android platform-tools in `~/platform-tools` (or `ADB_PATH`), ADB debugging on in each TV's developer
+    options, and "Allow" chosen once on the TV for the hub's key (`~/.android/adbkey`, a secret). The key stays valid
+    until the TV forgets it; without it the remote says to choose Allow.
 - **Nearby Share** (`lib/shareNames.ts`, `shareSdp.ts`, `sharePresence.ts`,
   `shareRelay.ts`, `shareApi.ts`, `/api/share/*`): send files straight between two
   devices in the house over WebRTC data channels, like AirDrop across every app and
@@ -1132,6 +1143,7 @@ other; most files here name the Kotlin file they were ported from.
 | `GATEWAY_PORT` / `GATEWAY_HOST` | gateway | Default 4000 / 127.0.0.1 |
 | `HOMEKIT_PORT` | gateway | Apple Home bridge (HAP) port, default 51826, bound on the LAN |
 | `HEARTBEAT_SECRET` | app | Optional heartbeat auth |
+| `ADB_PATH` | app | Optional. `adb` for the TV remote; else `~/platform-tools/adb`, else `adb` on the PATH |
 | `DRIVE_ROOT` | app | Folder of the Home Drive (the mounted external disk). **Unset = Drive off.** |
 | `HUB_LAN_URL` | app | Optional. Address of the hub on the home Wi-Fi shown in "Open on home Wi-Fi" links; else `http://<first LAN IPv4>` |
 | `LAN_SUBNETS` | app | Optional comma-separated CIDR list that counts as home (e.g. `192.168.68.0/24`); else the hub's own interface subnets |

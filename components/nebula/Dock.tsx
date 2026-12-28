@@ -2,14 +2,15 @@
 
 import { useRef } from "react";
 import { motion, useMotionValue, useSpring, useTransform, type MotionValue } from "framer-motion";
-import { Star, Play, Zap, Command, Link2, BarChart3, Sparkles, Mic, Moon, Monitor, Search, AlarmClock, GraduationCap, HardDrive, Share2, Clapperboard, type LucideIcon } from "lucide-react";
+import { Star, Play, Zap, Command, Link2, BarChart3, Sparkles, Mic, Moon, Monitor, Search, AlarmClock, GraduationCap, HardDrive, Share2, Clapperboard, Tv, type LucideIcon } from "lucide-react";
 import { sfx } from "./fx";
 
-export type PanelKind = "favourites" | "routines" | "automations" | "shortcuts" | "switchGroups" | "schedules" | "usage" | "insights" | "voice" | "screensaver" | "learn" | "drive" | "share";
+export type PanelKind = "favourites" | "tvs" | "routines" | "automations" | "shortcuts" | "switchGroups" | "schedules" | "usage" | "insights" | "voice" | "screensaver" | "learn" | "drive" | "share";
 export type DockKey = PanelKind | "goodnight" | "theatre" | "search";
 
 export const DOCK: { key: DockKey; label: string; icon: LucideIcon; hue: string; adminOnly?: boolean; driveOnly?: boolean }[] = [
   { key: "favourites", label: "Favourites", icon: Star, hue: "250 191 36" },
+  { key: "tvs", label: "TVs", icon: Tv, hue: "167 139 250" },
   { key: "routines", label: "Routines", icon: Play, hue: "236 72 153" },
   { key: "automations", label: "Automations", icon: Zap, hue: "52 211 153" },
   { key: "shortcuts", label: "Shortcuts", icon: Command, hue: "96 165 250" },

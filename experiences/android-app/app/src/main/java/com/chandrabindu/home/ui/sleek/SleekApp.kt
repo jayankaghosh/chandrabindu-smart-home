@@ -67,6 +67,7 @@ sealed class Screen(val key: String) {
     data object Favourites : Screen("favourites")
     data object Rooms : Screen("rooms")
     data class Room(val roomId: String) : Screen("room:$roomId")
+    data object Tvs : Screen("tvs")
     data object Routines : Screen("routines")
     data object Automations : Screen("automations")
     data object Shortcuts : Screen("shortcuts")
@@ -82,13 +83,14 @@ sealed class Screen(val key: String) {
     companion object {
         fun of(key: String): Screen? = when {
             key.startsWith("room:") -> Room(key.removePrefix("room:"))
-            else -> listOf(Home, Favourites, Rooms, Routines, Automations, Shortcuts, SwitchGroups, Schedules, Usage, Drive, Share, Insights, Settings, Screensaver)
+            else -> listOf(Home, Favourites, Rooms, Tvs, Routines, Automations, Shortcuts, SwitchGroups, Schedules, Usage, Drive, Share, Insights, Settings, Screensaver)
                 .firstOrNull { it.key == key }
         }
 
         fun of(section: Section): Screen = when (section) {
             Section.FAVOURITES -> Favourites
             Section.ROOMS -> Rooms
+            Section.TVS -> Tvs
             Section.ROUTINES -> Routines
             Section.AUTOMATIONS -> Automations
             Section.SHORTCUTS -> Shortcuts
@@ -196,6 +198,7 @@ fun SleekApp(repo: HomeRepository, api: SleekApi, s: HomeState, theme: ThemeStor
         Screen.Rooms -> "Rooms"
         is Screen.Room -> s.rooms.firstOrNull { it.id == screen.roomId }?.name ?: "Room"
         Screen.Favourites -> "Favourites"
+        Screen.Tvs -> "TVs"
         Screen.Routines -> "Routines"
         Screen.Automations -> "Automations"
         Screen.Shortcuts -> "Shortcuts"
@@ -257,6 +260,7 @@ fun SleekApp(repo: HomeRepository, api: SleekApi, s: HomeState, theme: ThemeStor
                         is Screen.Room -> s.rooms.firstOrNull { it.id == sc.roomId }?.let { room ->
                             SleekRoomDetail(repo, s, room, groupedKeys, request)
                         }
+                        Screen.Tvs -> SleekTvs(repo)
                         Screen.Routines -> SleekRoutinesScreen(repo, s, rules)
                         Screen.Automations -> SleekAutomationsScreen(s, rules)
                         Screen.Shortcuts -> SleekShortcutsScreen(api, s, rules)

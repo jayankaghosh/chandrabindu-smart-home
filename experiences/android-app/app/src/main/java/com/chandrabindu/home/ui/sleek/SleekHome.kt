@@ -43,6 +43,7 @@ import com.chandrabindu.home.data.Room
 enum class Section(val title: String, val subtitle: String, val from: Color, val to: Color) {
     FAVOURITES("Favourites", "Your starred switches", Tw.amber400, Tw.orange500),
     ROOMS("Rooms", "Browse by room", Tw.brand500, Tw.brand400),
+    TVS("TVs", "A remote for every TV", Tw.violet500, Tw.indigo600),
     GOODNIGHT("Goodnight", "A calm walk round the house", Tw.indigo600, Tw.slate700),
     ROUTINES("Routines", "Run a scene", Tw.fuchsia500, Tw.pink500),
     AUTOMATIONS("Automations", "If this, then that", Tw.emerald400, Tw.teal500),
@@ -62,6 +63,7 @@ enum class Section(val title: String, val subtitle: String, val from: Color, val
         get() = when (this) {
             FAVOURITES -> Lucide.Star
             ROOMS -> Lucide.LayoutGrid
+            TVS -> Lucide.Tv
             ROUTINES -> Lucide.Play
             AUTOMATIONS -> Lucide.Zap
             SHORTCUTS -> Lucide.Command

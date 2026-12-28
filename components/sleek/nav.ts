@@ -10,6 +10,7 @@ export type Screen =
   | { k: "favourites" }
   | { k: "rooms" }
   | { k: "room"; roomId: string }
+  | { k: "tvs" }
   | { k: "routines" }
   | { k: "automations" }
   | { k: "shortcuts" }
@@ -33,6 +34,7 @@ export function greeting(): string {
 const TITLES: Record<Exclude<Screen["k"], "home" | "room">, string> = {
   favourites: "Favourites",
   rooms: "Rooms",
+  tvs: "TVs",
   routines: "Routines",
   automations: "Automations",
   shortcuts: "Shortcuts",

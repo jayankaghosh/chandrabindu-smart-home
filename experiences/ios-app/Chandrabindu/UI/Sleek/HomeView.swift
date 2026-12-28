@@ -12,6 +12,7 @@ struct HomeSection: Identifiable {
     static let all: [HomeSection] = [
         HomeSection(id: "favourites", title: "Favourites", subtitle: "Your starred switches", symbol: "star.fill", accent: [Tw.amber400, Tw.orange500], screen: .favourites),
         HomeSection(id: "rooms", title: "Rooms", subtitle: "Browse by room", symbol: "square.grid.2x2.fill", accent: [Tw.brand500, Tw.brand400], screen: .rooms),
+        HomeSection(id: "tvs", title: "TVs", subtitle: "A remote for every TV", symbol: "tv.fill", accent: [Tw.violet500, Tw.indigo600], screen: .tvs),
         HomeSection(id: "goodnight", title: "Goodnight", subtitle: "A calm walk round the house", symbol: "moon.stars.fill", accent: [Tw.indigo600, Tw.slate700], screen: nil),
         HomeSection(id: "routines", title: "Routines", subtitle: "Run a scene", symbol: "play.fill", accent: [Tw.fuchsia500, Tw.pink500], screen: .routines),
         HomeSection(id: "automations", title: "Automations", subtitle: "If this, then that", symbol: "bolt.fill", accent: [Tw.emerald400, Tw.teal500], screen: .automations),

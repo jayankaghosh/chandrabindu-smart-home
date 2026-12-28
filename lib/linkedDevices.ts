@@ -101,3 +101,9 @@ export function revokeDevice(username: string, id: string): boolean {
   write(all);
   return true;
 }
+
+/** Everyone's TVs that are still signed in, last used first. */
+export const linkedTvs = () =>
+  read()
+    .filter((d) => (d.client === "vega-tv" || d.client === "android-tv") && !d.revoked && d.expiresAt > Date.now())
+    .sort((a, b) => b.seenAt - a.seenAt);
