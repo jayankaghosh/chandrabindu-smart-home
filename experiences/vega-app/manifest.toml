@@ -6,8 +6,8 @@ version = "1.0.0"
 # Floor so local builds pass vpt validate; pass an increasing --build-number for every Appstore upload.
 build-number = 1
 id = "com.chandrabindu.tv"
-# Shown by Fire TV. Has to be a 512x512 PNG in assets/image, 1 MB at most.
-icon = "@image/icon.png"
+# The tile on the Fire TV's home screen, as wide as the tile (16:9). A PNG in assets/image, 1 MB at most.
+icon = "@image/tile.png"
 
 [os.version]
 min = "2.0"
