@@ -19,6 +19,7 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -46,12 +47,16 @@ import com.chandrabindu.home.data.HomeRepository
 import com.chandrabindu.home.data.HomeState
 import com.chandrabindu.home.data.HubException
 import com.chandrabindu.home.data.HubUser
+import com.chandrabindu.home.data.LinkQr
 import com.chandrabindu.home.data.Power
 import com.chandrabindu.home.data.Quality
 import com.chandrabindu.home.data.SettingsGroup
 import com.chandrabindu.home.data.SettingsLogic
 import com.chandrabindu.home.data.Tariff
 import com.chandrabindu.home.data.TwoFactorStep
+import com.google.mlkit.vision.barcode.common.Barcode
+import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import okhttp3.MediaType.Companion.toMediaType
@@ -481,8 +486,45 @@ fun LinkDevicePanel(repo: HomeRepository) {
                 }
             }
         }
+        if (!isTv()) BtnGhost(onClick = {
+            error = null
+            // Google's own scanner screen, which needs no camera permission from us.
+            GmsBarcodeScanning.getClient(context, GmsBarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build()).startScan()
+                .addOnSuccessListener {
+                    val id = LinkQr.idIn(it.rawValue)
+                    if (id != null) repo.linkRequest.value = id else error = "That isn't a sign-in QR code from a TV."
+                }
+                .addOnFailureListener { error = "The scanner isn't ready. Point your phone's own camera at the QR code instead." }
+        }) { BtnIcon(Lucide.ScanLine); BtnText("Scan a QR") }
         ErrorNote(error)
-        Note("Link the Telegram bot, a TV or a till to your account without sharing your password. In Telegram, send /pair followed by the code. Each code works once and expires after 5 minutes.")
+        Note("Scan the QR code on a TV's sign-in screen, or make a code for the Telegram bot, a TV or a till. In Telegram, send /pair followed by the code. Each code works once and expires after 5 minutes.")
+    }
+}
+
+/** Asks about the TV whose sign-in QR was scanned, here or with the phone's own camera ([HomeRepository.linkRequest]). */
+@Composable
+fun ApproveTv(repo: HomeRepository) {
+    val id = repo.linkRequest.collectAsState().value ?: return
+    val scope = rememberCoroutineScope()
+    var tv by remember(id) { mutableStateOf<JSONObject?>(null) }
+    var busy by remember(id) { mutableStateOf(false) }
+    val close = { repo.linkRequest.value = null }
+    fun failed(e: Throwable) {
+        close()
+        repo.show(e.message ?: "That didn't work. Try again.", error = true)
+    }
+    LaunchedEffect(id) { repo.call("/api/pairing/approve?id=$id", "GET").fold({ tv = it }, ::failed) }
+    val t = tv ?: return
+    ConfirmDialog(
+        "Sign in this TV?",
+        listOf(t.optString("device"), t.optString("ip").takeIf { !t.isNull("ip") }).filter { !it.isNullOrEmpty() }.joinToString(" · ") +
+            "\n\nOnly do this for a TV in front of you. It can control the house and play films, but not change the setup.",
+        "Sign it in", busy, danger = false, onCancel = close,
+    ) {
+        busy = true
+        scope.launch {
+            repo.call("/api/pairing/approve", body = JSONObject().put("id", id)).fold({ close(); repo.show("Signed in. The TV opens in a moment.") }, ::failed)
+        }
     }
 }
 

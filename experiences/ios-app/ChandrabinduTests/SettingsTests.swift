@@ -35,6 +35,15 @@ final class SettingsTests: XCTestCase {
         XCTAssertNil(SettingsLogic.passwordProblem(new: "abcd", confirm: "abcd"))
     }
 
+    func testOnlyASignInQrGivesARequest() {
+        let id = String(repeating: "Ab3_-", count: 4) + "xy"
+        XCTAssertEqual(LinkQr.id(in: "http://192.168.68.68/link/\(id)"), id)
+        XCTAssertEqual(LinkQr.id(in: "chandrabindu://link/\(id)"), id)
+        XCTAssertNil(LinkQr.id(in: "http://192.168.68.68/link/\(id)/more"))
+        XCTAssertNil(LinkQr.id(in: "http://192.168.68.68/rooms"))
+        XCTAssertNil(LinkQr.id(in: "WIFI:S:home;T:WPA;P:secret;;"))
+    }
+
     func testPairingCountdown() {
         let now = Date(timeIntervalSince1970: 1000)
         XCTAssertEqual(SettingsLogic.remaining(expiresAt: 1_000_000 + 299_400, now: now), 300)

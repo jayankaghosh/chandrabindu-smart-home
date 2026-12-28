@@ -42,6 +42,8 @@ export function Avatar({address, id, name, size}: {address: string; id?: string;
 }
 
 const SAY_AFTER_MS = 2000;
+/** What the hub is told this TV is. */
+export const tvModel = () => ['Fire TV', (Platform.constants as {Model?: string} | undefined)?.Model].filter(Boolean).join(' ');
 
 /** Tells the hub which TV this is, so its person can tell it apart in their list of linked devices on the web. */
 export function useDescribeTv({address, token, hubId}: Session, rooms: Room[]) {
@@ -50,10 +52,9 @@ export function useDescribeTv({address, token, hubId}: Session, rooms: Room[]) {
   const room = rooms.find(r => r.id === roomId)?.name ?? '';
   useEffect(() => {
     if (!known) return;
-    const code = (Platform.constants as {Model?: string}).Model;
     const t = setTimeout(() => {
       // Refused for a password sign-in from before, which is in no list.
-      request(address, '/api/pairing/devices', {method: 'PUT', token, body: {client: 'vega-tv', model: ['Fire TV', code].filter(Boolean).join(' '), room}}).catch(() => {});
+      request(address, '/api/pairing/devices', {method: 'PUT', token, body: {client: 'vega-tv', model: tvModel(), room}}).catch(() => {});
     }, SAY_AFTER_MS);
     return () => clearTimeout(t);
   }, [address, token, known, room]);

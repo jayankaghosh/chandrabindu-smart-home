@@ -67,10 +67,12 @@ struct LinkDeviceView: View {
     @State private var busy = false
     @State private var error: String?
     @State private var copied = false
+    @State private var scanning = false
 
     var body: some View {
         Form {
             Section {
+                Button("Scan a QR", systemImage: "qrcode.viewfinder") { error = nil; scanning = true }
                 if let code {
                     TimelineView(.periodic(from: .now, by: 1)) { ctx in
                         let left = SettingsLogic.remaining(expiresAt: code.expiresAt, now: ctx.date)
@@ -92,7 +94,14 @@ struct LinkDeviceView: View {
                 }
                 PanelMessage(text: error, ok: false)
             } footer: {
-                Text("Link the Telegram bot, a TV or a till to your account without sharing your password. In Telegram, send /pair followed by the code. Each code works once and expires after 5 minutes.")
+                Text("Scan the QR code on a TV's sign-in screen, or make a code for the Telegram bot, a TV or a till. In Telegram, send /pair followed by the code. Each code works once and expires after 5 minutes.")
+            }
+        }
+        .sheet(isPresented: $scanning) {
+            ScanQrView { id in
+                scanning = false
+                // Asked once the sheet is away: two things can't be shown at once.
+                Task { try? await Task.sleep(for: .seconds(0.6)); store.linkRequest = id }
             }
         }
     }

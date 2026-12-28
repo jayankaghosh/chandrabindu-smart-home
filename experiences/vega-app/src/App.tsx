@@ -51,7 +51,7 @@ function Shell() {
   const [busy, setBusy] = useState(false);
   const run = (f: () => Promise<unknown>) => {
     setBusy(true);
-    f().finally(() => setBusy(false));
+    return f().finally(() => setBusy(false));
   };
   const {phase, address, error} = hub;
   const back = () => run(() => hub.connect(address));
@@ -119,7 +119,7 @@ function Shell() {
     case 'signIn':
       screen = (
         <SignInScreen
-          host={hostOf(address)}
+          address={address}
           busy={busy}
           error={error}
           onCode={c => run(() => hub.signInWithCode(c))}
