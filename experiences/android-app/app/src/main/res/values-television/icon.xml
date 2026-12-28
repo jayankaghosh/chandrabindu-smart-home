@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- A Fire TV draws an installed app's tile from its icon, not its banner: a square one leaves grey sides. -->
 <resources>
-    <item name="ic_launcher" type="mipmap">@drawable/tv_banner</item>
+    <item name="ic_launcher" type="mipmap">@mipmap/tv_banner</item>
 </resources>
