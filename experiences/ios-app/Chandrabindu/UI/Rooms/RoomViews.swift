@@ -80,6 +80,7 @@ struct RoomDetailView: View {
                         .frame(maxWidth: .infinity).padding(.vertical, 40)
                 }
                 ForEach(devices) { device in panel(device) }
+                TvCards(store: store, roomId: room.id)
             }
             .sheet(item: $editing) { DeviceEditSheet(store: store, device: $0, roomId: room.id) }
             .sheet(item: $readingsFor) { ReadingsSheet(store: store, device: $0) }

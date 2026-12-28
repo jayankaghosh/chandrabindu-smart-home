@@ -3,7 +3,7 @@ import Observation
 
 /// The Sleek screens, as the web's nav stack names them (components/sleek/nav.ts).
 enum Screen: Codable, Hashable {
-    case favourites, rooms, routines, automations, shortcuts, switchGroups, schedules, usage, screensaver, insights, settings, drive, share
+    case favourites, rooms, tvs, routines, automations, shortcuts, switchGroups, schedules, usage, screensaver, insights, settings, drive, share
     case room(String)
     /// A Drive folder, pushed as its own level so back and the edge swipe go up one folder.
     case driveAt(scope: String, path: String)
@@ -12,6 +12,7 @@ enum Screen: Codable, Hashable {
         switch self {
         case .favourites: return "Favourites"
         case .rooms: return "Rooms"
+        case .tvs: return "TVs"
         case .routines: return "Routines"
         case .automations: return "Automations"
         case .shortcuts: return "Shortcuts"

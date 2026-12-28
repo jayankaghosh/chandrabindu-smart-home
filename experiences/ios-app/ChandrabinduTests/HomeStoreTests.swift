@@ -47,6 +47,17 @@ final class HomeStoreTests: XCTestCase {
         XCTAssertTrue(store.isAdmin)
     }
 
+    func testTvRemoteSaysWhatTheHubSaid() async throws {
+        let r = try JSONDecoder().decode(TvsResponse.self, from: Data(#"{"tvs":[{"id":"10.0.0.5","name":"Fire TV","model":"Fire TV","kind":"vega-tv","roomId":null,"room":""}]}"#.utf8))
+        XCTAssertEqual(r.tvs, [HouseTv(id: "10.0.0.5", name: "Fire TV", model: "Fire TV", roomId: nil)])
+        StubProtocol.queued["/api/tvs/10.0.0.5/key"] = [.init(status: 200, body: #"{"ok":true}"#), .init(status: 502, body: #"{"error":"Choose Allow on Fire TV's screen, then try again."}"#)]
+        let first = await store.pressTvKey("10.0.0.5", "ok")
+        XCTAssertNil(first)
+        XCTAssertEqual(StubProtocol.lastBody("/api/tvs/10.0.0.5/key")["key"] as? String, "ok")
+        let second = await store.pressTvKey("10.0.0.5", "ok")
+        XCTAssertEqual(second, "Choose Allow on Fire TV's screen, then try again.")
+    }
+
     func testOptimisticThenRevertOn403() async {
         store.handleEvent("change", Data(#"{"deviceId":"d1","code":"switch_1","value":false}"#.utf8))
         StubProtocol.replies["/api/devices/d1/commands"] = .init(status: 403, body: #"{"error":"Protected control"}"#)

@@ -206,7 +206,7 @@ struct ScreenHost: View {
             return { await store.refreshStatuses(only: ids, fresh: true) }
         case .routines, .automations, .shortcuts, .switchGroups:
             return { await rules.load() }
-        case .usage, .insights, .drive, .driveAt:
+        case .tvs, .usage, .insights, .drive, .driveAt:
             return { reloads += 1 }
         case .schedules:
             return { await store.refreshSchedules() }
@@ -235,6 +235,8 @@ struct ScreenHost: View {
             }
         case .favourites:
             FavouritesView(store: store)
+        case .tvs:
+            TvCards(store: store).id(reloads)
         case .routines:
             RoutinesView(rules: rules).task { await rules.load() }
         case .automations:

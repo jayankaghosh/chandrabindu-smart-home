@@ -30,6 +30,7 @@ import SleekLearn from "./SleekLearn";
 import DriveBrowser from "../drive/DriveBrowser";
 import TheatreOverlay from "../theatre/TheatreOverlay";
 import NearbyShare from "../share/NearbyShare";
+import TvCards from "../tv/TvCards";
 import ProtectedAlert from "../ProtectedAlert";
 import LockedOverlay from "../LockedOverlay";
 import PowerQualityBanner from "../PowerQualityBanner";
@@ -260,6 +261,7 @@ export default function SleekApp({ role, username }: { role: "admin" | "user"; u
                   onChanged={data.reload}
                 />
               )}
+              {screen.k === "tvs" && <TvCards />}
               {screen.k === "routines" && (
                 <SleekRoutines rooms={rooms ?? []} isAdmin={isAdmin} editMode={editMode} />
               )}

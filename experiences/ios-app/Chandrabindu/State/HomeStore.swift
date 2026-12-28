@@ -559,6 +559,19 @@ final class HomeStore {
         }
     }
 
+    /// One press on a TV's remote. Returns what to tell the user when it didn't work.
+    func pressTvKey(_ tv: String, _ key: String) async -> String? {
+        guard let client else { return nil }
+        do {
+            _ = try await client.send("/api/tvs/\(tv)/key", body: ["key": key])
+            return nil
+        } catch {
+            if case .server(_, let message)? = error as? HubError { return message }
+            handle(error)
+            return error.localizedDescription
+        }
+    }
+
     /// Shared error handling: transport -> hub lost, 401 -> sign in again, else a message.
     func handle(_ error: Error) {
         switch error as? HubError {

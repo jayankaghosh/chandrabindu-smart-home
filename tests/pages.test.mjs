@@ -3,7 +3,7 @@ import test from "node:test";
 import { back, controlUrl, driveUrl, fileKey, go, leave, parentOf, placeUrl, readDrive, readPlace, safeNext, setHomeUrl, signInUrl, swap, theatreUrl, up } from "../components/pages.ts";
 
 test("every page's address reads back as that page", () => {
-  for (const k of ["home", "favourites", "rooms", "routines", "automations", "shortcuts", "switchGroups", "schedules", "usage", "screensaver", "insights", "voice", "learn", "drive", "share", "goodnight"])
+  for (const k of ["home", "favourites", "rooms", "tvs", "routines", "automations", "shortcuts", "switchGroups", "schedules", "usage", "screensaver", "insights", "voice", "learn", "drive", "share", "goodnight"])
     assert.deepEqual(readPlace(placeUrl({ k })), { k }, k);
   for (const page of ["home", "search", "films", "series", "show", "play"])
     assert.deepEqual(readPlace(new URL(theatreUrl(page, "A/b c.mkv"), "http://h").pathname), { k: "theatre", page }, page);

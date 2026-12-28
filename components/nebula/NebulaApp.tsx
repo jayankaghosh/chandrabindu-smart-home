@@ -24,6 +24,7 @@ import SleekLearn from "../sleek/SleekLearn";
 import DriveBrowser from "../drive/DriveBrowser";
 import TheatreOverlay from "../theatre/TheatreOverlay";
 import NearbyShare from "../share/NearbyShare";
+import TvCards from "../tv/TvCards";
 import { useDriveEnabled } from "../drive/useDriveEnabled";
 import SleekRoutines from "../sleek/SleekRoutines";
 import SleekAutomations from "../sleek/SleekAutomations";
@@ -49,7 +50,7 @@ import { FavouritesPanel, GroupsPanel } from "./panels/ControlPanels";
 import { back, controlUrl, go, homeUrl, leave, placeUrl, readPlace, setHomeUrl, swap, up } from "../pages";
 import { SOUND_EVENT, emitWarp, setSoundOn, sfx, soundOn } from "./fx";
 
-const PANELS: PanelKind[] = ["favourites", "routines", "automations", "shortcuts", "switchGroups", "schedules", "usage", "insights", "voice", "screensaver", "learn", "drive", "share"];
+const PANELS: PanelKind[] = ["favourites", "tvs", "routines", "automations", "shortcuts", "switchGroups", "schedules", "usage", "insights", "voice", "screensaver", "learn", "drive", "share"];
 /** Panels whose authoring (admin, Edit Mode) reuses the shared editors. */
 const MANAGED: PanelKind[] = ["routines", "automations", "shortcuts", "switchGroups"];
 
@@ -243,6 +244,8 @@ export default function NebulaApp({ role, username }: { role: "admin" | "user"; 
     switch (k) {
       case "favourites":
         return <FavouritesPanel {...controlProps} />;
+      case "tvs":
+        return <TvCards />;
       case "routines":
         return <RoutinesPanel />;
       case "automations":

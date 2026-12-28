@@ -18,6 +18,7 @@ import SleekRoomLockSheet from "../sleek/SleekRoomLockSheet";
 import ControlOrb from "./ControlOrb";
 import Planet, { roomHue } from "./Planet";
 import ScrambleText from "./ScrambleText";
+import TvCards from "../tv/TvCards";
 import { HUES, emitPulse, emitWarp, haptic, sfx } from "./fx";
 import { rise, stagger } from "./motion";
 
@@ -206,6 +207,7 @@ export default function RoomFocus({
             })}
           </motion.div>
         )}
+        {!locked && <div className="mt-4"><TvCards roomId={room.id} title="TV" /></div>}
         <p className="nb-mono mt-6 text-center text-[10px] uppercase text-slate-600">Long-press or right-click a control for favourites{canEdit ? " and editing" : ""}</p>
         <div className="lg:hidden">
           <Moons rooms={others} activeId={room.id} statusByDevice={statusByDevice} onSwitchRoom={onSwitchRoom} />

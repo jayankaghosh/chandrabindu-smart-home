@@ -15,6 +15,7 @@ import SleekControlTile from "./SleekControlTile";
 import PanelLockToggle from "../PanelLockToggle";
 import SleekDeviceEditSheet from "./SleekDeviceEditSheet";
 import SleekRoomLockSheet from "./SleekRoomLockSheet";
+import TvCards from "../tv/TvCards";
 
 export default function SleekRoomDetail({
   room,
@@ -171,6 +172,8 @@ export default function SleekRoomDetail({
           </div>
         );
       })}
+
+      <TvCards roomId={room.id} title="TV" />
 
       {readingsFor && (
         <ReadingsPopup
