@@ -20,7 +20,7 @@ android {
         applicationId = "com.chandrabindu.home"
         minSdk = 26
         targetSdk = 36
-        // Goes up with every commit: a Fire TV keeps showing the old icon while this number stays the same.
+        // Goes up with every commit, so each build counts as an update.
         versionCode = providers.exec { commandLine("git", "rev-list", "--count", "HEAD") }.standardOutput.asText.get().trim().toInt()
         versionName = "1.0.0"
     }
