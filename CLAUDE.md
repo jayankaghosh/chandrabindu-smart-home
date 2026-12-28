@@ -1079,7 +1079,8 @@ other; most files here name the Kotlin file they were ported from.
   app ("AppNotResponding"). Pass rows functions through the `latest` ref, or every redraw of the page redraws every card.
   Crash records: `vega device copy-logs -d <ip> -a SYSTEM_TOMBSTONE/acr --dir <folder>`.
 - **Focus on Vega:** a focus group forgets a card that got the focus back by itself, so rows call `setDestinations` on every
-  focus. Right from the side menu is sent back in code (`lastInPage`): nothing is at the same height as most names.
+  focus. Right from the side menu is sent back in code (`lastInPage`): nothing is at the same height as most names. Android does the same in `TvMenu`
+  (`beside`), as its rows start behind the menu; a row then takes the focus back on its last card.
 - **Player** (`src/drive/VideoPlayer.tsx`):
   - The video is drawn **behind** the app, so everything above it must be transparent while it plays.
   - An unsupported codec gives **no error event** (4K HEVC and AC3 stop at about 0.5 s). `playability.ts`

@@ -32,6 +32,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -243,7 +244,9 @@ private fun TvRow(
     val at = row.cards.indexOfFirst { it.id == want }
     val state = rememberLazyListState(at.coerceAtLeast(0))
     val again = remember { FocusRequester() }
-    val first = remember { FocusRequester() }
+    // The card last focused here, for coming back from the menu: Back jumps there without the row noting where it was.
+    var spot by remember { mutableIntStateOf(0) }
+    val last = remember { FocusRequester() }
     LaunchedEffect(want) {
         if (at < 0) return@LaunchedEffect
         if (state.layoutInfo.visibleItemsInfo.none { it.index == at }) state.scrollToItem(at)
@@ -256,15 +259,15 @@ private fun TvRow(
         Text(row.label, fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold, color = LocalSleek.current.title, maxLines = 1, modifier = Modifier.height(RowLabel).padding(start = DriveLeft))
         // Up and Down come back to the card last focused in the row.
         LazyRow(
-            Modifier.trapFocus(setOf(FocusDirection.Right)).focusRestorer(first).focusGroup(), state = state,
+            Modifier.trapFocus(setOf(FocusDirection.Right)).focusRestorer(last).focusGroup(), state = state,
             horizontalArrangement = Arrangement.spacedBy(16.dp), contentPadding = PaddingValues(start = DriveLeft, end = SafeX, top = RowPad, bottom = RowPad),
         ) {
             itemsIndexed(row.cards, key = { _, c -> c.id }) { i, c ->
                 val d = remember(c, places) { CardWords.of(c, places) }
                 TvCard(
                     repo, folders, c, if (lying) 212.dp else 120.dp, if (lying) 119.dp else 180.dp,
-                    Modifier.then(if (i == 0) Modifier.focusRequester(first) else Modifier).then(if (i == at) Modifier.focusRequester(again) else Modifier),
-                    under = if (lying) d.under else null, progress = d.progress, onFocus = { onFocus(c, i) }, onHold = { onHold(c) },
+                    Modifier.then(if (i == spot.coerceAtMost(row.cards.lastIndex)) Modifier.focusRequester(last) else Modifier).then(if (i == at) Modifier.focusRequester(again) else Modifier),
+                    under = if (lying) d.under else null, progress = d.progress, onFocus = { spot = i; onFocus(c, i) }, onHold = { onHold(c) },
                 ) { onOpen(c) }
             }
         }

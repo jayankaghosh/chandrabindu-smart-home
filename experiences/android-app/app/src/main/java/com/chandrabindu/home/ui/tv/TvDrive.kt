@@ -2,6 +2,7 @@ package com.chandrabindu.home.ui.tv
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,6 +39,11 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -88,6 +94,7 @@ fun TvDrive(repo: HomeRepository, toHome: () -> Unit, onExit: () -> Unit) {
     var rowAt by remember { mutableStateOf<DriveAt?>(null) }
     var inMenu by remember { mutableStateOf(false) }
     val menu = remember { FocusRequester() }
+    val beside = remember { FocusRequester() }
 
     fun show(p: Page) {
         page = p
@@ -136,19 +143,21 @@ fun TvDrive(repo: HomeRepository, toHome: () -> Unit, onExit: () -> Unit) {
             }
             if (d == null) return@Box NoDrive(t, lan, 18)
             if (page.hasRows && !d.homeEmpty) Backdrop(repo, folders, hero)
-            key(visit) {
-                rememberPlaces(repo, forgot)?.let { places ->
-                    val key = page.name
-                    when (page) {
-                        Page.HOME, Page.FILMS, Page.SERIES -> {
-                            val rowsOf = when (page) { Page.FILMS -> d::filmRows; Page.SERIES -> d::seriesRows; else -> d::homeRows }
-                            TvTheatre(repo, folders, rowsOf, t.taste, places, restore, { hero = it }, { rowAt = it; if (page == Page.HOME) homeAt = it }, hold) { c, row -> t.open(c, row.cards, row.key) }
+            Box(Modifier.fillMaxSize().focusRequester(beside).focusGroup()) {
+                key(visit) {
+                    rememberPlaces(repo, forgot)?.let { places ->
+                        val key = page.name
+                        when (page) {
+                            Page.HOME, Page.FILMS, Page.SERIES -> {
+                                val rowsOf = when (page) { Page.FILMS -> d::filmRows; Page.SERIES -> d::seriesRows; else -> d::homeRows }
+                                TvTheatre(repo, folders, rowsOf, t.taste, places, restore, { hero = it }, { rowAt = it; if (page == Page.HOME) homeAt = it }, hold) { c, row -> t.open(c, row.cards, row.key) }
+                            }
+                            Page.SEARCH -> TvSearch(repo, folders, t.q, { t.q = it }, t.asking, t::askAi, d, places, restore?.id, hold) { c, cards -> t.open(c, cards, key) }
                         }
-                        Page.SEARCH -> TvSearch(repo, folders, t.q, { t.q = it }, t.asking, t::askAi, d, places, restore?.id, hold) { c, cards -> t.open(c, cards, key) }
                     }
                 }
             }
-            TvMenu(repo, pagesOf(d), page, menu, { inMenu = it }, ::show, toHome)
+            TvMenu(repo, pagesOf(d), page, menu, beside, { inMenu = it }, ::show, toHome)
             // Nothing on Home to take the focus.
             if (d.homeEmpty) LaunchedEffect(visit) {
                 withFrameNanos { }
@@ -166,9 +175,9 @@ fun TvDrive(repo: HomeRepository, toHome: () -> Unit, onExit: () -> Unit) {
     }
 }
 
-/** Drive's menu at the left edge: icons that open into names while the focus is on them. [here] focuses the current page's name. */
+/** Drive's menu at the left edge: icons that open into names while the focus is on them. [here] focuses the current page's name, [beside] the page. */
 @Composable
-private fun TvMenu(repo: HomeRepository, pages: List<Page>, page: Page, here: FocusRequester, onFocused: (Boolean) -> Unit, onPick: (Page) -> Unit, toHome: () -> Unit) {
+private fun TvMenu(repo: HomeRepository, pages: List<Page>, page: Page, here: FocusRequester, beside: FocusRequester, onFocused: (Boolean) -> Unit, onPick: (Page) -> Unit, toHome: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     // Cards that scroll past the edge go dark under the icons.
     Box(Modifier.width(if (open) 420.dp else 110.dp).fillMaxHeight().background(MenuFade))
@@ -178,6 +187,10 @@ private fun TvMenu(repo: HomeRepository, pages: List<Page>, page: Page, here: Fo
             // Left always lands on the page that is showing.
             .focusProperties { onEnter = { if (requestedFocusDirection == FocusDirection.Left) runCatching { here.requestFocus() } } }
             .trapFocus(setOf(FocusDirection.Up, FocusDirection.Down, FocusDirection.Left))
+            // Said outright: the page's rows start behind the menu, so the focus search finds nothing to the right.
+            .onPreviewKeyEvent { e ->
+                (e.key == Key.DirectionRight).also { if (it && e.type == KeyEventType.KeyDown) runCatching { beside.requestFocus() } }
+            }
             .padding(horizontal = 14.dp, vertical = SafeY),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
