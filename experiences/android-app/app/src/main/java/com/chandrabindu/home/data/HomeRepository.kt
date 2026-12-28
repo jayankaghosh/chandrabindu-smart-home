@@ -86,6 +86,9 @@ class HomeRepository(private val context: Context) {
     /** A launcher shortcut's request, done by the app once the house is on screen. */
     val launch = MutableStateFlow<LaunchAction?>(null)
 
+    /** The sign-in QR of a TV that was scanned, waiting for a yes or no here. */
+    val linkRequest = MutableStateFlow<String?>(null)
+
     /** Last non-zero fan level per control, so a Device Controls tap restores it. */
     val lastLevel = mutableMapOf<String, String>()
 
@@ -800,14 +803,43 @@ class HomeRepository(private val context: Context) {
         }
     }
 
+    private fun tvModel(): String {
+        val maker = android.os.Build.MANUFACTURER.replaceFirstChar(Char::uppercase)
+        return android.os.Build.MODEL.let { if (it.startsWith(maker, true)) it else "$maker $it" }
+    }
+
+    /**
+     * On a TV's sign-in screen, for as long as it shows: [show] gets the squares of the QR to draw, or null while there is none. Once a
+     * phone has approved it, signs in with the pairing code the hub hands over; a new QR follows if that fails.
+     */
+    suspend fun linkByQr(show: (List<String>?) -> Unit) {
+        while (true) {
+            try {
+                val r = client.send("/api/pairing/request", body = JSONObject().put("client", "android-tv").put("model", tvModel()).put("hub", client.base), timeoutSec = 8)
+                val secret = JSONObject().put("secret", r.getString("secret"))
+                show(LinkQr.rows(r))
+                var a: JSONObject
+                do {
+                    delay(LinkQr.POLL_MS)
+                    // A lost answer is asked for again.
+                    a = try { client.send("/api/pairing/request/poll", body = secret, timeoutSec = 8) } catch (_: HubException) { JSONObject().put("state", "waiting") }
+                } while (a.optString("state") == "waiting")
+                if (a.optString("state") == "approved") signInWithCode(a.getString("code"))
+            } catch (e: HubException) {
+                show(null)
+                // A hub from before this has only codes to type.
+                if (e is HubException.Server && e.code == 404) return
+                delay(LinkQr.RETRY_MS)
+            }
+        }
+    }
+
     /** Tells the hub which TV this is, so its person can tell it apart in their list of linked devices on the web. */
     fun describeTv() {
         if (!tv) return
         val room = TvRoomPref.get(context, current.hubId)?.let { id -> current.allRooms.firstOrNull { it.id == id }?.name }.orEmpty()
-        val maker = android.os.Build.MANUFACTURER.replaceFirstChar(Char::uppercase)
-        val model = android.os.Build.MODEL.let { if (it.startsWith(maker, true)) it else "$maker $it" }
         // Refused for a password sign-in from before, which is in no list.
-        scope.launch { runCatching { client.send("/api/pairing/devices", "PUT", JSONObject().put("client", "android-tv").put("model", model).put("room", room)) } }
+        scope.launch { runCatching { client.send("/api/pairing/devices", "PUT", JSONObject().put("client", "android-tv").put("model", tvModel()).put("room", room)) } }
     }
 
     // endregion

@@ -81,12 +81,14 @@ export function parentOf(pathname: string): string {
   return up.length < depth ? "/home" : driveUrl(d.scope, up.length > depth ? up.join("/") : "");
 }
 
+/** The page a TV's sign-in QR opens (app/link). */
+export const LINK_PAGE = /^\/link\/[\w-]{22}$/;
 /** Where to go after signing in: a page of this app and nothing else. */
 export function safeNext(v: string | null | undefined): string {
   if (!v || !/^\/(?![/\\])/.test(v)) return "/";
   try {
     const u = new URL(v, "http://hub");
-    return u.origin === "http://hub" && readPlace(u.pathname) ? u.pathname + u.search : "/";
+    return u.origin === "http://hub" && (readPlace(u.pathname) || LINK_PAGE.test(u.pathname)) ? u.pathname + u.search : "/";
   } catch {
     return "/";
   }

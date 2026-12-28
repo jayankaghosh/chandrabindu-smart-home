@@ -131,6 +131,21 @@ class TvTest {
         assertEquals("Boom", Pairing.error(500, "Boom"))
     }
 
+    @Test fun aScannedQrGivesItsRequestAndNothingElseDoes() {
+        val id = "Ab3_-".repeat(4) + "xy"
+        assertEquals(id, LinkQr.idIn("http://192.168.68.68/link/$id"))
+        assertEquals(id, LinkQr.idIn("chandrabindu://link/$id"))
+        assertEquals(null, LinkQr.idIn("http://192.168.68.68/link/$id/more"))
+        assertEquals(null, LinkQr.idIn("http://192.168.68.68/rooms"))
+        assertEquals(null, LinkQr.idIn("WIFI:S:home;T:WPA;P:secret;;"))
+        assertEquals(null, LinkQr.idIn(null))
+    }
+
+    @Test fun qrRowsComeFromTheHubsAnswer() {
+        assertEquals(listOf("10", "01"), LinkQr.rows(org.json.JSONObject("""{"qr":["10","01"]}""")))
+        assertEquals(null, LinkQr.rows(org.json.JSONObject("{}")))
+    }
+
     // endregion
 
     // region Launcher sides and Back

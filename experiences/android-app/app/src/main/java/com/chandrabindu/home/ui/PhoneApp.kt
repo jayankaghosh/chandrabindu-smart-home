@@ -48,6 +48,7 @@ import com.chandrabindu.home.data.Phase
 import com.chandrabindu.home.data.PhoneSides
 import com.chandrabindu.home.data.SleekApi
 import com.chandrabindu.home.data.TvSides
+import com.chandrabindu.home.ui.sleek.ApproveTv
 import com.chandrabindu.home.ui.sleek.LocalSleek
 import com.chandrabindu.home.ui.sleek.LockedOverlay
 import com.chandrabindu.home.ui.sleek.Lucide
@@ -122,6 +123,7 @@ fun PhoneApp(repo: HomeRepository, api: SleekApi, s: HomeState, theme: ThemeStor
             }
         }
         ScreensaverHost(repo, s)
+        ApproveTv(repo)
         if (s.appLocked) LockedOverlay(repo, s)
         if (s.setupIncomplete) SuperProtectedGate(api, s)
     }

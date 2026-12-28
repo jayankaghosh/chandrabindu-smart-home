@@ -93,6 +93,20 @@ object Pairing {
     }
 }
 
+/** Signing in with the QR on a TV: the TV shows it, a signed-in phone approves it, and the hub then hands the TV a pairing code. */
+object LinkQr {
+    const val POLL_MS = 2_500L
+    const val RETRY_MS = 5_000L
+
+    // The web page the QR opens, or the app's own address that page opens.
+    private val address = Regex("^(?:https?://[^/]+|chandrabindu:/)/link/([A-Za-z0-9_-]{22})$")
+
+    fun idIn(scanned: String?): String? = scanned?.let { address.find(it.trim()) }?.groupValues?.get(1)
+
+    /** The squares to draw, a string of 0s and 1s per row. */
+    fun rows(r: JSONObject): List<String>? = r.optJSONArray("qr")?.let { a -> List(a.length()) { a.getString(it) } }?.takeIf { it.isNotEmpty() }
+}
+
 /**
  * The TV opens on a choice of two sides, Home Control and Drive, and Back from either side's top
  * level returns to that choice (Back there leaves the app).

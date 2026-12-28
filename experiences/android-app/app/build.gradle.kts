@@ -94,6 +94,9 @@ dependencies {
     // Nearby Share: WebRTC data channels straight to the other device
     implementation("io.getstream:stream-webrtc-android:1.3.10")
 
+    // Scans the QR on a TV's sign-in screen; Google Play services shows the camera, so the app needs no camera permission
+    implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
+
     testImplementation("junit:junit:4.13.2")
     // The Android jar's org.json is a stub in JVM tests; use the real one there.
     testImplementation("org.json:json:20250517")

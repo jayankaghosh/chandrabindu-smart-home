@@ -112,8 +112,8 @@ export default function DevicePairing() {
   return (
     <div>
       <p className="mb-3 text-sm text-slate-500 dark:text-slate-400">
-        Link an external client — the Telegram bot, a TV, a POS terminal — to your
-        account. Generate a code and enter it on the device (for the Telegram bot,
+        A TV shows a QR code when it asks to sign in: scan it with your phone&apos;s camera, or
+        in the app. For the Telegram bot, or a TV without a QR code, generate a code and enter it on the device (in Telegram,
         send{" "}
         <code className="rounded bg-slate-200/60 px-1 py-0.5 text-xs dark:bg-white/10">
           /pair &lt;code&gt;

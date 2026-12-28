@@ -63,6 +63,8 @@ final class HomeStore {
     /// Power cut / power back (a local notification in the app; tests swap it).
     var onPowerAlert: (PowerAlerts.Alert, Date?) -> Void = { _, _ in }
     private(set) var live = false
+    /// The sign-in QR of a TV that was scanned, waiting for a yes or no here (ApproveTv).
+    var linkRequest: String?
     private(set) var favourites: [Favourite] = []
     private(set) var appLocked = false
     private(set) var lockReason: String?

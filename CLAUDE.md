@@ -194,6 +194,14 @@ off-device. `config.json` holds password hashes and the session-signing secret.
   signs out that device only. A device sends what it is itself (`PUT`, for its own entry). This is how the
   Telegram bot (and future TV/POS clients) authenticate **without ever seeing a
   password**.
+- **TV sign-in QR (`lib/linkRequests.ts`, in memory):** a TV's sign-in screen asks for one (`POST /api/pairing/request`
+  `{client, model, hub}`) and draws the QR rows the hub sends. The QR is the web page `<hub>/link/<id>` (built from the
+  address the TV itself uses), so a phone's own camera opens it; its "Open in the app" goes to `chandrabindu://link/<id>`,
+  and a signed-in browser can approve there. The id only names the request; the TV polls with a separate secret
+  (`/api/pairing/request/poll`) and, once someone approves (`GET/POST /api/pairing/approve`, full accounts only), gets an
+  ordinary pairing code to redeem, so a QR sign-in is a pairing in every way (standard access, listed, revocable).
+  One use, 5 minutes, at most 50 waiting. Apps: "Scan a QR" in Link a device. Android scans with Google's code scanner
+  (no camera permission), iOS with AVFoundation. A hub without the route makes the TV fall back to codes only.
 
 ---
 

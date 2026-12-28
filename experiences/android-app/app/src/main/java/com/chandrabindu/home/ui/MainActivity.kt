@@ -30,6 +30,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.chandrabindu.home.App
 import com.chandrabindu.home.data.HomeRepository
 import com.chandrabindu.home.data.LaunchAction
+import com.chandrabindu.home.data.LinkQr
 import com.chandrabindu.home.data.Phase
 import com.chandrabindu.home.data.SleekApi
 import com.chandrabindu.home.data.Tv
@@ -99,6 +100,10 @@ class MainActivity : ComponentActivity() {
     private fun takeLaunchAction(intent: Intent?) {
         // Reopened from Recents, the old shortcut intent comes back: don't run it twice.
         if (intent == null || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        LinkQr.idIn(intent.dataString)?.let {
+            if (!Tv.isTv(this)) repo.linkRequest.value = it
+            return
+        }
         LaunchAction.of(intent.action, intent.getStringExtra(LaunchAction.EXTRA_ROUTINE))?.let { repo.launch.value = it }
     }
 

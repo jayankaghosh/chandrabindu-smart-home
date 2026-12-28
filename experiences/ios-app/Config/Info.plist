@@ -17,6 +17,19 @@
 	<string>Finds and sends files to devices on your home Wi-Fi.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Saves photos and videos you receive with Nearby Share.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Scans the QR code on a TV that wants to sign in.</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.chandrabindu.home</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>chandrabindu</string>
+			</array>
+		</dict>
+	</array>
 	<key>UILaunchScreen</key>
 	<dict>
 		<key>UIColorName</key>
