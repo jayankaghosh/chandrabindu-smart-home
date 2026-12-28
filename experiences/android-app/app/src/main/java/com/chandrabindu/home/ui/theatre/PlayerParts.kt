@@ -196,10 +196,10 @@ internal fun ScanShot(repo: HomeRepository, path: String, ms: Long, modifier: Mo
 }
 
 @Composable
-internal fun Pill(icon: ImageVector?, label: String, on: Boolean, picked: Boolean = false) {
+internal fun Pill(icon: ImageVector?, label: String, on: Boolean, picked: Boolean = false, modifier: Modifier = Modifier) {
     val fg = if (on) Tw.slate900 else Color.White
     Row(
-        Modifier.height(44.dp).clip(CircleShape).background(if (on) Color.White else if (picked) Accent.copy(alpha = 0.4f) else Color.White.copy(alpha = 0.12f)).padding(horizontal = 14.dp),
+        modifier.height(44.dp).clip(CircleShape).background(if (on) Color.White else if (picked) Accent.copy(alpha = 0.4f) else Color.White.copy(alpha = 0.12f)).padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         icon?.let { SIcon(it, 20.dp, fg) }
@@ -290,8 +290,8 @@ internal fun BoxScope.ResumeAsk(title: FilmTitle, posMs: Long, durMs: Long, onRe
             Text(Resume.clock(posMs), color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
             Text(Resume.timeLeft(posMs, durMs), color = Tw.slate300, fontSize = 17.sp)
         }
-        PlayerPress(22.dp, Modifier.fillMaxWidth().focusRequester(first), onResume) { Pill(Lucide.Play, "Resume from ${Resume.clock(posMs)}", it) }
-        PlayerPress(22.dp, Modifier.fillMaxWidth(), onAgain) { Pill(Lucide.RotateCcw, "Start over", it) }
+        PlayerPress(22.dp, Modifier.fillMaxWidth().focusRequester(first), onResume) { Pill(Lucide.Play, "Resume from ${Resume.clock(posMs)}", it, modifier = Modifier.fillMaxWidth()) }
+        PlayerPress(22.dp, Modifier.fillMaxWidth(), onAgain) { Pill(Lucide.RotateCcw, "Start over", it, modifier = Modifier.fillMaxWidth()) }
     }
 }
 
