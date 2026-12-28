@@ -92,20 +92,24 @@ struct TvRemote: View {
                 .frame(height: 48)
                 .padding(.bottom, 12)
 
-                pad("up", "Up", "chevron.up")
-                HStack(spacing: 8) {
-                    pad("left", "Left", "chevron.left")
+                ZStack {
+                    side("up", "Up", "chevron.up", .top)
+                    side("right", "Right", "chevron.right", .trailing)
+                    side("down", "Down", "chevron.down", .bottom)
+                    side("left", "Left", "chevron.left", .leading)
                     Button { press("ok") } label: {
                         Text("OK").font(.title3.weight(.semibold)).foregroundStyle(s.primaryFg)
-                            .frame(width: 76, height: 76).background(s.primaryBg, in: Circle())
+                            .frame(width: 118, height: 118).background(s.primaryBg, in: Circle()).contentShape(Circle())
                     }
-                    .buttonStyle(PressableStyle(scale: 0.9))
-                    pad("right", "Right", "chevron.right")
+                    .buttonStyle(PressableStyle(scale: 0.95))
                 }
-                pad("down", "Down", "chevron.down").padding(.bottom, 8)
+                .frame(width: 236, height: 236)
+                .clipShape(Circle())
+                .glass(s, radius: 118)
+                .padding(.bottom, 8)
 
                 row {
-                    key("back", "Back", "arrow.left")
+                    key("back", "Back", "arrow.uturn.backward")
                     key("home", "Home", "house")
                 }
                 row {
@@ -131,7 +135,15 @@ struct TvRemote: View {
 
     private func row(@ViewBuilder _ keys: () -> some View) -> some View { HStack(spacing: 8, content: keys).frame(height: 56) }
 
-    private func pad(_ k: String, _ label: String, _ symbol: String) -> some View { key(k, label, symbol).frame(width: 76, height: 76) }
+    /// A quarter of the ring round OK.
+    private func side(_ k: String, _ label: String, _ symbol: String, _ edge: Alignment) -> some View {
+        Button { press(k) } label: {
+            Image(systemName: symbol).font(.system(size: 22, weight: .semibold)).foregroundStyle(s.title)
+                .padding(18).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: edge)
+        }
+        .buttonStyle(QuarterStyle(shape: Quarter(edge: edge), lit: s.title.opacity(0.18)))
+        .accessibilityLabel(label)
+    }
 
     private func key(_ k: String, _ label: String, _ symbol: String, tint: Color? = nil, radius: CGFloat = 16) -> some View {
         Button { press(k) } label: {
@@ -145,5 +157,27 @@ struct TvRemote: View {
     private func press(_ k: String) {
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
         Task { error = await store.pressTvKey(tv.id, k) }
+    }
+}
+
+/// The triangle from the middle to one side; taps outside it go to the quarter they are in.
+private struct Quarter: Shape {
+    let edge: Alignment
+    func path(in r: CGRect) -> Path {
+        let (a, b): (CGPoint, CGPoint) = switch edge {
+        case .top: (CGPoint(x: r.minX, y: r.minY), CGPoint(x: r.maxX, y: r.minY))
+        case .trailing: (CGPoint(x: r.maxX, y: r.minY), CGPoint(x: r.maxX, y: r.maxY))
+        case .bottom: (CGPoint(x: r.maxX, y: r.maxY), CGPoint(x: r.minX, y: r.maxY))
+        default: (CGPoint(x: r.minX, y: r.maxY), CGPoint(x: r.minX, y: r.minY))
+        }
+        return Path { $0.addLines([CGPoint(x: r.midX, y: r.midY), a, b]); $0.closeSubpath() }
+    }
+}
+
+private struct QuarterStyle: ButtonStyle {
+    let shape: Quarter
+    let lit: Color
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.background(shape.fill(configuration.isPressed ? lit : .clear)).contentShape([.interaction, .accessibility], shape)
     }
 }

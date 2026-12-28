@@ -1,18 +1,25 @@
 package com.chandrabindu.home.ui.sleek
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -32,7 +39,12 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -88,6 +100,20 @@ fun SleekTvs(repo: HomeRepository, roomId: String? = null) {
     open?.let { TvRemote(repo, it) { open = null } }
 }
 
+/** The triangle from the middle to one side; taps outside it go to the quarter they are in. */
+private fun quarter(side: Alignment) = GenericShape { size, _ ->
+    val (w, h) = size.width to size.height
+    val corners = when (side) {
+        Alignment.TopCenter -> listOf(0f to 0f, w to 0f)
+        Alignment.CenterEnd -> listOf(w to 0f, w to h)
+        Alignment.BottomCenter -> listOf(w to h, 0f to h)
+        else -> listOf(0f to h, 0f to 0f)
+    }
+    moveTo(w / 2, h / 2)
+    corners.forEach { (x, y) -> lineTo(x, y) }
+    close()
+}
+
 /** One TV's remote (TvRemote.tsx). */
 @Composable
 private fun TvRemote(repo: HomeRepository, tv: HouseTv, onClose: () -> Unit) {
@@ -110,6 +136,26 @@ private fun TvRemote(repo: HomeRepository, tv: HouseTv, onClose: () -> Unit) {
         contentAlignment = Alignment.Center,
     ) { Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(24.dp)) }
 
+    /** A quarter of the ring round OK. The quarters' boxes overlap, so to TalkBack the arrow on top is the button. */
+    @Composable
+    fun Quarter(key: String, at: Alignment) {
+        val source = remember { MutableInteractionSource() }
+        val pressed by source.collectIsPressedAsState()
+        val focused by source.collectIsFocusedAsState()
+        val lit = when {
+            pressed -> sk.title.copy(alpha = 0.18f)
+            focused -> Tw.brand400.copy(alpha = 0.4f)
+            else -> Color.Transparent
+        }
+        Box(Modifier.fillMaxSize().clearAndSetSemantics {}.clip(quarter(at)).background(lit).clickable(source, indication = null) { press(key) })
+    }
+
+    @Composable
+    fun BoxScope.Arrow(key: String, label: String, icon: ImageVector, at: Alignment) = Box(
+        Modifier.align(at).padding(2.dp).size(48.dp).semantics { contentDescription = label; role = Role.Button; onClick { press(key); true } },
+        contentAlignment = Alignment.Center,
+    ) { Icon(icon, contentDescription = null, tint = sk.title, modifier = Modifier.size(28.dp)) }
+
     @Composable
     fun Keys(content: @Composable RowScope.() -> Unit) = Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), content = content)
 
@@ -123,22 +169,25 @@ private fun TvRemote(repo: HomeRepository, tv: HouseTv, onClose: () -> Unit) {
                 }
                 IconBtn(Lucide.X, "Close", big = true, onClick = onClose)
             }
-            val pad = Modifier.size(72.dp)
-            Key("up", "Up", Lucide.ChevronUp, pad)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Key("left", "Left", Lucide.ChevronLeft, pad)
+            Box(Modifier.size(232.dp).tileOff(sk, CircleShape), contentAlignment = Alignment.Center) {
+                val sides = listOf(
+                    Triple("up", Lucide.ChevronUp, Alignment.TopCenter),
+                    Triple("right", Lucide.ChevronRight, Alignment.CenterEnd),
+                    Triple("down", Lucide.ChevronDown, Alignment.BottomCenter),
+                    Triple("left", Lucide.ChevronLeft, Alignment.CenterStart),
+                )
+                sides.forEach { (key, _, at) -> Quarter(key, at) }
+                sides.forEach { (key, icon, at) -> Arrow(key, key.replaceFirstChar(Char::uppercase), icon, at) }
                 Box(
-                    pad.pressable(pressedScale = 0.9f) { press("ok") }.clip(CircleShape)
+                    Modifier.size(116.dp).pressable(pressedScale = 0.95f) { press("ok") }.clip(CircleShape)
                         .background(Brush.linearGradient(if (sk.dark) listOf(Color.White, Color.White) else listOf(Tw.brand500, Tw.brand400))),
                     contentAlignment = Alignment.Center,
-                ) { Text("OK", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = if (sk.dark) Tw.slate900 else Color.White) }
-                Key("right", "Right", Lucide.ChevronRight, pad)
+                ) { Text("OK", fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = if (sk.dark) Tw.slate900 else Color.White) }
             }
-            Key("down", "Down", Lucide.ChevronDown, pad)
             Spacer(Modifier.height(8.dp))
             val wide = Modifier.height(56.dp)
             Keys {
-                Key("back", "Back", Lucide.ArrowLeft, wide.weight(1f))
+                Key("back", "Back", Lucide.Undo2, wide.weight(1f))
                 Key("home", "Home", Lucide.House, wide.weight(1f))
             }
             Keys {
