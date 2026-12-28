@@ -137,25 +137,58 @@ struct DriveLibrary: Equatable {
     private static let recent = 30
 
     func rows(_ page: RowsPage, places: Places, taste: Taste) -> [DriveRow] {
-        guard page != .home else { return homeRows(places, taste) }
+        guard page != .home else { return withAgain(newRows(places, taste), places) }
         // Films and Series are laid out like Home, with all of them in one row, in order of title, before the genres.
         let films = page == .films
+        var own = self
+        if films { own.series = [] } else { own.plain = [] }
+        let new = own.unseen(places)
         let all = films
-            ? DriveRow(id: "all", label: "All films", cards: plain.map { ($0, DriveTitles.title($0).lowercased()) }.sorted { $0.1 < $1.1 }.map { DriveCard($0.0) })
-            : DriveRow(id: "all", label: "All series", cards: series.map { DriveCard($0) })
-        guard !all.cards.isEmpty else { return [] }
+            ? DriveRow(id: "all", label: "All films", cards: new.plain.map { ($0, DriveTitles.title($0).lowercased()) }.sorted { $0.1 < $1.1 }.map { DriveCard($0.0) })
+            : DriveRow(id: "all", label: "All series", cards: new.series.map { DriveCard($0) })
         var taste = taste
         taste.wanted = []
         // A row that only holds all of them again is left out.
-        var own = self
-        if films { own.series = [] } else { own.plain = [] }
-        let rows = own.homeRows(places, taste).filter {
+        let rows = own.newRows(places, taste).filter {
             $0.id == "continue" || ($0.id == "recent" ? all.cards.count > 1 : $0.cards.count < all.cards.count && $0.id != "more")
         }
-        return rows.filter { !$0.id.hasPrefix("genre/") } + [all] + rows.filter { $0.id.hasPrefix("genre/") }
+        let shown = rows.filter { !$0.id.hasPrefix("genre/") } + [all] + rows.filter { $0.id.hasPrefix("genre/") }
+        return own.withAgain(shown.filter { !$0.cards.isEmpty }, places)
     }
 
-    private func homeRows(_ places: Places, _ taste: Taste) -> [DriveRow] {
+    /// Without what this person has seen: that is only in Continue watching, Watch it again and Search.
+    private func unseen(_ places: Places) -> DriveLibrary {
+        var out = self
+        out.plain = plain.filter { Self.seenAt(DriveCard($0), places) == 0 }
+        out.series = series.filter { Self.seenAt(DriveCard($0), places) == 0 }
+        return out
+    }
+
+    /// The rows with Watch it again in the middle, the one seen last first.
+    private func withAgain(_ rows: [DriveRow], _ places: Places) -> [DriveRow] {
+        let cards = (plain.map { DriveCard($0) } + series.map { DriveCard($0) }).map { (card: $0, at: Self.seenAt($0, places)) }
+            .filter { $0.at > 0 && !Self.isContinuing($0.card, places) }.sortedDescending { $0.at }.map(\.card)
+        guard !cards.isEmpty else { return rows }
+        let middle = (rows.count + 1) / 2
+        return rows.prefix(middle) + [DriveRow(id: "again", label: "Watch it again", cards: cards)] + rows.dropFirst(middle)
+    }
+
+    /// When this film, or the whole series, was last watched to the end; 0 when it wasn't. The hub keeps "seen:" places, so one being
+    /// watched again still counts (lib/drivePlaces.ts). A series is over after its last episode, or once each one was seen.
+    private static func seenAt(_ c: DriveCard, _ places: Places) -> Int {
+        func end(_ path: String) -> Int {
+            [path, "seen:\(path)"].compactMap { Place(places.films[$0]) }.filter(\.finished).map { max($0.at, 1) }.max() ?? 0
+        }
+        guard let s = c.series else { return end(c.entry.path) }
+        let ends = s.episodes.map { end($0.entry.path) }
+        if !ends.contains(0) { return ends.max() ?? 0 }
+        guard let p = SeriesPlace(places.series[s.id]), p.place.finished, p.path == s.episodes.last?.entry.path else { return 0 }
+        return max(p.place.at, 1)
+    }
+
+    /// All but Watch it again.
+    private func newRows(_ places: Places, _ taste: Taste) -> [DriveRow] {
+        let new = unseen(places), plain = new.plain, series = new.series
         let cards = plain.map { DriveCard($0) } + series.map { DriveCard($0) }
         let byId = Dictionary(cards.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         return ([

@@ -3,7 +3,7 @@
 // The film player: the TV app's controls, scan, panels, pause screen and Up next, for a mouse, touch or the arrow keys.
 // An MKV is read by the TV app's own reader (@tv/drive/mkv) and handed to the browser in pieces, so it can jump.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowLeft, Captions, FastForward, Gauge, Lightbulb, List, Maximize, Minimize, Pause, Play, Rewind, RotateCcw, SkipForward, ThumbsDown, ThumbsUp, Volume2, VolumeX, type LucideIcon } from "lucide-react";
+import { ArrowLeft, Captions, FastForward, Gauge, Info, Lightbulb, List, Maximize, Minimize, Pause, Play, Rewind, RotateCcw, SkipForward, ThumbsDown, ThumbsUp, Volume2, VolumeX, type LucideIcon } from "lucide-react";
 import { openFeed, type Feed } from "@tv/drive/mkv/feed";
 import type { Track } from "@tv/drive/mkv/mkv";
 import { clock, parseResume, placeToKeep, seekTarget, shouldOffer, timeLeft } from "@tv/drive/resume";
@@ -18,7 +18,7 @@ import { fileUrl, thumbUrl } from "../drive/driveApi";
 import { Gate } from "./Gate";
 import { heldBackTo, HOLD_SPEED, moveFocus, type Way } from "./keys";
 import { bytesOf, filmKey, folder, frameUrl, savePlace, store } from "./media";
-import { EpisodesPanel, LightsPanel, SoundPanel, SpeedPanel, type CueSize } from "./panels";
+import { AboutPanel, EpisodesPanel, LightsPanel, SoundPanel, SpeedPanel, type CueSize } from "./panels";
 import { Button, cx, part, Picture } from "./parts";
 import type { House } from "./Theatre";
 import s from "./theatre.module.css";
@@ -39,7 +39,7 @@ type Props = Next & {
   onTurn: (e: DriveEntry) => void;
   onClose: () => void;
 };
-type PanelName = "episodes" | "sound" | "lights" | "speed";
+type PanelName = "episodes" | "sound" | "about" | "lights" | "speed";
 type Kept = { speed: number; audio: string | null; muted: boolean; /** Films ended since anyone touched anything. */ unwatched: number };
 
 const BAR_MS = 4000;
@@ -569,6 +569,7 @@ function FilmPlayer({ entry, title, startAtMs, series, username, house, kept, sc
     { id: "on10", icon: FastForward, label: "Forward 10 seconds", act: () => step(1), small: true },
     ...(series ? [{ id: "episodes", icon: List, label: "Episodes", act: () => setPanel("episodes") }] : []),
     { id: "sound", icon: Captions, label: "Subtitles and audio", short: "Subtitles", act: () => setPanel("sound") },
+    { id: "about", icon: Info, label: "About", act: () => setPanel("about") },
     { id: "lights", icon: Lightbulb, label: "Lights", act: () => setPanel("lights") },
     { id: "speed", icon: Gauge, label: "Speed", act: () => setPanel("speed"), small: true },
     ...(next ? [{ id: "next", icon: SkipForward, label: "Next episode", short: "Next", act: () => onAdvance(next), right: true }] : []),
@@ -747,6 +748,7 @@ function FilmPlayer({ entry, title, startAtMs, series, username, house, kept, sc
           onSize={(z) => { setSize(z); store.set(SIZE_KEY, z); }}
         />
       )}
+      {panel === "about" && <AboutPanel path={entry.path} onClose={() => setPanel(null)} />}
       {panel === "lights" && <LightsPanel house={house} onClose={() => setPanel(null)} />}
       {panel === "episodes" && series && (
         <EpisodesPanel series={series} path={entry.path} part={along(pos)} left={remaining} username={username} onClose={() => setPanel(null)} onPick={(ep) => (ep.entry.path === entry.path ? setPanel(null) : onAdvance({ entry: ep.entry, title: episodeTitle(series, ep), startAtMs: null }))} />

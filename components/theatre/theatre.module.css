@@ -246,6 +246,14 @@
 .choice b { display: block; font-weight: 400; }
 .choice small { display: block; color: #94a3b8; font-size: calc(var(--u) * 14); }
 .panel button:disabled { opacity: 0.45; cursor: default; }
+.words, .person { margin: calc(var(--u) * 2) 0; padding: calc(var(--u) * 8) calc(var(--u) * 12); border-radius: calc(var(--u) * 14); }
+.words { color: #cbd5e1; font-size: calc(var(--u) * 16); line-height: 1.4; user-select: text; }
+.words small { display: block; margin-bottom: calc(var(--u) * 6); color: #94a3b8; font-size: calc(var(--u) * 15); }
+.words:focus-visible, .person:focus-visible { background: rgb(255 255 255 / 0.1); }
+.person { display: flex; align-items: center; gap: calc(var(--u) * 12); font-size: calc(var(--u) * 18); }
+.person b { display: block; font-weight: 400; }
+.person small { display: block; color: #94a3b8; font-size: calc(var(--u) * 14); }
+.face { position: relative; flex: none; display: grid; place-items: center; width: calc(var(--u) * 52); height: calc(var(--u) * 52); border-radius: 50%; overflow: hidden; background: #1e293b; color: #94a3b8; }
 .panelNote { color: #94a3b8; font-size: calc(var(--u) * 15); padding: calc(var(--u) * 10); }
 .panelPic { position: relative; flex: none; width: calc(var(--u) * 104); height: calc(var(--u) * 59); border-radius: calc(var(--u) * 8); overflow: hidden; background: #1e293b; }
 .panelPic i { position: absolute; left: 0; bottom: 0; height: calc(var(--u) * 4); background: var(--accent); }

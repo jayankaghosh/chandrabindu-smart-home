@@ -1,7 +1,7 @@
-// The player's side panels: Episodes, Audio and subtitles, Speed and Lights. The film goes on beside them.
+// The player's side panels: Episodes, Audio and subtitles, About, Speed and Lights. The film goes on beside them.
 import React, {useContext, useEffect, useRef, useState} from 'react';
-import {FlatList, Image, StyleSheet, Text, View} from 'react-native';
-import {thumbUrl} from '../api/hub';
+import {ActivityIndicator, FlatList, Image, StyleSheet, Text, View} from 'react-native';
+import {request, thumbUrl} from '../api/hub';
 import {entries, resumeKey} from '../api/storage';
 import {blockHint, houseBlocked, primaryValue, stepValue} from '../home/controls';
 import {HouseContext, lightsFor, pickableRooms} from '../home/lights';
@@ -12,6 +12,7 @@ import {useRemote} from '../tv/keys';
 import {Focusable} from '../ui/Focusable';
 import {Icon, IconName} from '../ui/Icon';
 import {SAFE, Tw} from '../ui/theme';
+import {About, ABOUT_LOST, ABOUT_NONE, aboutUrl, isBare, madeLine, Person} from './about';
 import {authImageSource} from './authImage';
 import {Track} from './mkv/mkv';
 import {ACCENT, CueSize} from './PlayerParts';
@@ -33,7 +34,8 @@ type RowProps = {
   dim?: boolean;
   preferred?: boolean;
   left?: React.ReactNode;
-  onPress: () => void;
+  /** Left out for rows that are only read. */
+  onPress?: () => void;
   onFocus?: () => void;
   onBlur?: () => void;
 };
@@ -136,6 +138,59 @@ export function SoundPanel({audios, audio, onAudio, subs, chosen, onSubs, size, 
         {subs.length > 0 && <Section key="size" text="Subtitle size" />}
         {subs.length > 0 &&
           (['small', 'medium', 'large'] as CueSize[]).map(k => <Row key={k} label={k[0].toUpperCase() + k.slice(1)} on={k === size} onPress={() => onSize(k)} />)}
+      </List>
+    </Panel>
+  );
+}
+
+/** Words to read: in focus they are lit, so that the remote can go down the panel. */
+const Words = ({head, text, preferred}: {head?: string; text: string; preferred?: boolean}) => (
+  <Focusable label={[head, text].filter(Boolean).join('. ')} radius={14} scale={1} preferred={preferred}>
+    {focused => (
+      <View style={[styles.words, focused && styles.rowOn]}>
+        {!!head && <Text style={styles.made}>{head}</Text>}
+        {!!text && <Text style={styles.text}>{text}</Text>}
+      </View>
+    )}
+  </Focusable>
+);
+
+/** The person's icon stays when there is no photo, or it doesn't load. */
+const Face = ({person, lanBase, token}: {person: Person; lanBase: string; token: string}) => (
+  <View style={styles.face}>
+    <Icon name="user" size={26} color={Tw.slate400} />
+    {!!person.photo && <Image accessible={false} aria-hidden source={authImageSource(thumbUrl(lanBase, person.photo), token)} resizeMode="cover" style={StyleSheet.absoluteFill} />}
+  </View>
+);
+
+export function AboutPanel({path, lanBase, token}: {path: string; lanBase: string; token: string}) {
+  const [about, setAbout] = useState<About | null>();
+  const [lost, setLost] = useState(false);
+  useEffect(() => {
+    let live = true;
+    request<{about: About | null}>(lanBase, aboutUrl(path), {token}).then(
+      r => live && setAbout(r.about ?? null),
+      () => live && setLost(true),
+    );
+    return () => {
+      live = false;
+    };
+  }, [path, lanBase, token]);
+  if (lost || about === undefined || isBare(about))
+    return (
+      <Panel key="wait" title="About">
+        {!lost && about === undefined ? <ActivityIndicator color={ACCENT} /> : <Text style={styles.note}>{lost ? ABOUT_LOST : ABOUT_NONE}</Text>}
+      </Panel>
+    );
+  const a = about!;
+  return (
+    <Panel key="about" title="About">
+      <List>
+        <Words key="story" head={madeLine(a)} text={a.description} preferred />
+        {a.cast.length > 0 && <Section key="cast" text="Cast" />}
+        {a.cast.map((p, i) => <Row key={`c${i}`} label={p.name} small={p.character} left={<Face person={p} lanBase={lanBase} token={token} />} />)}
+        {a.trivia.length > 0 && <Section key="trivia" text="Trivia" />}
+        {a.trivia.map((t, i) => <Words key={`t${i}`} text={t} />)}
       </List>
     </Panel>
   );
@@ -350,6 +405,10 @@ const styles = StyleSheet.create({
   label: {color: Tw.white, fontSize: 18, lineHeight: 22},
   small: {color: Tw.slate400, fontSize: 14, lineHeight: 18},
   now: {color: ACCENT, fontSize: 14, lineHeight: 18, fontWeight: '600'},
+  words: {borderRadius: 14, paddingHorizontal: 12, paddingVertical: 8, marginVertical: 2},
+  made: {color: Tw.slate400, fontSize: 15, lineHeight: 20, marginBottom: 6},
+  text: {color: Tw.slate300, fontSize: 16, lineHeight: 22},
+  face: {width: 52, height: 52, borderRadius: 26, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: '#1E293B'},
   note: {color: Tw.slate400, fontSize: 15, padding: 10},
   episode: {height: EPISODE_H, justifyContent: 'center'},
   // The episode in focus, under the list: always this tall, so the list never moves.

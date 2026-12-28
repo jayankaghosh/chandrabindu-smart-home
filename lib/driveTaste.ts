@@ -4,7 +4,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { LibraryItem } from "./driveLibrary.ts";
-import type { Places } from "./drivePlaces.ts";
+import { SEEN, type Places } from "./drivePlaces.ts";
 
 export type Rating = 1 | -1;
 /** By film or episode path, series folder, or "wanted:Title (Year)" for one that isn't on the drive. */
@@ -60,7 +60,7 @@ const NOWHERE: Places = { films: {}, series: {} };
 function watched(item: LibraryItem, places: Places, now: number): number {
   const [pos, dur, at = 0] = (places.series[item.id] ?? places.films[item.id] ?? "").split(":", 3).map(Number);
   // A length of 0 was taken out of Continue watching. Under 30 seconds was only a look.
-  if (!dur || (pos < 30_000 && !item.episodes.length)) return 0;
+  if (!dur || (pos < 30_000 && !item.episodes.length)) return places.films[SEEN + item.id] ? 1 : 0;
   const over = !item.episodes.length && pos >= dur * 0.95;
   return !over && now - at < 30 * DAY ? 2 : 1;
 }

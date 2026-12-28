@@ -15,6 +15,7 @@ struct FilmPlayerView: View {
     @State private var drag: Int?
     @State private var puff: Puff?
     @State private var episodes = false
+    @State private var about = false
 
     private struct Puff: Equatable { var ms: Int; var at: Date }
 
@@ -52,8 +53,9 @@ struct FilmPlayerView: View {
         }
         .onDisappear { Screens.turn(.portrait) }
         .sheet(isPresented: $episodes) { episodeList }
-        .onChange(of: episodes || drag != nil) { _, busy in model.busy = busy }
-        .onChange(of: episodes) { if episodes { model.letGo() } }
+        .sheet(isPresented: $about) { AboutSheet(store: store, card: model.card) }
+        .onChange(of: episodes || about || drag != nil) { _, busy in model.busy = busy }
+        .onChange(of: episodes || about) { _, open in if open { model.letGo() } }
     }
 
     private func leave() {
@@ -257,6 +259,7 @@ struct FilmPlayerView: View {
                 }
             } label: { pill("Sound", "waveform") }
         }
+        Button { about = true } label: { pill("About", "info.circle") }
         Menu {
             Picker("Speed", selection: Binding(get: { model.speed }, set: { model.pickSpeed($0); touch() })) {
                 ForEach(FilmModel.speeds, id: \.self) { Text($0 == 1 ? "Normal" : "\($0.formatted())x").tag($0) }

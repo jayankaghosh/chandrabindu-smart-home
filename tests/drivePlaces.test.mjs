@@ -48,3 +48,18 @@ test("a film or series taken out of Continue watching stays out on every device"
   assert.deepEqual(mergePlaces("zoe", gone, NOW), gone);
   assert.deepEqual(mergePlaces("zoe", { films: { "Theatre/a.mkv": "50000:900000:100" } }, NOW), gone);
 });
+
+test("a film seen to the end is remembered as seen, whatever happens to its place afterwards", () => {
+  const end = "Theatre/a.mkv", seen = `seen:${end}`;
+  assert.deepEqual(mergePlaces("eve", { films: { [end]: "95:100:10", "Theatre/b.mkv": "94:100:10" } }, NOW).films, { [end]: "95:100:10", "Theatre/b.mkv": "94:100:10", [seen]: "95:100:10" });
+  for (const place of ["0:100:20", "0:0:30"]) assert.deepEqual(mergePlaces("eve", { films: { [end]: place } }, NOW).films[seen], "95:100:10");
+  // A device sends back all it has, and a second time to the end counts as the latest.
+  assert.equal(mergePlaces("eve", { films: { [end]: "99:100:40", [seen]: "95:100:10" } }, NOW).films[seen], "99:100:40");
+  assert.equal(Object.keys(mergePlaces("eve", {}, NOW).films).length, 3);
+});
+
+test("films finished before that was remembered count as seen too", () => {
+  fs.writeFileSync(path.join(dir, "data/drivePlaces/old.json"), JSON.stringify({ films: { "Theatre/a.mkv": "95:100:10" }, series: {} }));
+  mergePlaces("old", {}, NOW);
+  assert.ok(JSON.parse(fs.readFileSync(path.join(dir, "data/drivePlaces/old.json"), "utf8")).films["seen:Theatre/a.mkv"]);
+});

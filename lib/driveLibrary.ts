@@ -2,6 +2,7 @@
 // and shows"). Every path in it starts from the top of the drive: "Theatre/...". The TV apps read it too (library.ts, DriveLibrary.kt).
 import fs from "node:fs";
 import path from "node:path";
+import { checkAbout } from "./driveAbout.ts";
 import { kindOf, THEATRE } from "./drivePaths.ts";
 
 export const LIBRARY_FILE = "Theatre/Library/library.json";
@@ -60,6 +61,7 @@ export function checkLibrary(root: string): string[] {
   const about = (x: any, name: string) => {
     needs(x, name, ["title", "year", "description", "genres", "keywords", "poster", "backdrop", "rating"]);
     for (const p of [x?.poster, x?.backdrop]) if (str(p)) exists(p);
+    said.push(...checkAbout(root, x, name));
   };
   const video = (rel: string) => {
     if (listed.has(rel)) said.push(`Listed twice: ${rel}`);

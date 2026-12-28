@@ -115,6 +115,35 @@ test('Films and Series have rows like Home, of their own kind alone', () => {
   expect(pageRows('home', lib, places, taste)).toEqual(homeRows(lib, places, taste));
 });
 
+describe('watched', () => {
+  const taste = {ratings: {}, suggested: ['Swan (2010)/s.mp4', 'Lost'], wanted: []};
+  const shown = (page: 'home' | 'films' | 'series', films: Record<string, string>, series: Record<string, string> = {}) =>
+    pageRows(page, lib, {films, series}, taste).map(r => [r.label, ids(r.cards)]);
+  // Swan was seen, Loose was seen and barely started again, and The Menu is being watched a second time.
+  const films = {
+    'Swan (2010)/s.mp4': '99000:100000:5', 'Loose.2001.mkv': '0:100000:8', 'seen:Loose.2001.mkv': '99000:100000:7',
+    'Menu/m.mkv': '60000:100000:9', 'seen:Menu/m.mkv': '99000:100000:3',
+  };
+
+  test('what was seen is only in Watch it again, in the middle, the last one first', () => {
+    expect(shown('home', films)).toEqual([
+      ['Continue watching', ['Menu/m.mkv']], ['Recently added', ['Lost']], ['You might like', ['Lost']],
+      ['Watch it again', ['Loose.2001.mkv', 'Swan (2010)/s.mp4']],
+      ['Series', ['Lost']], ['Mystery', ['Lost']], ['Thriller', ['Lost']],
+    ]);
+    expect(shown('films', films)).toEqual([['Continue watching', ['Menu/m.mkv']], ['Watch it again', ['Loose.2001.mkv', 'Swan (2010)/s.mp4']]]);
+    expect(ids(findCards('swan', lib))).toEqual(['Swan (2010)/s.mp4']);
+  });
+
+  test('a series is seen after its last episode, or once every episode was', () => {
+    expect(shown('series', {}, {Lost: '990:1000:5:Lost/S0/1.mkv'})).toEqual([['Watch it again', ['Lost']]]);
+    expect(shown('series', {}, {Lost: '990:1000:5:Lost/S1/2.mkv'})).toEqual([['Continue watching', ['Lost/S0/1.mkv']], ['All series', ['Lost']]]);
+    const every = {'Lost/S1/1.mkv': '400:1000:9', 'seen:Lost/S1/1.mkv': '990:1000:1', 'seen:Lost/S1/2.mkv': '990:1000:2', 'Lost/S0/1.mkv': '990:1000:3'};
+    expect(shown('series', every, {Lost: '400:1000:9:Lost/S1/1.mkv'})).toEqual([['Continue watching', ['Lost/S1/1.mkv']]]);
+    expect(shown('series', every)).toEqual([['Watch it again', ['Lost']]]);
+  });
+});
+
 describe('search', () => {
   const find = (q: string) => ids(findCards(q, lib));
   test('by title, the start of the title first', () => {

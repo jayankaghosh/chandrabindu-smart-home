@@ -1,7 +1,7 @@
 // Theatre/Library/library.json, the one file that says what the films and series on the drive are, and what the Drive's pages
 // make of it: Home's rows, the genres and the search. Its paths start from the top of the drive (README, "Adding films
 // and shows"). Port of DriveLibrary.kt.
-import {continueWatching, formatResume, formatSeries, inProgress, parseResume, parseSeries, seriesResume, shouldOffer, timeLeft} from './resume';
+import {continueWatching, formatResume, formatSeries, inProgress, isFinished, parseResume, parseSeries, seriesResume, shouldOffer, timeLeft} from './resume';
 import {detectSeries, Episode, episodeCode, episodeLabel, plainVideos, Series, seriesInfo, sorted} from './series';
 import {DriveEntry, titleOf} from './titles';
 
@@ -117,6 +117,39 @@ export function isContinuing({entry, series, wanted}: DriveCard, places: Places)
 }
 
 /**
+ * When this film, or the whole series, was last watched to the end; 0 when it wasn't. The hub keeps "seen:" places, so one being
+ * watched again still counts (lib/drivePlaces.ts). A series is over after its last episode, or once each one was seen.
+ */
+function seenAt({entry, series}: DriveCard, {films, series: shows}: Places): number {
+  const end = (path: string) =>
+    Math.max(0, ...[path, `seen:${path}`].flatMap(k => {
+      const p = parseResume(films[k]);
+      return p && isFinished(p) ? [p.at || 1] : [];
+    }));
+  if (!series) return end(entry.path);
+  const ends = series.episodes.map(e => end(e.entry.path));
+  if (ends.every(at => at > 0)) return Math.max(...ends);
+  const p = parseSeries(shows[series.id]);
+  return p && isFinished(p) && p.path === series.episodes[series.episodes.length - 1].entry.path ? p.at || 1 : 0;
+}
+
+/** Without what this person has seen: that is only in Continue watching, Watch it again and Search. */
+const unseen = (lib: Library, places: Places): Library => ({
+  ...lib, plain: lib.plain.filter(entry => !seenAt({entry}, places)), series: lib.series.filter(sr => !seenAt(seriesCards([sr])[0], places)),
+});
+
+/** The rows with Watch it again in the middle, the one seen last first. */
+function withAgain(rows: Row[], lib: Library, places: Places): Row[] {
+  const cards = [...fileCards(lib.plain), ...seriesCards(lib.series)]
+    .map(card => ({card, at: seenAt(card, places)}))
+    .filter(x => x.at && !isContinuing(x.card, places))
+    .sort((a, b) => b.at - a.at)
+    .map(x => x.card);
+  const middle = Math.ceil(rows.length / 2);
+  return cards.length ? [...rows.slice(0, middle), {key: 'again', label: 'Watch it again', cards}, ...rows.slice(middle)] : rows;
+}
+
+/**
  * The places to save so that a film, or a whole series, was never played. They say "no length" instead of going away: the place
  * saved last wins, so this person's other devices forget it too. Likes are kept elsewhere and stay.
  */
@@ -166,10 +199,14 @@ const wantedCard = (w: Wanted): DriveCard => ({
   entry: {path: `wanted:${w.title}${w.year ? ` (${w.year})` : ''}`, name: w.title, parent: '', kind: 'video', size: 0, mtime: 0, title: w.title, year: w.year ?? undefined, description: w.why},
 });
 
-export function homeRows(lib: Library, places: Places, taste: Taste): Row[] {
+export const homeRows = (lib: Library, places: Places, taste: Taste): Row[] => withAgain(newRows(lib, places, taste), lib, places);
+
+/** All but Watch it again. */
+function newRows(whole: Library, places: Places, taste: Taste): Row[] {
+  const lib = unseen(whole, places);
   const byId = new Map([...fileCards(lib.plain), ...seriesCards(lib.series)].map(c => [cardId(c), c]));
   return [
-    {key: 'continue', label: 'Continue watching', cards: continueRow(lib, places)},
+    {key: 'continue', label: 'Continue watching', cards: continueRow(whole, places)},
     {key: 'recent', label: 'Recently added', cards: recentlyAdded(lib.plain, lib.series, RECENT)},
     {key: 'suggested', label: 'You might like', cards: taste.suggested.flatMap(id => byId.get(id) ?? [])},
     {key: 'wanted', label: 'Worth adding to the drive', cards: taste.wanted.map(wantedCard)},
@@ -182,18 +219,20 @@ export function homeRows(lib: Library, places: Places, taste: Taste): Row[] {
 export type RowsPage = 'home' | 'films' | 'series';
 
 /** Films and Series are laid out like Home, with all of them in one row, in order of title, before the genres. */
-export function pageRows(page: RowsPage, lib: Library, places: Places, taste: Taste): Row[] {
-  if (page === 'home') return homeRows(lib, places, taste);
+export function pageRows(page: RowsPage, whole: Library, places: Places, taste: Taste): Row[] {
+  if (page === 'home') return homeRows(whole, places, taste);
   const films = page === 'films';
+  const own = films ? {...whole, series: []} : {...whole, plain: []};
+  const lib = unseen(own, places);
   const name = (v: DriveEntry) => titleOf(v).toLowerCase();
   const all: Row = films
     ? {key: 'all', label: 'All films', cards: fileCards([...lib.plain].sort((a, b) => (name(a) < name(b) ? -1 : 1)))}
     : {key: 'all', label: 'All series', cards: seriesCards(lib.series)};
-  const rows = homeRows(films ? {...lib, series: []} : {...lib, plain: []}, places, {...taste, wanted: []});
+  const rows = newRows(own, places, {...taste, wanted: []});
   // A row that only holds all of them again is left out.
   const more = (r: Row) => r.key === 'continue' || (r.key === 'recent' ? all.cards.length > 1 : r.cards.length < all.cards.length && r.key !== 'more');
   const isGenre = (r: Row) => r.key.startsWith('genre/');
-  return [...rows.filter(r => !isGenre(r) && more(r)), all, ...rows.filter(r => isGenre(r) && more(r))];
+  return withAgain([...rows.filter(r => !isGenre(r) && more(r)), all, ...rows.filter(r => isGenre(r) && more(r))].filter(r => r.cards.length), own, places);
 }
 
 const split = (s: string) => s.toLowerCase().replace(/['’]/g, '').split(/[\s._,;:!?()[\]{}&/"-]+/).filter(Boolean);

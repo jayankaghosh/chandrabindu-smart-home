@@ -563,9 +563,13 @@ real time when the gateway is up.
        backdrop, rating and warnings; for a series the same, plus `seasons` with every episode's number, file, title,
        description and `nextAt` (the second its credits start, found by looking at that very file's last minutes; if a scene
        follows the credits, where that scene ends). Copy the old `library.json` aside before replacing it.
-    9. **Check:** `node scripts/check-library.mjs <the drive's folder>` on the hub, until no film or show is named (it looks
+    9. **About:** `Theatre/Library/about/<name>.json` for every new title, named as `about` in its library entry (format in README):
+       directors, main cast with characters, a longer description, up to 10 famous and certain trivia, and for a series every
+       episode. Nothing given away, in trivia and character names either. **One photo per person** in `Theatre/Library/people/`:
+       use the one that is there, fetch only for someone new.
+    10. **Check:** `node scripts/check-library.mjs <the drive's folder>` on the hub, until no film or show is named (it looks
        only in Theatre; someone's own videos belong in their folder in `Drive/`).
-    10. **Delete it from the Mac:** once the checksums match, the download and anything made from it go to the Mac's Trash.
+    11. **Delete it from the Mac:** once the checksums match, the download and anything made from it go to the Mac's Trash.
         Emptying the Trash is the user's.
   - **Thousands of films:** `GET /api/drive/search` gives at most 1,000 at a time and the `total`; ask again with `&offset=`
     until it is reached (`allParts` in `library.ts` and `Drive.kt`). `&own=1` leaves out Theatre/Library/ and subtitle files. The
@@ -590,6 +594,11 @@ real time when the gateway is up.
     (`findCards`, `DriveLibrary.find`) also looks through and **nothing shows**. Pressing it again asks again and replaces what was
     kept for those words; an empty or broken answer changes nothing. **Keep every `found` when editing `library.json` by hand**, and
     start from the hub's current file, since the hub writes to it too.
+  - **About** (`lib/driveAbout.ts`, `GET /api/drive/about?path=<video>` -> `{about: {title, year, directors, description, cast, trivia} | null}`):
+    a button in every player (web, both TVs, both phones). The hub merges an episode with its show and hides cast whose `from` is
+    a later episode, so clients only draw it. One small file per title, read when About opens, so `library.json` stays small; photos
+    go through `/api/drive/thumb`. The Vega types and texts (`experiences/vega-app/src/drive/about.ts`) are shared with the web.
+    The TVs' row says "Subtitles" and "Next" so that seven buttons fit.
   - **Likes and suggestions** (`lib/driveTaste.ts`, `/api/drive/taste`, `data/driveTaste/<username>.json`): GET gives
     `{ratings, suggested, wanted, rows, best, due}` (`rows`: `groupsFor` picks up to 15 of the library's narrow groups for this person, a
     like or dislike weighing 3, watching now 2, watched 1, a title those suggest 0.5, over the root of the group's size; below
@@ -621,6 +630,10 @@ real time when the gateway is up.
     in `library.ts`, `DriveLibrary.kt` and `DriveLibrary.swift` saves a place with **length 0**, `0:0:<now>`, for the film,
     or for the series (its last episode's path at the end) and every episode of it with a place. Length 0 = never played: no
     row, no resume, no Watched ticks. Never delete a place, or another device brings it back. Likes (`driveTaste`) stay.
+  - **Watched titles** (`seenAt` in `library.ts`, `DriveLibrary.kt` and `DriveLibrary.swift`: change them together): a film or series this
+    person has seen to the end (the last 5 %; a series: its last episode, or every episode) is in **no row but Watch it again** (in the
+    middle of each rows page, last seen first), Continue watching while it is watched again, and Search. The hub keeps a finished film's
+    place a second time under `seen:<path>` in `films` (`mergePlaces`), so starting it again doesn't make it look new. Nothing takes that back.
   - **Log actions:** `DRIVE_UPLOAD`, `DRIVE_FOLDER`, `DRIVE_RENAME`, `DRIVE_MOVE`,
     `DRIVE_DELETE`, `DRIVE_SHARE`, `DRIVE_UNSHARE`.
   - **UI:** Sleek "Drive" tile + screen (`DriveBrowser`), Nebula dock panel. Off the
@@ -1028,7 +1041,7 @@ the app:
   only those with something in them; **no videos of one's own, photos, music or documents**) and one page beside it. Back: page -> Home -> menu ->
   launcher. Home = the focused title over its picture and one row of posters at a time: Continue watching, Recently
   added, You might like, Worth adding to the drive, Series, one row per genre or group (the narrow ones that suit this person first, then the widest last), More films. Films and Series are the same
-  screen with their own rows (`pageRows`: Continue watching, Recently added, You might like, All films / All series, genres).
+  screen with their own rows (`pageRows`: Continue watching, Recently added, You might like, All films / All series, genres), all without what was watched, which is in Watch it again.
   The shade over the picture keeps the words readable on a white picture: check any change to it on one. **Never show folder names.**
   Holding Select (or Menu) on a film, series or episode opens Play / Like / Dislike. The pause screen has Like / Dislike under
   the description too (Up reaches them; pressing the chosen one again takes it back; an episode's goes to its series). Search looks through titles, episodes,

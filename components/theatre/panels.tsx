@@ -1,15 +1,16 @@
 "use client";
 
-// The player's side panels: Episodes, Audio and subtitles, Speed and Lights. The film goes on beside them.
+// The player's side panels: Episodes, Audio and subtitles, About, Speed and Lights. The film goes on beside them.
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Check, House as HouseIcon, Lightbulb, Minus, Plus, Wand2, X } from "lucide-react";
+import { Check, House as HouseIcon, Lightbulb, Minus, Plus, User, Wand2, X } from "lucide-react";
+import { ABOUT_LOST, ABOUT_NONE, aboutUrl, isBare, madeLine, type About } from "@tv/drive/about";
 import { isTileShown, primaryValue, roomLocked, stepValue, tilesOf } from "@tv/home/controls";
 import type { Track } from "@tv/drive/mkv/mkv";
 import { parseResume, isFinished, timeLeft } from "@tv/drive/resume";
 import { episodeLabel, seasonLabel, seasonsOf, type Episode, type Series } from "@tv/drive/series";
 import { trackLabels, type Sidecar } from "@tv/drive/subtitles";
 import type { DeviceFunction, Room, UiDevice } from "@/lib/types";
-import { thumbUrl } from "../drive/driveApi";
+import { call, thumbUrl } from "../drive/driveApi";
 import { favKey } from "../favKey";
 import { isOn, valueLabel } from "../sleek/labels";
 import { filmKey, store } from "./media";
@@ -58,6 +59,33 @@ export function SoundPanel({ audios, audio, onAudio, subs, chosen, onSubs, size,
       {audios.map((t, i) => <Choice key={t.no} label={names[i]} on={t === audio} onClick={() => onAudio(t)} />)}
       {subs.length > 0 && <Section>Subtitle size</Section>}
       {subs.length > 0 && SIZES.map((z) => <Choice key={z} label={z[0].toUpperCase() + z.slice(1)} on={z === size} onClick={() => onSize(z)} />)}
+    </Panel>
+  );
+}
+
+/** What the title is, who made it and who is in it. The arrow keys go from one part to the next. */
+export function AboutPanel({ path, onClose }: { path: string; onClose: () => void }) {
+  const [about, setAbout] = useState<About | null>();
+  const [lost, setLost] = useState(false);
+  useEffect(() => {
+    let live = true;
+    call<{ about: About | null }>(aboutUrl(path)).then((r) => live && setAbout(r.about ?? null), () => live && setLost(true));
+    return () => { live = false; };
+  }, [path]);
+  const a = about && !isBare(about) ? about : null;
+  return (
+    <Panel title="About" onClose={onClose}>
+      {!a && <li className={s.panelNote} role="status">{lost ? ABOUT_LOST : about === undefined ? "Loading" : ABOUT_NONE}</li>}
+      {a && <li tabIndex={0} className={s.words}>{madeLine(a) && <small>{madeLine(a)}</small>}{a.description}</li>}
+      {a && a.cast.length > 0 && <Section>Cast</Section>}
+      {a?.cast.map((p, i) => (
+        <li key={i} tabIndex={0} className={s.person}>
+          <span className={s.face}><User />{p.photo && <Picture urls={[thumbUrl(p.photo)]} className={s.cover} />}</span>
+          <span><b>{p.name}</b>{p.character && <small>{p.character}</small>}</span>
+        </li>
+      ))}
+      {a && a.trivia.length > 0 && <Section>Trivia</Section>}
+      {a?.trivia.map((t, i) => <li key={i} tabIndex={0} className={s.words}>{t}</li>)}
     </Panel>
   );
 }

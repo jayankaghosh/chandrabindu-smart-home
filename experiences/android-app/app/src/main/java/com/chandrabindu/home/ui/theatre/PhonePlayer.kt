@@ -91,7 +91,7 @@ import kotlinx.coroutines.flow.first
 private const val BAR_MS = 4_000L
 private const val REST_MS = 3_500L
 
-private enum class PhonePanel { EPISODES, SOUND, LIGHTS, SPEED }
+private enum class PhonePanel { EPISODES, SOUND, ABOUT, LIGHTS, SPEED }
 
 /** A film on a phone, full screen and lying down: the same film as the TV's ([Film]) with controls for a finger. [row] is what plays after it; see TvPlayer for the rest. */
 @Composable
@@ -244,6 +244,7 @@ private fun PhoneVideo(
             null -> {}
             PhonePanel.SPEED -> SpeedPanel(film.speed, film::changeSpeed, shut)
             PhonePanel.SOUND -> SoundPanel(film.audios, film::pickAudio, film.subs, film::pickSubs, film.cueSize, film::changeSize, shut)
+            PhonePanel.ABOUT -> AboutPanel(repo, entry.path, shut)
             PhonePanel.LIGHTS -> LightsPanel(repo, shut)
             PhonePanel.EPISODES -> series?.let { s -> EpisodesPanel(repo, s, entry.path, film.pos, film.dur, shut) { if (it.entry.path == entry.path) shut() else onPlay(it.entry) } }
         }
@@ -317,6 +318,7 @@ private fun BoxScope.TouchControls(
             RoundButton(Lucide.FastForward, "Forward 10 seconds") { press { film.skip(1) } }
             if (episodes) RoundButton(Lucide.List, "Episodes") { onPanel(PhonePanel.EPISODES) }
             RoundButton(Lucide.Captions, "Audio and subtitles") { onPanel(PhonePanel.SOUND) }
+            RoundButton(Lucide.Info, "About") { onPanel(PhonePanel.ABOUT) }
             RoundButton(Lucide.Lightbulb, "Lights") { onPanel(PhonePanel.LIGHTS) }
             RoundButton(Lucide.Gauge, "Speed") { onPanel(PhonePanel.SPEED) }
             onNext?.let { RoundButton(Lucide.SkipForward, "Next episode", onClick = it) }

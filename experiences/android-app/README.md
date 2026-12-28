@@ -327,7 +327,7 @@ hub (they need ffmpeg there; without it a card is a coloured tile with the title
   | Tap Left / Right | Jumps 10 seconds; taps in a row add up |
   | Hold Left / Right | Scans: the film pauses and a marker runs along the bar with a small picture of that moment, faster the longer you hold (2x, 3x, 4x) |
   | While scanning | **Select plays from the marker**, **Back returns** to where the film was, a tap moves the marker 10 seconds |
-  | Down | The buttons: Episodes (series), Audio and subtitles, Lights, Speed, Next episode, Start over. Up or Back leaves them |
+  | Down | The buttons: Episodes (series), Subtitles (and audio), About, Lights, Speed, Next, Start over. Up or Back leaves them |
   | Up | Audio and subtitles (on the pause screen: Like and Dislike) |
   | Back | One step at a time: the open panel, the buttons, the controls, then the film |
 

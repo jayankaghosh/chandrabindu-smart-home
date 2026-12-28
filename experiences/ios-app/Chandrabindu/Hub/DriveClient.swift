@@ -316,6 +316,15 @@ final class DriveClient: @unchecked Sendable {
         } catch let e as DriveError where e.status == 404 { return [] }
     }
 
+    /// What the player's About shows; nil when the library doesn't list the video, or the hub is from before this.
+    func about(_ path: String) async throws -> About? {
+        struct Reply: Decodable { var about: About? }
+        do {
+            let r: Reply = try await get("/api/drive/about", [("path", path)])
+            return r.about
+        } catch let e as DriveError where e.status == 404 { return nil }
+    }
+
     func confirm(_ path: String, id: String) async throws {
         _ = try await run(try request(try url("/api/drive/confirm"), method: "POST", body: ["path": path, "id": id]))
     }

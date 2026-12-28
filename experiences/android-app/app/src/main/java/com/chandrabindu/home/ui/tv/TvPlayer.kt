@@ -51,6 +51,7 @@ import com.chandrabindu.home.ui.sleek.Tw
 import com.chandrabindu.home.ui.theatre.Accent
 import com.chandrabindu.home.ui.theatre.Ask
 import com.chandrabindu.home.ui.theatre.DriveFolders
+import com.chandrabindu.home.ui.theatre.AboutPanel
 import com.chandrabindu.home.ui.theatre.EpisodesPanel
 import com.chandrabindu.home.ui.theatre.Film
 import com.chandrabindu.home.ui.theatre.FilmGate
@@ -121,7 +122,7 @@ internal fun TvPlayer(
 @Composable
 internal fun Note(text: String, modifier: Modifier = Modifier) = Text(text, color = Tw.slate400, fontSize = 20.sp, modifier = modifier)
 
-private enum class PanelName { EPISODES, SOUND, LIGHTS, SPEED }
+private enum class PanelName { EPISODES, SOUND, ABOUT, LIGHTS, SPEED }
 
 /**
  * A film, the same as the Vega app's VideoPlayer.tsx. Select plays and pauses, left and right jump (held, they scan:
@@ -356,10 +357,11 @@ private fun TvVideo(
         if (ui) {
             val buttons = listOfNotNull(
                 if (series != null) BarButton("episodes", Lucide.List, "Episodes") { row = "episodes"; open(PanelName.EPISODES) } else null,
-                BarButton("sound", Lucide.Captions, "Audio and subtitles") { row = "sound"; open(PanelName.SOUND) },
+                BarButton("sound", Lucide.Captions, "Subtitles") { row = "sound"; open(PanelName.SOUND) },
+                BarButton("about", Lucide.Info, "About") { row = "about"; open(PanelName.ABOUT) },
                 BarButton("lights", Lucide.Lightbulb, "Lights") { row = "lights"; open(PanelName.LIGHTS) },
                 BarButton("speed", Lucide.Gauge, "Speed") { row = "speed"; open(PanelName.SPEED) },
-                if (series != null && next != null) BarButton("next", Lucide.SkipForward, "Next episode", right = true) { onPlay(next) } else null,
+                if (series != null && next != null) BarButton("next", Lucide.SkipForward, "Next", right = true) { onPlay(next) } else null,
                 BarButton("again", Lucide.RotateCcw, "Start over", right = true) { startAgain() },
             )
             Controls(
@@ -377,6 +379,7 @@ private fun TvVideo(
             null -> {}
             PanelName.SPEED -> SpeedPanel(film.speed, film::changeSpeed)
             PanelName.SOUND -> SoundPanel(film.audios, film::pickAudio, film.subs, film::pickSubs, film.cueSize, film::changeSize)
+            PanelName.ABOUT -> AboutPanel(repo, entry.path)
             PanelName.LIGHTS -> LightsPanel(repo)
             PanelName.EPISODES -> series?.let { s -> EpisodesPanel(repo, s, entry.path, pos, dur) { if (it.entry.path == entry.path) closePanel() else onPlay(it.entry) } }
         }

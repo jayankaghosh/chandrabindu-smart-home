@@ -96,6 +96,8 @@ test("the narrow groups weigh likes, dislikes and what is being watched", () => 
   assert.deepEqual(got({}, { films: { [id("E")]: at(500000, 60), [id("F")]: at(500000) } }).slice(0, 2), ["Heist", "Space"]);
   assert.deepEqual(got({}, { films: { [id("E")]: at(990000), [id("F")]: at(500000) } }).slice(0, 2), ["Heist", "Space"]);
   assert.deepEqual(got({}, { films: { [id("E")]: at(1000), [id("F")]: `0:0:${now}` } }), names);
+  // Seen to the end once still counts when it was barely started again.
+  assert.equal(got({}, { films: { [id("F")]: at(1000), [`seen:${id("F")}`]: at(990000) } })[0], "Heist");
   // A dislike says more than having watched it.
   assert.ok(!got({ [id("E")]: -1 }, { films: { [id("E")]: at(500000) } }).includes("Space"));
 });
@@ -167,7 +169,8 @@ test("the check names broken paths, missing details and unlisted videos", () => 
   const root = path.join(dir, "drive");
   const put = (p, s = "x") => { fs.mkdirSync(path.dirname(path.join(root, p)), { recursive: true }); fs.writeFileSync(path.join(root, p), s); };
   for (const p of ["Theatre/Good/Good.mp4", "Theatre/Good/Good.en.srt", "Theatre/New/New.mkv", "Theatre/Library/pictures/g.jpg", "Drive/mia/home.mp4", ".uploads/x.mp4"]) put(p);
-  const good = { ...film("Good", ["Drama"], ["calm"]), file: "Theatre/Good/Good.mp4", description: "Quiet.", rating: "U", poster: "Theatre/Library/pictures/g.jpg", backdrop: "Theatre/Library/pictures/g.jpg" };
+  put("Theatre/Library/about/g.json", JSON.stringify({ directors: ["Zed"], description: "Quiet, at length.", cast: [{ name: "Ann" }], trivia: ["Shot in a week."] }));
+  const good = { ...film("Good", ["Drama"], ["calm"]), file: "Theatre/Good/Good.mp4", description: "Quiet.", rating: "U", poster: "Theatre/Library/pictures/g.jpg", backdrop: "Theatre/Library/pictures/g.jpg", about: "Theatre/Library/about/g.json" };
   const save = (o) => put("Theatre/Library/library.json", typeof o === "string" ? o : JSON.stringify(o));
   save({ films: [good], series: [] });
   assert.deepEqual(checkLibrary(root), ["Not in the library: Theatre/New/New.mkv"]);

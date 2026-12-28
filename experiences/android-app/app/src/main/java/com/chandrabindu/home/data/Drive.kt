@@ -166,6 +166,13 @@ class DriveApi(
         if (e.status == 404) emptyList() else throw e
     }
 
+    /** What the player's About shows; null when the library doesn't list the video, or the hub is from before this. */
+    suspend fun about(path: String): About? = try {
+        About.parse(run(req(url("/api/drive/about", "path" to path))))
+    } catch (e: DriveException) {
+        if (e.status == 404) null else throw e
+    }
+
     suspend fun confirm(path: String, id: String) {
         run(req(url("/api/drive/confirm")), json(JSONObject().put("path", path).put("id", id)), "POST")
     }
