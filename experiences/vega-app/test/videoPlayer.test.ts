@@ -797,7 +797,7 @@ describe('the buttons', () => {
     await press(view, '1.5x');
     expect(p.playbackRate).toBe(1.5);
     back();
-    await press(view, 'Next episode');
+    await press(view, 'Next');
     await pass(1);
     expect(MockPlayer.last).not.toBe(p);
     expect(MockPlayer.last.playbackRate).toBe(1.5);
@@ -1050,6 +1050,42 @@ describe('the lights', () => {
     expect(view.queryByText('Living Room')).toBeNull();
     expect(h.send).toHaveBeenCalledTimes(sent + 1);
     expect(MockPlayer.last.paused).toBe(false);
+  });
+});
+
+describe('About', () => {
+  const answer = (about: any) =>
+    ((globalThis as any).fetch = jest.fn(async (url: string) => {
+      const body = url.includes('/api/drive/about') ? {about} : {entries: []};
+      return {status: 200, json: async () => body, text: async () => JSON.stringify(body)};
+    }));
+  const see = async () => {
+    const o = await open(null, MP4);
+    await pass(10);
+    await tap('down');
+    await press(o.view, 'About');
+    await pass(1);
+    return o.view;
+  };
+
+  it('says who made it and who is in it, asked for only when opened', async () => {
+    const f = answer({title: 'Film', year: 1999, directors: ['Ann Lee'], description: 'Long.', cast: [{name: 'Cy', character: 'Neo', photo: 'p.jpg'}, {name: 'Di'}], trivia: ['Fact']});
+    const o = await open(null, MP4);
+    await pass(10);
+    expect(f.mock.calls.some(([u]: any) => u.includes('/api/drive/about'))).toBe(false);
+    o.view.unmount();
+    const view = await see();
+    expect(view.getByLabelText('1999  ·  Directed by Ann Lee. Long.')).toBeTruthy();
+    expect(view.getByLabelText('Cy, Neo')).toBeTruthy();
+    expect(view.getByLabelText('Di')).toBeTruthy();
+    expect(view.getByText('Fact')).toBeTruthy();
+    await tap('left');
+    expect(view.queryByText('Fact')).toBeNull();
+  });
+
+  it('says so when nothing is known', async () => {
+    answer(null);
+    expect((await see()).getByText('Nothing more is known about this one yet.')).toBeTruthy();
   });
 });
 

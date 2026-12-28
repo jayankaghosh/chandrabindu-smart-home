@@ -563,9 +563,13 @@ real time when the gateway is up.
        backdrop, rating and warnings; for a series the same, plus `seasons` with every episode's number, file, title,
        description and `nextAt` (the second its credits start, found by looking at that very file's last minutes; if a scene
        follows the credits, where that scene ends). Copy the old `library.json` aside before replacing it.
-    9. **Check:** `node scripts/check-library.mjs <the drive's folder>` on the hub, until no film or show is named (it looks
+    9. **About:** `Theatre/Library/about/<name>.json` for every new title, named as `about` in its library entry (format in README):
+       directors, main cast with characters, a longer description, up to 10 famous and certain trivia, and for a series every
+       episode. Nothing given away, in trivia and character names either. **One photo per person** in `Theatre/Library/people/`:
+       use the one that is there, fetch only for someone new.
+    10. **Check:** `node scripts/check-library.mjs <the drive's folder>` on the hub, until no film or show is named (it looks
        only in Theatre; someone's own videos belong in their folder in `Drive/`).
-    10. **Delete it from the Mac:** once the checksums match, the download and anything made from it go to the Mac's Trash.
+    11. **Delete it from the Mac:** once the checksums match, the download and anything made from it go to the Mac's Trash.
         Emptying the Trash is the user's.
   - **Thousands of films:** `GET /api/drive/search` gives at most 1,000 at a time and the `total`; ask again with `&offset=`
     until it is reached (`allParts` in `library.ts` and `Drive.kt`). `&own=1` leaves out Theatre/Library/ and subtitle files. The
@@ -590,6 +594,11 @@ real time when the gateway is up.
     (`findCards`, `DriveLibrary.find`) also looks through and **nothing shows**. Pressing it again asks again and replaces what was
     kept for those words; an empty or broken answer changes nothing. **Keep every `found` when editing `library.json` by hand**, and
     start from the hub's current file, since the hub writes to it too.
+  - **About** (`lib/driveAbout.ts`, `GET /api/drive/about?path=<video>` -> `{about: {title, year, directors, description, cast, trivia} | null}`):
+    a button in every player (web, both TVs, both phones). The hub merges an episode with its show and hides cast whose `from` is
+    a later episode, so clients only draw it. One small file per title, read when About opens, so `library.json` stays small; photos
+    go through `/api/drive/thumb`. The Vega types and texts (`experiences/vega-app/src/drive/about.ts`) are shared with the web.
+    The TVs' row says "Subtitles" and "Next" so that seven buttons fit.
   - **Likes and suggestions** (`lib/driveTaste.ts`, `/api/drive/taste`, `data/driveTaste/<username>.json`): GET gives
     `{ratings, suggested, wanted, rows, best, due}` (`rows`: `groupsFor` picks up to 15 of the library's narrow groups for this person, a
     like or dislike weighing 3, watching now 2, watched 1, a title those suggest 0.5, over the root of the group's size; below

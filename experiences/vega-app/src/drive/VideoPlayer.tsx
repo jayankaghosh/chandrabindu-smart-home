@@ -16,7 +16,7 @@ import {Gate} from './Gate';
 import {Feed, openFeed} from './mkv/feed';
 import {Track} from './mkv/mkv';
 import {createPlaceGuard, createStallWatchdog, formatRisk} from './playability';
-import {EpisodesPanel, LightsPanel, SoundPanel, SpeedPanel} from './PlayerPanels';
+import {AboutPanel, EpisodesPanel, LightsPanel, SoundPanel, SpeedPanel} from './PlayerPanels';
 import {ACCENT, Ask, BarButton, Controls, CUE_SIZES, CueSize, CueText, NextCard, Opening, Puff, PuffView, ResumeAsk} from './PlayerParts';
 import {parseResume, placeToKeep, seekTarget, shouldOffer} from './resume';
 import {createScan, SCAN_TICK_MS, ScanView, TAP_MS} from './scan';
@@ -48,7 +48,7 @@ type Props = {
 type Next = {entry: DriveEntry; title: FilmTitle; startAtMs: number | null};
 
 type Phase = 'loading' | 'warn' | 'ask' | 'play' | 'stalled' | 'error' | 'lost';
-type PanelName = 'episodes' | 'sound' | 'lights' | 'speed';
+type PanelName = 'episodes' | 'sound' | 'about' | 'lights' | 'speed';
 
 const BAR_MS = 4000;
 const ROW_MS = 10000;
@@ -666,10 +666,11 @@ function Film(props: Props & {kept: Kept; onAdvance: (next: Next) => void}) {
   const button = (id: string, icon: BarButton['icon'], label: string, onPress: () => void, right?: boolean): BarButton => ({id, icon, label, onPress, right});
   const buttons = [
     series && button('episodes', 'list', 'Episodes', () => openPanel('episodes')),
-    button('sound', 'captions', 'Audio and subtitles', () => openPanel('sound')),
+    button('sound', 'captions', 'Subtitles', () => openPanel('sound')),
+    button('about', 'info', 'About', () => openPanel('about')),
     house && button('lights', 'lightbulb', 'Lights', () => openPanel('lights')),
     button('speed', 'gauge', 'Speed', () => openPanel('speed')),
-    next && button('next', 'skip-forward', 'Next episode', () => onAdvance(next), true),
+    next && button('next', 'skip-forward', 'Next', () => onAdvance(next), true),
     button('again', 'rotate-ccw', 'Start over', startAgain, true),
   ]
     .filter(b => !!b)
@@ -837,6 +838,7 @@ function Film(props: Props & {kept: Kept; onAdvance: (next: Next) => void}) {
           }}
         />
       )}
+      {panel === 'about' && <AboutPanel path={entry.path} {...source} />}
       {panel === 'lights' && <LightsPanel hubId={hubId} keepsLeft={keepsLeft} />}
       {panel === 'episodes' && series && (
         <EpisodesPanel

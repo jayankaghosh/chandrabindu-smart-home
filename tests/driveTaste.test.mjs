@@ -169,7 +169,8 @@ test("the check names broken paths, missing details and unlisted videos", () => 
   const root = path.join(dir, "drive");
   const put = (p, s = "x") => { fs.mkdirSync(path.dirname(path.join(root, p)), { recursive: true }); fs.writeFileSync(path.join(root, p), s); };
   for (const p of ["Theatre/Good/Good.mp4", "Theatre/Good/Good.en.srt", "Theatre/New/New.mkv", "Theatre/Library/pictures/g.jpg", "Drive/mia/home.mp4", ".uploads/x.mp4"]) put(p);
-  const good = { ...film("Good", ["Drama"], ["calm"]), file: "Theatre/Good/Good.mp4", description: "Quiet.", rating: "U", poster: "Theatre/Library/pictures/g.jpg", backdrop: "Theatre/Library/pictures/g.jpg" };
+  put("Theatre/Library/about/g.json", JSON.stringify({ directors: ["Zed"], description: "Quiet, at length.", cast: [{ name: "Ann" }], trivia: ["Shot in a week."] }));
+  const good = { ...film("Good", ["Drama"], ["calm"]), file: "Theatre/Good/Good.mp4", description: "Quiet.", rating: "U", poster: "Theatre/Library/pictures/g.jpg", backdrop: "Theatre/Library/pictures/g.jpg", about: "Theatre/Library/about/g.json" };
   const save = (o) => put("Theatre/Library/library.json", typeof o === "string" ? o : JSON.stringify(o));
   save({ films: [good], series: [] });
   assert.deepEqual(checkLibrary(root), ["Not in the library: Theatre/New/New.mkv"]);

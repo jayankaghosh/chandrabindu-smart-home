@@ -204,11 +204,28 @@ overwrite a video that is already there.
      has to sit through the credits. Set it to where the story is over: after any scene that follows the credits. The episode
      counts as watched from there. Without it the next episode is offered 5 seconds before the end.
    - Never change a series' `folder`: saved places and likes hang on it. Season 0 is Specials.
-6. **Check.** The checksums match, then `node scripts/check-library.mjs <the drive's folder>` says
+6. **About.** What the players' About button shows. One file per film or series, `Theatre/Library/about/<name>.json`, named in its
+   entry in `library.json`: `"about": "Theatre/Library/about/lost.json"`.
+
+   ```json
+   { "directors": ["Jack Bender"], "description": "A longer one than in the library.",
+     "cast": [ { "name": "Matthew Fox", "character": "Dr. Jack Shephard", "photo": "Theatre/Library/people/matthew-fox.jpg" },
+               { "name": "Henry Ian Cusick", "character": "Desmond Hume", "from": "2x1" } ],
+     "trivia": ["The show was filmed almost entirely on Oahu."],
+     "episodes": { "1x1": { "year": 2004, "directors": ["J.J. Abrams"], "description": "…", "cast": [], "trivia": ["…"] } } }
+   ```
+
+   - **`description`**: 300 to 550 characters for a film or show, 220 to 420 for an episode, in your own words.
+   - **`trivia`**: up to 10 well-known facts you are sure of. An episode shows its own first, then the show's.
+   - **`cast`**: 6 to 12 people, the main ones first. No `photo` shows a plain figure. `[]` when there is nobody to name.
+     **One photo per person**, `Theatre/Library/people/<name>.jpg`, about 320 px: look for it there before fetching another.
+   - **Nothing given away**, in the names and trivia either. `from` (a series only) hides someone until that episode.
+   - `episodes` (a series only) has every episode, under season x episode. Its `cast` is the guests.
+7. **Check.** The checksums match, then `node scripts/check-library.mjs <the drive's folder>` says
    "The library is complete." It names broken paths, missing details and videos nobody listed. Those show nowhere
    in Theatre, so family videos belong in someone's own folder. The TV reads the library each time Drive opens, so close Drive and
    open it again to see a new film.
-7. **Tidy up.** With the checksums matching, the copy on your computer can go.
+8. **Tidy up.** With the checksums matching, the copy on your computer can go.
 
 ### Asking before a film starts
 

@@ -108,6 +108,20 @@ final class TheatreTests: XCTestCase {
         XCTAssertEqual(StubProtocol.seen[0].url?.query, "path=a%2Bb.mkv")
     }
 
+    func testAboutComesFromTheHubAndAnOlderOneHasNone() async throws {
+        StubProtocol.replies["/api/drive/about"] = .init(status: 404, body: "{}")
+        let none = try await client().about("a.mkv")
+        XCTAssertNil(none)
+        StubProtocol.replies["/api/drive/about"] = .init(status: 200, body: #"{"about":{"title":"A","year":1999,"directors":["Ann Lee","Bo Chen"],"description":"Long.","cast":[{"name":"Cy","character":"Neo","photo":"p.jpg"},{"name":"Di"}],"trivia":["Fact"]}}"#)
+        let a = try await client().about("a.mkv")
+        XCTAssertEqual(a?.madeLine, "1999  ·  Directed by Ann Lee, Bo Chen")
+        XCTAssertEqual(a?.cast, [.init(name: "Cy", character: "Neo", photo: "p.jpg"), .init(name: "Di")])
+        XCTAssertEqual(a?.isBare, false)
+        StubProtocol.replies["/api/drive/about"] = .init(status: 200, body: #"{"about":null}"#)
+        let unknown = try await client().about("a.mkv")
+        XCTAssertNil(unknown)
+    }
+
     func testAFilmNeverStartsUnaskedWhenTheHubCannotSay() async throws {
         let none = try await client().confirmations("a.mkv")
         XCTAssertEqual(none, [], "a hub from before this asks nothing")

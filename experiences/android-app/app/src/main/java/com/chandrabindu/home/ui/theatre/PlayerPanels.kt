@@ -58,9 +58,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.chandrabindu.home.data.About
 import com.chandrabindu.home.data.Block
 import com.chandrabindu.home.data.ControlRef
 import com.chandrabindu.home.data.Controls
+import com.chandrabindu.home.data.DriveException
 import com.chandrabindu.home.data.Episode
 import com.chandrabindu.home.data.HomeRepository
 import com.chandrabindu.home.data.HomeState
@@ -72,6 +74,7 @@ import com.chandrabindu.home.data.TvRoomPref
 import com.chandrabindu.home.data.TvStep
 import com.chandrabindu.home.ui.sleek.Lucide
 import com.chandrabindu.home.ui.sleek.SIcon
+import com.chandrabindu.home.ui.sleek.Spinner
 import com.chandrabindu.home.ui.sleek.Tw
 import com.chandrabindu.home.ui.sleek.WebLabels
 import com.chandrabindu.home.ui.sleek.icon
@@ -187,6 +190,53 @@ internal fun BoxScope.SoundPanel(audios: List<TrackPick>, onAudio: (TrackPick) -
             }
         }
     }
+
+/** Words to read: in focus they are lit, so that the remote can go down the panel. */
+@Composable
+private fun Words(text: String, modifier: Modifier = Modifier, head: String = "") = PlayerPress(14.dp, modifier.padding(vertical = 2.dp), onClick = {}) { focused ->
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (focused) Color.White.copy(alpha = 0.1f) else Color.Transparent).padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        if (head.isNotEmpty()) Text(head, color = Tw.slate400, fontSize = 15.sp, lineHeight = 20.sp)
+        if (text.isNotEmpty()) Text(text, color = Tw.slate300, fontSize = 16.sp, lineHeight = 22.sp)
+    }
+}
+
+/** What the video at [path] is, who made it and who is in it. */
+@Composable
+internal fun BoxScope.AboutPanel(repo: HomeRepository, path: String, onClose: (() -> Unit)? = null) {
+    var about by remember(path) { mutableStateOf<About?>(null) }
+    // Null while it loads.
+    var note by remember(path) { mutableStateOf<String?>(null) }
+    LaunchedEffect(path) {
+        try {
+            about = repo.drive.about(path)?.takeIf { !it.bare }
+            note = About.NONE
+        } catch (_: DriveException) {
+            note = About.LOST
+        }
+    }
+    SidePanel("About", onClose = onClose) {
+        val a = about ?: return@SidePanel note.let { if (it != null) PanelNote(it) else Spinner(24.dp, Color.White, Modifier.padding(10.dp)) }
+        val start = rememberKeyFocus()
+        LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = ListPadding) {
+            item { Words(a.description, Modifier.focusRequester(start), a.madeLine) }
+            if (a.cast.isNotEmpty()) item { Section("Cast") }
+            items(a.cast) { p ->
+                PanelItem(p.name, small = p.character, left = {
+                    // The person's icon stays when there is no photo, or it doesn't load.
+                    Box(Modifier.size(52.dp).clip(CircleShape).background(PicBg), contentAlignment = Alignment.Center) {
+                        SIcon(Lucide.User, 26.dp, Tw.slate400)
+                        p.photo?.let { Thumb(repo, it, Modifier.fillMaxSize()) }
+                    }
+                }) {}
+            }
+            if (a.trivia.isNotEmpty()) item { Section("Trivia") }
+            items(a.trivia) { Words(it) }
+        }
+    }
+}
 
 @Composable
 internal fun BoxScope.EpisodesPanel(repo: HomeRepository, series: Series, path: String, posMs: Long, durMs: Long, onClose: (() -> Unit)? = null, onPick: (Episode) -> Unit) {

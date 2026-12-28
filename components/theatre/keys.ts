@@ -18,7 +18,7 @@ export function nearest(from: Box, boxes: Box[], way: Way): number {
   return best;
 }
 
-const stops = (root: Element) => [...root.querySelectorAll<HTMLElement>("button:not([disabled]), input, a[href]")].filter((e) => e.tabIndex >= 0 && e.offsetParent !== null);
+const stops = (root: Element) => [...root.querySelectorAll<HTMLElement>("button:not([disabled]), input, a[href], [tabindex=\"0\"]")].filter((e) => e.tabIndex >= 0 && e.offsetParent !== null);
 let last: HTMLElement | null = null;
 
 /** Moves the focus for an arrow key. A dialog keeps it inside; the menu and the page beside it are entered at their own place. */
