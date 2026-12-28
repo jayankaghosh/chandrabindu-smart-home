@@ -655,7 +655,7 @@ real time when the gateway is up.
   iOS `TvViews.swift`): every TV signed in with a code (`linkedDevices.json`, clients `android-tv` and `vega-tv`) shows in
   the room picked in its own Theatre settings and in the home section "TVs", and opens a remote. The hub sends the key over
   the TV's developer connection with `adb` (`input keyevent` on Android TV, `inputd-cli button_press KEY_X` on Vega, which
-  exits 0 even for a bad key, so its reply is read), so it works whatever app is on screen.
+  exits 0 even for a bad key, so its reply is read; OK is `KEY_ENTER`, as Vega accepts `KEY_SELECT` and ignores it), so it works whatever app is on screen.
   - A TV's id is its LAN address, always looked up in that list (never an address from the request); only the fixed `KEYS`
     are sent. The room is matched by name. The same TV counts once however many people use it.
   - Any signed-in user; a TV in a locked room is hidden until unlocked; the app lock stops it (423). Only power is logged.

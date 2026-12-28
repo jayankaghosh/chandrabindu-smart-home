@@ -44,9 +44,9 @@ export function listTvs(rooms: { id: string; name: string }[]): Tv[] {
   return tvs.sort((a, b) => a.name.localeCompare(b.name));
 }
 
-/** Every key a remote has here: Android's key code, and the name Vega uses. */
+/** Every key a remote has here: Android's key code, and the name Vega uses. Vega takes SELECT and does nothing with it. */
 const KEYS = {
-  up: [19, "UP"], down: [20, "DOWN"], left: [21, "LEFT"], right: [22, "RIGHT"], ok: [23, "SELECT"],
+  up: [19, "UP"], down: [20, "DOWN"], left: [21, "LEFT"], right: [22, "RIGHT"], ok: [23, "ENTER"],
   back: [4, "BACK"], home: [3, "HOMEPAGE"],
   playPause: [85, "PLAYPAUSE"], rewind: [89, "REWIND"], forward: [90, "FASTFORWARD"],
   volumeUp: [24, "VOLUMEUP"], volumeDown: [25, "VOLUMEDOWN"], mute: [164, "MUTE"], power: [26, "POWER"],
