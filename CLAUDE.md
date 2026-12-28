@@ -662,6 +662,10 @@ real time when the gateway is up.
   - Hub setup: Android platform-tools in `~/platform-tools` (or `ADB_PATH`), ADB debugging on in each TV's developer
     options, and "Allow" chosen once on the TV for the hub's key (`~/.android/adbkey`, a secret). The key stays valid
     until the TV forgets it; without it the remote says to choose Allow.
+  - **Volume, mute and power don't reach the TV set from a Vega stick.** They only reach the stick; its own remote talks to the
+    set itself. Sending HDMI (CEC) messages needs `com.amazon.hdmi.privilege.cecrawmessage`, for Amazon-signed apps only.
+  - The arrows are quarters of one ring round OK. Their boxes overlap, so each is clipped to its triangle, and on Android
+    the arrow icon, not the quarter, is what TalkBack sees.
 - **Nearby Share** (`lib/shareNames.ts`, `shareSdp.ts`, `sharePresence.ts`,
   `shareRelay.ts`, `shareApi.ts`, `/api/share/*`): send files straight between two
   devices in the house over WebRTC data channels, like AirDrop across every app and

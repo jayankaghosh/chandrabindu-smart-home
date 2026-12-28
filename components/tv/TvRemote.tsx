@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, FastForward, Home, Minus, Play, Plus, Power, Rewind, VolumeX, X, type LucideIcon } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, FastForward, Home, Minus, Play, Plus, Power, Rewind, Undo2, VolumeX, X, type LucideIcon } from "lucide-react";
 import type { Tv, TvKey } from "@/lib/tvs";
 
 /** One TV's remote. Each press goes to the TV over the hub (POST /api/tvs/[id]/key). */
@@ -41,7 +41,18 @@ export default function TvRemote({ tv, onClose }: { tv: Tv; onClose: () => void 
       <Icon size={24} />
     </button>
   );
-  const arrow = "h-full w-full rounded-2xl";
+  /** A quarter of the ring round OK. */
+  const side = (k: TvKey, label: string, Icon: LucideIcon, className: string) => (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      onClick={() => void press(k)}
+      className={`absolute inset-0 flex transition-colors active:bg-slate-900/15 focus:outline-none focus-visible:bg-brand-400/40 dark:active:bg-white/20 ${className}`}
+    >
+      <Icon size={28} />
+    </button>
+  );
 
   return createPortal(
     <div className="fixed inset-0 z-[70] flex items-center justify-center overflow-y-auto bg-slate-900/60 p-4 backdrop-blur-md" onClick={onClose}>
@@ -57,26 +68,22 @@ export default function TvRemote({ tv, onClose }: { tv: Tv; onClose: () => void 
           </button>
         </div>
 
-        <div className="mx-auto mb-5 grid aspect-square w-full max-w-[232px] grid-cols-3 grid-rows-3 gap-2">
-          <span />
-          {key("up", "Up", ChevronUp, arrow)}
-          <span />
-          {key("left", "Left", ChevronLeft, arrow)}
+        <div className="tile-off relative mx-auto mb-5 aspect-square w-full max-w-[232px] overflow-hidden rounded-full">
+          {side("up", "Up", ChevronUp, "items-start justify-center pt-3 [clip-path:polygon(0_0,100%_0,50%_50%)]")}
+          {side("right", "Right", ChevronRight, "items-center justify-end pr-3 [clip-path:polygon(100%_0,100%_100%,50%_50%)]")}
+          {side("down", "Down", ChevronDown, "items-end justify-center pb-3 [clip-path:polygon(100%_100%,0_100%,50%_50%)]")}
+          {side("left", "Left", ChevronLeft, "items-center justify-start pl-3 [clip-path:polygon(0_100%,0_0,50%_50%)]")}
           <button
             type="button"
             onClick={() => void press("ok")}
-            className="flex h-full w-full items-center justify-center rounded-full bg-gradient-to-br from-brand-500 to-brand-400 text-lg font-semibold text-white shadow-lg transition active:scale-90 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-400/60 dark:from-white dark:to-white dark:text-slate-900"
+            className="absolute inset-[25%] flex items-center justify-center rounded-full bg-gradient-to-br from-brand-500 to-brand-400 text-xl font-semibold text-white shadow-lg transition active:scale-95 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-400/60 dark:from-white dark:to-white dark:text-slate-900"
           >
             OK
           </button>
-          {key("right", "Right", ChevronRight, arrow)}
-          <span />
-          {key("down", "Down", ChevronDown, arrow)}
-          <span />
         </div>
 
         <div className="grid grid-cols-6 gap-2">
-          <div className="col-span-3">{key("back", "Back", ArrowLeft)}</div>
+          <div className="col-span-3">{key("back", "Back", Undo2)}</div>
           <div className="col-span-3">{key("home", "Home", Home)}</div>
           <div className="col-span-2">{key("rewind", "Rewind", Rewind)}</div>
           <div className="col-span-2">{key("playPause", "Play or pause", Play)}</div>
