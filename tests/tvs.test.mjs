@@ -84,6 +84,15 @@ test("keys go out in each TV's own words, connecting when needed", async () => {
   assert.deepEqual(asked().slice(-1), ["-s 192.168.68.56:5555 shell inputd-cli button_press KEY_ENTER"]);
 });
 
+test("volume goes to the TV set, not the stick, once the set is known", async () => {
+  adb("connected", "ok");
+  save("tvSets", { "192.168.68.56": { ip: "127.0.0.1", port: 1, mac: "00:00:00:00:00:00" } });
+  assert.deepEqual(await press("192.168.68.56", "volumeUp"), [502, "The TV can't be reached. Is it on?"]);
+  assert.ok(!fs.existsSync("asked"));
+  assert.equal((await press("192.168.68.56", "ok"))[0], 200);
+  fs.rmSync("data/tvSets.json");
+});
+
 test("nothing but the known keys, and only to a known TV", async () => {
   adb("connected");
   for (const key of ["19; reboot", "constructor", "", 24, null]) assert.equal((await press("192.168.68.61", key))[0], 400);

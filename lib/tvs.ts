@@ -6,6 +6,8 @@ import os from "node:os";
 import path from "node:path";
 import { ipInCidr } from "./lanNet";
 import { linkedTvs } from "./linkedDevices";
+import { TvError } from "./tvError";
+import { pressSet } from "./tvSets";
 
 export interface Tv {
   /** Its address at home. */
@@ -54,7 +56,7 @@ const KEYS = {
 export type TvKey = keyof typeof KEYS;
 export const isTvKey = (k: unknown): k is TvKey => typeof k === "string" && Object.hasOwn(KEYS, k);
 
-export class TvError extends Error {}
+export { TvError };
 
 function adbPath(): string {
   const own = path.join(os.homedir(), "platform-tools", "adb");
@@ -72,6 +74,7 @@ const adb = (args: string[], timeout: number) =>
   );
 
 async function send(tv: Tv, key: TvKey) {
+  if (await pressSet(tv.id, key)) return;
   const at = `${tv.id}:5555`;
   const [code, name] = KEYS[key];
   const press = () => adb(["-s", at, "shell", ...(tv.kind === "vega-tv" ? ["inputd-cli", "button_press", `KEY_${name}`] : ["input", "keyevent", String(code)])], 6000);

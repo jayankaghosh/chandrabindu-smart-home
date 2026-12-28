@@ -140,6 +140,7 @@ to the browser), `app/api/gateway/route.ts` + `app/api/gateway/reinit/route.ts`
 | `screensaver/<id>.<ext>` | Admin-uploaded screensaver images | `/api/screensaver/images` |
 | `driveTaste/<username>.json` | That person's likes and dislikes on the drive and the last suggestions of what to add | `lib/driveTaste.ts` |
 | `profiles/<username>.json` | The name and avatar that person goes by on the TVs, and how they read the time: `{name, avatar, timeFormat: "12"\|"24"}` | `lib/profiles.ts` |
+| `tvSets.json` | Which TV set each TV stick is plugged into, and the token that set gave the hub (a secret) | by hand, `lib/tvSets.ts` |
 | `linkedDevices.json` | Devices signed in with a code: whose, what they are, when linked and last seen (never the token) | `lib/linkedDevices.ts` |
 | `confirmations.json` | What to ask before a film or series starts. Written once with the 18+ question, then **edited by hand** (README, "Asking before a film starts") | `lib/confirmations.ts` |
 | `confirmations/` | Pictures for those questions, put there by hand (not in backups) | by hand |
@@ -662,8 +663,11 @@ real time when the gateway is up.
   - Hub setup: Android platform-tools in `~/platform-tools` (or `ADB_PATH`), ADB debugging on in each TV's developer
     options, and "Allow" chosen once on the TV for the hub's key (`~/.android/adbkey`, a secret). The key stays valid
     until the TV forgets it; without it the remote says to choose Allow.
-  - **Volume, mute and power don't reach the TV set from a Vega stick.** They only reach the stick; its own remote talks to the
-    set itself. Sending HDMI (CEC) messages needs `com.amazon.hdmi.privilege.cecrawmessage`, for Amazon-signed apps only.
+  - **Volume, mute and power don't reach the TV set from a Vega stick** (HDMI messages need
+    `com.amazon.hdmi.privilege.cecrawmessage`, for Amazon-signed apps only), so `lib/tvSets.ts` sends those four to the set over
+    the network. `data/tvSets.json` = `{"<stick's address>": {ip, mac, token?}}`, written by hand on the hub (no screen for it);
+    a stick that isn't in it gets the keys itself. Samsung only: WebSocket on 8002, the TV asks "Allow" once and its token (a
+    secret) is saved there. Power wakes a sleeping set with a wake-on-LAN packet. Both addresses must stay the same.
   - The arrows are quarters of one ring round OK. Their boxes overlap, so each is clipped to its triangle, and on Android
     the arrow icon, not the quarter, is what TalkBack sees.
 - **Nearby Share** (`lib/shareNames.ts`, `shareSdp.ts`, `sharePresence.ts`,

@@ -21,6 +21,7 @@ const FILES = [
   "schedules.json",
   "driveShares.json", // which Home Drive items are visible to the whole house
   "linkedDevices.json", // which linked devices were signed out: without it they would count again
+  "tvSets.json", // which TV each stick is plugged into, and the key that TV gave the hub
   "confirmations.json", // what is asked before a film or series starts
   "wattage.json", // learned switch wattages take weeks of switching to rebuild
 ];
@@ -92,7 +93,7 @@ export function restoreBackup(bundle: unknown): { restored: number; catalogChang
     if (!rel.endsWith(".json")) continue;
     try {
       fs.mkdirSync(path.dirname(abs), { recursive: true });
-      fs.writeFileSync(abs, JSON.stringify(value, null, 2), { encoding: "utf8", mode: rel === "config.json" ? 0o600 : 0o644 });
+      fs.writeFileSync(abs, JSON.stringify(value, null, 2), { encoding: "utf8", mode: ["config.json", "tvSets.json"].includes(rel) ? 0o600 : 0o644 });
       restored++;
       if (rel === "catalog.json") catalogChanged = true;
     } catch {
