@@ -984,10 +984,11 @@ the app:
   with their own code and stays signed in; signing out touches only the one watching. After every sign-in the TV asks for a
   name, then an avatar (`/api/profile`, pictures in `public/avatars`, made with `scripts/make-avatar.py`, sources in its
   `CREDITS.md`); both change later in Settings. The TV shows that name, never the username. **No password sign-in on a TV.**
-- **Home-screen tile** (both TV apps): one 16:9 picture, the logo on the left and the name on the right. A Fire TV draws an
-  installed app's tile from its icon, not its banner, so `values-television/icon.xml` makes `ic_launcher` the banner there
-  (phones keep the square one, the splash uses `ic_splash`); Vega's is `assets/image/tile.png` in `manifest.toml`. An Android
-  Fire TV keeps the old picture after an update: clear the Appstore's cache, uninstall with `-k`, wait, install.
+- **Home-screen tile:** an Android Fire TV squeezes the icon of an app that isn't from the Appstore into a square, in the
+  middle of a grey (#5a5a5a) 16:9 tile, and never reads its banner. So the TV's icon (`mipmap-television-xhdpi/ic_launcher.png`)
+  is see-through: a white logo with the name under it, on that grey. Phones keep the square one, the splash uses `ic_splash`,
+  other Android TVs show `tv_banner`. It keeps the old picture after an update: clear the Appstore's cache, uninstall with
+  `-k`, wait, install. Vega's is `assets/image/tile.png` (16:9) in `manifest.toml`.
 - **TV layout** (`ui/tv/`, Fire TV / Android TV, `data/Tv.kt`): after sign-in a launcher
   asks Home Control or Drive (`TvSides`; Drive only when `/api/drive/status` is enabled,
   asked every launch). Home Control = rail + content (`TvHomeControl`), Drive = full-screen
