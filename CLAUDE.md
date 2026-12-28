@@ -535,6 +535,8 @@ real time when the gateway is up.
        language is named.
     3. **Sound and video the Vega stick can play** (AC3 / DTS become AAC). Convert on the Mac, before copying: the hub's
        disk is failing, so only copy to it.
+       **The picture times must go back and forth when the video has B-frames** (`ffprobe -show_entries packet=pts_time`). Some
+       MP4s list them in stored order, and players then drop half the frames: `-c copy -bsf:v dts2pts` mends one without loss.
     4. **Pictures:** poster and fanart in `Theatre/Library/pictures`.
     5. **Description** in our own words, never copied, giving nothing away.
        **Groups** go in the same `genres` list, after the real genres: every one already in the file that fits ("Anime",
