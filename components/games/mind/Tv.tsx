@@ -62,7 +62,7 @@ const Play: TvGame["Play"] = ({ room, view: v, who, onAgain, onMore, onOther }) 
       <div className="gg mr dark">
         <Pic src="mind/win" z={500} style={{ position: "absolute", left: 40, top: 100 }} />
         <div style={{ position: "absolute", left: 580, right: 50, top: 92 }}>
-          <h1 className="gg-cut" style={{ fontSize: win.name.length > 9 ? 48 : 68, lineHeight: 1.2 }}>{win.name} wins!</h1>
+          <h1 className="gg-cut" style={{ fontSize: win.name.length > 13 ? 40 : win.name.length > 9 ? 48 : 68, lineHeight: 1.2 }}>{win.name} wins!</h1>
           <p style={{ fontSize: 27, margin: "10px 0 28px" }}>{tries === 1 ? "On the very first guess. Suspicious." : `Found it in ${tries} guesses.`}</p>
           <div className="gg-row">
             {[a, b].map((x) => x && (
