@@ -15,15 +15,15 @@
 @keyframes bb-blink { 50% { background: #191b16; } }
 .bb-shake { animation: bb-shake 0.45s; }
 @keyframes bb-shake { 20% { transform: translate(-14px, 6px); } 40% { transform: translate(12px, -8px); } 60% { transform: translate(-9px, -4px); } 80% { transform: translate(6px, 4px); } }
-.bb-boom { background: #1a0500 url("/games/bomb/fire.webp") center / cover; }
+.bb.bb-boom { background: #1a0500 url("/games/bomb/fire.webp") center / cover; }
 .bb-toss { animation: bb-toss 0.7s cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
 @keyframes bb-toss { from { transform: translateY(260px) scale(0.2); } }
 .bbp { --ink: #fff; --go: #d6283f; --go-ink: #fff; --soft: #3f4537; --soft-ink: #fff; background: #5b6350; }
 .bbp.paper { background: repeating-linear-gradient(0deg, #ffffff1a 0 1px, #0000 1px 24px), repeating-linear-gradient(90deg, #ffffff1a 0 1px, #0000 1px 24px), #1f5fa8; --soft: #143f73; }
 .bbp-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; margin-top: 16px; }
 .gn .bbp-tabs button { min-height: 50px; border-radius: 10px; background: #3f4537; color: #fff; font-size: 20px; }
-.gn .paper .bbp-tabs button { background: #143f73; }
-.gn .bbp .bbp-tabs button[aria-pressed="true"] { background: #ffd23f; color: #191b16; }
+.gn.paper .bbp-tabs button { background: #143f73; }
+.gn.bbp .bbp-tabs button[aria-pressed="true"] { background: #ffd23f; color: #191b16; }
 .bbp-box { margin-top: 14px; padding: 12px; border-radius: 14px; background: #3a4033; }
 .gn .bbp-wire { width: 100%; min-height: 58px; padding: 0 14px; display: flex; align-items: center; gap: 16px; border-radius: 10px; background: #4b5343; color: #fff; font-size: 21px; margin-bottom: 8px; text-transform: capitalize; }
 .gn .bbp-wire[aria-pressed="true"] { background: #ffd23f; color: #191b16; }

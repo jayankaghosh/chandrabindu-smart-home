@@ -57,7 +57,7 @@ const Play: TvGame["Play"] = ({ room, view: v, who, act, onAgain, onMore, onOthe
         <div className="dg-floor" />
         <div style={{ position: "absolute", left: 60, top: 60, width: 540 }}>
           <div className="gg-row">{win.slice(0, 3).map((b) => <span key={b.id} className="dg-round" style={{ padding: 14 }}><Face p={b.p} size={win.length > 2 ? 120 : 190} /></span>)}</div>
-          <h1 style={{ fontSize: 64, marginTop: 24 }}>{board.length < 2 ? "Everyone else left" : `${listNames(win.map((b) => b.p.name))} ${win.length > 1 ? "win" : "wins"}!`}</h1>
+          <h1 style={{ fontSize: 64, marginTop: 24 }}>{board.length < 2 ? "Everyone else left" : !board[0].n ? "Nobody wins" : `${listNames(win.map((b) => b.p.name))} ${win.length > 1 ? "win" : "wins"}!`}</h1>
           <p style={{ fontSize: 26, lineHeight: 1.35, margin: "14px 0 0" }}>The art was a disaster. The museum has asked for all of it.</p>
         </div>
         <Lines rows={board.map((b, i) => ({ p: b.p, n: b.n, on: !i }))} size={board.length > 6 ? 46 : 58} style={{ position: "absolute", right: 60, top: 56, width: 540 }} />
@@ -76,7 +76,7 @@ const Play: TvGame["Play"] = ({ room, view: v, who, act, onAgain, onMore, onOthe
       </div>
       {v.step !== "pick" && <div className="gg-card" style={{ position: "absolute", left: 176, top: 588, width: 396, padding: "12px 20px 14px", textAlign: "center", minHeight: 74 }}>
         <div style={{ fontSize: 20 }}>{shown && !v.left ? `By ${artist.name}` : `Untitled, by ${artist.name}`}</div>
-        {v.word ? <h2 style={{ fontSize: 36 }}>{v.word}</h2> : v.blanks && <div aria-label={`${v.blanks.length} letters`} style={{ font: "700 30px Karla", letterSpacing: 7, whiteSpace: "pre", overflow: "hidden" }}>{v.blanks}</div>}
+        {v.word ? <h2 style={{ fontSize: 36 }}>{v.word}</h2> : v.blanks && <div aria-label={`${v.blanks.length} letters`} style={{ font: `700 ${Math.min(30, 410 / v.blanks.length)}px/38px Karla`, letterSpacing: "0.23em", whiteSpace: "pre" }}>{v.blanks}</div>}
       </div>}
       <div style={{ position: "absolute", left: 740, right: 50, top: 34 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 14 }}>
@@ -93,7 +93,7 @@ const Play: TvGame["Play"] = ({ room, view: v, who, act, onAgain, onMore, onOthe
             {got.length > 0 && <div style={{ fontSize: 22, marginTop: 4 }}>{got.length} of {board.length - 1} got it</div>}
           </div>
         ) : (
-          <Lines rows={(shown ? board.filter((b) => v.gained[b.id]).sort((a, b) => v.gained[b.id] - v.gained[a.id]) : board).slice(0, 8).map((b) => ({ p: b.p, n: shown ? `+${v.gained[b.id]}` : b.n, on: b.id === v.drawer, sub: shown ? `${b.n} in all` : undefined }))} size={52} />
+          <Lines rows={(shown && got.length ? board.filter((b) => v.gained[b.id]).sort((a, b) => v.gained[b.id] - v.gained[a.id]) : board).slice(0, 8).map((b) => ({ p: b.p, n: shown && got.length ? `+${v.gained[b.id]}` : b.n, on: b.id === v.drawer, sub: shown && got.length ? `${b.n} in all` : undefined }))} size={52} />
         )}
       </div>
       <button className="gg-btn" data-first onClick={() => act("next")} style={{ position: "absolute", right: 50, bottom: 16, minHeight: 56 }}>{v.step === "pick" ? "Pick for them" : v.step === "draw" ? "Show the word" : v.next ? `Next: ${who(v.next).name}` : "The scores"}</button>

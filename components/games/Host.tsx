@@ -187,10 +187,10 @@ function Lights({ now, onPick }: { now: string | null; onPick: (id: string | nul
 
 const FILTERS: { name: string; fits: (g: GameInfo) => boolean }[] = [
   { name: "All", fits: () => true },
-  { name: "Just two of us", fits: (g) => g.min <= 2 },
+  { name: "Just two", fits: (g) => g.min <= 2 },
   { name: "On the couch", fits: (g) => g.place === "couch" },
   { name: "On your feet", fits: (g) => g.place === "feet" },
-  { name: "Under 15 minutes", fits: (g) => g.minutes < 15 },
+  { name: "Under 15 min", fits: (g) => g.minutes < 15 },
 ];
 
 function Shelf({ room, houseName, onOpen, onLights }: { room: HostRoom; houseName: string; onOpen: (id: string) => void; onLights: () => void }) {
@@ -203,11 +203,11 @@ function Shelf({ room, houseName, onOpen, onLights }: { room: HostRoom; houseNam
   const rows: GameInfo[][] = [];
   for (let i = 0; i < games.length; i += PER_ROW) rows.push(games.slice(i, i + PER_ROW));
   while (rows.length < 2) rows.push([]);
-  const chip = { padding: "9px 17px", borderRadius: 24, fontSize: 21, fontWeight: 800 };
+  const chip = { padding: "9px 15px", borderRadius: 24, fontSize: 19, fontWeight: 800, whiteSpace: "nowrap" as const };
   return (
     <div className="gn-shelf" style={{ position: "absolute", inset: 0 }}>
       <div style={{ position: "absolute", left: 64, right: 64, top: 24, display: "flex", alignItems: "center", gap: 10 }}>
-        <h1 className="gn-title" style={{ fontSize: 48, marginRight: "auto" }}>Game Nights</h1>
+        <h1 className="gn-title" style={{ fontSize: 45, marginRight: "auto", whiteSpace: "nowrap" }}>Game Nights</h1>
         {filters.length > 1 && filters.map((f) => (
           <button key={f.name} aria-pressed={f.i === filter} onClick={() => setFilter(f.i)} style={{ ...chip, background: f.i === filter ? "#fff" : "#063f43", color: f.i === filter ? "#0b4f53" : "#fff" }}>{f.i ? f.name : `All ${GAMES.length}`}</button>
         ))}
