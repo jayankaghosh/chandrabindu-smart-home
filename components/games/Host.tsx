@@ -151,7 +151,7 @@ export default function Host({ houseName }: { houseName: string }) {
   const person = sheet && typeof sheet === "object" ? room?.players.find((p) => p.id === sheet.person) : undefined;
   return (
     <div className="gn gn-tv" data-deep={deep ? "" : undefined}>
-      <div ref={root} className="gn-stage" style={scale ? { transform: `translate(${scale.x}px, ${scale.y}px) scale(${scale.k})`, "--bx": `${scale.x / scale.k}px`, "--by": `${scale.y / scale.k}px` } as CSSProperties : { visibility: "hidden" }}>
+      <div ref={root} className="gn-stage" style={scale ? { transform: `translate(${scale.x}px, ${scale.y}px) scale(${scale.k})`, "--bx": `${scale.x / scale.k}px`, "--by": `${scale.y / scale.k}px`, "--k": scale.k } as CSSProperties : { visibility: "hidden" }}>
         {page}
         {showing && <button className="gn-quit" data-last onClick={back}><X size={18} strokeWidth={3} aria-hidden />{onNow ? "Quit" : "Back"}</button>}
         {sheet === "quit" && (
@@ -285,7 +285,7 @@ function Shelf({ room, houseName, search, onSearch, onOpen, onLights, onClose }:
           return (
             <button key={g.id} className="gn-box" data-first={i ? undefined : ""} aria-label={`${g.name}, ${playersText(g)}`} onFocus={() => setAt(g.id)} onMouseEnter={(e) => e.currentTarget.focus({ preventScroll: true })} onClick={() => onOpen(g.id)}>
               <span className="gn-cover" style={{ background: c.bg, color: c.ink }}>
-                <span className="gn-title" style={{ position: "absolute", left: 11, right: 4, top: 9, fontSize: 18 }}>{g.name}</span>
+                <span className="gn-title" style={{ position: "absolute", left: 14, right: 6, top: 11, fontSize: 24 }}>{g.name}</span>
                 {c.art}
               </span>
             </button>
