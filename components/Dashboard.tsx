@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { leaveIfSignedOut } from "./signedOut";
+import { useKeepFresh } from "./useKeepFresh";
 import { usePathname, useRouter } from "next/navigation";
 import { go, readPlace, setHomeUrl, up } from "./pages";
 import { usePageTitle } from "./pageTitle";
@@ -177,6 +178,7 @@ export default function Dashboard({
     ids.forEach((id) => fetchDeviceStatus(id));
   }, [fetchDeviceStatus]);
 
+  const loaded = useRef(false);
   const load = useCallback(async () => {
     setError(null);
     try {
@@ -196,8 +198,10 @@ export default function Dashboard({
       if (data.houseName) setHouseName(data.houseName);
       roomsRef.current = data.rooms;
       // Status is fetched per-device only while expanded (see RoomCard).
+      loaded.current = true;
     } catch (e) {
-      setError((e as Error).message);
+      // With rooms on screen, keep them: this was only a refresh.
+      if (!loaded.current) setError((e as Error).message);
     } finally {
       setLoading(false);
     }
@@ -206,6 +210,7 @@ export default function Dashboard({
   useEffect(() => {
     load();
   }, [load]);
+  useKeepFresh(load);
 
   // Load this user's favourites.
   const loadFavourites = useCallback(async () => {
@@ -232,6 +237,7 @@ export default function Dashboard({
   useEffect(() => {
     let es: EventSource | null = null;
     let closed = false;
+    let dropped = false;
     let retry: ReturnType<typeof setTimeout> | null = null;
 
     const applySnapshot = (devices: { id: string; connected: boolean; status: Record<string, unknown> }[]) => {
@@ -267,6 +273,8 @@ export default function Dashboard({
       es = new EventSource("/api/events");
       es.addEventListener("snapshot", (e) => {
         setLive(true);
+        if (dropped) load(); // rooms may have changed while there was no stream
+        dropped = false;
         const d = parse(e);
         if (d?.devices) applySnapshot(d.devices);
         setQuality(d?.quality ?? null);
@@ -285,6 +293,7 @@ export default function Dashboard({
       });
       es.onerror = () => {
         setLive(false);
+        dropped = true;
         setQuality(null);
         es?.close();
         leaveIfSignedOut();
@@ -538,7 +547,7 @@ export default function Dashboard({
         {/* Scrolls horizontally within the viewport on narrow screens instead of
             widening the whole page (which clipped content on phones). */}
         <div className="mb-5 -mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          <div className="inline-flex rounded-2xl border border-white/60 dark:border-white/10 bg-white/40 dark:bg-white/[0.05] p-1 backdrop-blur-xl">
+          <div className="inline-flex rounded-2xl border border-white/60 dark:border-white/10 bg-white/40 dark:bg-white/[0.05] p-1">
             <button
               onClick={() => selectView("favourites")}
               className={tabCls(view === "favourites")}

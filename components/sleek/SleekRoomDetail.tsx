@@ -72,7 +72,7 @@ export default function SleekRoomDetail({
           <RoomRenameBar room={room} onSaved={refresh} />
           <button
             onClick={() => setLockOpen(true)}
-            className="inline-flex items-center gap-2 rounded-2xl border border-white/60 bg-white/40 px-3.5 py-2 text-sm font-medium text-slate-600 shadow-sm backdrop-blur-xl dark:border-white/10 dark:bg-white/[0.05] dark:text-slate-300"
+            className="inline-flex items-center gap-2 rounded-2xl border border-white/60 bg-white/40 px-3.5 py-2 text-sm font-medium text-slate-600 shadow-sm dark:border-white/10 dark:bg-white/[0.05] dark:text-slate-300"
           >
             {room.locked ? <Lock size={14} className="text-amber-600 dark:text-amber-400" /> : <LockOpen size={14} />}
             {room.locked ? "Manage lock" : "Lock room"}
@@ -265,7 +265,7 @@ function RoomRenameBar({ room, onSaved }: { room: Room; onSaved: () => void }) {
           setName(room.name);
           setEditing(true);
         }}
-        className="inline-flex items-center gap-2 rounded-2xl border border-white/60 bg-white/40 px-3.5 py-2 text-sm font-medium text-slate-600 shadow-sm backdrop-blur-xl dark:border-white/10 dark:bg-white/[0.05] dark:text-slate-300"
+        className="inline-flex items-center gap-2 rounded-2xl border border-white/60 bg-white/40 px-3.5 py-2 text-sm font-medium text-slate-600 shadow-sm dark:border-white/10 dark:bg-white/[0.05] dark:text-slate-300"
       >
         <Pencil size={14} />
         Rename room

@@ -3,6 +3,7 @@
 
 import fs from "fs";
 import path from "path";
+import { writeSafe } from "./writeSafe.ts";
 import { getModel } from "./store";
 import { aggregateUsage, readLevelHistory } from "./history";
 import { energyReport, getTariff } from "./energy";
@@ -29,8 +30,7 @@ export function setManualWattage(key: string, watts: number | null): void {
   const manual = { ...(data.manual ?? {}) };
   if (watts === null) delete manual[key];
   else manual[key] = watts;
-  fs.mkdirSync(path.dirname(FILE), { recursive: true });
-  fs.writeFileSync(FILE, JSON.stringify({ ...data, manual }));
+  writeSafe(FILE, JSON.stringify({ ...data, manual }));
 }
 
 /** Per-switch units and cost over [from, to], plus "Other" from the mains plug's units. */

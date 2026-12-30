@@ -5,6 +5,7 @@
 
 import fs from "fs";
 import path from "path";
+import { writeSafe } from "./writeSafe.ts";
 
 const DATA_DIR = path.join(process.cwd(), "data");
 
@@ -93,8 +94,7 @@ export function restoreBackup(bundle: unknown): { restored: number; catalogChang
     if (!abs.startsWith(DATA_DIR + path.sep)) continue;
     if (!rel.endsWith(".json")) continue;
     try {
-      fs.mkdirSync(path.dirname(abs), { recursive: true });
-      fs.writeFileSync(abs, JSON.stringify(value, null, 2), { encoding: "utf8", mode: ["config.json", "tvSets.json"].includes(rel) ? 0o600 : 0o644 });
+      writeSafe(abs, JSON.stringify(value, null, 2), ["config.json", "tvSets.json"].includes(rel) ? 0o600 : 0o644);
       restored++;
       if (rel === "catalog.json") catalogChanged = true;
     } catch {

@@ -694,7 +694,7 @@ function DeviceGroup({
           : { cls: "text-slate-400 dark:text-slate-500", icon: <Wifi size={11} /> };
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-white/45 dark:border-white/10 bg-white/25 dark:bg-white/[0.04] backdrop-blur-md">
+    <div className="overflow-hidden rounded-2xl border border-white/45 dark:border-white/10 bg-white/25 dark:bg-white/[0.04]">
       <div className="flex items-center justify-between gap-2 px-2.5 py-2">
         <button
           onClick={toggle}
@@ -746,7 +746,7 @@ function DeviceGroup({
         <div className="overflow-hidden">
           <div className="px-2.5 pb-2.5">
             {editing && (
-              <div className="mb-2.5 space-y-2 rounded-xl border border-white/60 dark:border-white/10 bg-white/60 p-3 backdrop-blur-md">
+              <div className="mb-2.5 space-y-2 rounded-xl border border-white/60 dark:border-white/10 bg-white/60 p-3">
                 <input
                   value={draftName}
                   onChange={(e) => setDraftName(e.target.value)}

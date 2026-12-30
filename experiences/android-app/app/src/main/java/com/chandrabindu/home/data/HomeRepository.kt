@@ -75,6 +75,7 @@ class HomeRepository(private val context: Context) {
     private val watchers = mutableSetOf<String>()
     private var eventSource: EventSource? = null
     private var noLiveStream = false
+    private var streamAttempt = 0
     private var pollJob: Job? = null
     private var retryJob: Job? = null
     private var stopJob: Job? = null
@@ -491,17 +492,15 @@ class HomeRepository(private val context: Context) {
         eventSource = null
         // A voltage problem is unknown until the stream is back.
         _state.update { it.copy(live = false, quality = null) }
-        when (code) {
-            204 -> { // no device gateway: polling fallback
-                noLiveStream = true
-                startPolling()
-                return
-            }
-            401 -> return expireSession()
-        }
+        if (code == 401) return expireSession()
         if (!isWatched || current.phase != Phase.READY) return
+        // 204: no device gateway, or one that is just restarting. Read states directly and ask again later.
+        noLiveStream = code == 204
+        val attempt = ++streamAttempt
         startPolling()
-        delay(5_000)
+        delay(if (noLiveStream) 60_000 else 5_000)
+        if (attempt != streamAttempt) return
+        noLiveStream = false
         if (!isWatched || eventSource != null || current.phase != Phase.READY) return
         // A dropped stream usually means the network changed. Reconnect (with the token)
         // only when our own hub answers; anything else goes through the full check.

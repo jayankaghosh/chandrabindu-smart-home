@@ -6,6 +6,7 @@
 import crypto from "crypto";
 import fs from "fs";
 import path from "path";
+import { writeSafe } from "./writeSafe.ts";
 import type { Schedule } from "./types";
 
 const DATA_DIR = path.join(process.cwd(), "data");
@@ -24,8 +25,7 @@ function read(): Schedule[] {
 }
 
 function write(list: Schedule[]): void {
-  fs.mkdirSync(DATA_DIR, { recursive: true });
-  fs.writeFileSync(PATH, JSON.stringify({ schedules: list }, null, 2), "utf8");
+  writeSafe(PATH, JSON.stringify({ schedules: list }, null, 2));
 }
 
 /** Pending schedules, soonest first. */

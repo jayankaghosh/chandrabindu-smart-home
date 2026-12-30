@@ -5,6 +5,7 @@
 
 import fs from "fs";
 import path from "path";
+import { writeSafe } from "./writeSafe.ts";
 import { readHistory, type HistEvent } from "./history";
 
 const DIR = path.join(process.cwd(), "data", "goodnight");
@@ -35,8 +36,7 @@ export function readLastCheck(username: string): LastCheck | null {
 
 export function writeLastCheck(username: string, on: string[]): LastCheck {
   const check: LastCheck = { checkedAt: Date.now(), on: [...new Set(on)].slice(0, 500) };
-  fs.mkdirSync(DIR, { recursive: true });
-  fs.writeFileSync(fileFor(username), JSON.stringify(check, null, 2), "utf8");
+  writeSafe(fileFor(username), JSON.stringify(check, null, 2));
   return check;
 }
 

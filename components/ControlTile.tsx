@@ -34,7 +34,7 @@ function SuperBadge() {
   return (
     <span
       title="Super-protected: powers the whole system, cannot be turned off"
-      className="pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center gap-0.5 rounded-[inherit] bg-slate-900/75 px-2 text-center backdrop-blur-[2px]"
+      className="pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center gap-0.5 rounded-[inherit] bg-slate-900/75 px-2 text-center"
     >
       <ShieldCheck size={22} className="text-emerald-300" />
       <span className="text-[10px] font-bold uppercase tracking-wide text-white">Super protected</span>

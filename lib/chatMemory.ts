@@ -13,6 +13,7 @@
 
 import fs from "fs";
 import path from "path";
+import { writeSafe } from "./writeSafe.ts";
 
 const CHATBOT_DIR = path.join(process.cwd(), "data", "chatbot");
 const MEM_DIR = path.join(CHATBOT_DIR, "memory");
@@ -41,8 +42,7 @@ function readList(file: string): string[] {
 }
 
 function writeList(file: string, items: string[]): void {
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, JSON.stringify({ items, updatedAt: Date.now() }, null, 2), "utf8");
+  writeSafe(file, JSON.stringify({ items, updatedAt: Date.now() }, null, 2));
 }
 
 /** A user's private memory. */

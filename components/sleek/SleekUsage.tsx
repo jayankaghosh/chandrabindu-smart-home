@@ -68,7 +68,7 @@ function fmtDur(ms: number): string {
   return `${s}s`;
 }
 
-const card = "rounded-[22px] bg-white/55 p-4 backdrop-blur-xl dark:bg-white/[0.06]";
+const card = "rounded-[22px] bg-white/55 p-4 dark:bg-white/[0.06]";
 const heading = "text-[13px] font-semibold uppercase tracking-wide text-slate-400";
 const chip = (active: boolean) =>
   `rounded-full px-3.5 py-1.5 text-sm font-medium transition ${

@@ -10,6 +10,7 @@
 import crypto from "crypto";
 import fs from "fs";
 import path from "path";
+import { writeSafe } from "./writeSafe.ts";
 import type {
   DeviceCondition,
   DeviceFunction,
@@ -50,8 +51,7 @@ function read(): Shortcut[] {
 }
 
 function write(list: Shortcut[]): void {
-  fs.mkdirSync(DATA_DIR, { recursive: true });
-  fs.writeFileSync(PATH, JSON.stringify({ shortcuts: list }, null, 2), "utf8");
+  writeSafe(PATH, JSON.stringify({ shortcuts: list }, null, 2));
 }
 
 function cleanPoint(raw: any): WindowPoint | null {

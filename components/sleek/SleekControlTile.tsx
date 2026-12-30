@@ -177,7 +177,7 @@ export default function SleekControlTile({
           <div
             title="Super-protected: powers the whole system, cannot be turned off"
             aria-label="Super-protected: powers the whole system, cannot be turned off"
-            className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 rounded-[26px] bg-slate-900/75 p-3 text-center backdrop-blur-[2px]"
+            className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 rounded-[26px] bg-slate-900/75 p-3 text-center"
           >
             <ShieldCheck size={30} className="text-emerald-300" />
             <p className="text-[13px] font-bold uppercase tracking-wide text-white">Super protected</p>

@@ -23,6 +23,7 @@ const crypto = require("crypto");
 const hap = require("hap-nodejs");
 const { buildModel, loadRoutines, readConfig, controlFlags, PATHS } = require("./model");
 const { logAction } = require("./actionlog");
+const { writeSafe } = require("./writeSafe");
 
 const { Bridge, Accessory, Service, Characteristic, uuid, HAPStorage, HapStatusError, HAPStatus, Categories } = hap;
 
@@ -75,7 +76,7 @@ function loadOrCreateIdentity() {
   if (existing) return existing;
   const id = { username: randomMac(), pincode: randomPin(), setupID: randomSetupId(), createdAt: Date.now() };
   fs.mkdirSync(HK_DIR, { recursive: true });
-  fs.writeFileSync(IDENTITY_PATH, JSON.stringify(id, null, 2), { encoding: "utf8", mode: 0o600 });
+  writeSafe(IDENTITY_PATH, JSON.stringify(id, null, 2), 0o600);
   return id;
 }
 

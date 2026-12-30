@@ -368,9 +368,10 @@ final class AppState: ObservableObject {
         eventsTask = Task { [weak self] in
             while !Task.isCancelled {
                 guard let client = self?.client else { return }
+                var wait: UInt64 = 5
                 do {
-                    let streamed = try await client.streamEvents(onEvent)
-                    if !streamed { self?.live = false; return } // no gateway: polling fallback
+                    // No device gateway, or one that is just restarting: poll, and ask again later.
+                    if try await !client.streamEvents(onEvent) { wait = 60 }
                 } catch HubError.unauthorized {
                     self?.expireSession()
                     return
@@ -379,9 +380,11 @@ final class AppState: ObservableObject {
                 } catch {
                     // dropped; fall through and reconnect
                 }
-                self?.live = false
-                try? await Task.sleep(nanoseconds: 5_000_000_000)
                 guard let self, !Task.isCancelled else { return }
+                self.live = false
+                if self.panelOpen || self.mains != nil { self.startPolling() }
+                try? await Task.sleep(nanoseconds: wait * 1_000_000_000)
+                guard !Task.isCancelled else { return }
                 // A dropped stream usually means the network changed.
                 if await self.client.ping() != .ok {
                     self.goUnreachable(notHub: false)
