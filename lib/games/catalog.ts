@@ -19,6 +19,7 @@ export interface GameInfo {
 export const GAMES: GameInfo[] = [
   { id: "liar", name: "Find the liar", min: 3, max: 10, place: "couch", minutes: 10, line: "Everyone knows the secret word, except one of you." },
   { id: "tambola", name: "Tambola", min: 3, max: 15, place: "couch", minutes: 20, line: "Housie, with a caller who never gets tired." },
+  { id: "ludo", name: "Ludo", min: 2, max: 4, place: "couch", minutes: 30, line: "The board on the TV, the dice in your hand." },
 ];
 
 export const gameInfo = (id: unknown): GameInfo | undefined => GAMES.find((g) => g.id === id);

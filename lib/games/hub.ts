@@ -13,6 +13,7 @@ import { Room } from "./room";
 const LOAD: Record<string, () => Promise<{ default: Game }>> = {
   liar: () => import("./liar"),
   tambola: () => import("./tambola"),
+  ludo: () => import("./ludo"),
 };
 
 const untouchable = (deviceId: string, code: string) =>
