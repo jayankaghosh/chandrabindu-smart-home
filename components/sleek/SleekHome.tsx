@@ -53,7 +53,7 @@ export default function SleekHome({
         <button
           onClick={onShowOn}
           aria-label={`${onCount} on, show what's on`}
-          className="inline-flex items-center gap-1.5 rounded-full bg-white/50 px-3.5 py-1.5 text-sm font-medium text-slate-700 backdrop-blur-xl transition hover:bg-white/70 dark:bg-white/[0.06] dark:text-slate-200 dark:hover:bg-white/[0.1]"
+          className="inline-flex items-center gap-1.5 rounded-full bg-white/50 px-3.5 py-1.5 text-sm font-medium text-slate-700 transition hover:bg-white/70 dark:bg-white/[0.06] dark:text-slate-200 dark:hover:bg-white/[0.1]"
         >
           <Lightbulb size={15} className={onCount > 0 ? "text-amber-500" : "text-slate-400"} />
           {onCount} on

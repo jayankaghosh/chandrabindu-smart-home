@@ -144,3 +144,17 @@ test("without hard links the finish renames into a reserved name and never copie
   assert.deepEqual(fs.readFileSync(path.join(root, "joy", "a (2).bin")), Buffer.from(bytes(3, 7)));
   assert.deepEqual(fs.readdirSync(path.join(root, ".uploads")), []);
 });
+
+test("an upload never fills the disk: refused at the start, or midway if the space went", async (t) => {
+  const root = mk(), GB = 1024 ** 3, was = hooks.free;
+  t.after(() => { hooks.free = was; });
+  const start = () => startUpload(root, { dir: "joy", name: "a.bin", size: 10, user: "joy", chunkSize: 5 });
+  hooks.free = () => 5 * GB + 9;
+  assert.match((await err((async () => start())())).message, /enough space/);
+  hooks.free = () => 5 * GB + 10;
+  const s = start();
+  await appendChunk(root, s.uploadId, 0, body(bytes(5)), "joy");
+  hooks.free = () => 5 * GB + 4;
+  assert.match((await err(appendChunk(root, s.uploadId, 5, body(bytes(5)), "joy"))).message, /enough space/);
+  assert.equal(uploadStatus(root, s.uploadId, "joy").offset, 5);
+});

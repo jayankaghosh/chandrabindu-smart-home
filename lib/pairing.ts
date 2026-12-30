@@ -12,6 +12,7 @@
 import crypto from "crypto";
 import fs from "fs";
 import path from "path";
+import { writeSafe } from "./writeSafe.ts";
 
 const DATA_DIR = path.join(process.cwd(), "data");
 const PAIRING_PATH = path.join(DATA_DIR, "pairing.json");
@@ -40,11 +41,7 @@ function read(): PairingFile {
 }
 
 function write(file: PairingFile): void {
-  fs.mkdirSync(DATA_DIR, { recursive: true });
-  fs.writeFileSync(PAIRING_PATH, JSON.stringify(file, null, 2), {
-    encoding: "utf8",
-    mode: 0o600,
-  });
+  writeSafe(PAIRING_PATH, JSON.stringify(file, null, 2), 0o600);
 }
 
 /** Drop expired codes; returns the still-valid ones. */

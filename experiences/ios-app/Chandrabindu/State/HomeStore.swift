@@ -106,6 +106,7 @@ final class HomeStore {
     private let streamsLive: Bool
     private var eventsTask: Task<Void, Never>?
     private var pollTask: Task<Void, Never>?
+    var noStreamRetry: UInt64 = 60
     /// Polling only runs while the app is on screen.
     var foreground = true
 
@@ -288,7 +289,8 @@ final class HomeStore {
                     let streamed = try await client.streamEvents { name, data in
                         await self?.handleEvent(name, data)
                     }
-                    if !streamed { self?.live = false; self?.startPolling(); return }
+                    // No device gateway, or one that is just restarting: poll, and ask again later.
+                    if !streamed { delay = self?.noStreamRetry ?? 60 }
                 } catch HubError.unauthorized {
                     self?.onUnauthorized(); return
                 } catch is CancellationError {

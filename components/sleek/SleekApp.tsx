@@ -134,7 +134,7 @@ export default function SleekApp({ role, username }: { role: "admin" | "user"; u
   }
 
   const iconBtn =
-    "flex h-12 w-12 items-center justify-center rounded-2xl border border-white/60 bg-white/50 text-slate-700 shadow-sm backdrop-blur-xl transition active:scale-95 dark:border-white/10 dark:bg-white/[0.06] dark:text-slate-200";
+    "flex h-12 w-12 items-center justify-center rounded-2xl border border-white/60 bg-white/50 text-slate-700 shadow-sm transition active:scale-95 dark:border-white/10 dark:bg-white/[0.06] dark:text-slate-200";
 
   return (
     <div className="min-h-screen overflow-x-clip">

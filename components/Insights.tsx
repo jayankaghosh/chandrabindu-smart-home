@@ -399,7 +399,7 @@ export default function Insights({ isAdmin }: { isAdmin: boolean }) {
               <select
                 value={days}
                 onChange={(e) => onDaysChange(Number(e.target.value))}
-                className="rounded-xl border border-white/60 dark:border-white/10 bg-white/55 dark:bg-white/[0.07] px-3 py-2 text-sm font-medium text-slate-900 dark:text-slate-100 outline-none backdrop-blur-md focus:border-brand-500"
+                className="rounded-xl border border-white/60 dark:border-white/10 bg-white/55 dark:bg-white/[0.07] px-3 py-2 text-sm font-medium text-slate-900 dark:text-slate-100 outline-none focus:border-brand-500"
               >
                 {DAY_OPTIONS.map((d) => (
                   <option key={d} value={d}>
