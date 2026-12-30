@@ -2,6 +2,7 @@
 
 import { useEffect, type RefObject } from "react";
 
+/** `data-last` is for a button that is always there: focused only when an arrow key asks for it. */
 const CAN = 'button:not(:disabled), a[href], [tabindex="0"]';
 
 /** The arrow keys of a TV remote or keyboard move the focus to the nearest button that way. OK is an ordinary click. */
@@ -9,7 +10,7 @@ export function useRemote(root: RefObject<HTMLElement>, onBack: () => void, page
   useEffect(() => {
     const area = () => root.current?.querySelector<HTMLElement>("[data-modal]") ?? root.current;
     const all = () => [...(area()?.querySelectorAll<HTMLElement>(CAN) ?? [])];
-    const first = () => (area()?.querySelector<HTMLElement>("[data-first]:not(:disabled)") ?? all()[0])?.focus();
+    const first = () => (area()?.querySelector<HTMLElement>("[data-first]:not(:disabled)") ?? all().find((el) => !el.matches("[data-last]")))?.focus();
 
     let moved = false;
     const onKey = (e: KeyboardEvent) => {
@@ -22,7 +23,12 @@ export function useRemote(root: RefObject<HTMLElement>, onBack: () => void, page
       e.preventDefault();
       moved = true;
       const now = document.activeElement as HTMLElement | null;
-      if (!now || !area()?.contains(now) || !now.matches(CAN)) return first();
+      if (!now || !area()?.contains(now) || !now.matches(CAN)) {
+        first();
+        // Nothing but the button in the corner to go to.
+        if (!area()?.contains(document.activeElement)) all()[0]?.focus();
+        return;
+      }
       const a = now.getBoundingClientRect();
       let best: HTMLElement | null = null, least = Infinity;
       for (const el of all()) {

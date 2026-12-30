@@ -112,6 +112,8 @@ fun PhoneApp(repo: HomeRepository, api: SleekApi, s: HomeState, theme: ThemeStor
                 null -> StartScreen(s, driveEnabled) { fromHome = false; side = it }
                 TvSides.Side.HOME -> SleekApp(repo, api, s, theme, driveEnabled == true, toggleTheme, toStart = { side = null }) { fromHome = true; side = TvSides.Side.DRIVE }
                 TvSides.Side.DRIVE -> PhoneTheatre(repo, s, toHome = { side = TvSides.Side.HOME }) { side = if (fromHome) TvSides.Side.HOME else null }
+                // Phones join a game in their browser; the game itself is on a TV or desktop.
+                TvSides.Side.GAMES -> Unit
             }
         }
         SleekToast(s) { repo.dismissToast() }

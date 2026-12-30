@@ -263,7 +263,7 @@ test('typing in a field keeps it away', async () => {
 
 test('the protected-switch alert takes it away and keeps it away', async () => {
   const house = (modem: boolean) => ({...HOUSE, isAdmin: true, statusByDevice: {d1: {values: {a: true, b: false, modem}}}});
-  const full = (h: any) => React.createElement(App, {house: h}, React.createElement(HouseOverlays, {house: h, inDrive: false, children: null}));
+  const full = (h: any) => React.createElement(App, {house: h}, React.createElement(HouseOverlays, {house: h, busy: false, children: null}));
   const unknown = {...house(true), statusByDevice: {}};
   const view = render(full(unknown));
   await pass(10.1);

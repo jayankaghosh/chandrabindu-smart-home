@@ -75,7 +75,5 @@ test("nobody's ticket is on the TV, and a player who leaves takes theirs along",
   assert.ok(!JSON.stringify(k.tv()).includes("ticket"));
   k.leave("a");
   assert.ok(!k.done);
-  k.leave("b");
-  assert.equal(k.tv().how, "short");
   assert.equal(PRIZES.length, 5);
 });

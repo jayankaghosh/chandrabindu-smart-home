@@ -102,8 +102,8 @@ internal val SafeX = 48.dp
 internal val SafeY = 27.dp
 
 /**
- * The signed-in app on a TV. It opens on a launcher with two sides, Home Control and Drive; each
- * side has one switch to the other, and Back from a side's top level returns to the launcher.
+ * The signed-in app on a TV. It opens on a launcher with three sides: Home Control, Drive and Game Nights. The
+ * first two have a switch to each other, and Back from a side's top level returns to the launcher.
  * The house-wide overlays (lock, setup gate, protected popup, screensaver) cover every side.
  */
 @Composable
@@ -135,8 +135,8 @@ fun TvApp(repo: HomeRepository, api: SleekApi, s: HomeState, theme: ThemeStore) 
     val offlineCount = OfflineList.of(s).sumOf { it.devices.size }
 
     Box(Modifier.fillMaxSize()) {
-        // Drive keeps to the safe area itself: its backdrop runs to the edges of the screen.
-        val safe = if (side == TvSides.Side.DRIVE) Modifier else Modifier.padding(horizontal = SafeX, vertical = SafeY)
+        // Drive and Game Nights keep to the safe area themselves: their backdrops run to the edges of the screen.
+        val safe = if (side == TvSides.Side.DRIVE || side == TvSides.Side.GAMES) Modifier else Modifier.padding(horizontal = SafeX, vertical = SafeY)
         Box(Modifier.fillMaxSize().then(if (modalOpen) Modifier.blur(10.dp) else Modifier).then(safe)) {
             when (side) {
                 null -> TvLauncher(s, driveEnabled, lastSide, repo::switchUser) { go(it) }
@@ -146,6 +146,7 @@ fun TvApp(repo: HomeRepository, api: SleekApi, s: HomeState, theme: ThemeStore) 
                     toDrive = { go(TvSides.Side.DRIVE) }, toLauncher = { go(null) },
                 )
                 TvSides.Side.DRIVE -> TvDrive(repo, toHome = { go(TvSides.Side.HOME) }, onExit = { go(null) })
+                TvSides.Side.GAMES -> TvGames(s) { go(null) }
             }
         }
 
@@ -167,15 +168,21 @@ fun TvApp(repo: HomeRepository, api: SleekApi, s: HomeState, theme: ThemeStore) 
     }
 }
 
-/** The first screen after sign-in: two big choices. Focus starts on the side last left (Home Control at launch). */
+/** The first screen after sign-in: three big choices. Focus starts on the side last left (Home Control at launch). */
 @Composable
 private fun TvLauncher(s: HomeState, driveEnabled: Boolean?, last: TvSides.Side, switchUser: () -> Unit, pick: (TvSides.Side) -> Unit) {
     val sk = LocalSleek.current
     val home = remember { FocusRequester() }
     val drive = remember { FocusRequester() }
+    val games = remember { FocusRequester() }
     LaunchedEffect(Unit) {
         withFrameNanos { }
-        runCatching { (if (last == TvSides.Side.DRIVE && driveEnabled == true) drive else home).requestFocus() }
+        val to = when {
+            last == TvSides.Side.GAMES -> games
+            last == TvSides.Side.DRIVE && driveEnabled == true -> drive
+            else -> home
+        }
+        runCatching { to.requestFocus() }
     }
     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -184,9 +191,10 @@ private fun TvLauncher(s: HomeState, driveEnabled: Boolean?, last: TvSides.Side,
             Text(s.houseName, fontSize = 34.sp, fontWeight = FontWeight.SemiBold, color = sk.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Spacer(Modifier.height(40.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(32.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
             LauncherChoice(Lucide.House, "Home Control", "Rooms, favourites, routines and the rest of the house", true, Modifier.focusRequester(home)) { pick(TvSides.Side.HOME) }
             LauncherChoice(Lucide.HardDrive, "Drive", TvSides.driveNote(driveEnabled), driveEnabled == true, Modifier.focusRequester(drive)) { pick(TvSides.Side.DRIVE) }
+            LauncherChoice(Lucide.Dices, "Game Nights", "Play together on this TV, with phones in hand", true, Modifier.focusRequester(games)) { pick(TvSides.Side.GAMES) }
         }
         s.session?.let { me ->
             Spacer(Modifier.height(28.dp))
@@ -206,13 +214,13 @@ private fun LauncherChoice(icon: ImageVector, title: String, note: String, enabl
     val sk = LocalSleek.current
     // A disabled choice isn't focusable, so the remote can't land on it.
     Column(
-        modifier.width(380.dp).height(260.dp).pressable(enabled = enabled, onClick = onClick).glass(sk)
-            .then(if (enabled) Modifier else Modifier.alpha(0.5f)).padding(32.dp),
+        modifier.width(272.dp).height(236.dp).pressable(enabled = enabled, onClick = onClick).glass(sk)
+            .then(if (enabled) Modifier else Modifier.alpha(0.5f)).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         SIcon(icon, 48.dp, if (enabled) (if (sk.dark) Color.White else Tw.brand500) else sk.muted)
         Spacer(Modifier.weight(1f))
-        Text(title, fontSize = 32.sp, fontWeight = FontWeight.SemiBold, color = sk.title)
+        Text(title, fontSize = 28.sp, fontWeight = FontWeight.SemiBold, color = sk.title)
         Text(note, fontSize = 17.sp, lineHeight = 24.sp, color = sk.muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }

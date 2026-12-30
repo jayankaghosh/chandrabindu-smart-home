@@ -6,6 +6,8 @@ interface Shared {
   phase: "shelf" | "lobby" | "playing";
   game: string | null;
   finished: boolean;
+  /** Who left, when that ended the game because too few were left. */
+  short: string | null;
   paused: boolean;
   /** When the game's clock runs out, in this screen's own time. */
   endsAt: number | null;
@@ -20,7 +22,10 @@ export interface PhoneRoom extends Shared {
   away: boolean;
   /** The code this phone came with is the one on the TV. */
   codeOk: boolean;
-  me: Person | null; playing: boolean; players: Person[]; view: any }
+  me: Person | null; playing: boolean;
+  /** If this player leaves now, the game is over for everyone. */
+  endsIt: boolean;
+  players: Person[]; view: any }
 
 export interface Qr { url: string; code: string; size: number; path: string }
 

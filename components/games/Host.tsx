@@ -1,8 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Footprints, Lightbulb, Sofa, Timer, Users } from "lucide-react";
-import { GAMES, gameInfo, type GameInfo } from "@/lib/games/catalog";
+import { Footprints, Lightbulb, Sofa, Timer, Users, X } from "lucide-react";
+import { GAMES, gameInfo, keepOf, type GameInfo } from "@/lib/games/catalog";
 import { COVERS, TV } from "./shelf";
 import type { HostRoom, Person, Qr, TvGame } from "./types";
 import { useRemote } from "./useRemote";
@@ -12,6 +12,8 @@ import "./games.css";
 type Front = { game: string; how: boolean } | null;
 const NOBODY: Person = { id: "", name: "Someone", photo: 0 };
 const PER_ROW = 7;
+/** Tells the hub this screen is still here. A timer would be slowed down in a window that is covered; an answer isn't. */
+const here = () => void ask("host", { do: "here" });
 
 const readFront = (): Front => {
   const q = new URLSearchParams(location.search);
@@ -22,7 +24,7 @@ const frontUrl = (f: Front) => (f ? `/games?g=${f.game}${f.how ? "&how" : ""}` :
 
 /** Game Nights on a TV or desktop. The hub holds the room, so this can be reloaded, or opened on another screen, at any time. */
 export default function Host({ houseName }: { houseName: string }) {
-  const { room, lost } = useRoom<HostRoom>("as=host");
+  const { room, lost } = useRoom<HostRoom>("as=host", here);
   const root = useRef<HTMLDivElement>(null);
   const [front, setFront] = useState<Front>(null);
   const [scale, setScale] = useState<{ k: number; x: number; y: number } | null>(null);
@@ -99,12 +101,13 @@ export default function Host({ houseName }: { houseName: string }) {
       return setSheet(null);
     }
     if (phase === "playing" && !room!.finished) { void tell({ do: "pause" }); return setSheet("quit"); }
+    if (phase === "lobby" && room!.players.length) return setSheet("quit");
     if (onNow) { toShelf(); return void tell({ do: "quit" }); }
     if (front?.how) return open({ game: front.game, how: false });
     if (front) return toShelf();
     location.assign("/");
   });
-  useRemote(root, back, `${phase}|${front?.game}|${front?.how}|${JSON.stringify(sheet)}|${ui?.id}`);
+  useRemote(root, back, `${phase}|${room?.short}|${front?.game}|${front?.how}|${JSON.stringify(sheet)}|${ui?.id}`);
 
   // The Back button of a TV or browser: one spare step in the history while there is something to go back from.
   const deep = !!onNow || !!front || !!sheet;
@@ -125,22 +128,33 @@ export default function Host({ houseName }: { houseName: string }) {
   if (!room) page = <div className="gn-shelf" style={{ position: "absolute", inset: 0 }} />;
   else if (showing && info) {
     if (!G) page = <div className="gn-shelf" style={{ position: "absolute", inset: 0 }} />;
-    else if (phase === "playing") {
+    else if (phase === "playing" && room.short) {
+      const n = keepOf(info), left = room.players.length;
+      page = (
+        <div className="gn-shelf" style={{ position: "absolute", inset: 0 }}>
+          <Sheet title={`${room.short} has left`} text={`${info.name} needs ${n} ${n === 1 ? "player" : "players"}, so this game is over. ${left ? "Everyone else is still in: let more people join, or play something else." : "There's nobody left to play."}`}>
+            <button className="gn-btn hot" data-first onClick={() => void tell({ do: "lobby" })}>Let more people join</button>
+            <button className="gn-btn" onClick={() => { toShelf(); void tell({ do: "quit" }); }}>Another game</button>
+          </Sheet>
+        </div>
+      );
+    } else if (phase === "playing") {
       page = <G.Play room={room} view={room.view} qr={qr} who={who} act={(type, data) => void tell({ do: "act", type, data })} onAgain={() => void tell({ do: "start" })} onMore={() => void tell({ do: "lobby" })} onOther={() => { toShelf(); void tell({ do: "quit" }); }} />;
     } else if (phase === "lobby") {
       page = <G.Lobby people={room.players} qr={qr} min={info.min} max={info.max} onStart={(how) => void tell({ do: "start", how })} onTap={(p) => setSheet({ person: p.id })} />;
     } else if (front?.how) page = <G.How onStart={() => void pick(info.id)} />;
     else page = <G.Details onStart={() => void pick(info.id)} onHow={() => open({ game: info.id, how: true })} />;
-  } else page = <Shelf room={room} houseName={houseName} onOpen={(id) => open({ game: id, how: false })} onLights={() => setSheet("lights")} />;
+  } else page = <Shelf room={room} houseName={houseName} onOpen={(id) => open({ game: id, how: false })} onLights={() => setSheet("lights")} onClose={back} />;
 
   const person = sheet && typeof sheet === "object" ? room?.players.find((p) => p.id === sheet.person) : undefined;
   return (
     <div className="gn gn-tv" data-deep={deep ? "" : undefined}>
       <div ref={root} className="gn-stage" style={scale ? { transform: `translate(${scale.x}px, ${scale.y}px) scale(${scale.k})` } : { visibility: "hidden" }}>
         {page}
+        {showing && <button className="gn-quit" data-last onClick={back}><X size={18} strokeWidth={3} aria-hidden />{onNow ? "Quit" : "Back"}</button>}
         {sheet === "quit" && (
-          <Sheet title={`Quit ${info?.name ?? "the game"}?`} text="The game is paused. If you quit, it ends for everyone. They scan a new code for the next game.">
-            <button className="gn-btn hot" data-first onClick={back}>Keep playing</button>
+          <Sheet title={`Quit ${info?.name ?? "the game"}?`} text={`${phase === "playing" ? "The game is paused. If you quit, it ends for everyone." : "Everyone who joined is let out."} They scan a new code for the next game.`}>
+            <button className="gn-btn hot" data-first onClick={back}>{phase === "playing" ? "Keep playing" : "Stay"}</button>
             <button className="gn-btn" onClick={() => { setSheet(null); toShelf(); void tell({ do: "quit" }); }}>Quit game</button>
           </Sheet>
         )}
@@ -193,7 +207,7 @@ const FILTERS: { name: string; fits: (g: GameInfo) => boolean }[] = [
   { name: "Under 15 min", fits: (g) => g.minutes < 15 },
 ];
 
-function Shelf({ room, houseName, onOpen, onLights }: { room: HostRoom; houseName: string; onOpen: (id: string) => void; onLights: () => void }) {
+function Shelf({ room, houseName, onOpen, onLights, onClose }: { room: HostRoom; houseName: string; onOpen: (id: string) => void; onLights: () => void; onClose: () => void }) {
   const [filter, setFilter] = useState(0);
   const games = GAMES.filter(FILTERS[filter].fits);
   const [at, setAt] = useState(games[0]?.id);
@@ -212,6 +226,7 @@ function Shelf({ room, houseName, onOpen, onLights }: { room: HostRoom; houseNam
           <button key={f.name} aria-pressed={f.i === filter} onClick={() => setFilter(f.i)} style={{ ...chip, background: f.i === filter ? "#fff" : "#063f43", color: f.i === filter ? "#0b4f53" : "#fff" }}>{f.i ? f.name : `All ${GAMES.length}`}</button>
         ))}
         <button onClick={onLights} style={{ ...chip, background: "#063f43", display: "flex", gap: 8, alignItems: "center" }}><Lightbulb size={22} aria-hidden /> {room.lights ? "Lights join in" : "Lights"}</button>
+        <button onClick={onClose} style={{ ...chip, background: "#063f43", display: "flex", gap: 8, alignItems: "center" }}><X size={22} aria-hidden /> Close</button>
       </div>
       <div style={{ position: "absolute", left: 0, right: 0, top: 78, height: 544, paddingTop: 14, overflow: "hidden" }}>
         {rows.map((row, y) => (

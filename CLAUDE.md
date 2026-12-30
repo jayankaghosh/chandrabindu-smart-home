@@ -1180,10 +1180,20 @@ HTTPS). Built to grow: the room is shared, each game adds only its rules and scr
   `/play?c=`, or typed). Quitting, or picking another game, lets everyone out, deletes the
   selfies and ends the code; "Play again" and "Add players" keep it. The phone remembers its
   own name and selfie, so joining again is a scan and a tap.
-- **When a game stops,** each phone says what happened (`Phone.tsx`): stopped, over, closed
-  before it began, taken off the list, TV gone quiet (game held after 8 s, everyone let out
-  5 minutes later), hub out of reach. A `beat` event every 10 s lets a screen notice a hub
-  that lost its power.
+- **When a game stops,** each phone says what happened (`Phone.tsx`): over, closed on
+  the TV ("Oops, the game has closed", scan the new code), taken off the list, TV gone quiet
+  (game held after 8 s, everyone let out 20 s later), hub out of reach. A `beat` event every
+  10 s lets a screen notice a hub that lost its power; the TV's page answers each one
+  (`host {do:"here"}`), so a laptop that slept is noticed too (25 s without an answer).
+- **Someone leaves mid-game:** the room tells the game (`by: "gone"`) and it plays on, unless fewer are left than
+  the catalogue's `keep` (default `min`): then the room ends it itself and the shell says who left and how many it
+  needs, on every screen (`short`), with "Let more people join". A phone asked to confirm Leave says so first (`endsIt`).
+- **Way out:** the shell draws Quit / Back in the TV's top right corner (`gn-quit`, above y 40,
+  right of x 1170: games keep it free) and Leave on a player's phone (top right, above y 30).
+- **TV apps:** the launcher of both has Game Nights beside Home Control and Drive: a web view on
+  the hub's `/games` (`experiences/vega-app/src/games/`, `ui/tv/TvGames.kt`), signed in with the
+  person's token as the `shc_session` cookie while it is open. Back sends the page an Escape;
+  the page going anywhere outside `/games` closes the view. New games need no new app.
 - **One game loaded at a time.** `lib/games/catalog.ts` is the only thing the shelf knows
   about a game. Rules (`lib/games/<id>.ts`) load through `LOAD` in `lib/games/hub.ts`,
   screens (`components/games/<id>/Tv.tsx`, `Phone.tsx`) through `components/games/shelf.tsx`.
@@ -1203,7 +1213,10 @@ HTTPS). Built to grow: the room is shared, each game adds only its rules and scr
 - **Light on old devices:** no blur, no framer-motion, no house background (`data-ui="games"`
   is stamped in `app/layout.tsx`), textures pre-made. The TV page is one 1280x720 drawing
   scaled to the screen; `useRemote.ts` moves the focus with the arrow keys.
-- Games so far: Find the liar.
+- **What a game may ask for** in its catalogue entry: `late` (join while it is played: Stack the tower), `photos`
+  (players send photos, kept in memory for that game only: Photo hunt), `keep` (Tambola goes on with 2).
+- **House record** (Stack the tower): `data/gameRecords.json`, the only thing Game Nights saves.
+- Games so far: Find the liar, Tambola, Ludo, Stack the tower, Draw and guess, Defuse the bomb, Photo hunt.
 
 ## 12. Environment variables
 

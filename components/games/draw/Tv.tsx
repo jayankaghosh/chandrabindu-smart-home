@@ -78,7 +78,7 @@ const Play: TvGame["Play"] = ({ room, view: v, who, act, onAgain, onMore, onOthe
         <div style={{ fontSize: 20 }}>{shown && !v.left ? `By ${artist.name}` : `Untitled, by ${artist.name}`}</div>
         {v.word ? <h2 style={{ fontSize: 36 }}>{v.word}</h2> : v.blanks && <div aria-label={`${v.blanks.length} letters`} style={{ font: `700 ${Math.min(30, 410 / v.blanks.length)}px/38px Karla`, letterSpacing: "0.23em", whiteSpace: "pre" }}>{v.blanks}</div>}
       </div>}
-      <div style={{ position: "absolute", left: 740, right: 50, top: 34 }}>
+      <div style={{ position: "absolute", left: 740, right: 50, top: 50 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 14 }}>
           <span style={{ fontSize: 26 }}>{v.step === "pick" ? `Turn ${v.turn} of ${v.turns}` : shown ? (v.left ? "The artist has left" : got.length ? "And the points go to" : "Nobody got it") : "Guess away"}</span>
           {v.step === "draw" && <span className="big" style={{ fontSize: 56 }}><Clock endsAt={room.endsAt} /></span>}

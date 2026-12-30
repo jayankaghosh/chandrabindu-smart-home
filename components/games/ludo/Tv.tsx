@@ -132,8 +132,8 @@ const tally = (at: Place[]) => {
 };
 function Row({ s, p, on, place }: { s: Seat; p: Person; on?: boolean; place?: number }) {
   return (
-    <div className={`gg-line ${on ? "on" : ""} ${s.colour}`} style={{ borderLeft: "14px solid var(--c)", padding: "10px 14px" }}>
-      <Face p={p} size={64} style={{ boxShadow: "0 0 0 4px var(--c)" }} />
+    <div className={`gg-line ${on ? "on" : ""} ${s.colour}`} style={{ borderLeft: "14px solid var(--c)", padding: place === undefined ? "10px 14px" : "4px 14px" }}>
+      <Face p={p} size={place === undefined ? 64 : 54} style={{ boxShadow: "0 0 0 4px var(--c)" }} />
       <span style={{ minWidth: 0, flex: 1 }}><span className="gg-cut" style={{ fontSize: 25, fontWeight: 700 }}>{p.name}</span><span className="gg-cut" style={{ fontSize: 20, fontWeight: 500 }}>{tally(s.at)}</span></span>
       {place !== undefined && place >= 0 && <span className="big" style={{ fontSize: 26 }}>{["1st", "2nd", "3rd", "4th"][place]}</span>}
     </div>
@@ -152,8 +152,8 @@ const Play: TvGame["Play"] = ({ view: v, who, act, onAgain, onMore, onOther }) =
         <Board all={shown} can={[]} turn="" />
         <div style={{ position: "absolute", left: 744, right: 44, top: 34 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 20 }}><Face p={first} size={104} style={{ boxShadow: "0 0 0 6px #fffaf0" }} /><h1 style={{ fontSize: 42 }}>{first.name} wins!</h1></div>
-          <p style={{ margin: "14px 0", fontSize: 23, lineHeight: 1.35 }}>{all.length < 2 ? "Everyone else has left the table." : "All four home. Somebody please hide the board."}</p>
-          <div style={{ display: "grid", gap: 9 }}>{v.rank.map((id: string, i: number) => { const s = all.find((x) => x.id === id); return s && <Row key={id} s={s} p={who(id)} on={!i} place={i} />; })}</div>
+          <p style={{ margin: "10px 0", fontSize: 23, lineHeight: 1.35 }}>{all.length < 2 ? "Everyone else has left the table." : "Somebody please hide the board."}</p>
+          <div style={{ display: "grid", gap: 7 }}>{v.rank.map((id: string, i: number) => { const s = all.find((x) => x.id === id); return s && <Row key={id} s={s} p={who(id)} on={!i} place={i} />; })}</div>
           {wins.some((w) => w.n > 1) && <p style={{ margin: "12px 0 0", fontSize: 22 }}>Tonight: {wins.map((w) => `${w.p.name} ${w.n}`).join(", ")}</p>}
         </div>
         <EndButtons onAgain={onAgain} onMore={onMore} onOther={onOther} style={{ position: "absolute", left: 744, bottom: 30, gap: 10, flexWrap: "wrap", width: 500 }} />
