@@ -173,7 +173,7 @@ export default function UsersManager() {
           {users.map((u) => (
             <li
               key={u.username}
-              className="rounded-xl border border-white/60 dark:border-white/10 bg-white/50 dark:bg-white/[0.06] px-3 py-2.5 backdrop-blur-md"
+              className="rounded-xl border border-white/60 dark:border-white/10 bg-white/50 dark:bg-white/[0.06] px-3 py-2.5"
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="flex min-w-0 items-center gap-1.5">

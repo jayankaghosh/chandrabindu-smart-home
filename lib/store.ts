@@ -3,6 +3,7 @@
 
 import { promises as fs } from "fs";
 import path from "path";
+import { writeSafe } from "./writeSafe.ts";
 import { getMains, isControlProtected, isSuperProtectedControl } from "./config";
 import { isHiddenControl, isReading, readingName, READING_TYPE } from "./powerReadings";
 import type {
@@ -41,8 +42,7 @@ async function readJson<T>(file: string, fallback: T): Promise<T> {
 }
 
 async function writeJson(file: string, value: unknown): Promise<void> {
-  await fs.mkdir(DATA_DIR, { recursive: true });
-  await fs.writeFile(file, JSON.stringify(value, null, 2), "utf8");
+  writeSafe(file, JSON.stringify(value, null, 2));
 }
 
 export async function readCatalog(): Promise<Catalog | null> {

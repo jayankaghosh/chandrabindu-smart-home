@@ -92,25 +92,32 @@ html[data-ui="games"] body::after {
 }
 
 @layer components {
-  /* Liquid-glass surface */
+  /* Liquid-glass surface. No backdrop blur on anything that repeats on a page: the
+     photo behind is already blurred, and old phones stutter with dozens of them. */
   .card {
-    @apply rounded-3xl border border-white/60 bg-white/45 shadow-[0_1px_0_0_rgba(255,255,255,0.6)_inset,0_20px_44px_-24px_rgba(16,24,40,0.4)] backdrop-blur-2xl backdrop-saturate-150 dark:border-white/10 dark:bg-white/[0.06] dark:shadow-[0_20px_44px_-24px_rgba(0,0,0,0.7)];
+    @apply rounded-3xl border border-white/60 bg-white/45 shadow-[0_1px_0_0_rgba(255,255,255,0.6)_inset,0_20px_44px_-24px_rgba(16,24,40,0.4)] dark:border-white/10 dark:bg-white/[0.06] dark:shadow-[0_20px_44px_-24px_rgba(0,0,0,0.7)];
   }
   .icon-btn {
-    @apply flex h-10 w-10 items-center justify-center rounded-xl border border-white/60 bg-white/45 text-slate-700 shadow-sm backdrop-blur-xl transition-all hover:bg-white/70 hover:text-slate-900 active:scale-95 dark:border-white/10 dark:bg-white/[0.06] dark:text-slate-300 dark:hover:bg-white/[0.12] dark:hover:text-white;
+    @apply flex h-10 w-10 items-center justify-center rounded-xl border border-white/60 bg-white/45 text-slate-700 shadow-sm transition-all hover:bg-white/70 hover:text-slate-900 active:scale-95 dark:border-white/10 dark:bg-white/[0.06] dark:text-slate-300 dark:hover:bg-white/[0.12] dark:hover:text-white;
   }
   .field {
-    @apply w-full rounded-xl border border-white/60 bg-white/55 px-3 py-2.5 text-sm text-slate-900 outline-none backdrop-blur-md transition-colors placeholder:text-slate-400 focus:border-brand-500 focus:bg-white/80 dark:border-white/10 dark:bg-white/[0.06] dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:bg-white/[0.1];
+    @apply w-full rounded-xl border border-white/60 bg-white/55 px-3 py-2.5 text-sm text-slate-900 outline-none transition-colors placeholder:text-slate-400 focus:border-brand-500 focus:bg-white/80 dark:border-white/10 dark:bg-white/[0.06] dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:bg-white/[0.1];
   }
   .btn-primary {
     @apply inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-brand-500 to-brand-400 px-4 py-2.5 text-sm font-medium text-white shadow-[0_10px_26px_-10px_rgba(99,102,241,0.85)] transition-all hover:brightness-110 active:scale-95 disabled:opacity-50 dark:from-white dark:to-white dark:text-slate-900 dark:shadow-none dark:hover:brightness-100 dark:hover:bg-slate-200;
   }
   .btn-ghost {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-white/60 bg-white/45 px-4 py-2.5 text-sm font-medium text-slate-700 shadow-sm backdrop-blur-xl transition-all hover:bg-white/70 active:scale-95 disabled:opacity-50 dark:border-white/10 dark:bg-white/[0.06] dark:text-slate-200 dark:hover:bg-white/[0.12];
+    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-white/60 bg-white/45 px-4 py-2.5 text-sm font-medium text-slate-700 shadow-sm transition-all hover:bg-white/70 active:scale-95 disabled:opacity-50 dark:border-white/10 dark:bg-white/[0.06] dark:text-slate-200 dark:hover:bg-white/[0.12];
+  }
+  /* A sheet, menu or tray floats over the page itself, so it does need the blur. */
+  .fixed .card,
+  .card.fixed,
+  .card.absolute {
+    @apply backdrop-blur-2xl backdrop-saturate-150;
   }
   /* Frosted tile (off state) */
   .tile-off {
-    @apply border border-white/55 bg-white/40 text-slate-900 shadow-[0_1px_0_0_rgba(255,255,255,0.6)_inset] backdrop-blur-xl dark:border-white/10 dark:bg-white/[0.05] dark:text-slate-100 dark:shadow-none;
+    @apply border border-white/55 bg-white/40 text-slate-900 shadow-[0_1px_0_0_rgba(255,255,255,0.6)_inset] dark:border-white/10 dark:bg-white/[0.05] dark:text-slate-100 dark:shadow-none;
   }
 }
 

@@ -6,6 +6,7 @@
 import crypto from "crypto";
 import fs from "fs";
 import path from "path";
+import { writeSafe } from "./writeSafe.ts";
 import type { SuperProtected, TuyaCreds } from "./types";
 import type { Tariff } from "./energyMath";
 
@@ -146,19 +147,20 @@ export interface AuthResult {
 // overwriting the file with stale data and dropping fields (it once wiped the
 // OpenRouter key). The file is tiny, so reading per request is fine.
 function read(): AppConfig | null {
+  let text: string;
   try {
-    return JSON.parse(fs.readFileSync(CONFIG_PATH, "utf8")) as AppConfig;
-  } catch {
-    return null;
+    text = fs.readFileSync(CONFIG_PATH, "utf8");
+  } catch (e) {
+    // Only a missing file means "not set up". Anything else must fail: treating it as a new
+    // hub would let whoever opens the app next choose the admin password.
+    if ((e as NodeJS.ErrnoException).code === "ENOENT") return null;
+    throw e;
   }
+  return JSON.parse(text) as AppConfig;
 }
 
 function write(config: AppConfig): void {
-  fs.mkdirSync(DATA_DIR, { recursive: true });
-  fs.writeFileSync(CONFIG_PATH, JSON.stringify(config, null, 2), {
-    encoding: "utf8",
-    mode: 0o600,
-  });
+  writeSafe(CONFIG_PATH, JSON.stringify(config, null, 2), 0o600);
 }
 
 function hashPassword(password: string, salt: string): string {

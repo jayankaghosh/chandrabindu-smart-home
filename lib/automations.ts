@@ -6,6 +6,7 @@
 import crypto from "crypto";
 import fs from "fs";
 import path from "path";
+import { writeSafe } from "./writeSafe.ts";
 import type { Automation, AutomationAction, AutomationCondition } from "./types";
 
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -24,8 +25,7 @@ function read(): Automation[] {
 }
 
 function write(list: Automation[]): void {
-  fs.mkdirSync(DATA_DIR, { recursive: true });
-  fs.writeFileSync(PATH, JSON.stringify({ automations: list }, null, 2), "utf8");
+  writeSafe(PATH, JSON.stringify({ automations: list }, null, 2));
 }
 
 function isAutomation(x: any): x is Automation {

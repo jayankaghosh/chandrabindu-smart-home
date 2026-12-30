@@ -341,7 +341,7 @@ function RoutineBuilder({
   };
 
   const field2 =
-    "w-full rounded-xl border border-white/60 dark:border-white/10 bg-white/55 dark:bg-white/[0.07] px-3 py-2.5 text-sm text-slate-900 dark:text-slate-100 outline-none backdrop-blur-md transition-colors placeholder:text-slate-400 focus:border-brand-500 focus:bg-white/80";
+    "w-full rounded-xl border border-white/60 dark:border-white/10 bg-white/55 dark:bg-white/[0.07] px-3 py-2.5 text-sm text-slate-900 dark:text-slate-100 outline-none transition-colors placeholder:text-slate-400 focus:border-brand-500 focus:bg-white/80";
 
   return (
     <div className="card mx-auto max-w-xl animate-fade-in p-6">
@@ -372,7 +372,7 @@ function RoutineBuilder({
             return (
               <li
                 key={i}
-                className="flex items-center justify-between gap-2 rounded-xl border border-white/60 dark:border-white/10 bg-white/50 dark:bg-white/[0.06] px-3 py-2 text-sm backdrop-blur-md"
+                className="flex items-center justify-between gap-2 rounded-xl border border-white/60 dark:border-white/10 bg-white/50 dark:bg-white/[0.06] px-3 py-2 text-sm"
               >
                 <span className="truncate text-slate-700 dark:text-slate-200">
                   <span className="text-slate-400 dark:text-slate-500">{l.deviceName}</span>{" "}
@@ -396,7 +396,7 @@ function RoutineBuilder({
         </ul>
       )}
 
-      <div className="mb-4 rounded-2xl border border-white/60 dark:border-white/10 bg-white/40 dark:bg-white/[0.05] p-3 backdrop-blur-md">
+      <div className="mb-4 rounded-2xl border border-white/60 dark:border-white/10 bg-white/40 dark:bg-white/[0.05] p-3">
         <p className="mb-2 text-xs font-medium text-slate-500 dark:text-slate-400">Add an action</p>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
           <select value={roomId} onChange={(e) => onRoomChange(e.target.value)} className={field2}>
@@ -423,7 +423,7 @@ function RoutineBuilder({
           <ValueInput fn={fn} value={value} onChange={setValue} field={field2} />
         </div>
         <div className="mt-2 flex items-center gap-2">
-          <div className="flex items-center gap-1.5 rounded-xl border border-white/60 dark:border-white/10 bg-white/55 dark:bg-white/[0.07] px-2.5 backdrop-blur-md">
+          <div className="flex items-center gap-1.5 rounded-xl border border-white/60 dark:border-white/10 bg-white/55 dark:bg-white/[0.07] px-2.5">
             <Clock size={14} className="text-slate-400 dark:text-slate-500" />
             <input
               type="number"

@@ -7,6 +7,7 @@
 
 const fs = require("fs");
 const path = require("path");
+const { writeSafe } = require("./writeSafe");
 
 const CONFIG_PATH = path.join(__dirname, "..", "..", "data", "config.json");
 const LOG_DIR = path.join(__dirname, "..", "..", "logs");
@@ -100,10 +101,10 @@ class LoopGuard {
   // Read-merge-write config.json so we don't drop the app's other keys.
   writeLock(info) {
     try {
-      const cfg = readJson(CONFIG_PATH, {}) || {};
+      const cfg = JSON.parse(fs.readFileSync(CONFIG_PATH, "utf8")); // unreadable: keep the file, the lock still holds in memory
       cfg.locked = true;
       cfg.lockInfo = info;
-      fs.writeFileSync(CONFIG_PATH, JSON.stringify(cfg, null, 2), { encoding: "utf8", mode: 0o600 });
+      writeSafe(CONFIG_PATH, JSON.stringify(cfg, null, 2), 0o600);
     } catch (err) {
       console.log(`[loopguard]   failed to persist lock: ${err.message}`);
     }

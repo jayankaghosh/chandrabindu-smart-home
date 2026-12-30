@@ -73,7 +73,10 @@ reason for existing — **real-time change events** (see §7). If the gateway is
 unreachable, `lib/gateway.ts` throws `GatewayUnavailable` and callers fall back
 to direct ephemeral connections. A down gateway holds no connections, so the
 fallback can't contend with it. `lib/gateway.ts` has a 15s circuit breaker
-(`downUntil`) so a dead gateway doesn't add a timeout to every request.
+(`downUntil`) so a dead gateway doesn't add a timeout to every request. A call that
+waits on one panel gets 8s (`deviceWait`, longer than the gateway's own 6s), and
+running out of time means "that panel isn't answering": no fallback, no breaker, or
+one slow panel would push the whole house onto the direct path.
 
 > **Key operational gotcha:** the app only uses the gateway if `GATEWAY_URL` is
 > exported in the app's environment. A common "still polling / not instant"
@@ -214,6 +217,9 @@ off-device. `config.json` holds password hashes and the session-signing secret.
 `snapshot` (full state on connect) → sets `live=true`; `change` (a dp value
 changed) and `state` (device connect/disconnect) patch `statusByDevice`. When
 `live` is false (no gateway), a **20s polling fallback** kicks in per device.
+Rooms are read again when the stream comes back after a drop, and every 10 minutes
+on a screen left open (`useKeepFresh.ts`). `/api/events` answers 204 both without a
+gateway and while one restarts, so the native apps poll and ask again after 60s.
 Result: a switch toggled by one user (or physically) reflects on all clients in
 real time when the gateway is up.
 
@@ -1315,6 +1321,19 @@ Verify with the Browser MCP preview tools, not by asking the user to check.
   never `cp`/`mv` over a path you didn't create.
 - **`data/` is gitignored and holds secrets + live state.** Don't commit it,
   don't dump keys/hashes into logs or messages.
+- **Save state files with `writeSafe`** (`lib/writeSafe.ts`, and
+  `device-gateway/src/writeSafe.js`), never `writeFileSync` over the live file: a
+  full disk would leave it empty. `config.json` missing means "not set up"; a file
+  that can't be read or parsed must throw, or anyone could onboard the hub again.
+  Drive uploads leave 5 GB free, since films and settings share a disk.
+- **The app starts with `UV_THREADPOOL_SIZE=32`** (`npm start`). Node's default of 4
+  file threads means four stuck disk reads block every other file read.
+- **No `backdrop-blur` on anything that repeats on a page** (tiles, cards, buttons,
+  fields): the photo behind is already blurred and old phones stutter. Only sticky
+  bars, sheets, menus and overlays blur. Pictures in `public/` are sized for the
+  screen; the full-size logo is `experiences/macos-app/Resources/logo.png`.
+- **A page open across a deploy asks for chunks that are gone**: `app/error.tsx`
+  reloads it once by itself.
 - **Route files may only export handlers + config.** A `route.ts` exporting a
   non-handler const (e.g. `APP_METADATA`) breaks `next build`. Make it
   module-local. (`app/api/metadata/route.ts` learned this.)

@@ -9,7 +9,6 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-REPO="$(cd "$ROOT/../.." && pwd)"
 cd "$ROOT"
 
 echo "› Compiling (release)…"
@@ -25,8 +24,8 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN_DIR/ChandrabinduBar" "$APP/Contents/MacOS/ChandrabinduBar"
 cp "$ROOT/Resources/Info.plist" "$APP/Contents/Info.plist"
 
-# App icon from the web app's logo (public/logo.png).
-LOGO="$REPO/public/logo.png"
+# App icon: the logo at full size (public/logo.png is a small copy for screens).
+LOGO="$ROOT/Resources/logo.png"
 if [[ -f "$LOGO" ]]; then
   echo "› Making the app icon…"
   ICONSET="$BUILD_DIR/AppIcon.iconset"
