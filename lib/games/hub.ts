@@ -19,6 +19,7 @@ const LOAD: Record<string, () => Promise<{ default: Game }>> = {
   photo: () => import("./photo"),
   bomb: () => import("./bomb"),
   draw: () => import("./draw"),
+  close: () => import("./close"),
   ludo: () => import("./ludo"),
   tower: () => import("./tower"),
   mind: () => import("./mind"),

@@ -94,7 +94,7 @@ const Play: TvGame["Play"] = ({ room, view: v, who, act, onAgain, onMore, onOthe
         <div style={{ position: "absolute", left: 60, top: 90, width: 560 }}><Face p={me} size={190} style={{ boxShadow: "0 0 0 9px #ffd23f" }} /><h1 style={{ fontSize: 58, marginTop: 22 }}>{me.name}, face the TV</h1><p style={{ fontSize: 31, lineHeight: 1.25 }}>You have the cutters. Say what you see, and cut only when they say so.</p></div>
         <div className="bb-blue" style={{ position: "absolute", right: 56, top: 90, width: 560, padding: "26px 30px" }}>
           <h2 style={{ fontSize: 38 }}>Experts, turn around!</h2><p style={{ margin: "8px 0 18px", fontSize: 27 }}>Your page of the manual is on your phone.</p>
-          {experts.map((id) => <div key={id} style={{ display: "flex", alignItems: "center", gap: 16, fontSize: 27, marginBottom: 10 }}><Face p={who(id)} size={56} style={{ boxShadow: "0 0 0 4px #fff" }} /><span className="gg-cut">{who(id).name} knows {listNames(v.pages[id].map((p: string) => PAGE[p]))}</span></div>)}
+          {experts.map((id) => <div key={id} style={{ display: "flex", alignItems: "center", gap: 16, fontSize: 27, marginBottom: 10 }}><Face p={who(id)} size={56} style={{ boxShadow: "0 0 0 4px #fff" }} /><span className={experts.length < 4 ? undefined : "gg-cut"} style={{ minWidth: 0, lineHeight: 1.2 }}>{who(id).name} knows {listNames(v.pages[id].map((p: string) => PAGE[p]))}</span></div>)}
         </div>
         <div style={{ position: "absolute", left: 60, bottom: 44, display: "flex", alignItems: "center", gap: 26, fontSize: 28 }}><button className="gg-btn go" data-first onClick={() => act("light")}>Light the fuse</button>By itself in <Clock endsAt={room.endsAt} /></div>
       </div>

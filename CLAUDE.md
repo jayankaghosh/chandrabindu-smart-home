@@ -136,6 +136,7 @@ to the browser), `app/api/gateway/route.ts` + `app/api/gateway/reinit/route.ts`
 | `overrides.json` | Local edits that survive re-sync: `deviceRoom`, `deviceName`, `roomName`, `controlName`, `extraRooms` | Settings/rename, `lib/store.ts` |
 | `automations.json` | `automations[]` (match all/any, conditions[] incl. time/sun triggers, actions[] incl. run-routine) | web UI, `lib/automations.ts` |
 | `switchGroups.json` | `groups[]` (name + member switches kept in sync) | web UI, `lib/switchGroups.ts` |
+| `gameRecords.json` | Best score ever per game (only Stack the tower keeps one): `{<game>: {score, name, at}}`. The only thing Game Nights leaves behind | `lib/games/hub.ts` |
 | `goodnight/<username>.json` | That user's last finished Goodnight round: `{checkedAt, on[]}` (ignored after 12h) | `lib/goodnight.ts` |
 | `shortcuts.json` | `shortcuts[]` (manually run IF/THEN: match, conditions incl. group + time window, actions, `apiEnabled`) | web UI, `lib/shortcuts.ts` |
 | `suntimes.json` / `automationFired.json` | Cached daily sun times / per-trigger fired dates | `lib/sunTimes.ts`, `lib/automationScheduler.ts` |
@@ -1228,10 +1229,35 @@ HTTPS). Built to grow: the room is shared, each game adds only its rules and scr
 - **Light on old devices:** no blur, no framer-motion, no house background (`data-ui="games"`
   is stamped in `app/layout.tsx`), textures pre-made. The TV page is one 1280x720 drawing
   scaled to the screen; `useRemote.ts` moves the focus with the arrow keys.
+- **What a game may use from the room** (`Ctx`, `Act`, `Game` in `lib/games/engine.ts`):
+  one clock (`after`), `finish()`, `keep()`/`record()` (house record), `drop(photo)` (photos
+  sent in a tap live in memory until the game drops them or ends), `blink()`; acts `gone`,
+  `come` (only games with `late` in the catalog take people in mid-game) and `back` (a pause
+  ended, `ms` long); `start(ctx, last, how)` gets the last game (used words and pictures) and
+  the lobby's choice (`how`: one or three goes in Stack the tower); `feed()` is an append-only list
+  sent as only what a screen hasn't had (the lines of a drawing).
+- **Typed guesses** are judged on the hub by `lib/games/words.ts` (`judge` -> yes / close /
+  no: forgives articles, plurals and close spelling). Phones only hear "so close".
+- **Shared screen pieces:** `components/games/Front.tsx` (join card, who has joined, facts,
+  how-to cards, start and end buttons, score lines, buzz) and `Parts.tsx` (face, clock, QR).
+  Keep them light: they are in every game's download.
 - **What a game may ask for** in its catalogue entry: `late` (join while it is played: Stack the tower), `photos`
-  (players send photos, kept in memory for that game only: Photo hunt), `keep` (Tambola goes on with 2).
+  (players send photos: Photo hunt), `keep` (Tambola goes on with 2). Below `keep` the room ends the game itself.
 - **House record** (Stack the tower): `data/gameRecords.json`, the only thing Game Nights saves.
-- Games so far: Find the liar, Tambola, Ludo, Stack the tower, Draw and guess, Defuse the bomb, Photo hunt, Mind range.
+- **Tests:** `tests/gameKit.mjs` (`kit`) plays a game's rules without the room.
+- **The games** (rules agreed with the household; each file starts with its own):
+  - *Find the liar* (`liar`), *Tambola* (`tambola`, the TV calls the numbers; claims
+    are checked on the hub), *Ludo* (`ludo`, full rules, the hub moves for someone who
+    doesn't), *Stack the tower* (`tower`, one player at a time on the phone, high score wins,
+    latecomers welcome; the hub works out where the block was at the moment of the tap),
+    *Draw and guess* (`draw`), *Defuse the bomb* (`bomb`, one has the bomb and the cutters, the others
+    the manual), *Photo hunt* (`photo`, photos shrunk on the phone and voted on),
+    *Too close* (`close`; its pictures are the only photographs in Game Nights, since they are the puzzle; its category is said for 4 s before
+    each picture and stays up, apart from the hints), *Mind range* (`mind`).
+  - Too close's pictures: `lib/games/closePhotos.ts` + `public/games/close/p/<n>-<0..3>.webp`
+    (the pieces) and `<n>.webp` (the whole). Numbers on purpose, so an address never gives
+    the answer away. Add new ones at the end of the list, with a `cat`, only pictures that are free to use,
+    with a line in `CREDITS.txt`; `tests/close.test.mjs` checks files, hints and clashes.
 - **Mind range** (`mind`): exactly two. Each hides a number (1 to 100, 1,000 or 10,000, chosen on the TV) and they guess
   each other's in turns, told only higher or lower; the first to find it wins at once. A guess already ruled out is refused.
   Nobody at the phone: 90 s to hide (then the hub picks), 60 s a guess (then the turn passes). Who starts goes back and forth,
