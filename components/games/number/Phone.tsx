@@ -47,8 +47,8 @@ const Phone: PhoneGame = ({ room, view: v, me, act }) => {
     if (sum(list[a]!, op, list[i]!) === null) { setNo(op === "÷" ? "That doesn't divide evenly" : op === "-" ? "That leaves nothing" : "That's too big"); setA(null); setOp(null); return buzz([40, 40, 40]); }
     const next: Step[] = [...steps, [a, op, i]];
     setSteps(next);
-    // The answer is ready to carry on with.
-    setA(p.numbers.length + steps.length); setOp(null);
+    // Not picked for you: that reads as one long sum, when 25 × 4 and 5 × 20 can each be made first and then added.
+    clear();
     buzz(20);
     act("try", next);
   };
@@ -63,7 +63,7 @@ const Phone: PhoneGame = ({ room, view: v, me, act }) => {
         {list.map((n, i) => <button key={`${i} ${n}`} className={`${n === null ? "gone" : ""} ${gold.has(i) ? "gold" : ""} ${i >= p.numbers.length ? "made" : ""}`} disabled={n === null} aria-pressed={a === i} onClick={() => tile(i)}>{n}</button>).filter((_, i) => i < p.numbers.length || list[i] !== null)}
       </div>
       <div className="nm-ops">{OPS.filter((o) => !banned(p.rule, o)).map((o) => <button key={o} aria-label={NAME[o]} aria-pressed={op === o} disabled={a === null} onClick={() => setOp(o)}>{o === "-" ? "−" : o}</button>)}</div>
-      <p key={no} role="status" className={no ? "nm-no" : ""} style={{ textAlign: "center", minHeight: 27, margin: "12px auto" }}>{no || (a === null ? "Tap a number" : !op ? "Now a sign" : "And another number")}</p>
+      <p key={no} role="status" className={no ? "nm-no" : ""} style={{ textAlign: "center", minHeight: 27, margin: "12px auto" }}>{no || (a === null ? (steps.length ? "Any two. The rest can wait." : "Tap a number") : !op ? "Now a sign" : "And another number")}</p>
       <div style={{ flex: 1 }} />
       <div style={{ display: "flex", gap: 12 }}>
         <button className="gg-act soft" disabled={!steps.length} onClick={() => { setSteps(steps.slice(0, -1)); clear(); setNo(""); }}>Undo</button>

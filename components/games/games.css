@@ -1,10 +1,11 @@
 /* What every game shares. Kept to flat fills and pre-made pictures: no blur, no blend modes, nothing that repaints by
-   itself, because the TVs and the oldest phones have to draw it. A game's own look is in its own folder. */
+   itself, because the TVs and the oldest phones have to draw it. The rays are a picture too: a Fire TV stopped dead working them
+   out behind the shelf. A game's own look is in its own folder. */
 @font-face { font-family: "Lilita One"; src: url("/games/fonts/lilita-one.woff2") format("woff2"); font-display: swap; }
 @font-face { font-family: "Nunito"; font-weight: 600 800; src: url("/games/fonts/nunito.woff2") format("woff2"); font-display: swap; }
 
 .gn, .gn * { box-sizing: border-box; }
-.gn { --bx: 0px; --by: 0px; --rays: repeating-conic-gradient(from 0deg at 50% 42%, #ffffff17 0 9deg, #0000 0 18deg); --dots: radial-gradient(#ffffff26 5px, #0000 6px) 0 0 / 46px 46px; font-family: Nunito, system-ui, sans-serif; font-weight: 700; color: #fff; -webkit-tap-highlight-color: transparent; }
+.gn { --bx: 0px; --by: 0px; --rays: url("/games/rays.webp") 50% 42% / cover no-repeat; --dots: radial-gradient(#ffffff26 5px, #0000 6px) 0 0 / 46px 46px; font-family: Nunito, system-ui, sans-serif; font-weight: 700; color: #fff; -webkit-tap-highlight-color: transparent; }
 .gn button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action: manipulation; }
 .gn button:disabled { opacity: 0.55; cursor: default; }
 
@@ -40,7 +41,7 @@
 .gn-tv .gn-box:focus .gn-cover { outline: 7px solid #fff; }
 /* Search: a page of its own over the shelf, which isn't drawn meanwhile. */
 .gn-pop { background: var(--dots), #3a1494; }
-.gn-typed { height: 68px; padding: 0 22px; border-radius: 16px; background: #fff; color: #2a0f6e; font-size: 38px; display: flex; align-items: center; overflow: hidden; white-space: nowrap; }
+.gn-typed { height: 68px; padding: 0 22px; border-radius: 16px; background: #fff; color: #2a0f6e; font-size: 38px; display: flex; align-items: center; overflow: hidden; white-space: pre; }
 .gn-found { position: absolute; left: -14px; right: -14px; top: 58px; bottom: 0; padding: 12px 14px 28px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; gap: 18px; overflow-x: hidden; overflow-y: auto; scrollbar-width: none; }
 .gn-keys { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; margin-top: 20px; }
 .gn-tv .gn-keys button { height: 74px; padding: 0; border-radius: 12px; background: #000a; font: 800 32px Nunito, sans-serif; display: flex; align-items: center; justify-content: center; }
@@ -77,7 +78,7 @@
 
 /* 18+ in any game: everything turns red, on the TV and on every phone. Only here, so a new game gets it by itself. */
 .gn-adult .gg, .gn-adult .ggp { --ink: #fff; --ring: #fff; --focus: #fff; --card: #fff0ec; --card-ink: #3a0210; --go: #ffb0a3; --go-ink: #3a0210; --soft: #ffe0da; --soft-ink: #5c0619; --line: #fff0ec; --line-ink: #3a0210; --on: #ff8d85; --on-ink: #3a0210; --deep: #4d0416; --hot: #c4002f; --ask: #2c020c; --ask-ink: #fff; --mark: #ff7b80; }
-.gn-adult .gg, .gn-adult .ggp, .gn-adult.gn-room, .gn-adult .lr-table { background-color: #8c0520 !important; background-image: radial-gradient(circle at 50% 38%, #d8173a, #0000 64%), var(--rays) !important; background-size: auto !important; background-position: 0 0 !important; background-repeat: repeat !important; }
+.gn-adult .gg, .gn-adult .ggp, .gn-adult.gn-room, .gn-adult .lr-table { background-color: #8c0520 !important; background-image: radial-gradient(circle at 50% 38%, #d8173a, #0000 64%), url("/games/rays.webp") !important; background-size: auto, cover !important; background-position: 0 0, 50% 42% !important; background-repeat: no-repeat !important; }
 .gn-adult .lr, .gn-adult .lr-phone { --wall: #ff5964; --bar: #4d0416; --dim: #2c020c; }
 .gn-adult .gg-card, .gn-adult .gg-pic { --pic: #ffc2b8; }
 .gn-adult .dr-table { background: radial-gradient(circle, #ff6a5e, #d8203a 62%, #7d0a1e 63% 66%, #ffb0a3 67%); }

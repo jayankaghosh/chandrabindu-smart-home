@@ -21,3 +21,20 @@ export function stayMs(
     ? 0
     : Math.max(0, shownAt + SETTLE_MS - now);
 }
+
+/** Presses the page must hear too. */
+export const ASKED = ['up', 'down', 'left', 'right', 'select'];
+/** Every second for this long the page is asked; a page being changed for another answers late. */
+export const STUCK_MS = 6000;
+
+/** The page answers once it has drawn again, with when it last heard a key. One that never listened before starts as if it just had. */
+export const ALIVE_JS = `(() => {
+  if (!window.gnHeard) { window.gnHeard = Date.now(); addEventListener('keydown', () => { window.gnHeard = Date.now(); }, true); }
+  requestAnimationFrame(() => requestAnimationFrame(() => window.ReactNativeWebView.postMessage('heard ' + window.gnHeard)));
+})(); true;`;
+
+/** True when the page drew and heard the press made at `pressedAt`: it isn't stuck. */
+export function alive(message: string, pressedAt: number): boolean {
+  const at = /^heard (\d+)$/.exec(message);
+  return at !== null && Number(at[1]) >= pressedAt - 500;
+}

@@ -1,6 +1,7 @@
 package com.chandrabindu.home.ui.tv
 
 import android.annotation.SuppressLint
+import android.os.Build
 import android.webkit.CookieManager
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceError
@@ -8,6 +9,8 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.webkit.WebViewRenderProcess
+import android.webkit.WebViewRenderProcessClient
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -18,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -60,6 +64,11 @@ internal fun TvGames(s: HomeState, onExit: () -> Unit) {
     var web by remember { mutableStateOf<WebView?>(null) }
 
     BackHandler { if (phase == Web.OPEN) web?.evaluateJavascript(BACK_JS, null) else onExit() }
+    // The sign-in is lent to the page only while this is open. Not taken back with a page: a stuck one closes after the next has opened.
+    DisposableEffect(s.serverAddress) {
+        val lentTo = s.serverAddress
+        onDispose { CookieManager.getInstance().setCookie(lentTo, "$COOKIE=; Path=/; Max-Age=0") }
+    }
     // Everyone looks at the TV and plays on their phones: no key comes for minutes.
     LaunchedEffect(phase) { while (phase == Web.OPEN) { Idle.touched(); delay(5_000) } }
 
@@ -75,12 +84,10 @@ internal fun TvGames(s: HomeState, onExit: () -> Unit) {
             key(turn, s.serverAddress, token) {
                 AndroidView(
                     factory = { context ->
-                        gamesView(context, s.serverAddress, token, onExit, onOpen = { if (phase == Web.LOADING) phase = Web.OPEN }, onFail = { phase = Web.FAILED }).also { web = it }
+                        gamesView(context, s.serverAddress, token, onExit, onOpen = { if (phase == Web.LOADING) phase = Web.OPEN }, onFail = { phase = Web.FAILED }, onStuck = { turn++; phase = Web.LOADING }).also { web = it }
                     },
                     modifier = Modifier.fillMaxSize(),
                     onRelease = {
-                        // The sign-in is lent to the page only while it is open.
-                        CookieManager.getInstance().setCookie(s.serverAddress, "$COOKIE=; Path=/; Max-Age=0")
                         if (web === it) web = null
                         it.destroy()
                     },
@@ -92,7 +99,7 @@ internal fun TvGames(s: HomeState, onExit: () -> Unit) {
 }
 
 @SuppressLint("SetJavaScriptEnabled")
-private fun gamesView(context: android.content.Context, address: String, token: String, onExit: () -> Unit, onOpen: () -> Unit, onFail: () -> Unit) =
+private fun gamesView(context: android.content.Context, address: String, token: String, onExit: () -> Unit, onOpen: () -> Unit, onFail: () -> Unit, onStuck: () -> Unit) =
     WebView(context).apply {
         setBackgroundColor(android.graphics.Color.rgb(6, 47, 50))
         keepScreenOn = true
@@ -100,6 +107,18 @@ private fun gamesView(context: android.content.Context, address: String, token: 
         settings.javaScriptEnabled = true
         settings.domStorageEnabled = true
         settings.mediaPlaybackRequiresUserGesture = false
+        var stuck = false
+        // Android says so when a press gets no answer for five seconds. The page is ended and opened again: the hub has the
+        // game, so it goes on where it was. shortcut: Android 10 and later, older ones need the page asked as the Vega app does.
+        if (Build.VERSION.SDK_INT >= 29) webViewRenderProcessClient = object : WebViewRenderProcessClient() {
+            override fun onRenderProcessUnresponsive(view: WebView, renderer: WebViewRenderProcess?) {
+                if (stuck) return
+                stuck = true
+                if (renderer?.terminate() != true) view.post(onStuck)
+            }
+
+            override fun onRenderProcessResponsive(view: WebView, renderer: WebViewRenderProcess?) = Unit
+        }
         webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 if (!request.isForMainFrame || TvSides.inGames(request.url.toString(), address)) return false
@@ -123,7 +142,7 @@ private fun gamesView(context: android.content.Context, address: String, token: 
 
             // A TV short of memory ends the page, and without this the whole app with it.
             override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
-                view.post(onFail)
+                view.post(if (stuck) onStuck else onFail)
                 return true
             }
         }

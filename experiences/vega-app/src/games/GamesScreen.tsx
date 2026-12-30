@@ -3,10 +3,10 @@ import React, {useEffect, useRef, useState} from 'react';
 import {ActivityIndicator, StyleSheet, Text, View} from 'react-native';
 import {CookieManager, WebView} from '@amazon-devices/webview';
 import {probe} from '../api/hub';
-import {useBack, useKeepAwake} from '../tv/keys';
+import {useBack, useKeepAwake, useRemote} from '../tv/keys';
 import {Button} from '../ui/Button';
 import {SAFE, useTheme} from '../ui/theme';
-import {BACK_JS, inGames, stayMs} from './games';
+import {ALIVE_JS, alive, ASKED, BACK_JS, inGames, STUCK_MS, stayMs} from './games';
 
 const COOKIE = 'shc_session';
 type Props = {address: string; token: string; onExit: () => void};
@@ -37,8 +37,26 @@ export function GamesScreen({address, token, onExit}: Props) {
     if (ms) goodbye.current = {then: run, timer: setTimeout(run, ms)};
     else run();
   };
+  // The TV can stop drawing the page, or stop giving it the remote, with nothing said about it. So each press is followed
+  // up, and a page that doesn't answer is opened again: the hub has the game, so it goes on where it was.
+  const asking = useRef<{since: number; timer: ReturnType<typeof setInterval>} | null>(null);
+  const settled = () => {
+    if (asking.current) clearInterval(asking.current.timer);
+    asking.current = null;
+  };
+  useRemote((e) => {
+    if (e.action !== 0 || asking.current || !ASKED.includes(e.type)) return;
+    const since = Date.now();
+    const ask = () => {
+      if (Date.now() - since < STUCK_MS) return web.current?.injectJavaScript(ALIVE_JS);
+      settled();
+      takeDown(() => setTurn((n) => n + 1));
+    };
+    asking.current = {since, timer: setInterval(ask, 1000)};
+  }, phase === 'open');
   useEffect(
     () => () => {
+      settled();
       if (goodbye.current) clearTimeout(goodbye.current.timer);
     },
     [],
@@ -121,7 +139,11 @@ export function GamesScreen({address, token, onExit}: Props) {
             setTimeout(() => takeDown(onExit), 400);
             return false;
           }}
+          onMessage={(e) => {
+            if (asking.current && alive(e.nativeEvent.data, asking.current.since)) settled();
+          }}
           onLoad={(e) => {
+            settled();
             loaded.current = true;
             const leaving = goodbye.current;
             if (leaving) {

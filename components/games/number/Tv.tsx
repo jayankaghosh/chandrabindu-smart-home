@@ -24,7 +24,7 @@ const How: TvGame["How"] = ({ onStart }) => (
   <HowTo className="nm" onStart={onStart} foot="Hit it: 10 points, and up to 5 more for speed. Within 5: 6 points. Within 10: 4. Within 25: 2." steps={[
     { t: "See the target", d: "The same numbers and target for everyone, at the same time.", pic: <span className="nm-goal big" style={{ width: 170, height: 170, fontSize: 44 }}>132</span> },
     { t: "Put two together", d: "Tap a number, a sign, another number. The answer is a new number.", pic: <Row><Tile n={25} z={62} />×<Tile n={5} z={62} /></Row> },
-    { t: "Keep going", d: "Your closest answer is kept for you, whatever you try next.", pic: <Row><Tile n={125} z={66} />+<Tile n={7} z={62} /></Row> },
+    { t: "Keep going", d: "What you make can wait while you make another, then put them together. Your closest answer is kept.", pic: <Row><Tile n={125} z={66} />+<Tile n={7} z={62} /></Row> },
     { t: "Watch the rule", d: "Every round has its own: a gold number, no multiplying, and worse.", pic: <Tile n={9} gold z={110} /> },
   ]} />
 );
