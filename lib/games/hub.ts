@@ -21,6 +21,7 @@ const LOAD: Record<string, () => Promise<{ default: Game }>> = {
   close: () => import("./close"),
   ludo: () => import("./ludo"),
   tower: () => import("./tower"),
+  mind: () => import("./mind"),
 };
 
 const untouchable = (deviceId: string, code: string) =>

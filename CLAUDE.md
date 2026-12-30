@@ -1206,6 +1206,8 @@ HTTPS). Built to grow: the room is shared, each game adds only its rules and scr
 - **Look:** shiny vinyl toys, between childhood cartoon and real, on bright saturated
   backdrops (`--rays` and `--dots` in `games.css`, or a toy scene). No photographs,
   no brown wood, no grey. Each game keeps its own colours and fonts.
+- **Choosing page with many games:** a box draws its picture only while it is on screen or within
+  one screen of it (`Art` in `shelf.tsx`), so the number of games doesn't add to a TV's memory.
 - **Any screen shape:** pages are drawn on 1280x720 but must fill every window. `--bx`/`--by`
   (`games.css`) are the room left at the sides and above/below; a page's background runs into it by
   itself, `gn-bleed` is for full-screen layers and `gn-low` for bottom strips. Never write a bare
@@ -1235,6 +1237,7 @@ HTTPS). Built to grow: the room is shared, each game adds only its rules and scr
   Keep them light: they are in every game's download.
 - **What a game may ask for** in its catalogue entry: `late` (join while it is played: Stack the tower), `photos`
   (players send photos: Photo hunt), `keep` (Tambola goes on with 2). Below `keep` the room ends the game itself.
+- **House record** (Stack the tower): `data/gameRecords.json`, the only thing Game Nights saves.
 - **Tests:** `tests/gameKit.mjs` (`kit`) plays a game's rules without the room.
 - **The games** (rules agreed with the household; each file starts with its own):
   - *Find the liar* (`liar`), *Tambola* (`tambola`, the TV calls the numbers; claims
@@ -1243,11 +1246,16 @@ HTTPS). Built to grow: the room is shared, each game adds only its rules and scr
     latecomers welcome; the hub works out where the block was at the moment of the tap),
     *Draw and guess* (`draw`), *Defuse the bomb* (`bomb`, one has the bomb and the cutters, the others
     the manual), *Photo hunt* (`photo`, photos shrunk on the phone and voted on),
-    *Too close* (`close`; its pictures are the only photographs in Game Nights, since they are the puzzle).
+    *Too close* (`close`; its pictures are the only photographs in Game Nights, since they are the puzzle; its category is said for 4 s before
+    each picture and stays up, apart from the hints), *Mind range* (`mind`).
   - Too close's pictures: `lib/games/closePhotos.ts` + `public/games/close/p/<n>-<0..3>.webp`
     (the pieces) and `<n>.webp` (the whole). Numbers on purpose, so an address never gives
-    the answer away. Add new ones at the end of the list, only pictures that are free to use,
+    the answer away. Add new ones at the end of the list, with a `cat`, only pictures that are free to use,
     with a line in `CREDITS.txt`; `tests/close.test.mjs` checks files, hints and clashes.
+- **Mind range** (`mind`): exactly two. Each hides a number (1 to 100, 1,000 or 10,000, chosen on the TV) and they guess
+  each other's in turns, told only higher or lower; the first to find it wins at once. A guess already ruled out is refused.
+  Nobody at the phone: 90 s to hide (then the hub picks), 60 s a guess (then the turn passes). Who starts goes back and forth,
+  rounds won add up while the room lasts, and `numbers` is in a view only at the end.
 
 ## 12. Environment variables
 

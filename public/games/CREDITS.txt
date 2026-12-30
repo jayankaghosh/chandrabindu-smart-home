@@ -1,4 +1,4 @@
-Fonts, from Google Fonts: Abril Fatface, Alfa Slab One, Archivo, Archivo Black, Baloo 2, Barlow Condensed, Black Ops One, Bowlby One, Bungee, Figtree, Karla, Lilita One, Nunito, Rakkas, Rubik and Share Tech Mono (SIL Open Font License 1.1); Permanent Marker and Special Elite (Apache License 2.0).
+Fonts, from Google Fonts: Abril Fatface, Alfa Slab One, Archivo, Archivo Black, Baloo 2, Barlow Condensed, Black Ops One, Bowlby One, Bungee, Figtree, Karla, Lilita One, Nunito, Quicksand, Rakkas, Rubik, Share Tech Mono and Titan One (SIL Open Font License 1.1); Permanent Marker and Special Elite (Apache License 2.0).
 Pictures: made for these games, except the photographs in Too close, which are the puzzle:
 - a pineapple: Pineapple Fruit, by Patrycja Tomaszczyk, CC0, https://stocksnap.io/photo/pineapple-fruit-X0EC2UF71G
 - a cat: Cat with clipped ear (cropped).jpg, by Yu Tae-wook, CC0, https://commons.wikimedia.org/wiki/File:Cat_with_clipped_ear_(cropped).jpg

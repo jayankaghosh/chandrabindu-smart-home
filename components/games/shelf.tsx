@@ -1,11 +1,27 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import type { ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { scrollerOf } from "../More";
 import type { PhoneGame, TvGame } from "./types";
 
-// eslint-disable-next-line @next/next/no-img-element
-const Art = ({ src }: { src: string }) => <img src={`/games/${src}.webp`} alt="" width={128} height={128} style={{ position: "absolute", left: 14, bottom: 6 }} />;
+/** A box's picture, there only while the box is on screen or within one screen of it: a TV can't hold every game's at once. */
+function Art({ src }: { src: string }) {
+  const at = useRef<HTMLSpanElement>(null);
+  const [near, setNear] = useState(false);
+  useEffect(() => {
+    const e = at.current!;
+    const eye = new IntersectionObserver((l) => setNear(l[l.length - 1].isIntersecting), { root: scrollerOf(e), rootMargin: "100%" });
+    eye.observe(e);
+    return () => eye.disconnect();
+  }, []);
+  return (
+    <span ref={at} style={{ position: "absolute", left: 14, bottom: 6, width: 128, height: 128 }}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      {near && <img src={`/games/${src}.webp`} alt="" width={128} height={128} />}
+    </span>
+  );
+}
 
 /** Something of the game's, standing on the right of its scene. */
 const Prop = ({ src, w, h = w, right = 90, top = 70 }: { src: string; w: number; h?: number; right?: number; top?: number }) => (
@@ -24,6 +40,7 @@ export const COVERS: Record<string, { bg: string; ink: string; art: ReactNode; s
   close: { bg: "#57d9b4", ink: "#14181a", art: <Art src="close/cover" />, scene: "radial-gradient(circle at 74% 34%, #c8fff0, #0000 55%), var(--dots), #12b38f", pic: <Prop src="close/front" w={390} top={78} /> },
   ludo: { bg: "#0a86a8", ink: "#fff", art: <Art src="ludo/cover" />, scene: "radial-gradient(circle at 74% 34%, #5fe0ee, #0000 55%), var(--rays), #0a86a8", pic: <Prop src="ludo/front" w={560} h={514} right={30} top={10} /> },
   tower: { bg: "#c2308f", ink: "#fff", art: <Art src="tower/cover" />, scene: '#3a1494 url("/games/tower/sky.webp") 50% 100% / cover', pic: <Prop src="tower/front" w={400} h={443} top={40} /> },
+  mind: { bg: "#ff2d95", ink: "#fff", art: <Art src="mind/front" />, scene: '#5a17b8 url("/games/mind/stage.webp") center / cover', pic: <Prop src="mind/front" w={410} top={56} /> },
 };
 
 const Wait = () => <div style={{ position: "absolute", inset: 0 }} aria-busy />;
@@ -38,6 +55,7 @@ export const TV: Record<string, () => Promise<{ default: TvGame }>> = {
   close: () => import("./close/Tv"),
   ludo: () => import("./ludo/Tv"),
   tower: () => import("./tower/Tv"),
+  mind: () => import("./mind/Tv"),
 };
 export const PHONE: Record<string, PhoneGame> = {
   liar: dynamic(() => import("./liar/Phone"), { ssr: false, loading: Wait }) as PhoneGame,
@@ -48,4 +66,5 @@ export const PHONE: Record<string, PhoneGame> = {
   close: dynamic(() => import("./close/Phone"), { ssr: false, loading: Wait }) as PhoneGame,
   ludo: dynamic(() => import("./ludo/Phone"), { ssr: false, loading: Wait }) as PhoneGame,
   tower: dynamic(() => import("./tower/Phone"), { ssr: false, loading: Wait }) as PhoneGame,
+  mind: dynamic(() => import("./mind/Phone"), { ssr: false, loading: Wait }) as PhoneGame,
 };
