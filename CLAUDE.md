@@ -1243,7 +1243,7 @@ HTTPS). Built to grow: the room is shared, each game adds only its rules and scr
     latecomers welcome; the hub works out where the block was at the moment of the tap),
     *Draw and guess* (`draw`), *Defuse the bomb* (`bomb`, one has the bomb and the cutters, the others
     the manual), *Photo hunt* (`photo`, photos shrunk on the phone and voted on),
-    *Too close* (`close`).
+    *Too close* (`close`; its pictures are the only photographs in Game Nights, since they are the puzzle).
   - Too close's pictures: `lib/games/closePhotos.ts` + `public/games/close/p/<n>-<0..3>.webp`
     (the pieces) and `<n>.webp` (the whole). Numbers on purpose, so an address never gives
     the answer away. Add new ones at the end of the list, only pictures that are free to use,

@@ -18,7 +18,7 @@ const Phone: PhoneGame = ({ room, view: v, me, act }) => {
   const send = () => { const t = text.trim(); if (t) { act("guess", t); setText(""); } };
   return (
     <div className="gn ggp cl clp">
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}><h1>What is it?</h1><span className="big" style={{ fontSize: 30 }}><Clock endsAt={room.endsAt} /></span></div>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 14 }}><h1>What is it?</h1><span className="big" style={{ fontSize: 30 }}><Clock endsAt={room.endsAt} /></span></div>
       <div style={{ display: "flex", justifyContent: "center", marginTop: 14 }}><Lens photo={v.photo} level={v.level} z={190} /></div>
       <p style={{ textAlign: "center", marginTop: 12, minHeight: 26 }}>{v.hint ? <>Hint {v.level}: <b>{v.hint}</b></> : "No hint yet. That's 4 points."}</p>
       <form onSubmit={(e) => { e.preventDefault(); send(); }} style={{ marginTop: 12 }}>

@@ -62,8 +62,6 @@ test("someone who leaves is not waited for", () => {
   k.tap("b", "skip");
   k.leave("c");
   assert.equal(k.state.level, 1);
-  k.leave("b");
-  assert.ok(k.done);
 });
 
 test("the library: every picture is there with three hints that don't say it, and no answer fits two of them", () => {

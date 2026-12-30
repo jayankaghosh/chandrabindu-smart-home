@@ -21,7 +21,7 @@ export const COVERS: Record<string, { bg: string; ink: string; art: ReactNode; s
   photo: { bg: "#ffd23f", ink: "#08263a", art: <Art src="photo/camera" />, scene: '#8ccbe8 url("/games/photo/garden.webp") center / cover', pic: <Prop src="photo/camera" w={400} /> },
   bomb: { bg: "#ff7a1f", ink: "#191b16", art: <Art src="bomb/clock" />, scene: "radial-gradient(circle at 74% 34%, #ffd23f, #0000 55%), var(--rays), #ff6a1f", pic: <Prop src="bomb/clock" w={400} /> },
   draw: { bg: "#7a35e8", ink: "#fff", art: <Art src="draw/cover" />, scene: "radial-gradient(circle at 74% 34%, #c59bff, #0000 55%), var(--dots), #6a2bd9", pic: <Prop src="draw/cover" w={400} /> },
-  close: { bg: "#57d9b4", ink: "#14181a", art: <Art src="close/cover" />, scene: "radial-gradient(circle at 74% 34%, #c8fff0, #0000 55%), var(--dots), #12b38f", pic: <Prop src="close/front" w={440} right={70} top={40} /> },
+  close: { bg: "#57d9b4", ink: "#14181a", art: <Art src="close/cover" />, scene: "radial-gradient(circle at 74% 34%, #c8fff0, #0000 55%), var(--dots), #12b38f", pic: <Prop src="close/front" w={390} top={78} /> },
   ludo: { bg: "#0a86a8", ink: "#fff", art: <Art src="ludo/cover" />, scene: "radial-gradient(circle at 74% 34%, #5fe0ee, #0000 55%), var(--rays), #0a86a8", pic: <Prop src="ludo/front" w={560} h={514} right={30} top={10} /> },
   tower: { bg: "#c2308f", ink: "#fff", art: <Art src="tower/cover" />, scene: '#3a1494 url("/games/tower/sky.webp") 50% 100% / cover', pic: <Prop src="tower/front" w={400} h={443} top={40} /> },
 };

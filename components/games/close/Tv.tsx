@@ -25,7 +25,7 @@ const How: TvGame["How"] = ({ onStart }) => (
     { t: "Look", d: "The TV shows a tiny piece of a picture. No hint, no mercy.", pic: <Pic src="close/front" z={190} /> },
     { t: "Guess", d: "Type it on your phone. Right away is worth 4 points.", pic: <span className="big" style={{ fontSize: 110 }}>4</span> },
     { t: "Give up", d: "When everyone skips, it zooms out and gives a hint. Then it's worth 3, 2 and 1.", pic: <span className="big" style={{ fontSize: 70 }}>3 2 1</span> },
-    { t: "Groan", d: "The whole picture. It was obvious all along, wasn't it?", pic: <Pic src="close/cover" z={190} /> },
+    { t: "Groan", d: "The whole picture. It was obvious all along, wasn't it?", pic: <Pic src="close/p/0" z={215} /> },
   ]} />
 );
 
@@ -47,12 +47,12 @@ const Play: TvGame["Play"] = ({ room, view: v, who, act, onAgain, onMore, onOthe
     const win = board.filter((b) => b.n === board[0]?.n);
     return (
       <div className="gg cl red">
-        <div style={{ position: "absolute", left: 60, top: 70, width: 560 }}>
+        <div style={{ position: "absolute", left: 60, top: 70, width: board.length > 6 ? 500 : 560 }}>
           <div className="gg-row">{win.slice(0, 3).map((b) => <Face key={b.id} p={b.p} size={win.length > 2 ? 130 : 210} style={{ boxShadow: "0 0 0 9px #fff" }} />)}</div>
-          <h1 style={{ fontSize: 58, marginTop: 34 }}>{board.length < 2 ? "Everyone else left" : !board[0].n ? "Nobody wins" : `${listNames(win.map((b) => b.p.name))} ${win.length > 1 ? "win" : "wins"}!`}</h1>
+          <h1 style={{ fontSize: 58, marginTop: 34 }}>{!board[0]?.n ? "Nobody wins" : `${listNames(win.map((b) => b.p.name))} ${win.length > 1 ? "win" : "wins"}!`}</h1>
           <p style={{ fontSize: 26, lineHeight: 1.35, margin: "14px 0 0" }}>{board[0]?.n ? "Eyes like a hawk. A very nosy hawk." : "Time for an eye test, everyone."}</p>
         </div>
-        <Lines rows={board.map((b, i) => ({ p: b.p, n: b.n, on: !i }))} size={board.length > 7 ? 44 : 58} style={{ position: "absolute", right: 60, top: 56, width: 540 }} />
+        <Lines rows={board.map((b) => ({ p: b.p, n: b.n, on: b.n > 0 && b.n === board[0].n }))} size={board.length > 6 ? 50 : 58} style={{ position: "absolute", right: 60, top: 60, width: board.length > 6 ? 640 : 540, gridTemplateColumns: board.length > 6 ? "minmax(0, 1fr) minmax(0, 1fr)" : undefined }} />
         <EndButtons onAgain={onAgain} onMore={onMore} onOther={onOther} style={{ position: "absolute", left: 60, bottom: 44 }} />
       </div>
     );
@@ -69,7 +69,7 @@ const Play: TvGame["Play"] = ({ room, view: v, who, act, onAgain, onMore, onOthe
           <div style={{ fontSize: 28 }}>It was</div><h1 style={{ fontSize: v.name.length > 13 ? 46 : 60 }}>{v.name}!</h1>
           {first ? <div style={{ display: "flex", alignItems: "center", gap: 18, marginTop: 18, fontSize: 25, lineHeight: 1.3 }}><Face p={who(first.id)} size={86} style={{ boxShadow: "0 0 0 4px #fff" }} /><span>{who(first.id).name} got it first,<br />with {HINTS[first.level]}</span></div> : <div style={{ fontSize: 25, marginTop: 16 }}>Nobody got it. It was right there.</div>}
           {v.unused && <div style={{ fontSize: 21, lineHeight: 1.3, marginTop: 16 }}>Hint {v.unused.n} was going to be &ldquo;{v.unused.text}&rdquo;</div>}
-          <Lines rows={board.map((b) => { const g = got.find((x) => x.id === b.id); return { p: b.p, n: b.n, on: b.id === first?.id, sub: g && `+${4 - g.level}` }; })} size={board.length > 4 ? 36 : 46} style={{ marginTop: 18, gridTemplateColumns: board.length > 4 ? "minmax(0, 1fr) minmax(0, 1fr)" : undefined }} />
+          <Lines rows={board.slice(0, 6).map((b) => { const g = got.find((x) => x.id === b.id); return { p: b.p, n: b.n, on: b.id === first?.id, sub: g && `+${4 - g.level}` }; })} size={board.length > 4 ? 42 : 46} style={{ marginTop: 18, gridTemplateColumns: board.length > 4 ? "minmax(0, 1fr) minmax(0, 1fr)" : undefined }} />
         </div>
         <button className="gg-btn go" data-first onClick={() => act("next")} style={{ position: "absolute", left: 734, bottom: 40 }}>{v.n < v.of ? "Next picture" : "The scores"}</button>
       </div>
@@ -79,11 +79,11 @@ const Play: TvGame["Play"] = ({ room, view: v, who, act, onAgain, onMore, onOthe
   return (
     <div className="gg cl">
       <div style={{ position: "absolute", left: 40, top: 40 }}><Lens photo={v.photo} level={v.level} z={640} /></div>
-      <div style={{ position: "absolute", left: 726, right: 50, top: 40 }}>
+      <div style={{ position: "absolute", left: 726, right: 50, top: 54 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}><span style={{ fontSize: 24 }}>Picture {v.n} of {v.of}</span><span className="big" style={{ fontSize: 46 }}><Clock endsAt={room.endsAt} /></span></div>
-        <h1 style={{ fontSize: 58, margin: "4px 0 18px" }}>What is it?</h1>
+        <h1 style={{ fontSize: 58, margin: "2px 0 14px" }}>What is it?</h1>
         <div style={{ display: "grid", gap: 10 }}>{[0, 1, 2].map((i) => <div key={i} className={`cl-hint ${i < v.level ? "" : "shut"}`}><b>{i + 1}</b>{v.hints[i] ?? (i === v.level ? "When everyone gives up" : "Later")}</div>)}</div>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: "10px 8px", marginTop: 22 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: "8px", marginTop: 18 }}>
           {ids.map((id) => { const ok = got.some((g) => g.id === id), out = v.skipped.includes(id); return <div key={id} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 5, minWidth: 0, fontSize: 17 }}><Face p={who(id)} size={58} style={{ boxShadow: `0 0 0 5px ${ok ? "#1f8a4c" : out ? "#14181a66" : "#fff"}`, opacity: out ? 0.6 : 1 }} /><span className="gg-cut" style={{ maxWidth: "100%" }}>{ok ? "Got it!" : out ? "Gives up" : v.said[id] ? `${v.said[id]}` : who(id).name}</span></div>; })}
         </div>
       </div>

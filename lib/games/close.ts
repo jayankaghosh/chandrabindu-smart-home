@@ -63,7 +63,6 @@ const close: Game<CloseState> = {
     if (a.by === "gone") {
       delete s.scores[a.id];
       s.got = s.got.filter((g) => g.id !== a.id);
-      if (ctx.players.length < 2) { s.step = "end"; return ctx.finish(); }
       if (s.step === "look") check(s, ctx);
       return;
     }
