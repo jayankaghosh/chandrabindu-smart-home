@@ -1,8 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
-import { Delete, Footprints, Lightbulb, Search, SlidersHorizontal, Sofa, Timer, Users, X } from "lucide-react";
-import { ASKS, GAMES, findGames, gameInfo, keepOf, picked, playersText, suits, type GameInfo, type Wants } from "@/lib/games/catalog";
+import { Delete, Footprints, Dices, Lightbulb, Search, Sofa, Timer, Users, X } from "lucide-react";
+import { GAMES, findGames, gameInfo, keepOf, offers, playersText, suits, surprise, tags, type GameInfo, type Plays } from "@/lib/games/catalog";
 import { Art, COVERS, TV } from "./shelf";
 import type { HostRoom, Person, Qr, TvGame } from "./types";
 import { useRemote } from "./useRemote";
@@ -31,9 +31,8 @@ export default function Host({ houseName }: { houseName: string }) {
   const [note, setNote] = useState<string | null>(null);
   /** What is looked for on the shelf. null: not searching. */
   const [search, setSearch] = useState<string | null>(null);
-  /** The answers to the filters, and whether they are being asked. */
-  const [wants, setWants] = useState<Wants>({});
-  const [sifting, setSifting] = useState(false);
+  /** What the shelf is narrowed down to: ids of tags, in the order they were picked. */
+  const [on, setOn] = useState<string[]>([]);
   const [qr, setQr] = useState<Qr | null>(null);
   const [ui, setUi] = useState<{ id: string; game: TvGame } | null>(null);
 
@@ -110,13 +109,13 @@ export default function Host({ houseName }: { houseName: string }) {
     if (front?.how) return open({ game: front.game, how: false });
     if (front) return toShelf();
     if (search !== null) return setSearch(null);
-    if (sifting) return setSifting(false);
+    if (on.length) return setOn(on.slice(0, -1));
     location.assign("/");
   });
-  useRemote(root, back, `${phase}|${room?.short}|${front?.game}|${front?.how}|${JSON.stringify(sheet)}|${ui?.id}|${search !== null}|${sifting}`);
+  useRemote(root, back, `${phase}|${room?.short}|${front?.game}|${front?.how}|${JSON.stringify(sheet)}|${ui?.id}|${search !== null}`);
 
   // The Back button of a TV or browser: one spare step in the history while there is something to go back from.
-  const deep = !!onNow || !!front || !!sheet || search !== null || sifting;
+  const deep = !!onNow || !!front || !!sheet || search !== null || on.length > 0;
   useEffect(() => {
     if (!deep) return;
     if (!history.state?.gn) history.pushState({ ...history.state, gn: true }, "", location.href);
@@ -151,8 +150,7 @@ export default function Host({ houseName }: { houseName: string }) {
     } else if (front?.how) page = <G.How onStart={() => void pick(info.id)} />;
     else page = <G.Details onStart={() => void pick(info.id)} onHow={() => open({ game: info.id, how: true })} />;
   } else if (search !== null) page = <Find search={search} onSearch={setSearch} onOpen={(id) => { setSearch(null); open({ game: id, how: false }); }} onClose={back} />;
-  else if (sifting) page = <Sift wants={wants} onWants={setWants} onClose={back} />;
-  else page = <Shelf room={room} houseName={houseName} wants={wants} onWants={setWants} onSift={() => setSifting(true)} onSearch={setSearch} onOpen={(id) => open({ game: id, how: false })} onLights={() => setSheet("lights")} onClose={back} />;
+  else page = <Shelf room={room} houseName={houseName} on={on} onOn={setOn} onSearch={setSearch} onOpen={(id) => open({ game: id, how: false })} onLights={() => setSheet("lights")} onClose={() => location.assign("/")} />;
 
   const person = sheet && typeof sheet === "object" ? room?.players.find((p) => p.id === sheet.person) : undefined;
   return (
@@ -266,43 +264,30 @@ function Find({ search, onSearch, onOpen, onClose }: { search: string; onSearch:
   );
 }
 
-/** The filters, on a page of their own: a few questions, one answer each. Answers that would leave no game can't be picked. */
-function Sift({ wants, onWants, onClose }: { wants: Wants; onWants: (w: Wants) => void; onClose: () => void }) {
-  const n = suits(wants).length;
-  return (
-    <div className="gn-bleed gn-pop">
-      <Top title="What suits you tonight?" onClose={onClose}>{picked(wants).length > 0 && <button onClick={() => onWants({})} style={{ ...chip, marginRight: 12 }}>Start over</button>}</Top>
-      <div className="gn-asks">
-        {ASKS.map((a, i) => (
-          <div key={a.key} role="group" aria-label={a.ask} style={{ "--n": a.picks.length > 3 ? 6 : 3 } as CSSProperties}>
-            <h2 className="gn-title" style={{ fontSize: 28, marginBottom: 12 }}>{a.ask}</h2>
-            <div className="gn-picks">
-              {a.picks.map((p, j) => {
-                const on = wants[a.key] === p.id;
-                return <button key={p.id} className="gn-pick" data-first={i || j ? undefined : ""} aria-pressed={on} disabled={!on && !suits({ ...wants, [a.key]: p.id }).length} onClick={() => onWants({ ...wants, [a.key]: on ? undefined : p.id })}>{p.name}</button>;
-              })}
-            </div>
-          </div>
-        ))}
-      </div>
-      <button className="gn-btn hot" style={{ position: "absolute", left: 64, bottom: 40, width: 570 }} onClick={onClose}>Show {count(n)}</button>
-    </div>
-  );
-}
-
-const Top = ({ title, onClose, children }: { title: string; onClose: () => void; children?: React.ReactNode }) => (
+const Top = ({ title, onClose }: { title: string; onClose: () => void }) => (
   <div style={{ position: "absolute", left: 64, right: 64, top: 36, display: "flex", alignItems: "center" }}>
     <h1 className="gn-title" style={{ fontSize: 52, marginRight: "auto" }}>{title}</h1>
-    {children}
     <button onClick={onClose} style={chip}><X size={22} aria-hidden /> Close</button>
   </div>
 );
 
-function Shelf({ room, houseName, wants, onWants, onSift, onSearch, onOpen, onLights, onClose }: { room: HostRoom; houseName: string; wants: Wants; onWants: (w: Wants) => void; onSift: () => void; onSearch: (s: string | null) => void; onOpen: (id: string) => void; onLights: () => void; onClose: () => void }) {
+const NO_PLAYS: Plays = { games: {} };
+/** Roughly how wide a chip is: the row holds only what fits, as arrows would also reach what doesn't. */
+const wide = (t: string) => t.length * 10.5 + 56;
+
+function Shelf({ room, houseName, on, onOn, onSearch, onOpen, onLights, onClose }: { room: HostRoom; houseName: string; on: string[]; onOn: (ids: string[]) => void; onSearch: (s: string | null) => void; onOpen: (id: string) => void; onLights: () => void; onClose: () => void }) {
   useTyping(null, onSearch);
-  const games = suits(wants), chosen = picked(wants);
+  const plays = room.plays ?? NO_PLAYS, all = tags(plays, new Date().getHours());
+  const chosen = on.flatMap((id) => all.filter((t) => t.id === id)), games = suits(chosen);
+  let space = 850 - chosen.reduce((n, t) => n + wide(t.name) + 27, 0);
+  const next = offers(all, chosen).filter((t) => (space -= wide(t.name) + 10) >= 0);
   const [at, setAt] = useState(games[0]?.id);
   const info = games.find((g) => g.id === at) ?? games[0] ?? GAMES[0];
+  const boxes = useRef<HTMLDivElement>(null);
+  const suggest = () => {
+    const g = surprise(games, plays, info.id);
+    if (g) (boxes.current?.children[games.indexOf(g)] as HTMLElement | undefined)?.focus();
+  };
   return (
     <div className="gn-bleed">
       <Scenes id={info.id} />
@@ -313,15 +298,18 @@ function Shelf({ room, houseName, wants, onWants, onSift, onSearch, onOpen, onLi
       </div>
       <div style={{ position: "absolute", left: 64, right: 64, top: 86, display: "flex", gap: 10 }}>
         <button onClick={() => onSearch("")} style={chip}><Search size={20} strokeWidth={3} aria-hidden /> Search</button>
-        <button onClick={onSift} style={chip}><SlidersHorizontal size={20} strokeWidth={3} aria-hidden /> Filters</button>
-        {chosen.map((p) => <button key={p.key} aria-label={`${p.name}, take this filter off`} onClick={() => onWants({ ...wants, [p.key]: undefined })} style={{ ...chip, background: "#fff", color: "#111" }}>{p.name} <X size={19} strokeWidth={3} aria-hidden /></button>)}
+        <button onClick={suggest} style={chip}><Dices size={21} aria-hidden /> Surprise us</button>
+        {[...chosen, ...next].map((t, i) => {
+          const is = i < chosen.length;
+          return <button key={t.id} aria-pressed={is} onClick={() => onOn(is ? on.filter((x) => x !== t.id) : [...on, t.id])} style={{ ...chip, background: is ? "#fff" : "#5b2fd6", color: is ? "#111" : "#fff" }}>{t.name}{is && <X size={19} strokeWidth={3} aria-hidden />}</button>;
+        })}
       </div>
       <div style={{ position: "absolute", left: 64, top: 148, width: 640 }}>
         <h2 className="gn-title" style={{ fontSize: 80 }}>{info.name}</h2>
         <p style={{ margin: "16px 0 20px", fontSize: 30, lineHeight: 1.3 }}>{info.line}</p>
         <div className="gn-facts"><span><Users size={26} aria-hidden />{playersText(info)}</span><span><Timer size={26} aria-hidden />{info.minutes} minutes</span><span>{info.place === "couch" ? <Sofa size={26} aria-hidden /> : <Footprints size={26} aria-hidden />}{info.place === "couch" ? "On the couch" : "On your feet"}</span></div>
       </div>
-      <div className="gn-boxes">{games.map((g, i) => <Box key={g.id} g={g} first={!i} onFocus={() => setAt(g.id)} onOpen={onOpen} />)}</div>
+      <div ref={boxes} className="gn-boxes">{games.map((g, i) => <Box key={g.id} g={g} first={!i} onFocus={() => setAt(g.id)} onOpen={onOpen} />)}</div>
       <span className="sr-only">{houseName}</span>
     </div>
   );

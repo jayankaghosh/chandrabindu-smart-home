@@ -26,7 +26,8 @@ async function rig(t, { names = ["Riya", "Arjun", "Dida"], start = true } = {}) 
   t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: 1_000_000 });
   const loaded = [];
   const lights = { used: [], use(b) { this.used.push(b); }, blink() {} };
-  const room = new Room({ load: async (id) => { loaded.push(id); return toy; }, lights });
+  const plays = { list: [], get() { return { people: this.list.at(-1)?.[1], games: {} }; }, add(...x) { this.list.push(x); } };
+  const room = new Room({ load: async (id) => { loaded.push(id); return toy; }, lights, plays });
   const seen = {};
   const watch = (key, as) => room.attach(as, (json) => (seen[key] ??= []).push(JSON.parse(json)));
   const offHost = watch("tv", { host: true });
@@ -39,7 +40,7 @@ async function rig(t, { names = ["Riya", "Arjun", "Dida"], start = true } = {}) 
   const last = (k) => seen[k].at(-1);
   if (start) assert.equal(await room.host({ do: "start" }), null);
   await go();
-  return { room, code, seen, last, watch, tokens, ids, go, loaded, lights, offHost };
+  return { room, code, seen, last, watch, tokens, ids, go, loaded, lights, plays, offHost };
 }
 
 test("a game's code is asked for when it starts, not when it is picked", async (t) => {
@@ -47,6 +48,15 @@ test("a game's code is asked for when it starts, not when it is picked", async (
   assert.deepEqual(loaded, []);
   await room.host({ do: "start" });
   assert.deepEqual(loaded, ["liar"]);
+});
+
+test("what was played, and by how many, is kept and told to the shelf only", async (t) => {
+  const { room, plays, seen, last, go } = await rig(t);
+  assert.deepEqual(plays.list, [["liar", 3]]);
+  assert.ok(!("plays" in last("tv")) && !JSON.stringify(seen.Riya).includes("plays"));
+  await room.host({ do: "quit" });
+  await go();
+  assert.equal(last("tv").plays.people, 3);
 });
 
 test("each phone gets its own secret and nobody else's, and the TV gets none", async (t) => {

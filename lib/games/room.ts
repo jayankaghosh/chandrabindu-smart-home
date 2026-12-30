@@ -3,7 +3,7 @@
 // out and their selfies are gone. Screens only draw what they are sent and send back taps; the rules, clocks
 // and secrets stay here.
 import crypto from "node:crypto";
-import { gameInfo, keepOf } from "./catalog.ts";
+import { gameInfo, keepOf, type Plays } from "./catalog.ts";
 import type { Act, Ctx, Game, GameRecord } from "./engine.ts";
 
 interface Photo { type: string; bytes: Buffer }
@@ -12,7 +12,7 @@ type Who = { host: true } | { player: string | null; code?: string };
 type Screen = { who: Who; send: (json: string) => void; last: string; fed?: { id: string; n: number } };
 interface Playing { id: string; game: Game; state: unknown; ids: string[]; finished: boolean; paused: boolean; pausedAt: number; lobby?: boolean; short?: string; photos: Map<string, Photo>; clock?: Clock }
 interface Clock { type: string; endsAt: number; left: number; timer?: ReturnType<typeof setTimeout> }
-interface Deps { load(id: string): Promise<Game>; lights: { use(roomId: string | null): unknown; blink(): void }; records?: { get(game: string): GameRecord | null; set(game: string, r: GameRecord): void }; used?: { get(game: string): string[] | null; set(game: string, list: string[]): void } }
+interface Deps { load(id: string): Promise<Game>; lights: { use(roomId: string | null): unknown; blink(): void }; records?: { get(game: string): GameRecord | null; set(game: string, r: GameRecord): void }; used?: { get(game: string): string[] | null; set(game: string, list: string[]): void }; plays?: { get(): Plays; add(game: string, people: number): void } }
 export type HostAsk = { do: string; game?: unknown; id?: unknown; type?: unknown; data?: unknown; room?: unknown; how?: unknown };
 
 const MAX_PEOPLE = 40;
@@ -247,6 +247,7 @@ export class Room {
       const g: Playing = { id: info.id, game, state: undefined, ids, finished: false, paused: false, pausedAt: 0, photos: new Map() };
       this.playing = g;
       this.oops = false;
+      this.deps.plays?.add(info.id, ids.length);
       void this.deps.lights.use(this.lightsRoom);
       this.guard(() => { g.state = game.start(this.ctx(g), last?.state as never, how); });
     } catch (e) {
@@ -426,6 +427,7 @@ export class Room {
       code: this.code,
       lights: this.lightsRoom,
       oops: this.oops,
+      ...(this.picked ? {} : { plays: this.deps.plays?.get() }),
       view: g && !g.lobby && !g.short ? g.game.tv(g.state, this.ctx(g)) : null,
     };
   }
