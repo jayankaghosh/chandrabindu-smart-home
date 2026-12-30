@@ -36,3 +36,5 @@
 .ggp.mr .gg-act { box-shadow: 0 6px 0 #5c9400; } .ggp.mr .gg-act:disabled { opacity: 1; background: #7a35e0; color: #e6d8ff; box-shadow: none; }
 @media (max-height: 640px) { .mr-screen { height: 60px; } .mr-keys { gap: 8px; } .gn .mr-keys button { min-height: 50px; } .ggp.mr .gg-act { min-height: 58px; } }
 @media (prefers-reduced-motion: reduce) { .mr-tube i { transition: none; } .mr-higher, .mr-lower, .mr-pop { animation: none; } }
+@media (max-height: 600px) { .mr-screen { height: 52px; } .mr-keys { gap: 7px; } .gn .mr-keys button { min-height: 43px; } .ggp.mr .gg-act { min-height: 52px; } }
+@media (max-height: 640px) { .mr-higher img, .mr-lower img { height: 92px !important; width: auto !important; } }

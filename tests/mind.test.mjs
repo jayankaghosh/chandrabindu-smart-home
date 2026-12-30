@@ -139,3 +139,47 @@ test("when one of the two leaves, the room ends the game for both", async (t) =>
   assert.equal(seen.at(-1).view, null);
   assert.equal(seen.b.short, "Riya");
 });
+
+test("on Tricky one answer about your number may be a lie, once, and nobody is told before the end", () => {
+  const k = kit(mind, ["a", "b"], { how: { range: 1000, level: "hard" }, last: { range: 1000, first: "b", secret: {}, wins: {}, lies: null } });
+  k.tap("a", "pick", 55);
+  k.tap("b", "pick", 812);
+  k.tap("b", "lie");
+  k.tap("b", "lie");
+  assert.equal(k.phone("b").lie, "kept");
+  k.tap("b", "lie");
+  k.tap("a", "lie");
+  assert.deepEqual([k.phone("a").lie, k.phone("b").lie], ["kept", "next"]);
+  k.tap("a", "guess", 500);
+  assert.deepEqual(k.tv().said, { by: "a", n: 500, say: "lower" });
+  assert.equal(k.phone("b").lie, "told");
+  for (const v of [k.tv(), k.phone("a")]) assert.doesNotMatch(JSON.stringify(v), /"lie":true|"told":\[\{|"next"|"lie":"told"/);
+  k.tap("b", "guess", 500);
+  k.tap("b", "lie");
+  assert.equal(k.phone("b").lie, "told");
+  // Whoever doesn't believe it may guess outside what the answers left.
+  k.tap("a", "guess", 700);
+  assert.deepEqual(k.tv().said, { by: "a", n: 700, say: "higher" });
+  assert.ok(k.phone("a").odd);
+  assert.deepEqual([k.phone("a").from, k.phone("a").to], [1, 1000]);
+  k.tap("b", "guess", 60);
+  k.tap("a", "guess", 812);
+  assert.equal(k.tv().winner, "a");
+  assert.deepEqual(k.tv().told, [{ by: "b", n: 500 }]);
+});
+
+test("a number found is always said to be found, and on Relaxed nobody may lie", () => {
+  const k = begun(55, 812);
+  k.tap("b", "lie");
+  assert.equal(k.phone("b").lie, null);
+  k.tap("a", "guess", 500);
+  assert.equal(k.tv().said.say, "higher");
+  const t = kit(mind, ["a", "b"], { how: { range: 100, level: "hard" } });
+  t.tap("a", "pick", 5);
+  t.tap("b", "pick", 5);
+  const id = t.state.turn, them = id === "a" ? "b" : "a";
+  t.tap(them, "lie");
+  t.tap(id, "guess", 5);
+  assert.equal(t.tv().winner, id);
+  assert.deepEqual(t.tv().told, []);
+});

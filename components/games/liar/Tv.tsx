@@ -3,6 +3,7 @@
 
 import { MessagesSquare, Sofa, Timer, Users } from "lucide-react";
 import { Clock, Face, QrCode, listNames, typed } from "../Parts";
+import { useLevel } from "../Front";
 import { Wave } from "../Wave";
 import type { HostPerson, Person, TvGame } from "../types";
 import "./liar.css";
@@ -70,6 +71,7 @@ const How: TvGame["How"] = ({ onStart }) => (
 const Lobby: TvGame["Lobby"] = ({ people, qr, min, max, onStart, onTap }) => {
   const inNow = people.filter((p) => !p.out), full = !!max && inNow.length >= max, more = min - inNow.length;
   const z = people.length > 10 ? 96 : people.length > 5 ? 112 : 146;
+  const [level, setLevel] = useLevel();
   const note = full ? "The line-up is full." : more > 0 ? `${inNow.length ? `${inNow.length} in.` : "Nobody yet."} ${more} more and you can start.` : `${inNow.length} are in. ${max! - inNow.length} more can still join.`;
   return (
     <div className="lr lr-wall">
@@ -91,8 +93,8 @@ const Lobby: TvGame["Lobby"] = ({ people, qr, min, max, onStart, onTap }) => {
         </div>
       )}
       <div className="dark gn-low" style={{ height: 96, padding: "0 52px 0 96px", display: "flex", justifyContent: "space-between", alignItems: "center", background: "#1b1b6b", color: "#fff3dc", fontSize: 23 }}>
-        Phones must be on the home Wi-Fi
-        <button className="lr-btn go" data-first disabled={more > 0 || (!!max && inNow.length > max)} onClick={() => onStart()}>Start Game</button>
+        <div style={{ display: "flex", alignItems: "center", gap: 12 }}>{(["easy", "hard"] as const).map((l) => <button key={l} className="lr-btn" aria-pressed={level === l} onClick={() => setLevel(l)} style={{ background: level === l ? "#ffb81c" : "#33339a", color: level === l ? "#22150a" : "#fff3dc" }}>{l === "easy" ? "Relaxed" : "Tricky"}</button>)}<span style={{ maxWidth: 330, lineHeight: 1.25 }}>{level === "easy" ? "Everyday words" : "Sometimes even the liar doesn't know"}</span></div>
+        <button className="lr-btn go" data-first disabled={more > 0 || (!!max && inNow.length > max)} onClick={() => onStart({ level })}>Start Game</button>
       </div>
     </div>
   );
@@ -140,7 +142,7 @@ const Play: TvGame["Play"] = ({ room, view: v, who, act, onAgain, onMore, onOthe
     const got = Object.entries(v.got as Record<string, number>).map(([id, n]) => ({ p: who(id), n }));
     const board = Object.entries(v.scores as Record<string, number>).map(([id, n]) => ({ p: who(id), n })).filter((x) => x.p.id).sort((a, b) => b.n - a.n);
     const [title, text] = {
-      caught: [`${p.name} was lying all along!`, `${v.guess ? `The guess was ${v.guess}. ` : ""}The secret word was`],
+      caught: [v.twin ? `${p.name} had the odd word!` : `${p.name} was lying all along!`, `${v.guess ? `The guess was ${v.guess}. ` : ""}The secret word was`],
       guessed: [`${p.name} lied, and won!`, "Caught, but named the word:"],
       away: [`${p.name} got away with it!`, "Nobody was sure enough. The secret word was"],
       ran: ["The liar has run away!", "Suspicious. The secret word was"],
@@ -156,6 +158,7 @@ const Play: TvGame["Play"] = ({ room, view: v, who, act, onAgain, onMore, onOthe
           <h1 style={{ fontSize: 62 }}>{title}</h1>
           <p style={{ margin: "20px 0 0", fontSize: 26, lineHeight: 1.4 }}>{text}</p>
           <div className="big" style={{ fontSize: 50, marginTop: 6, color: "#ffd76a" }}>{v.word}</div>
+          {v.twin && <p style={{ margin: "4px 0 0", fontSize: 26 }}>{p.name || "They"} had <b>{v.twin}</b>.</p>}
           {got.length > 0 && <div style={{ display: "flex", flexWrap: "wrap", gap: 12, marginTop: 22 }}>{got.map(({ p: q, n }) => <div key={q.id} style={{ display: "flex", alignItems: "center", gap: 10, background: "#7d1710", padding: "8px 16px 8px 10px", fontSize: 25 }}><Face p={q} size={50} />+{n}</div>)}</div>}
           {board.length > 0 && <p style={{ margin: "20px 0 0", fontSize: 23, lineHeight: 1.5 }}>Tonight: {board.slice(0, 6).map((b) => `${b.p.name} ${b.n}`).join(", ")}</p>}
           <div style={{ display: "flex", gap: 18, marginTop: 30 }}><button className="lr-btn" data-first onClick={onAgain} style={{ background: "#fff6dd", color: "#22150a" }}>Play again</button><button className="lr-btn" onClick={onMore}>Add players</button><button className="lr-btn" onClick={onOther}>Another game</button></div>
@@ -167,9 +170,9 @@ const Play: TvGame["Play"] = ({ room, view: v, who, act, onAgain, onMore, onOthe
   const done: string[] = v.step === "peek" ? v.seen : v.voted;
   const waiting = all.filter((p) => !done.includes(p.id)).map((p) => p.name);
   const [title, text] =
-    v.step === "peek" ? ["Check your phone", `${v.about}. Read your secret, then hide it.`]
-    : v.step === "argue" ? ["Now argue", "Who sounded unsure? Who said too little?"]
-    : ["Who is lying?", "Vote on your phone. You can change your mind."];
+    v.step === "peek" ? ["Check your phone", v.twins ? `${v.about}. One of you has a slightly different word, and doesn't know it.` : `${v.about}. Read your secret, then hide it.`]
+    : v.step === "argue" ? ["Now argue", v.twins ? "Whose clue didn't quite fit? Was it yours?" : "Who sounded unsure? Who said too little?"]
+    : [v.twins ? "Who has the odd word?" : "Who is lying?", v.twins ? "Vote on your phone. If you think it's you, look innocent." : "Vote on your phone. You can change your mind."];
   return (
     <div className="lr lr-wall">
       <Lines />

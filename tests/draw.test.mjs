@@ -1,12 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import draw from "../lib/games/draw.ts";
-import { DRAW_WORDS } from "../lib/games/drawWords.ts";
+import { DRAW_WORDS, HARD_DRAW_WORDS } from "../lib/games/drawWords.ts";
 import { judge } from "../lib/games/words.ts";
 import { kit, seeded } from "./gameKit.mjs";
 
-const table = (n = 3) => {
-  const k = kit(draw, ["a", "b", "c", "d", "e"].slice(0, n), { random: seeded(n) });
+const table = (n = 3, level = "easy") => {
+  const k = kit(draw, ["a", "b", "c", "d", "e"].slice(0, n), { random: seeded(n), how: { level } });
   const drawer = () => k.state.drawer, rest = () => k.players.filter((p) => p !== drawer());
   return { k, drawer, rest };
 };
@@ -88,7 +88,7 @@ test("everyone draws, a small table twice, and nobody at the phone doesn't stop 
     while (!k.done) { if (k.state.step === "pick") drew.push(k.state.drawer); k.ring(); }
     assert.equal(drew.length, turns);
     assert.equal(new Set(drew).size, n);
-    assert.equal(new Set(k.state.used).size, turns);
+    assert.equal(k.used.length, turns * 3);
   }
 });
 
@@ -104,4 +104,24 @@ test("a drawer who leaves ends their turn; too few ends the game", () => {
   assert.equal(k.state.step, "pick");
   k.leave(k.players[0]);
   assert.ok(k.done);
+});
+
+test("on Tricky there is one everyday word and two hard ones, worth two more to both", () => {
+  const hard = new Set(HARD_DRAW_WORDS.map((w) => w[0])), score = (i) => {
+    const { k, drawer, rest } = table(3, "hard");
+    assert.deepEqual(k.phone(drawer()).words.map((w) => hard.has(w)), [false, true, true]);
+    assert.deepEqual(k.phone(drawer()).extras, [0, 2, 2]);
+    assert.equal(k.phone(rest()[0]).extras, null);
+    k.tap(drawer(), "word", i);
+    const guesser = rest()[0];
+    k.tap(guesser, "guess", k.state.word[0]);
+    return [k.state.scores[guesser], k.state.scores[drawer()]];
+  };
+  const easy = score(0);
+  assert.deepEqual(score(1), easy.map((n) => n + 2));
+});
+
+test("the hard words are all different, and none is an everyday one too", () => {
+  const all = [...DRAW_WORDS, ...HARD_DRAW_WORDS].map((w) => w[0].toLowerCase());
+  assert.deepEqual(all.filter((w, i) => all.indexOf(w) !== i), []);
 });

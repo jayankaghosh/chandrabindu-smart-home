@@ -12,7 +12,7 @@ type Who = { host: true } | { player: string | null; code?: string };
 type Screen = { who: Who; send: (json: string) => void; last: string; fed?: { id: string; n: number } };
 interface Playing { id: string; game: Game; state: unknown; ids: string[]; finished: boolean; paused: boolean; pausedAt: number; lobby?: boolean; short?: string; photos: Map<string, Photo>; clock?: Clock }
 interface Clock { type: string; endsAt: number; left: number; timer?: ReturnType<typeof setTimeout> }
-interface Deps { load(id: string): Promise<Game>; lights: { use(roomId: string | null): unknown; blink(): void }; records?: { get(game: string): GameRecord | null; set(game: string, r: GameRecord): void } }
+interface Deps { load(id: string): Promise<Game>; lights: { use(roomId: string | null): unknown; blink(): void }; records?: { get(game: string): GameRecord | null; set(game: string, r: GameRecord): void }; used?: { get(game: string): string[] | null; set(game: string, list: string[]): void } }
 export type HostAsk = { do: string; game?: unknown; id?: unknown; type?: unknown; data?: unknown; room?: unknown; how?: unknown };
 
 const MAX_PEOPLE = 40;
@@ -291,6 +291,8 @@ export class Room {
       drop: (photo) => void g.photos.delete(photo),
       record: () => this.deps.records?.get(g.id) ?? null,
       keep: (r) => this.deps.records?.set(g.id, r),
+      used: () => this.deps.used?.get(g.id) ?? [],
+      use: (list) => this.deps.used?.set(g.id, list),
       random: Math.random,
       shuffle: (list) => {
         const l = [...list];

@@ -22,3 +22,5 @@
 @keyframes tb-no { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
 @media (prefers-reduced-motion: reduce) { .tb-pop, .tb-grid .no { animation: none; } }
 @media (max-height: 700px) { .ggp.tb .tb-grid > * { height: 44px; } .ggp.tb .tb-hint { display: none; } .ggp.tb .gg-act { min-height: 46px !important; font-size: 18px !important; margin-top: 0; } .ggp.tb { padding-top: 62px !important; } }
+.gn-tv .tb .gg-btn.pick { background: #5c0a34; color: #fff; }
+.gn-tv .tb .gg-btn.pick[aria-pressed="true"] { background: #ffc107; color: #4a0a28; }

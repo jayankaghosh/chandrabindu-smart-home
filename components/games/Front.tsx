@@ -1,8 +1,9 @@
 "use client";
 
-import type { CSSProperties, ReactNode } from "react";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { Footprints, Sofa, Timer, Users } from "lucide-react";
 import { gameInfo, playersText } from "@/lib/games/catalog";
+import type { Level } from "@/lib/games/engine";
 import { Face, QrCode, typed } from "./Parts";
 import { Wave } from "./Wave";
 import type { HostPerson, Person, Qr } from "./types";
@@ -36,6 +37,23 @@ export function StartButtons({ onStart, onHow, style }: { onStart: () => void; o
 
 export function EndButtons({ onAgain, onMore, onOther, style }: { onAgain: () => void; onMore: () => void; onOther: () => void; style?: CSSProperties }) {
   return <div className="gg-row" style={style}><button className="gg-btn go" data-first onClick={onAgain}>Play again</button><button className="gg-btn" onClick={onMore}>Add players</button><button className="gg-btn" onClick={onOther}>Another game</button></div>;
+}
+
+const LEVEL = "games-level";
+/** How hard it should be, remembered on this screen for every game. */
+export function useLevel(): [Level, (l: Level) => void] {
+  const [level, set] = useState<Level>("hard");
+  useEffect(() => { try { if (localStorage.getItem(LEVEL) === "easy") set("easy"); } catch { /* no storage: tricky */ } }, []);
+  return [level, (l) => { set(l); try { localStorage.setItem(LEVEL, l); } catch { /* not kept */ } }];
+}
+/** The choice itself, for a lobby. `say` is what each one means in this game. */
+export function LevelPick({ level, onPick, say, style }: { level: Level; onPick: (l: Level) => void; say: Record<Level, string>; style?: CSSProperties }) {
+  return (
+    <div style={{ fontSize: 22, ...style }}>
+      <div className="gg-row" style={{ gap: 12 }}>{(["easy", "hard"] as const).map((l) => <button key={l} className="gg-btn pick" aria-pressed={level === l} onClick={() => onPick(l)} style={{ minHeight: 54 }}>{l === "easy" ? "Relaxed" : "Tricky"}</button>)}</div>
+      <div role="status" style={{ marginTop: 10 }}>{say[level]}</div>
+    </div>
+  );
 }
 
 /** The code to scan, and what to type when a camera won't read it. */

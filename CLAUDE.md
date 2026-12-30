@@ -136,7 +136,8 @@ to the browser), `app/api/gateway/route.ts` + `app/api/gateway/reinit/route.ts`
 | `overrides.json` | Local edits that survive re-sync: `deviceRoom`, `deviceName`, `roomName`, `controlName`, `extraRooms` | Settings/rename, `lib/store.ts` |
 | `automations.json` | `automations[]` (match all/any, conditions[] incl. time/sun triggers, actions[] incl. run-routine) | web UI, `lib/automations.ts` |
 | `switchGroups.json` | `groups[]` (name + member switches kept in sync) | web UI, `lib/switchGroups.ts` |
-| `gameRecords.json` | Best score ever per game (only Stack the tower keeps one): `{<game>: {score, name, at}}`. The only thing Game Nights leaves behind | `lib/games/hub.ts` |
+| `gameRecords.json` | Best score ever per game (only Stack the tower keeps one): `{<game>: {score, name, at}}`. | `lib/games/hub.ts` |
+| `gameUsed.json` | What this house has already had in each game (words, pictures, prompts): `{<game>: string[]}`, so an evening doesn't repeat the last | `lib/games/hub.ts` |
 | `goodnight/<username>.json` | That user's last finished Goodnight round: `{checkedAt, on[]}` (ignored after 12h) | `lib/goodnight.ts` |
 | `shortcuts.json` | `shortcuts[]` (manually run IF/THEN: match, conditions incl. group + time window, actions, `apiEnabled`) | web UI, `lib/shortcuts.ts` |
 | `suntimes.json` / `automationFired.json` | Cached daily sun times / per-trigger fired dates | `lib/sunTimes.ts`, `lib/automationScheduler.ts` |
@@ -1233,8 +1234,8 @@ HTTPS). Built to grow: the room is shared, each game adds only its rules and scr
   one clock (`after`), `finish()`, `keep()`/`record()` (house record), `drop(photo)` (photos
   sent in a tap live in memory until the game drops them or ends), `blink()`; acts `gone`,
   `come` (only games with `late` in the catalog take people in mid-game) and `back` (a pause
-  ended, `ms` long); `start(ctx, last, how)` gets the last game (used words and pictures) and
-  the lobby's choice (`how`: one or three goes in Stack the tower); `feed()` is an append-only list
+  ended, `ms` long); `start(ctx, last, how)` gets the last game (scores) and
+  the lobby's choice (`how`: one or three goes in Stack the tower, `level` in most); `feed()` is an append-only list
   sent as only what a screen hasn't had (the lines of a drawing).
 - **Typed guesses** are judged on the hub by `lib/games/words.ts` (`judge` -> yes / close /
   no: forgives articles, plurals and close spelling). Phones only hear "so close".
@@ -1243,7 +1244,21 @@ HTTPS). Built to grow: the room is shared, each game adds only its rules and scr
   Keep them light: they are in every game's download.
 - **What a game may ask for** in its catalogue entry: `late` (join while it is played: Stack the tower), `photos`
   (players send photos: Photo hunt), `keep` (Tambola goes on with 2). Below `keep` the room ends the game itself.
-- **House record** (Stack the tower): `data/gameRecords.json`, the only thing Game Nights saves.
+- **House record** (Stack the tower): `data/gameRecords.json`. With `data/gameUsed.json` it is all Game Nights saves.
+- **Never the same game twice, and good enough for adults.** A game must not be solvable from memory after a few rounds, and must
+  not be only for children. Every new game needs an answer to both:
+  - **Relaxed / Tricky** (`LevelPick` + `useLevel` in `Front.tsx`, remembered per screen, Tricky unless chosen otherwise): the lobby
+    sends `how.level`, the rules read it with `levelOf(how, last)`. Each game's css gives `.gg-btn.pick[aria-pressed="true"]` its look.
+  - **`fresh(ctx, all, n, name)`** (`engine.ts`) deals things this house hasn't had yet, then the ones longest ago. Use it for
+    every list of words, pictures or prompts.
+  - What Tricky adds: *bomb* harder rules and all seven puzzles; *liar* harder words, and in about half the rounds (`TWINS`) the odd one has a
+    look-alike word and nobody, themselves included, knows it; *draw* two of the three words are ideas or sayings, worth
+    2 more; *photo* a twist per round; *tambola* five prizes drawn from nine besides the full house (`tambolaPrizes.ts`, read
+    by hub and phones); *mind* each may have one answer about their number turned round (`lie`), so nothing is refused as ruled out
+    and the lies are told only at the end. Stack the tower has no level: from the eighth floor its speed and side vary.
+  - **Defuse the bomb** (`bombManual.ts`): each bomb gets a few of seven puzzles (wires, pictures, lamp, maze, button, words, colours) and a
+    manual written for it alone, so nothing learnt by heart helps. Each bomb beaten makes the next harder. An expert's phone gets only its own
+    pages, and the manual never goes to the TV.
 - **Tests:** `tests/gameKit.mjs` (`kit`) plays a game's rules without the room.
 - **The games** (rules agreed with the household; each file starts with its own):
   - *Find the liar* (`liar`), *Tambola* (`tambola`, the TV calls the numbers; claims

@@ -2,9 +2,9 @@
 
 import { useEffect } from "react";
 import { Face } from "../Parts";
-import { Crowd, EndButtons, Facts, HowTo, JoinCard, Pic, StartButtons, seats } from "../Front";
+import { Crowd, EndButtons, Facts, HowTo, JoinCard, LevelPick, Pic, seats, StartButtons, useLevel } from "../Front";
 import type { TvGame } from "../types";
-import { PRIZE, PRIZES, type Prize } from "./names";
+import { PRIZE, type Prize } from "@/lib/games/tambolaPrizes";
 import "./tambola.css";
 
 const Flowers = () => <div className="tb-flowers" aria-hidden />;
@@ -33,31 +33,32 @@ const Details: TvGame["Details"] = ({ onStart, onHow }) => (
       <p style={{ margin: "14px 0 0", fontSize: 26, lineHeight: 1.35 }}>The TV calls the numbers. Mark your ticket, spot your line, and shout before anyone else does.</p>
     </div>
     <div style={{ position: "absolute", left: 56, right: 56, top: 450, display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 16 }}>
-      {["Your ticket is on your phone", "Tap each number as it's called", "Claim early five, a line or full house", "A wrong claim costs you the next number"].map((t) => <div key={t} className="gg-card" style={{ padding: "16px 22px 12px", fontSize: 23, lineHeight: 1.25, textAlign: "center" }}>{t}</div>)}
+      {["Your ticket is on your phone", "Tap each number as it's called", "Claim a line, the corners or a full house", "A wrong claim costs you the next number"].map((t) => <div key={t} className="gg-card" style={{ padding: "16px 22px 12px", fontSize: 23, lineHeight: 1.25, textAlign: "center" }}>{t}</div>)}
     </div>
     <div style={{ position: "absolute", left: 56, right: 56, bottom: 44, display: "flex", justifyContent: "space-between", alignItems: "center" }}><StartButtons onStart={onStart} onHow={onHow} /><Facts id="tambola" /></div>
   </div>
 );
 
 const How: TvGame["How"] = ({ onStart }) => (
-  <HowTo className="tb" onStart={onStart} foot="Points: early five 2, each line 3, full house 6. The first to claim gets it." steps={[
+  <HowTo className="tb" onStart={onStart} foot="The first to claim a prize gets it. On Tricky, the prizes change every game." steps={[
     { t: "Listen", d: "A new number every seven seconds, on the TV and on your phone.", pic: <Ball n={47} z={140} /> },
     { t: "Mark", d: "Tap it on your ticket. A number you forget to mark doesn't count.", pic: <div className="tb-ticket" style={{ width: 190 }}><div className="tb-grid" style={{ gridTemplateColumns: "repeat(3, 1fr)", marginTop: 0 }}><span className="on"><span>4</span></span><span /><span style={{ background: "#fff" }}>35</span></div></div> },
-    { t: "Claim", d: "Five marks, a whole line, or all fifteen. Press the button before the others do.", pic: <Pic src="tambola/chest" z={170} /> },
+    { t: "Claim", d: "A whole line, the four corners, or all fifteen. Press the button before the others do.", pic: <Pic src="tambola/chest" z={170} /> },
     { t: "Careful", d: "Claim something you don't have and you sit out the next number.", pic: <Pic src="tambola/elephant" z={170} /> },
   ]} />
 );
 
 const Lobby: TvGame["Lobby"] = ({ people, qr, min, max, onStart, onTap }) => {
-  const s = seats(people, min, max);
-  const z = people.length > 9 ? 88 : people.length > 7 ? 106 : 120;
+  const s = seats(people, min, max), [level, setLevel] = useLevel();
+  const z = people.length > 9 ? 84 : people.length > 7 ? 100 : 114;
   return (
     <div className="gg tb">
       <Flowers />
       <div style={{ position: "absolute", left: 56, top: 84 }}><h1 style={{ fontSize: 70 }}>{s.full ? "Tickets sold out" : "Get your tickets here"}</h1><div role="status" style={{ fontSize: 26, marginTop: 4 }}>{s.note}</div></div>
       <Crowd people={people} onTap={onTap} size={z} room={!s.full} style={{ position: "absolute", left: 64, top: 222, width: s.full ? 1150 : 740 }} />
       {!s.full && <JoinCard qr={qr} size={280} style={{ position: "absolute", right: 56, top: 92, width: 380 }} />}
-      <button className="gg-btn go" data-first disabled={!s.ready} onClick={() => onStart()} style={{ position: "absolute", left: 60, bottom: 40 }}>Start Game</button>
+      <button className="gg-btn go" data-first disabled={!s.ready} onClick={() => onStart({ level })} style={{ position: "absolute", left: 60, bottom: 40 }}>Start Game</button>
+      <LevelPick level={level} onPick={setLevel} say={{ easy: "The five usual prizes.", hard: "Other prizes every game." }} style={{ position: "absolute", left: 370, bottom: 40, display: "flex", alignItems: "center", gap: 18, fontSize: 24 }} />
     </div>
   );
 };
@@ -70,6 +71,7 @@ const Play: TvGame["Play"] = ({ view: v, who, act, onAgain, onMore, onOther }) =
     speechSynthesis.speak(Object.assign(new SpeechSynthesisUtterance(said(now)), { lang: "en-IN", rate: 0.9 }));
   }, [now, v.how]);
   const won = v.won as Partial<Record<Prize, string>>;
+  const prizes: Prize[] = v.prizes;
   const claim = v.claim as { id: string; what: Prize; ok: boolean; n: number } | null;
 
   if (v.how) {
@@ -84,7 +86,7 @@ const Play: TvGame["Play"] = ({ view: v, who, act, onAgain, onMore, onOther }) =
           <p style={{ margin: "10px 0 0", fontSize: 27, lineHeight: 1.35 }}>{best ? `It took ${v.called.length} numbers.` : "The full house stays with the house."}</p>
         </div>
         <div style={{ position: "absolute", right: 56, top: 96, width: 540, display: "grid", gap: 8 }}>
-          {PRIZES.map((p) => <div key={p} className="gg-line" style={{ fontSize: 25, padding: "9px 20px" }}><span style={{ flex: 1 }}>{PRIZE[p]}</span>{won[p] ? <><Face p={who(won[p]!)} size={36} /><b className="gold">{who(won[p]!).name}</b></> : "Unclaimed"}</div>)}
+          {prizes.map((p) => <div key={p} className="gg-line" style={{ fontSize: 25, padding: "9px 20px" }}><span style={{ flex: 1 }}>{PRIZE[p]}</span>{won[p] ? <><Face p={who(won[p]!)} size={36} /><b className="gold">{who(won[p]!).name}</b></> : "Unclaimed"}</div>)}
           {board.length > 0 && <p style={{ margin: "10px 0 0", fontSize: 25, lineHeight: 1.45 }}>Tonight: {board.slice(0, 6).map((b) => `${b.p.name} ${b.n}`).join(", ")}</p>}
         </div>
         <EndButtons onAgain={onAgain} onMore={onMore} onOther={onOther} style={{ position: "absolute", left: 64, bottom: 44 }} />
@@ -106,9 +108,9 @@ const Play: TvGame["Play"] = ({ view: v, who, act, onAgain, onMore, onOther }) =
         </div>
         <div style={{ height: 48, marginTop: 10, display: "flex", alignItems: "center", gap: 9, fontSize: 22 }}>{v.called.length > 1 && <>Before that {v.called.slice(-6, -1).reverse().map((n: number) => <span key={n} style={{ width: 46, height: 46, borderRadius: "50%", background: "#fff", color: "#4a0a28", display: "flex", alignItems: "center", justifyContent: "center", paddingTop: 4, fontWeight: 800 }}>{n}</span>)}</>}</div>
         <div style={{ display: "grid", gap: 6, marginTop: 10 }}>
-          {PRIZES.map((p) => <div key={p} className="gg-line" style={{ fontSize: 23, height: 44, padding: "3px 18px" }}><span style={{ flex: 1 }}>{PRIZE[p]}</span>{won[p] ? <><Face p={who(won[p]!)} size={34} /><b className="gold">{who(won[p]!).name}</b></> : "Open"}</div>)}
+          {prizes.map((p) => <div key={p} className="gg-line" style={{ fontSize: 23, height: 270 / prizes.length - 6, padding: "3px 18px" }}><span style={{ flex: 1 }}>{PRIZE[p]}</span>{won[p] ? <><Face p={who(won[p]!)} size={prizes.length > 5 ? 30 : 34} /><b className="gold">{who(won[p]!).name}</b></> : "Open"}</div>)}
         </div>
-        <div role="status" style={{ marginTop: 8, fontSize: 21, fontWeight: 700 }}>{claim && (claim.ok ? `${who(claim.id).name} got the ${PRIZE[claim.what].toLowerCase()}!` : `${who(claim.id).name} claimed too soon. Sit out the next one.`)}</div>
+        <div role="status" style={{ marginTop: 8, fontSize: 21, fontWeight: 700 }}>{claim && (claim.ok ? `${who(claim.id).name} got the ${PRIZE[claim.what].split(",")[0].toLowerCase()}!` : `${who(claim.id).name} claimed too soon. Sit out the next one.`)}</div>
       </div>
       <button className="gg-btn" data-first onClick={() => act("next")} style={{ position: "absolute", right: 44, bottom: 28, minHeight: 56, fontSize: 26 }}>Next number</button>
     </div>

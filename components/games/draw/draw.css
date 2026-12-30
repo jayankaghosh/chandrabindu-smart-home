@@ -16,3 +16,5 @@
 .gn .dgp-tools button { min-height: 56px; border-radius: 10px; background: #fff; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 17px; }
 .gn .dgp-tools button[aria-pressed="true"] { background: #ffc933; }
 .gn .dgp-tools .do { background: #6a2bd9; color: #fff; }
+.gn-tv .dg .gg-btn.pick { background: #2f1478; color: #fff; }
+.gn-tv .dg .gg-btn.pick[aria-pressed="true"] { background: #ffc933; color: #2a1420; }

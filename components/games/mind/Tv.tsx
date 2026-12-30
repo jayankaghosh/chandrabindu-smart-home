@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Clock, Face } from "../Parts";
-import { Crowd, Facts, HowTo, JoinCard, Pic, StartButtons, seats } from "../Front";
+import { Crowd, Facts, HowTo, JoinCard, LevelPick, Pic, seats, StartButtons, useLevel } from "../Front";
 import type { Person, TvGame } from "../types";
 import { Chips, num, Tube, type Try } from "./Bits";
 import "./mind.css";
@@ -31,7 +31,7 @@ const How: TvGame["How"] = ({ onStart }) => (
 );
 
 const Lobby: TvGame["Lobby"] = ({ people, qr, min, max, onStart, onTap }) => {
-  const [range, setRange] = useState(100);
+  const [range, setRange] = useState(100), [level, setLevel] = useLevel();
   const s = seats(people, min, max);
   return (
     <div className="gg mr dark">
@@ -40,13 +40,14 @@ const Lobby: TvGame["Lobby"] = ({ people, qr, min, max, onStart, onTap }) => {
       <div style={{ position: "absolute", left: 60, top: 480, fontSize: 24 }}>Hide a number from 1 to
         <div className="gg-row" style={{ marginTop: 12, gap: 14 }}>{RANGES.map((r) => <button key={r} className="gg-btn pick" aria-pressed={range === r} onClick={() => setRange(r)}>{num(r)}</button>)}</div>
       </div>
-      <button className="gg-btn go" data-first disabled={!s.ready} onClick={() => onStart({ range })} style={{ position: "absolute", left: 60, bottom: 38 }}>Start Game</button>
+      <LevelPick level={level} onPick={setLevel} say={{ easy: "Every answer is true.", hard: "Each of you may lie once." }} style={{ position: "absolute", left: 512, top: 524, fontSize: 24 }} />
+      <button className="gg-btn go" data-first disabled={!s.ready} onClick={() => onStart({ range, level })} style={{ position: "absolute", left: 60, bottom: 38 }}>Start Game</button>
       <JoinCard qr={qr} size={290} style={{ position: "absolute", right: 56, top: 92, width: 380 }} />
     </div>
   );
 };
 
-interface Hunter { id: string; ready: boolean; from: number; to: number; tries: number; last: Try[] }
+interface Hunter { id: string; odd: boolean; ready: boolean; from: number; to: number; tries: number; last: Try[] }
 
 const Name = ({ p, children }: { p: Person; children: React.ReactNode }) => (
   <div style={{ display: "flex", alignItems: "center", gap: 16 }}><Face p={p} size={84} style={{ boxShadow: "0 0 0 5px #fff" }} /><div style={{ minWidth: 0 }}><h2 className="gg-cut" style={{ fontSize: 32, lineHeight: 1.25, marginBottom: 4 }}>{p.name}</h2>{children}</div></div>
@@ -63,7 +64,7 @@ const Play: TvGame["Play"] = ({ room, view: v, who, onAgain, onMore, onOther }) 
         <Pic src="mind/win" z={500} style={{ position: "absolute", left: 40, top: 100 }} />
         <div style={{ position: "absolute", left: 580, right: 50, top: 92 }}>
           <h1 className="gg-cut" style={{ fontSize: win.name.length > 13 ? 40 : win.name.length > 9 ? 48 : 68, lineHeight: 1.2 }}>{win.name} wins!</h1>
-          <p style={{ fontSize: 27, margin: "10px 0 28px" }}>{tries === 1 ? "On the very first guess. Suspicious." : `Found it in ${tries} guesses.`}</p>
+          <p style={{ fontSize: 27, margin: "10px 0 28px" }}>{tries === 1 ? "On the very first guess. Suspicious." : `Found it in ${tries} guesses.`}{v.told.map((l: { by: string; n: number }) => ` ${who(l.by).name} lied about ${num(l.n)}.`)}</p>
           <div className="gg-row">
             {[a, b].map((x) => x && (
               <div key={x.id} className="gg-card" style={{ flex: 1, minWidth: 0, padding: "20px 22px", textAlign: "center" }}>
@@ -102,7 +103,7 @@ const Play: TvGame["Play"] = ({ room, view: v, who, onAgain, onMore, onOther }) 
   const said = v.said, turn = who(v.turn), side = (x: Hunter, them: Hunter, left: boolean) => (
     <div className={`mr-side ${v.turn === x.id ? "on" : ""}`} style={left ? { left: 36 } : { right: 36 }}>
       <Name p={who(x.id)}><span className="mr-tag">{v.turn === x.id ? <>Guessing <Clock endsAt={room.endsAt} /></> : "Waiting"}</span></Name>
-      <div className="gg-cut" style={{ fontSize: 22, margin: "20px 0 14px" }}>{who(them.id).name}&rsquo;s number</div>
+      <div className="gg-cut" style={{ fontSize: 22, margin: "20px 0 14px" }}>{x.odd ? "Those can't all be true!" : <>{who(them.id).name}&rsquo;s number</>}</div>
       <div style={{ display: "flex", gap: 22 }}>
         <Tube from={x.from} to={x.to} range={v.range} w={96} h={424} />
         <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", justifyContent: "space-between" }}>

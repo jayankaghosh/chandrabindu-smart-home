@@ -1,6 +1,6 @@
 // Too close: what kind of thing it is, then a tiny piece of its picture. When everyone gives up it zooms out a little and says a bit more, three times at most.
 import { CLOSE_PHOTOS } from "./closePhotos.ts";
-import type { Ctx, Game } from "./engine.ts";
+import { fresh, type Ctx, type Game } from "./engine.ts";
 import { cleanText, judge } from "./words.ts";
 
 const PICTURES = 10, LEVELS = 4, CAT = 4_000, LOOK = 30_000, SHOWN = 15_000;
@@ -17,7 +17,6 @@ export interface CloseState {
   skipped: string[];
   said: Record<string, { text: string; close: boolean }>;
   scores: Record<string, number>;
-  used: number[];
 }
 const points = (level: number) => LEVELS - level;
 const it = (s: CloseState) => CLOSE_PHOTOS[s.photo];
@@ -25,7 +24,6 @@ const it = (s: CloseState) => CLOSE_PHOTOS[s.photo];
 function picture(s: CloseState, ctx: Ctx): void {
   const photo = s.queue.shift();
   if (photo === undefined) { s.step = "end"; return ctx.finish(); }
-  s.used.push(photo);
   Object.assign(s, { n: s.n + 1, step: "cat", photo, level: 0, got: [], skipped: [], said: {} });
   ctx.after(CAT, "look");
 }
@@ -53,11 +51,8 @@ function check(s: CloseState, ctx: Ctx): void {
 
 const close: Game<CloseState> = {
   start(ctx, last) {
-    const all = CLOSE_PHOTOS.map((_, i) => i);
-    let used = last?.used ?? [];
-    if (all.length - used.length < PICTURES) used = [];
-    const queue = ctx.shuffle(all.filter((i) => !used.includes(i))).slice(0, PICTURES);
-    const s = { queue, of: queue.length, n: 0, used: [...used], scores: Object.fromEntries(ctx.players.map((id) => [id, 0])) } as unknown as CloseState;
+    const queue = fresh(ctx, CLOSE_PHOTOS.map((_, i) => i), PICTURES, String);
+    const s = { queue, of: queue.length, n: 0, scores: Object.fromEntries(ctx.players.map((id) => [id, 0])) } as unknown as CloseState;
     picture(s, ctx);
     return s;
   },

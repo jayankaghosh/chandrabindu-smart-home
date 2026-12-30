@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import photo from "../lib/games/photo.ts";
-import { PROMPTS } from "../lib/games/photoPrompts.ts";
+import { PROMPTS, TWISTS } from "../lib/games/photoPrompts.ts";
 import { kit, seeded } from "./gameKit.mjs";
 
 const table = (n = 3) => kit(photo, ["a", "b", "c", "d"].slice(0, n), { random: seeded(4) });
@@ -81,3 +81,16 @@ test("someone who leaves takes their photo and the votes for it with them", () =
 });
 
 test("no prompt twice", () => assert.equal(new Set(PROMPTS.map((p) => p[0])).size, PROMPTS.length));
+
+test("on Tricky every round has its own catch, on the TV and on the phones; on Relaxed there is none", () => {
+  const k = kit(photo, ["a", "b", "c"], { random: seeded(4), how: { level: "hard" } }), seen = [];
+  while (!k.done) {
+    if (k.state.step === "hunt") { seen.push(k.tv().twist); assert.equal(k.phone("a").twist, k.tv().twist); }
+    k.ring();
+  }
+  assert.ok(seen.length > 2 && seen.every((t) => TWISTS.includes(t)));
+  assert.equal(new Set(seen).size, seen.length);
+  assert.equal(kit(photo, ["a", "b", "c"], { how: { level: "easy" } }).tv().twist, null);
+  assert.equal(new Set(PROMPTS.map((p) => p[0])).size, PROMPTS.length);
+  assert.ok(PROMPTS.every((p) => p.length === 2));
+});

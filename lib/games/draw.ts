@@ -1,10 +1,10 @@
 // Draw and guess: one draws a word on their phone, the TV shows the lines as they come, the others type what they think it is.
-import { DRAW_WORDS } from "./drawWords.ts";
-import type { Ctx, Game } from "./engine.ts";
+import { DRAW_WORDS, HARD_DRAW_WORDS } from "./drawWords.ts";
+import { fresh, levelOf, type Ctx, type Game, type Level } from "./engine.ts";
 import { cleanText, judge } from "./words.ts";
 
 const PICK = 15_000, DRAW = 80_000, SHOWN = 12_000;
-const POINTS = [5, 4, 3], REST = 2, FOR_DRAWER = 2;
+const POINTS = [5, 4, 3], REST = 2, FOR_DRAWER = 2, FOR_HARD = 2;
 /** The drawing is this many across and down, whatever the screen. */
 export const WIDE = 1000, HIGH = 900;
 const COLOURS = 6, MOST_PIECES = 4_000, MOST_NUMBERS = 60_000;
@@ -19,6 +19,9 @@ export interface DrawState {
   step: "pick" | "draw" | "shown" | "end";
   words: string[][];
   word: string[] | null;
+  level: Level;
+  /** What each point is worth on top, for a hard word. */
+  extra: number;
   lines: Piece[];
   /** Undo and Clear start the list again under a new name. */
   rev: number;
@@ -29,24 +32,23 @@ export interface DrawState {
   gained: Record<string, number>;
   scores: Record<string, number>;
   began: number;
-  used: string[];
   left: boolean;
 }
 
 function nextTurn(s: DrawState, ctx: Ctx): void {
   const drawer = s.queue.shift();
   if (!drawer || ctx.players.length < 2) { s.step = "end"; ctx.finish(); return; }
-  if (DRAW_WORDS.length - s.used.length < 3) s.used = [];
   Object.assign(s, {
     drawer, turn: s.turn + 1, step: "pick", word: null, lines: [], rev: 0, numbers: 0, guesses: [], close: {}, got: [], gained: {}, left: false,
-    words: ctx.shuffle(DRAW_WORDS.filter((w) => !s.used.includes(w[0]))).slice(0, 3),
+    // One easy way out, and two that are worth more.
+    words: s.level === "hard" ? [...fresh(ctx, DRAW_WORDS, 1, (w) => w[0]), ...fresh(ctx, HARD_DRAW_WORDS, 2, (w) => w[0])] : fresh(ctx, DRAW_WORDS, 3, (w) => w[0]),
   });
   ctx.after(PICK, "pick");
 }
 
 function choose(s: DrawState, i: number, ctx: Ctx): void {
   s.word = s.words[i] ?? s.words[0];
-  s.used.push(s.word[0]);
+  s.extra = HARD_DRAW_WORDS.includes(s.word) ? FOR_HARD : 0;
   s.step = "draw";
   s.began = ctx.now();
   ctx.after(DRAW, "time");
@@ -66,10 +68,10 @@ const isPiece = (p: unknown): p is Piece =>
   Array.isArray(p) && p.length >= 5 && p.length % 2 === 1 && p.length < 1200 && whole(p[0], 100_000) && whole(p[1], COLOURS - 1) && whole(p[2], 1) && p.slice(3).every((v, i) => whole(v, i % 2 ? HIGH : WIDE));
 
 const draw: Game<DrawState> = {
-  start(ctx, last) {
+  start(ctx, last, how) {
     // A small table goes round twice.
     const order = ctx.shuffle(ctx.players), queue = order.length <= 4 ? [...order, ...order] : order;
-    const s = { queue, turns: queue.length, turn: 0, scores: Object.fromEntries(ctx.players.map((id) => [id, 0])), used: last?.used ?? [], began: 0 } as unknown as DrawState;
+    const s = { queue, turns: queue.length, turn: 0, scores: Object.fromEntries(ctx.players.map((id) => [id, 0])), level: levelOf(how, last), extra: 0, began: 0 } as unknown as DrawState;
     nextTurn(s, ctx);
     return s;
   },
@@ -121,12 +123,12 @@ const draw: Game<DrawState> = {
       s.guesses = s.guesses.slice(-8);
       return;
     }
-    const points = POINTS[s.got.length] ?? REST;
+    const points = (POINTS[s.got.length] ?? REST) + s.extra, drawer = FOR_DRAWER + s.extra;
     s.got.push(a.id);
     s.gained[a.id] = points;
     s.scores[a.id] += points;
-    s.gained[s.drawer!] = (s.gained[s.drawer!] ?? 0) + FOR_DRAWER;
-    s.scores[s.drawer!] = (s.scores[s.drawer!] ?? 0) + FOR_DRAWER;
+    s.gained[s.drawer!] = (s.gained[s.drawer!] ?? 0) + drawer;
+    s.scores[s.drawer!] = (s.scores[s.drawer!] ?? 0) + drawer;
     s.guesses.push({ id: a.id, text: null, at: ctx.now() - s.began });
     s.guesses = s.guesses.slice(-8);
     if (s.got.length === 1) ctx.blink();
@@ -134,14 +136,14 @@ const draw: Game<DrawState> = {
   },
 
   tv: (s) => ({
-    step: s.step, turn: s.turn, turns: s.turns, drawer: s.drawer, blanks: s.word && s.step === "draw" ? s.word[0].replace(/[^ -]/g, "_") : null,
+    step: s.step, turn: s.turn, turns: s.turns, drawer: s.drawer, extra: s.step === "draw" ? s.extra : 0, blanks: s.word && s.step === "draw" ? s.word[0].replace(/[^ -]/g, "_") : null,
     word: s.step === "shown" && !s.left ? s.word![0] : null, left: s.left, guesses: s.guesses.slice(-4), got: s.got, gained: s.gained, scores: s.scores, next: s.queue[0] ?? null,
   }),
 
   phone(s, id) {
     const mine = s.drawer === id;
     return {
-      step: s.step, turn: s.turn, drawer: s.drawer, drawing: mine, words: mine && s.step === "pick" ? s.words.map((w) => w[0]) : null,
+      step: s.step, turn: s.turn, drawer: s.drawer, drawing: mine, words: mine && s.step === "pick" ? s.words.map((w) => w[0]) : null, extras: mine && s.step === "pick" ? s.words.map((w) => (HARD_DRAW_WORDS.includes(w) ? FOR_HARD : 0)) : null,
       word: s.word && (mine || s.step === "shown") && !s.left ? s.word[0] : null, got: s.got.includes(id), first: s.got[0] === id, gained: s.gained[id] ?? 0,
       last: s.close[id] ?? null, score: s.scores[id] ?? 0, next: s.queue[0] === id, place: 1 + Object.values(s.scores).filter((n) => n > (s.scores[id] ?? 0)).length,
     };

@@ -3,8 +3,10 @@
 import { useEffect, useState } from "react";
 import type { PhoneGame } from "../types";
 import { buzz } from "../Front";
-import { PRIZE, PRIZES, type Prize } from "./names";
+import { missing, PRIZE, type Prize } from "@/lib/games/tambolaPrizes";
 import "./tambola.css";
+
+const name = (p: Prize) => PRIZE[p].split(",")[0].toLowerCase();
 
 const Phone: PhoneGame = ({ view: v, me, act }) => {
   // Shown marked at once, without waiting for the hub to say so.
@@ -14,8 +16,8 @@ const Phone: PhoneGame = ({ view: v, me, act }) => {
   useEffect(() => { if (now) buzz(40); }, [now]);
   const rows: number[][] = v.ticket;
   const marks = new Set<number>([...v.marks, ...mine]);
-  const open = PRIZES.filter((p) => !v.won[p]);
-  const left = (p: Prize) => (p === "five" ? Math.max(0, 5 - marks.size) : (p === "full" ? rows.flat() : rows[{ top: 0, middle: 1, bottom: 2 }[p]]).filter((n) => n && !marks.has(n)));
+  const prizes: Prize[] = v.prizes, open = prizes.filter((p) => !v.won[p]);
+  const left = (p: Prize) => missing(rows, marks, p);
   const near = open.map((p) => ({ p, l: left(p) })).find((x) => Array.isArray(x.l) && x.l.length === 1);
 
   const tap = (n: number) => {
@@ -25,8 +27,8 @@ const Phone: PhoneGame = ({ view: v, me, act }) => {
   };
 
   const title = v.how ? (v.mine.length ? `Well played, ${me.name}!` : "So close!") : near ? `So close, ${me.name}!` : now ? "Got it on your ticket?" : `Good luck, ${me.name}`;
-  const text = v.how ? (v.mine.length ? `You won ${v.mine.map((p: Prize) => PRIZE[p].toLowerCase()).join(", ")}.` : "The numbers were against you. Again?")
-    : near ? `You need ${(near.l as number[])[0]} for the ${PRIZE[near.p].toLowerCase()}.` : now ? (before.length ? `Before that: ${before.join(", ")}` : "Tap it to mark it.") : "The first number is coming.";
+  const text = v.how ? (v.mine.length ? `You won ${v.mine.map((p: Prize) => name(p)).join(", ")}.` : "The numbers were against you. Again?")
+    : near ? `You need ${(near.l as number[])[0]} for the ${name(near.p)}.` : now ? (before.length ? `Before that: ${before.join(", ")}` : "Tap it to mark it.") : "The first number is coming.";
   return (
     <div className="gn ggp tb" style={{ paddingTop: 80, position: "relative", paddingLeft: 12, paddingRight: 12 }}>
       <div className="tb-flowers" aria-hidden style={{ maxWidth: "none" }} />
@@ -44,9 +46,9 @@ const Phone: PhoneGame = ({ view: v, me, act }) => {
         <>
           <p className={v.barred ? "" : "tb-hint"} style={{ margin: "14px auto 10px" }}>{v.barred ? `Too soon! You can claim again after ${v.barred === 1 ? "the next number" : "two more numbers"}.` : "Got one? Claim it before someone else does."}</p>
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginTop: 10 }}>
-            {PRIZES.map((p) => {
+            {prizes.map((p) => {
               const l = left(p), ready = Array.isArray(l) ? !l.length : !l;
-              return <button key={p} className={`gg-act ${ready && !v.won[p] ? "" : "soft"}`} disabled={!!v.won[p] || !!v.barred} onClick={() => act("claim", p)} style={{ minHeight: 56, fontSize: 22, ...(p === "full" && { gridColumn: "1 / -1" }) }}>{PRIZE[p]}{v.won[p] ? " is gone" : ""}</button>;
+              return <button key={p} className={`gg-act ${ready && !v.won[p] ? "" : "soft"}`} disabled={!!v.won[p] || !!v.barred} onClick={() => act("claim", p)} style={{ minHeight: 56, fontSize: PRIZE[p].length > 13 ? 19 : 22, ...(p === "full" && prizes.length % 2 && { gridColumn: "1 / -1" }) }}>{PRIZE[p]}{v.won[p] ? " is gone" : ""}</button>;
             })}
           </div>
         </>

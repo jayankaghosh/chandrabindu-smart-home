@@ -1,16 +1,17 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import liar from "../lib/games/liar.ts";
-import { WORDS } from "../lib/games/liarWords.ts";
+import { HARD_WORDS, TWINS, WORDS } from "../lib/games/liarWords.ts";
 
-function game(n = 4) {
+function game(n = 4, { level = "easy", random = () => 0.37 } = {}) {
+  let used = [];
   const ids = Array.from({ length: n }, (_, i) => `p${i}`);
   const ctx = {
     players: ids, name: (id) => id.toUpperCase(), clock: null, finished: false, blinks: 0,
     after(ms, type) { this.clock = type; }, stop() { this.clock = null; }, finish() { this.finished = true; this.clock = null; },
-    random: () => 0.37, shuffle: (l) => [...l], blink() { this.blinks++; },
+    used: () => used, use: (l) => { used = l; }, random, shuffle: (l) => [...l], blink() { this.blinks++; },
   };
-  const s = liar.start(ctx);
+  const s = liar.start(ctx, undefined, { level });
   const P = (id, type, data) => liar.act(s, { by: "player", id, type, data }, ctx);
   const clock = () => liar.act(s, { by: "clock", type: ctx.clock }, ctx);
   const honest = () => ids.filter((i) => i !== s.liar);
@@ -136,4 +137,33 @@ test("every list has enough words for the liar's choices, and no word twice", ()
   const all = Object.values(WORDS).flat();
   assert.equal(new Set(all.map((w) => w.toLowerCase())).size, all.length);
   for (const [k, list] of Object.entries(WORDS)) assert.ok(list.length >= 6, k);
+});
+
+test("on Tricky a round may give the liar a word much like it, and nobody can tell from their phone who has it", () => {
+  const { s, ctx, ids, P, toVote, honest } = game(4, { level: "hard", random: () => 0.2 });
+  assert.ok(s.twin && s.twin !== s.word);
+  const phones = ids.map((i) => liar.phone(s, i, ctx));
+  assert.deepEqual(new Set(phones.map((p) => p.word)), new Set([s.word, s.twin]));
+  assert.ok(phones.every((p) => p.twins && p.word));
+  assert.equal(new Set(phones.map((p) => JSON.stringify({ ...p, word: null, others: null, speaking: null }))).size, 1);
+  toVote();
+  for (const v of [liar.tv(s, ctx), ...ids.map((i) => liar.phone(s, i, ctx))]) assert.ok(!/"liar"|"twin"/.test(JSON.stringify(v)));
+  honest().forEach((i) => P(i, "vote", s.liar));
+  P(s.liar, "vote", honest()[0]);
+  const { choices } = liar.phone(s, s.liar, ctx);
+  assert.ok(choices.includes(s.word) && !choices.includes(s.twin));
+  P(s.liar, "guess", s.word);
+  assert.equal(liar.tv(s, ctx).twin, s.twin);
+});
+
+test("on Tricky the other rounds still have a liar with no word", () => {
+  const { s, ctx } = game(4, { level: "hard", random: () => 0.9 });
+  assert.equal(s.twin, null);
+  assert.equal(liar.phone(s, s.liar, ctx).word, null);
+});
+
+test("every kind of word has enough to choose from, and no pair or word is there twice", () => {
+  for (const [about, list] of Object.entries(HARD_WORDS)) { assert.ok(list.length >= 6, about); assert.equal(new Set(list).size, list.length, about); }
+  for (const t of TWINS) { assert.equal(t.length, 3, t.join()); assert.ok(HARD_WORDS[t[0]], t[0]); assert.notEqual(t[1], t[2]); }
+  assert.equal(new Set(TWINS.map((t) => t.join())).size, TWINS.length);
 });

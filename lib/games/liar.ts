@@ -1,7 +1,8 @@
 // Find the liar: everyone gets the same secret word except one. Two rounds of spoken clues, an argument, a vote. A caught
-// liar gets one guess at the word.
-import type { Ctx, Game } from "./engine.ts";
-import { WORDS } from "./liarWords.ts";
+// liar gets one guess at the word. On Tricky, some rounds give that one player a word much like it instead of none, and nobody,
+// not even they, knows who it is.
+import { fresh, levelOf, type Ctx, type Game, type Level } from "./engine.ts";
+import { HARD_WORDS, TWINS, WORDS } from "./liarWords.ts";
 
 const PEEK = 40_000, CLUE = 25_000, ARGUE = 120_000, VOTE = 45_000, GUESS = 30_000;
 const ROUNDS = 2;
@@ -11,6 +12,9 @@ export interface LiarState {
   step: "peek" | "clue" | "argue" | "vote" | "guess" | "end";
   about: string;
   word: string;
+  /** The liar's own word, when they have one. */
+  twin: string | null;
+  level: Level;
   liar: string;
   order: string[];
   turn: number;
@@ -22,14 +26,16 @@ export interface LiarState {
   how: "caught" | "guessed" | "away" | "ran" | null;
   got: Record<string, number>;
   scores: Record<string, number>;
-  used: string[];
 }
 
-function pickWord(ctx: Ctx, used: string[]): { about: string; word: string; used: string[] } {
-  let left = Object.entries(WORDS).flatMap(([about, list]) => list.map((word) => ({ about, word }))).filter((w) => !used.includes(w.word));
-  if (!left.length) { left = Object.entries(WORDS).flatMap(([about, list]) => list.map((word) => ({ about, word }))); used = []; }
-  const w = left[Math.floor(ctx.random() * left.length)];
-  return { ...w, used: [...used, w.word] };
+const listOf = (level: Level) => (level === "hard" ? HARD_WORDS : WORDS);
+function pickWord(ctx: Ctx, level: Level): { about: string; word: string; twin: string | null } {
+  if (level === "hard" && ctx.random() < 0.5) {
+    const [[about, ...pair]] = fresh(ctx, TWINS, 1, (t) => t.slice(1).join("/")), [word, twin] = ctx.shuffle(pair);
+    return { about, word, twin };
+  }
+  const all = Object.entries(listOf(level)).flatMap(([about, list]) => list.map((word) => ({ about, word, twin: null })));
+  return fresh(ctx, all, 1, (w) => w.word)[0];
 }
 
 function speak(s: LiarState, ctx: Ctx, turn: number): void {
@@ -55,7 +61,7 @@ function count(s: LiarState, ctx: Ctx): void {
   const top = Object.keys(n).filter((id) => n[id] === most);
   if (top.length !== 1 || top[0] !== s.liar) return end(s, ctx, "away");
   s.step = "guess";
-  s.choices = ctx.shuffle([s.word, ...ctx.shuffle(WORDS[s.about].filter((w) => w !== s.word)).slice(0, CHOICES - 1)]);
+  s.choices = ctx.shuffle([s.word, ...ctx.shuffle(listOf(s.level)[s.about].filter((w) => w !== s.word && w !== s.twin)).slice(0, CHOICES - 1)]);
   ctx.after(GUESS, "guess");
 }
 
@@ -70,11 +76,11 @@ function end(s: LiarState, ctx: Ctx, how: NonNullable<LiarState["how"]>): void {
 }
 
 const liar: Game<LiarState> = {
-  start(ctx, last) {
-    const { about, word, used } = pickWord(ctx, last?.used ?? []);
+  start(ctx, last, how) {
+    const level = levelOf(how, last), { about, word, twin } = pickWord(ctx, level);
     ctx.after(PEEK, "peek");
     return {
-      step: "peek", about, word, used,
+      step: "peek", level, about, word, twin,
       liar: ctx.players[Math.floor(ctx.random() * ctx.players.length)],
       order: ctx.shuffle(ctx.players), turn: 0, seen: [], votes: {}, choices: [], guess: null, how: null, got: {}, scores: { ...last?.scores },
     };
@@ -121,21 +127,21 @@ const liar: Game<LiarState> = {
   tv(s) {
     const speaking = s.step === "clue";
     return {
-      step: s.step, about: s.about, order: s.order, seen: s.seen,
+      step: s.step, about: s.about, twins: Boolean(s.twin), order: s.order, seen: s.seen,
       speaker: speaking ? s.order[s.turn % s.order.length] : null,
       next: speaking && s.turn + 1 < s.order.length * ROUNDS ? s.order[(s.turn + 1) % s.order.length] : null,
       round: Math.floor(s.turn / s.order.length) + 1, rounds: ROUNDS,
       voted: Object.keys(s.votes),
       // Who it was is out as soon as the votes are counted; the word only at the very end.
       caught: s.step === "guess" || s.step === "end" ? s.liar : null,
-      ...(s.step === "end" ? { how: s.how, word: s.word, guess: s.guess, got: s.got, scores: s.scores } : {}),
+      ...(s.step === "end" ? { how: s.how, word: s.word, twin: s.twin, guess: s.guess, got: s.got, scores: s.scores } : {}),
     };
   },
 
   phone(s, id) {
     const mine = id === s.liar;
     return {
-      step: s.step, about: s.about, word: mine && s.step !== "end" ? null : s.word,
+      step: s.step, about: s.about, word: mine && s.step !== "end" ? s.twin : s.word, twins: Boolean(s.twin),
       seen: s.seen.includes(id), speaking: s.step === "clue" && s.order[s.turn % s.order.length] === id,
       others: s.order.filter((x) => x !== id), vote: s.votes[id] ?? null,
       choices: mine && s.step === "guess" ? s.choices : null,

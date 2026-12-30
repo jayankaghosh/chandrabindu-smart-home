@@ -1,8 +1,8 @@
 // A room for testing one game's rules without the real one: the same calls, with a clock the test moves by hand.
-export function kit(game, players, { last, how, random = Math.random } = {}) {
+export function kit(game, players, { last, how, used = [], random = Math.random } = {}) {
   let time = 1_000_000;
   const k = {
-    players: [...players], clock: null, done: false, blinks: 0, dropped: [], state: undefined,
+    players: [...players], clock: null, done: false, blinks: 0, dropped: [], used, state: undefined,
     ctx: {
       get players() { return k.players; },
       name: (id) => id.toUpperCase(),
@@ -13,6 +13,8 @@ export function kit(game, players, { last, how, random = Math.random } = {}) {
       drop: (p) => k.dropped.push(p),
       record: () => k.record ?? null,
       keep: (r) => { k.record = r; },
+      used: () => k.used,
+      use: (list) => { k.used = list; },
       random,
       shuffle: (list) => { const l = [...list]; for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return l; },
       blink: () => k.blinks++,

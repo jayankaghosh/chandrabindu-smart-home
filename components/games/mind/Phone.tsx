@@ -69,9 +69,9 @@ const Phone: PhoneGame = ({ room, view: v, me, who, act }) => {
       <>
         {head("Your turn!", <>What is {them.name} hiding? <Clock endsAt={room.endsAt} /></>)}
         {gap}
-        <div style={{ textAlign: "center", marginBottom: 10 }}><div className="big" style={{ fontSize: 28 }}>{v.from === v.to ? `It can only be ${num(v.from)}` : `${num(v.from)} to ${num(v.to)}`}</div>
+        <div style={{ textAlign: "center", marginBottom: 10 }}><div className="big" style={{ fontSize: 28 }}>{v.odd ? "Somebody lied to you" : v.from === v.to ? `It ${v.tricky ? "looks like" : "can only be"} ${num(v.from)}` : `${num(v.from)} to ${num(v.to)}`}</div>
           {v.last.length > 0 && <div style={{ display: "flex", justifyContent: "center", gap: 6, marginTop: 8 }}><Chips list={v.last} most={3} /></div>}</div>
-        <Pad key={v.count} from={v.from} to={v.to} range={v.range} verb="Guess" wrong={v.tries ? `Already ruled out. Try ${num(v.from)} to ${num(v.to)}` : `It has to be from 1 to ${num(v.range)}`} onGo={(n) => act("guess", n)} />
+        <Pad key={v.count} from={v.tricky ? 1 : v.from} to={v.tricky ? v.range : v.to} range={v.range} verb="Guess" wrong={v.tries && !v.tricky ? `Already ruled out. Try ${num(v.from)} to ${num(v.to)}` : `It has to be from 1 to ${num(v.range)}`} onGo={(n) => act("guess", n)} />
       </>,
     );
   }
@@ -83,7 +83,8 @@ const Phone: PhoneGame = ({ room, view: v, me, who, act }) => {
         {said ? <><p style={{ fontSize: 20 }}>It isn&rsquo;t {num(said.n)}. Go</p><div className={`mr-${said.say}`}><Pic src={said.say === "higher" ? "mind/up" : "mind/down"} z={170} style={{ margin: "10px 0 4px" }} /></div><div className={`big shout ${said.say}`} style={{ fontSize: 52 }}>{said.say === "higher" ? "Higher!" : "Lower!"}</div></>
           : <Pic src={v.step === "pick" ? "mind/secret" : "mind/front"} z={210} />}
       </div>
-      {v.tries > 0 && <div className="gg-line" style={{ display: "block", padding: "12px 14px", textAlign: "center", marginBottom: 14 }}><div style={{ fontSize: 17 }}>{them.name}&rsquo;s number is from</div><div className="big" style={{ fontSize: 26, margin: "4px 0 10px" }}>{num(v.from)} to {num(v.to)}</div><div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 6 }}><Chips list={v.last} most={6} /></div></div>}
+      {v.tries > 0 && <div className="gg-line" style={{ display: "block", padding: "12px 14px", textAlign: "center", marginBottom: 14 }}><div style={{ fontSize: 17 }}>{v.odd ? "The answers can't all be true" : <>{them.name}&rsquo;s number is from</>}</div><div className="big" style={{ fontSize: 26, margin: "4px 0 10px" }}>{num(v.from)} to {num(v.to)}</div><div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 6 }}><Chips list={v.last} most={6} /></div></div>}
+      {v.step === "guess" && v.lie && v.lie !== "told" && <button className="gg-act soft" style={{ minHeight: 54, fontSize: 19, marginBottom: 12 }} aria-pressed={v.lie === "next"} onClick={() => { buzz(20); act("lie"); }}>{v.lie === "next" ? "Next answer: a lie" : "Lie about the next one"}</button>}
       <Peek n={v.mine} />
     </>,
   );

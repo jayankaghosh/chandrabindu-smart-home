@@ -18,3 +18,5 @@
 .gn .php-vote { display: flex; justify-content: flex-start; width: 100%; padding: 14px 12px 10px; }
 .gn .php-vote[aria-pressed="true"] { outline: 6px solid #e63946; }
 .php input { border: 3px solid #08263a !important; }
+.gn-tv .ph .gg-btn.pick { background: #dbe7ee; color: #08263a; }
+.gn-tv .ph .gg-btn.pick[aria-pressed="true"] { background: #08263a; color: #ffd84d; }
