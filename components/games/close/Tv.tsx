@@ -90,7 +90,7 @@ const Play: TvGame["Play"] = ({ room, view: v, who, act, onAgain, onMore, onOthe
       <div style={{ position: "absolute", left: 726, right: 50, top: 54 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}><span style={{ fontSize: 24 }}>Picture {v.n} of {v.of}</span><span className="big" style={{ fontSize: 46 }}><Clock endsAt={room.endsAt} /></span></div>
         <h1 style={{ fontSize: v.cat.length > 20 ? 34 : 42, lineHeight: 1.1, margin: "6px 0 16px" }}>{v.cat}</h1>
-        <div style={{ display: "grid", gap: 10 }}>{[0, 1, 2].map((i) => <div key={i} className={`cl-hint ${i < v.level ? "" : "shut"}`}><b>{i + 1}</b>{v.hints[i] ?? (i === v.level ? "When everyone gives up" : "Later")}</div>)}</div>
+        <div style={{ display: "grid", gap: 10 }}>{[0, 1, 2].map((i) => <div key={i} className={`cl-hint ${i < v.level ? "" : "shut"}`}><b>{i + 1}</b>{v.hints[i] ?? <span aria-label="Not yet">…</span>}</div>)}</div>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: "8px", marginTop: 18 }}>
           {ids.map((id) => { const ok = got.some((g) => g.id === id), out = v.skipped.includes(id); return <div key={id} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 5, minWidth: 0, fontSize: 17 }}><Face p={who(id)} size={58} style={{ boxShadow: `0 0 0 5px ${ok ? "#1f8a4c" : out ? "#14181a66" : "#fff"}`, opacity: out ? 0.6 : 1 }} /><span className="gg-cut" style={{ maxWidth: "100%" }}>{ok ? "Got it!" : out ? "Gives up" : v.said[id] ? `${v.said[id]}` : who(id).name}</span></div>; })}
         </div>

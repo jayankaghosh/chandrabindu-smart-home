@@ -93,7 +93,7 @@ const Lobby: TvGame["Lobby"] = ({ people, qr, min, max, onStart, onTap }) => {
         </div>
       )}
       <div className="dark gn-low" style={{ height: 96, padding: "0 52px 0 96px", display: "flex", justifyContent: "space-between", alignItems: "center", background: "#1b1b6b", color: "#fff3dc", fontSize: 23 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 12 }}>{(["easy", "hard"] as const).map((l) => <button key={l} className="lr-btn" aria-pressed={level === l} onClick={() => setLevel(l)} style={{ background: level === l ? "#ffb81c" : "#33339a", color: level === l ? "#22150a" : "#fff3dc" }}>{l === "easy" ? "Relaxed" : "Tricky"}</button>)}<span style={{ maxWidth: 330, lineHeight: 1.25 }}>{level === "easy" ? "Everyday words" : "Harder words, and sometimes the liar doesn't know"}</span></div>
+        <div style={{ display: "flex", alignItems: "center", gap: 12 }}>{(["easy", "hard"] as const).map((l) => <button key={l} className="lr-btn" aria-pressed={level === l} onClick={() => setLevel(l)} style={{ background: level === l ? "#ffb81c" : "#33339a", color: level === l ? "#22150a" : "#fff3dc" }}>{l === "easy" ? "Relaxed" : "Tricky"}</button>)}<span style={{ maxWidth: 330, lineHeight: 1.25 }}>{level === "easy" ? "Everyday words" : "Sometimes even the liar doesn't know"}</span></div>
         <button className="lr-btn go" data-first disabled={more > 0 || (!!max && inNow.length > max)} onClick={() => onStart({ level })}>Start Game</button>
       </div>
     </div>

@@ -25,11 +25,13 @@
 .bbp { --ink: #fff; --go: #d6283f; --go-ink: #fff; --soft: #4a3fc4; --soft-ink: #fff; background: #3a2fae; }
 .bbp.paper { background: repeating-linear-gradient(0deg, #ffffff1a 0 1px, #0000 1px 24px), repeating-linear-gradient(90deg, #ffffff1a 0 1px, #0000 1px 24px), #1f5fa8; --soft: #143f73; }
 .bbp-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; margin-top: 16px; }
-.gn .bbp-tabs button { min-height: 50px; border-radius: 10px; background: #4a3fc4; color: #fff; font-size: 20px; }
+.gn .bbp-tabs button { min-height: 50px; border-radius: 10px; background: #4a3fc4; color: #fff; font-size: 20px; padding: 0 2px; }
+.gn .bbp-tabs button:nth-last-child(n + 5), .gn .bbp-tabs button:nth-last-child(n + 5) ~ button { font-size: min(20px, 5.2vw); }
 .gn.paper .bbp-tabs button { background: #143f73; }
 .gn.bbp .bbp-tabs button[aria-pressed="true"] { background: #ffd23f; color: #191b16; }
 .bbp-box { margin-top: 14px; padding: 12px; border-radius: 14px; background: #2c2f7a; }
 .gn .bbp-wire { width: 100%; min-height: 58px; padding: 0 14px; display: flex; align-items: center; gap: 16px; border-radius: 10px; background: #4a3fc4; color: #fff; font-size: 21px; margin-bottom: 8px; text-transform: capitalize; }
+.gn .bbp-wire.thin { min-height: 42px; margin-bottom: 5px; }
 .gn .bbp-wire[aria-pressed="true"] { background: #ffd23f; color: #191b16; }
 .bbp-wire i { flex: 1; height: 15px; border-radius: 8px; background: var(--w); border: 2px solid #0005; }
 .bbp-wire.cut i { background: linear-gradient(90deg, var(--w) 38%, #0000 38% 62%, var(--w) 62%); border-color: #0000; }

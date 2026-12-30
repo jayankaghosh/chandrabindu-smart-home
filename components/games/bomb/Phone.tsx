@@ -71,7 +71,7 @@ function Sheet({ page, m }: { page: Page; m: Partial<Manual> }) {
 
 const Phone: PhoneGame = ({ room, view: v, me, who, act }) => {
   const pages: Page[] = v.pages;
-  const [tab, setTab] = useState<Page>("wires");
+  const [tab, setTab] = useState<Page>(() => pages.find((p) => !v.solved.includes(p)) ?? pages[0]);
   const [wire, setWire] = useState<number | null>(null);
   const [dial, setDial] = useState(1);
   const at = pages.includes(tab) ? tab : pages[0];
@@ -102,7 +102,7 @@ const Phone: PhoneGame = ({ room, view: v, me, who, act }) => {
       <p style={{ marginTop: 4 }}>{v.mistakes ? `${v.mistakes} of 3 mistakes.` : "Say what's on the TV."} Cut only when they say so.</p>
       <Tabs list={pages} at={at} solved={v.solved} onPick={setTab} />
       <div className="bbp-box" style={solved ? { boxShadow: "0 0 0 4px #6fce5a" } : undefined}>
-        {at === "wires" && v.wires.map((c: string, i: number) => <button key={i} className={`bbp-wire ${v.cut.includes(i) ? "cut" : ""}`} aria-pressed={wire === i && !v.cut.includes(i)} disabled={solved || v.cut.includes(i)} onClick={() => setWire(i)} style={{ "--w": PAINT[c] } as React.CSSProperties}><i aria-hidden /><span style={{ width: 66, textAlign: "left" }}>{c}</span></button>)}
+        {at === "wires" && v.wires.map((c: string, i: number) => <button key={i} className={`bbp-wire ${v.cut.includes(i) ? "cut" : ""} ${v.wires.length > 4 ? "thin" : ""}`} aria-pressed={wire === i && !v.cut.includes(i)} disabled={solved || v.cut.includes(i)} onClick={() => setWire(i)} style={{ "--w": PAINT[c] } as React.CSSProperties}><i aria-hidden /><span style={{ width: 66, textAlign: "left" }}>{c}</span></button>)}
         {at === "pictures" && <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, maxWidth: 320, margin: "0 auto" }}>{v.pictures.map((p: string) => <button key={p} aria-label={p} className={`bbp-pic ${v.pressed.includes(p) ? "on" : ""}`} disabled={solved || v.pressed.includes(p)} onClick={() => { buzz(30); act("pictures", p); }}><Pic src={`bomb/${p}`} z={110} /></button>)}</div>}
         {at === "lamp" && <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "26px 8px" }}><button className="gg-act soft" aria-label="Lower" style={{ width: 74 }} disabled={solved || dial < 2} onClick={() => setDial(dial - 1)}><Minus size={34} style={{ margin: "0 auto" }} /></button><span className="bb-mono" aria-live="polite" style={{ fontSize: 110, lineHeight: 1 }}>{dial}</span><button className="gg-act soft" aria-label="Higher" style={{ width: 74 }} disabled={solved || dial > 5} onClick={() => setDial(dial + 1)}><Plus size={34} style={{ margin: "0 auto" }} /></button></div>}
         {at === "maze" && <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 10, maxWidth: 320, margin: "0 auto" }}>{([["up", ArrowUp, 2, 1], ["left", ArrowLeft, 1, 2], ["down", ArrowDown, 2, 2], ["right", ArrowRight, 3, 2]] as const).map(([way, Icon, x, y]) => <button key={way} className="gg-act soft" aria-label={way} disabled={solved} onClick={() => { buzz(20); act("maze", way); }} style={{ gridColumn: x, gridRow: y, minHeight: 84 }}><Icon size={40} strokeWidth={3} style={{ margin: "0 auto" }} /></button>)}</div>}

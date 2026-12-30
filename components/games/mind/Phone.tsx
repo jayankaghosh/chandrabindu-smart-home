@@ -84,7 +84,7 @@ const Phone: PhoneGame = ({ room, view: v, me, who, act }) => {
           : <Pic src={v.step === "pick" ? "mind/secret" : "mind/front"} z={210} />}
       </div>
       {v.tries > 0 && <div className="gg-line" style={{ display: "block", padding: "12px 14px", textAlign: "center", marginBottom: 14 }}><div style={{ fontSize: 17 }}>{v.odd ? "The answers can't all be true" : <>{them.name}&rsquo;s number is from</>}</div><div className="big" style={{ fontSize: 26, margin: "4px 0 10px" }}>{num(v.from)} to {num(v.to)}</div><div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 6 }}><Chips list={v.last} most={6} /></div></div>}
-      {v.step === "guess" && v.lie && <button className="gg-act soft" style={{ minHeight: 54, fontSize: 19, marginBottom: 12 }} aria-pressed={v.lie === "next"} disabled={v.lie === "told"} onClick={() => { buzz(20); act("lie"); }}>{v.lie === "told" ? "You have told your one lie" : v.lie === "next" ? "Lying about the next guess. Take it back?" : "Lie about their next guess"}</button>}
+      {v.step === "guess" && v.lie && v.lie !== "told" && <button className="gg-act soft" style={{ minHeight: 54, fontSize: 19, marginBottom: 12 }} aria-pressed={v.lie === "next"} onClick={() => { buzz(20); act("lie"); }}>{v.lie === "next" ? "Next answer: a lie" : "Lie about the next one"}</button>}
       <Peek n={v.mine} />
     </>,
   );

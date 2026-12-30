@@ -90,7 +90,7 @@ const Play: TvGame["Play"] = ({ room, view: v, who, act, onAgain, onMore, onOthe
       <div className="gg ph note">
         <svg className="ph-line" width="1280" height="720" aria-hidden><path d="M-920 1190L-20 560C180 420 300 640 520 500S820 390 940 470s220 60 360-80l900-900" fill="none" stroke="#e63946" strokeWidth="10" strokeDasharray="4 30" strokeLinecap="round" /></svg>
         <div style={{ position: "absolute", left: 60, top: 46, fontSize: 28 }}>Round {v.round} of {v.rounds}. Find and photograph</div>
-        <div style={{ position: "absolute", left: 60, top: 94, width: 830 }}><h1 style={{ fontSize: v.prompt.length > 30 ? (v.twist ? 68 : 78) : 94, lineHeight: 1 }}>{v.prompt}</h1>{v.twist && <div className="big" style={{ display: "inline-block", marginTop: 26, padding: "12px 20px", background: "#ffd84d", color: "#08263a", fontSize: 38, transform: "rotate(-1.5deg)" }}>{v.twist}</div>}</div>
+        <div style={{ position: "absolute", left: 60, top: 94, width: 830 }}><h1 style={{ fontSize: v.prompt.length > 30 ? (v.twist ? 68 : 78) : 94, lineHeight: 1 }}>{v.prompt}</h1>{v.twist && <div className="big" style={{ display: "inline-block", marginTop: 26, padding: "12px 20px", background: "#fff", color: "#08263a", fontSize: 38, transform: "rotate(-1.5deg)" }}>{v.twist}</div>}</div>
         <Pic src="photo/boots" z={v.twist ? 150 : 200} style={{ position: "absolute", left: v.twist ? 640 : 300, top: v.twist ? 430 : 366, transform: "rotate(-14deg)" }} />
         <Pic src="photo/watch" z={300} style={{ position: "absolute", right: 60, top: 40 }} />
         <div className="big" style={{ position: "absolute", right: 50, top: 350, width: 320, textAlign: "center", fontSize: 78 }}><Clock endsAt={room.endsAt} /></div>

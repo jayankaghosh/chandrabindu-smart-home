@@ -40,7 +40,7 @@ const Lobby: TvGame["Lobby"] = ({ people, qr, min, max, onStart, onTap }) => {
       <div style={{ position: "absolute", left: 60, top: 480, fontSize: 24 }}>Hide a number from 1 to
         <div className="gg-row" style={{ marginTop: 12, gap: 14 }}>{RANGES.map((r) => <button key={r} className="gg-btn pick" aria-pressed={range === r} onClick={() => setRange(r)}>{num(r)}</button>)}</div>
       </div>
-      <LevelPick level={level} onPick={setLevel} say={{ easy: "Every answer is true.", hard: "Each of you may lie once." }} style={{ position: "absolute", left: 500, top: 516, fontSize: 24 }} />
+      <LevelPick level={level} onPick={setLevel} say={{ easy: "Every answer is true.", hard: "Each of you may lie once." }} style={{ position: "absolute", left: 512, top: 524, fontSize: 24 }} />
       <button className="gg-btn go" data-first disabled={!s.ready} onClick={() => onStart({ range, level })} style={{ position: "absolute", left: 60, bottom: 38 }}>Start Game</button>
       <JoinCard qr={qr} size={290} style={{ position: "absolute", right: 56, top: 92, width: 380 }} />
     </div>

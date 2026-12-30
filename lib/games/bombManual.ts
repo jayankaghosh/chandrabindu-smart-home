@@ -33,7 +33,7 @@ export function sayRule({ when: t, cut }: Rule): [string, string] {
   const where = typeof cut === "number" ? (cut < 0 ? "last" : PLACE[cut]) : `${cut.of} ${cut.c}`;
   const say = !t ? "Otherwise" : t.is === "odd" || t.is === "even" ? `Serial number ends in an ${t.is} number?` : t.is === "twins" ? "Two of the same colour next to each other?"
     : t.is === "none" ? `No ${t.c}?` : t.is === "two" ? `Exactly two ${t.c}?` : t.is === "many" ? `More than one ${t.c}?` : `Is the ${t.is} one ${t.c}?`;
-  return [say, `Cut the ${where}.`];
+  return [say, `${t ? "Cut" : "cut"} the ${where}.`];
 }
 const ruleFor = (rules: Rule[], wires: readonly Wire[], serial: string) => rules.findIndex((r) => fits(r.when, wires, serial));
 export function rightWire(m: WireManual, wires: readonly Wire[], serial: string): number {

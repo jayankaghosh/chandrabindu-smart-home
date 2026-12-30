@@ -42,7 +42,7 @@ const Lobby: TvGame["Lobby"] = ({ people, qr, min, max, onStart, onTap }) => {
       <div style={{ position: "absolute", left: 56, top: 74 }}><h1 style={{ fontSize: 60 }}>{s.full ? "The squad is full" : "Bomb squad wanted"}</h1><div role="status" style={{ fontSize: 30, marginTop: 10 }}>{s.note}</div></div>
       <Crowd people={people} onTap={onTap} size={z} room={!s.full} style={{ position: "absolute", left: 60, top: 196, width: 760, fontSize: 26 }} />
       {!s.full && <JoinCard qr={qr} size={290} style={{ position: "absolute", right: 56, top: 80, width: 370, fontSize: 26 }} />}
-      <LevelPick level={level} onPick={setLevel} say={{ easy: "Short rules and more time. Good with children.", hard: "All seven kinds of puzzle, and rules with a catch." }} style={{ position: "absolute", left: 60, top: 462, fontSize: 26 }} />
+      <LevelPick level={level} onPick={setLevel} say={{ easy: "Short rules and more time.", hard: "All seven puzzles, and rules with a catch." }} style={{ position: "absolute", left: 340, bottom: 44, display: "flex", alignItems: "center", gap: 20, fontSize: 24 }} />
       <button className="gg-btn go" data-first disabled={!s.ready} onClick={() => onStart({ level })} style={{ position: "absolute", left: 60, bottom: 44 }}>Start Game</button>
     </div>
   );
