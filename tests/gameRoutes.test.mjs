@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { safeNext } from "../components/pages.ts";
-import { GAMES } from "../lib/games/catalog.ts";
+import { GAMES, findGames } from "../lib/games/catalog.ts";
 
 const root = path.resolve(import.meta.dirname, "..");
 const dir = path.join(root, "app/api/games");
@@ -31,4 +31,14 @@ test("the shelf and the room never pull in a game's own code", () => {
 
 test("signing in on the TV comes back to Game Nights", () => {
   assert.equal(safeNext("/games"), "/games");
+});
+
+test("a game is found by its name, by a few of its letters, or by what it is about", () => {
+  const ids = (t) => findGames(t).map((g) => g.id);
+  assert.equal(ids("t")[0], "tambola");
+  assert.deepEqual(ids("Stack the"), ["tower"]);
+  assert.deepEqual(ids("stackth"), ["tower"]);
+  assert.deepEqual(ids("housie"), ["tambola"]);
+  assert.deepEqual(ids("zzz"), []);
+  assert.equal(ids("").length, GAMES.length);
 });

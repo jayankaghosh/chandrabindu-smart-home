@@ -34,3 +34,10 @@ export const GAMES: GameInfo[] = [
 export const gameInfo = (id: unknown): GameInfo | undefined => GAMES.find((g) => g.id === id);
 export const keepOf = (g: GameInfo) => g.keep ?? g.min;
 export const playersText = (g: GameInfo) => (g.max === null ? `${g.min} or more` : g.min === g.max ? `${g.min} players` : `${g.min} to ${g.max} players`);
+
+const plain = (t: string) => t.toLowerCase().replace(/[^a-z0-9]/g, "");
+/** By name, and from three letters on by what the shelf says about it too. Names that start with it come first. */
+export function findGames(text: string): GameInfo[] {
+  const t = plain(text), at = (g: GameInfo) => plain(g.name).indexOf(t);
+  return GAMES.filter((g) => at(g) >= 0 || (t.length > 2 && plain(g.line).includes(t))).sort((a, b) => Number(at(b) === 0) - Number(at(a) === 0));
+}
