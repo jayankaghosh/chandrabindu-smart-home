@@ -1,0 +1,384 @@
+// The one room of a game night: who is here, which game is on, and what each screen may see. All in memory, nothing on
+// disk. People belong to one game: each game picked has its own code to scan, and when it is stopped everyone is let
+// out and their selfies are gone. Screens only draw what they are sent and send back taps; the rules, clocks
+// and secrets stay here.
+import crypto from "node:crypto";
+import { gameInfo } from "./catalog.ts";
+import type { Act, Ctx, Game } from "./engine.ts";
+
+interface Player { id: string; token: string; name: string; photo?: { type: string; bytes: Buffer }; rev: number; wave?: { what: string; n: number } }
+type Who = { host: true } | { player: string | null; code?: string };
+type Screen = { who: Who; send: (json: string) => void; last: string };
+interface Playing { id: string; game: Game; state: unknown; ids: string[]; finished: boolean; paused: boolean; lobby?: boolean; clock?: Clock }
+interface Clock { type: string; endsAt: number; left: number; timer?: ReturnType<typeof setTimeout> }
+interface Deps { load(id: string): Promise<Game>; lights: { use(roomId: string | null): unknown; blink(): void } }
+export type HostAsk = { do: string; game?: unknown; id?: unknown; type?: unknown; data?: unknown; room?: unknown };
+
+const MAX_PEOPLE = 40;
+const MAX_SCREENS = 100;
+const MAX_PHOTO = 300_000;
+const NAME_MAX = 16;
+const FLUSH_MS = 20;
+/** A TV page that reloads is back well within this. */
+const AWAY_MS = 8_000;
+const ENDS_MS = 5 * 60_000;
+export const WAVES = ["laugh", "clap", "heart", "party"];
+
+const cleanName = (n: unknown) => (typeof n === "string" ? [...n.normalize("NFKC").replace(/[\s\p{C}]+/gu, " ").trim()].slice(0, NAME_MAX).join("").trim() : "");
+
+/** A small JPEG, which is what the phone makes of the selfie. Nothing else is kept or served. */
+function readPhoto(v: unknown): { type: string; bytes: Buffer } | null {
+  const m = typeof v === "string" && v.length <= MAX_PHOTO ? /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(v) : null;
+  const bytes = m && Buffer.from(m[1], "base64");
+  return bytes && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff ? { type: "image/jpeg", bytes } : null;
+}
+
+export class Room {
+  private deps: Deps;
+  private people = new Map<string, Player>();
+  private screens = new Set<Screen>();
+  private picked: string | null = null;
+  /** What a phone needs to join the picked game: in the QR code, or typed. */
+  code: string | null = null;
+  private lastCode: string | null = null;
+  private away = false;
+  /** Here, but not in the next game: tapped by the host, or came when it was full. */
+  private out = new Set<string>();
+  private playing: Playing | null = null;
+  private starting = false;
+  private lightsRoom: string | null = null;
+  private oops = false;
+  private flushing?: ReturnType<typeof setTimeout>;
+  private waiting?: ReturnType<typeof setTimeout>;
+
+  constructor(deps: Deps) {
+    this.deps = deps;
+  }
+
+  // ---- people
+
+  /** With the key of someone already here, changes their name or selfie. */
+  join(ask: { name?: unknown; photo?: unknown; code?: unknown }, token?: string): { token: string } | { error: string } {
+    const me = this.people.get(this.idOf(token) ?? "");
+    if (!me && !this.codeOk(ask.code)) return { error: "That game is over. Scan the new code on the TV." };
+    const name = cleanName(ask.name);
+    if (!name) return { error: "What should we call you?" };
+    const photo = ask.photo === undefined || ask.photo === null ? undefined : readPhoto(ask.photo);
+    if (photo === null) return { error: "That photo didn't work. Try another one." };
+    if ([...this.people.values()].some((p) => p !== me && p.name.toLowerCase() === name.toLowerCase())) return { error: `Someone here is already called ${name}` };
+    if (me) {
+      me.name = name;
+      if (photo) { me.photo = photo; me.rev++; }
+      this.changed();
+      return { token: me.token };
+    }
+    if (this.people.size >= MAX_PEOPLE) return { error: "The room is full." };
+    const p: Player = { id: crypto.randomBytes(6).toString("base64url"), token: crypto.randomBytes(24).toString("base64url"), name, photo, rev: photo ? 1 : 0 };
+    const max = gameInfo(this.picked)?.max;
+    if (max && this.inNext().length >= max) this.out.add(p.id);
+    this.people.set(p.id, p);
+    this.changed();
+    return { token: p.token };
+  }
+
+  private codeOk(code: unknown): boolean {
+    return this.code !== null && code === this.code;
+  }
+
+  idOf(token: string | undefined): string | undefined {
+    if (!token) return undefined;
+    const given = Buffer.from(token);
+    for (const p of this.people.values()) {
+      const real = Buffer.from(p.token);
+      if (given.length === real.length && crypto.timingSafeEqual(given, real)) return p.id;
+    }
+    return undefined;
+  }
+
+  photo(id: string) {
+    return this.people.get(id)?.photo;
+  }
+
+  leave(id: string): void {
+    if (!this.people.delete(id)) return;
+    this.out.delete(id);
+    const g = this.playing;
+    if (g?.ids.includes(id)) {
+      g.ids = g.ids.filter((x) => x !== id);
+      if (!g.finished) this.run({ by: "gone", id });
+    }
+    this.changed();
+  }
+
+  /** A tap on a player's phone. */
+  act(id: string, a: { type?: unknown; data?: unknown }): void {
+    const p = this.people.get(id);
+    if (!p || typeof a.type !== "string") return;
+    if (a.type === "wave") {
+      if (!WAVES.includes(String(a.data))) return;
+      p.wave = { what: String(a.data), n: (p.wave?.n ?? 0) + 1 };
+      return this.changed();
+    }
+    const g = this.playing;
+    if (!g || g.paused || g.finished || !g.ids.includes(id)) return;
+    this.run({ by: "player", id, type: a.type, data: a.data });
+  }
+
+  // ---- the host's remote. Returns what is wrong in plain words, or null.
+
+  async host(a: HostAsk): Promise<string | null> {
+    const g = this.playing;
+    const id = typeof a.id === "string" ? a.id : "";
+    switch (a.do) {
+      case "pick": {
+        const info = gameInfo(a.game);
+        if (!info || (g && !g.finished)) return "That game can't be opened now.";
+        this.shelf();
+        this.picked = info.id;
+        do this.code = String(crypto.randomInt(1000, 10_000)); while (this.code === this.lastCode);
+        this.lastCode = this.code;
+        break;
+      }
+      case "start":
+        return this.start();
+      case "sit":
+        if (!this.people.has(id)) break;
+        if (!this.out.delete(id)) this.out.add(id);
+        break;
+      case "remove":
+        this.leave(id);
+        break;
+      case "lobby":
+        // Between rounds, to let more people in. The finished game stays, for its scores.
+        if (g?.finished) g.lobby = true;
+        break;
+      case "pause":
+        this.pause();
+        break;
+      case "resume":
+        if (g?.paused) {
+          g.paused = false;
+          if (g.clock) this.after(g, Math.max(500, g.clock.left), g.clock.type);
+        }
+        break;
+      case "quit":
+        this.shelf();
+        break;
+      case "lights":
+        this.lightsRoom = typeof a.room === "string" ? a.room : null;
+        if (g && !g.finished) void this.deps.lights.use(this.lightsRoom);
+        break;
+      case "act":
+        if (g && !g.paused && !g.finished && typeof a.type === "string") this.run({ by: "host", type: a.type, data: a.data });
+        break;
+      default:
+        return "Unknown request";
+    }
+    this.changed();
+    return null;
+  }
+
+  private pause(): void {
+    const g = this.playing;
+    if (!g || g.finished || g.paused) return;
+    g.paused = true;
+    if (g.clock) { clearTimeout(g.clock.timer); g.clock.left = g.clock.endsAt - Date.now(); }
+  }
+
+  private inNext(): string[] {
+    return [...this.people.keys()].filter((id) => !this.out.has(id));
+  }
+
+  private async start(): Promise<string | null> {
+    const info = gameInfo(this.picked);
+    const last = this.playing;
+    if (!info || this.starting || (last && !last.finished)) return "That game can't be started now.";
+    this.starting = true;
+    try {
+      const game = last?.game ?? (await this.deps.load(info.id));
+      if (this.picked !== info.id || this.playing !== last) return "That game can't be started now.";
+      const ids = this.inNext();
+      if (ids.length < info.min) return `${info.name} needs ${info.min} ${info.min === 1 ? "player" : "players"}.`;
+      if (info.max && ids.length > info.max) return `Only ${info.max} can play ${info.name}. Tap someone to let them sit this one out.`;
+      const g: Playing = { id: info.id, game, state: undefined, ids, finished: false, paused: false };
+      this.playing = g;
+      this.oops = false;
+      void this.deps.lights.use(this.lightsRoom);
+      this.guard(() => { g.state = game.start(this.ctx(g), last?.state as never); });
+    } catch (e) {
+      console.error("[games]", e);
+      return "That game didn't open. Try again.";
+    } finally {
+      this.starting = false;
+    }
+    this.changed();
+    return null;
+  }
+
+  // ---- the game
+
+  private run(a: Act): void {
+    const g = this.playing;
+    if (g) this.guard(() => g.game.act(g.state, a, this.ctx(g)));
+    this.changed();
+  }
+
+  /** A mistake in one game must not take the night down with it. */
+  private guard(f: () => void): void {
+    try {
+      f();
+    } catch (e) {
+      console.error("[games]", e);
+      if (this.playing) { this.stop(this.playing); void this.deps.lights.use(null); }
+      this.playing = null;
+      this.oops = true;
+      this.changed();
+    }
+  }
+
+  private ctx(g: Playing): Ctx {
+    return {
+      players: g.ids,
+      name: (id) => this.people.get(id)?.name ?? "Someone",
+      after: (ms, type) => this.after(g, ms, type),
+      stop: () => this.stop(g),
+      finish: () => { this.stop(g); g.finished = true; },
+      random: Math.random,
+      shuffle: (list) => {
+        const l = [...list];
+        for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; }
+        return l;
+      },
+      blink: () => this.deps.lights.blink(),
+    };
+  }
+
+  private after(g: Playing, ms: number, type: string): void {
+    this.stop(g);
+    const timer = setTimeout(() => {
+      if (this.playing !== g || g.paused) return;
+      g.clock = undefined;
+      this.run({ by: "clock", type });
+    }, ms);
+    g.clock = { type, endsAt: Date.now() + ms, left: ms, timer };
+  }
+
+  private stop(g: Playing): void {
+    clearTimeout(g.clock?.timer);
+    g.clock = undefined;
+  }
+
+  /** Back to the shelf. The game, its clock, everyone in it and their selfies are let go. */
+  private shelf(): void {
+    if (this.playing) {
+      this.stop(this.playing);
+      void this.deps.lights.use(null);
+    }
+    this.playing = null;
+    this.picked = null;
+    this.code = null;
+    this.oops = false;
+    this.people.clear();
+    this.out.clear();
+  }
+
+  private hostIsBack(): void {
+    clearTimeout(this.waiting);
+    this.waiting = undefined;
+    this.away = false;
+  }
+
+  /** The TV was switched off or its page closed: hold the game for it, and after a while let everyone go. */
+  private hostIsGone(): void {
+    this.waiting = setTimeout(() => {
+      this.away = true;
+      this.pause();
+      this.changed();
+      this.waiting = setTimeout(() => {
+        this.hostIsBack();
+        this.shelf();
+        this.lightsRoom = null;
+        this.changed();
+      }, ENDS_MS);
+      this.waiting.unref?.();
+    }, AWAY_MS);
+    this.waiting.unref?.();
+  }
+
+  // ---- screens
+
+  /** `send` gets the whole picture for this screen now and after every change to it. Null when there are too many screens. */
+  attach(who: Who, send: (json: string) => void): (() => void) | null {
+    if (this.screens.size >= MAX_SCREENS) return null;
+    const s: Screen = { who, send, last: "" };
+    this.screens.add(s);
+    if ("host" in who) this.hostIsBack();
+    this.changed();
+    this.show(s);
+    return () => {
+      if (!this.screens.delete(s)) return;
+      if ("host" in who && ![...this.screens].some((x) => "host" in x.who)) this.hostIsGone();
+      this.changed();
+    };
+  }
+
+  private changed(): void {
+    this.flushing ??= setTimeout(() => {
+      this.flushing = undefined;
+      for (const s of [...this.screens]) this.show(s);
+    }, FLUSH_MS);
+  }
+
+  private show(s: Screen): void {
+    let json = "";
+    this.guard(() => { json = JSON.stringify("host" in s.who ? this.tv() : this.phone(s.who.player, s.who.code)); });
+    if (!json || json === s.last) return;
+    s.last = json;
+    // Each screen works out the clock from the difference between `now` and its own time.
+    s.send(`{"now":${Date.now()},${json.slice(1)}`);
+  }
+
+  private shared() {
+    const g = this.playing;
+    return {
+      phase: g && !g.lobby ? "playing" : this.picked ? "lobby" : "shelf",
+      game: this.picked,
+      finished: !!g?.finished && !g.lobby,
+      paused: !!g?.paused,
+      endsAt: g?.clock ? (g.paused ? null : g.clock.endsAt) : null,
+    };
+  }
+
+  private card(p: Player) {
+    return { id: p.id, name: p.name, photo: p.rev };
+  }
+
+  private tv() {
+    const g = this.playing;
+    const on = new Set([...this.screens].map((s) => ("player" in s.who ? s.who.player : null)));
+    return {
+      ...this.shared(),
+      players: [...this.people.values()].map((p) => ({ ...this.card(p), on: on.has(p.id), out: this.out.has(p.id), wave: p.wave })),
+      code: this.code,
+      lights: this.lightsRoom,
+      oops: this.oops,
+      view: g && !g.lobby ? g.game.tv(g.state, this.ctx(g)) : null,
+    };
+  }
+
+  private phone(id: string | null, code?: string) {
+    const me = this.people.get(id ?? "");
+    if (!me) return { ...this.shared(), away: this.away, codeOk: this.codeOk(code), me: null, playing: false, players: [], view: null };
+    const g = this.playing?.lobby ? null : this.playing;
+    const playing = !!g?.ids.includes(me.id);
+    return {
+      ...this.shared(),
+      away: this.away,
+      codeOk: true,
+      me: this.card(me),
+      playing: g ? playing : !this.out.has(me.id),
+      players: [...this.people.values()].map((p) => this.card(p)),
+      view: g && playing ? g.game.phone(g.state, me.id, this.ctx(g)) : null,
+    };
+  }
+}

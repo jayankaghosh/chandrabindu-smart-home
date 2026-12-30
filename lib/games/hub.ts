@@ -1,0 +1,75 @@
+// The house's side of a game night: the one room, what loads each game, and which lights a game may be lent.
+import { controlKind } from "../icons";
+import { getLoopGuard, isControlProtected, isMainsControl, isRoomLocked, isSuperProtectedControl } from "../config";
+import { getStatusLocal, setCommandLocal } from "../local";
+import { logAction } from "../logger";
+import { isChildLock } from "../panelLock";
+import { getCatalogDevice, getDeviceRoomId, getModel } from "../store";
+import type { Game } from "./engine";
+import { GameLights, type Bulb } from "./lights";
+import { Room } from "./room";
+
+// Each game's rules are read from disk the first time it is played.
+const LOAD: Record<string, () => Promise<{ default: Game }>> = {
+  liar: () => import("./liar"),
+};
+
+const untouchable = (deviceId: string, code: string) =>
+  isChildLock(code) || isControlProtected(deviceId, code) || isSuperProtectedControl(deviceId, code) || isMainsControl(deviceId, code);
+
+/** Rooms with lights a game may blink: plain on/off lights, nothing protected, no locked rooms. */
+export async function lightRooms(): Promise<{ id: string; name: string; bulbs: Bulb[] }[]> {
+  const { rooms } = await getModel();
+  return rooms
+    .filter((r) => !isRoomLocked(r.id))
+    .map((r) => ({
+      id: r.id,
+      name: r.name,
+      bulbs: r.devices.filter((d) => !d.bluetooth).flatMap((d) =>
+        d.functions
+          .filter((f) => f.type === "Boolean" && controlKind(f.name, f.code) === "light" && !untouchable(d.id, f.code))
+          .map((f) => ({ deviceId: d.id, code: f.code }))),
+    }))
+    .filter((r) => r.bulbs.length);
+}
+
+function makeRoom(): Room {
+  const lights = new GameLights({
+    limit: getLoopGuard,
+    async read(b) {
+      const device = await getCatalogDevice(b.deviceId);
+      const v = device && (await getStatusLocal(device)).find((s) => s.code === b.code)?.value;
+      return typeof v === "boolean" ? v : null;
+    },
+    async send(b, on) {
+      // Asked again each time: it may have been protected, or its room locked, since the game began.
+      const device = await getCatalogDevice(b.deviceId);
+      if (!device || untouchable(b.deviceId, b.code) || isRoomLocked(await getDeviceRoomId(b.deviceId))) throw new Error("not allowed");
+      await setCommandLocal(device, [{ code: b.code, value: on }]);
+    },
+  });
+  return new Room({
+    load: async (id) => (await LOAD[id]()).default,
+    lights: {
+      blink: () => lights.blink(),
+      async use(roomId) {
+        try {
+          const room = roomId ? (await lightRooms()).find((r) => r.id === roomId) : undefined;
+          if (room) logAction("GAME_LIGHTS", { room: room.name, lights: room.bulbs.length });
+          await lights.use(room?.bulbs ?? []);
+        } catch (e) {
+          console.error("[games]", e);
+        }
+      },
+    },
+  });
+}
+
+/** One room for the house. On globalThis, because every route is its own bundle. */
+export function gameRoom(): Room {
+  const g = globalThis as unknown as { __games?: Room };
+  return (g.__games ??= makeRoom());
+}
+
+/** The cookie that says which player a phone is. Worth nothing outside this game's room. */
+export const PLAYER_COOKIE = "gn_player";

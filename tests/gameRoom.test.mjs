@@ -1,0 +1,237 @@
+// The room every game is played in: joining, coming back, secrets, clocks, pausing, leaving.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { Room } from "../lib/games/room.ts";
+
+const PHOTO = `data:image/jpeg;base64,${Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]).toString("base64")}`;
+
+/** A game with one of everything: a secret per player, a clock, a score that carries on. */
+const toy = {
+  start: (ctx, last) => {
+    ctx.after(10_000, "end");
+    return { taps: {}, rounds: (last?.rounds ?? 0) + 1, gone: [], over: false };
+  },
+  act: (s, a, ctx) => {
+    if (a.by === "player" && a.type === "tap") s.taps[a.id] = (s.taps[a.id] ?? 0) + 1;
+    if (a.by === "player" && a.type === "crash") throw new Error("bug");
+    if (a.by === "gone") s.gone.push(a.id);
+    if (a.by === "clock") { s.over = true; ctx.finish(); }
+  },
+  tv: (s, ctx) => ({ rounds: s.rounds, over: s.over, gone: s.gone.length, total: Object.values(s.taps).reduce((a, b) => a + b, 0), names: ctx.players.map(ctx.name) }),
+  phone: (s, id) => ({ secret: `for ${id}`, taps: s.taps[id] ?? 0 }),
+};
+
+async function rig(t, { names = ["Riya", "Arjun", "Dida"], start = true } = {}) {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: 1_000_000 });
+  const loaded = [];
+  const lights = { used: [], use(b) { this.used.push(b); }, blink() {} };
+  const room = new Room({ load: async (id) => { loaded.push(id); return toy; }, lights });
+  const seen = {};
+  const watch = (key, as) => room.attach(as, (json) => (seen[key] ??= []).push(JSON.parse(json)));
+  const offHost = watch("tv", { host: true });
+  await room.host({ do: "pick", game: "liar" });
+  const code = room.code;
+  const tokens = names.map((name) => room.join({ name, photo: PHOTO, code }).token);
+  const ids = tokens.map((k) => room.idOf(k));
+  ids.forEach((id, i) => watch(names[i], { player: id }));
+  const go = async (ms = 40) => { t.mock.timers.tick(ms); await new Promise((r) => setImmediate(r)); t.mock.timers.tick(40); };
+  const last = (k) => seen[k].at(-1);
+  if (start) assert.equal(await room.host({ do: "start" }), null);
+  await go();
+  return { room, code, seen, last, watch, tokens, ids, go, loaded, lights, offHost };
+}
+
+test("a game's code is asked for when it starts, not when it is picked", async (t) => {
+  const { room, loaded } = await rig(t, { start: false });
+  assert.deepEqual(loaded, []);
+  await room.host({ do: "start" });
+  assert.deepEqual(loaded, ["liar"]);
+});
+
+test("each phone gets its own secret and nobody else's, and the TV gets none", async (t) => {
+  const { seen, ids } = await rig(t);
+  for (const [i, name] of ["Riya", "Arjun", "Dida"].entries()) {
+    const all = JSON.stringify(seen[name]);
+    assert.ok(all.includes(`for ${ids[i]}`));
+    for (const other of ids) if (other !== ids[i]) assert.ok(!all.includes(`for ${other}`));
+  }
+  assert.ok(!JSON.stringify(seen.tv).includes("secret"));
+});
+
+test("no screen is ever told a player's key", async (t) => {
+  const { seen, tokens } = await rig(t);
+  for (const k of tokens) assert.ok(!JSON.stringify(seen).includes(k));
+});
+
+test("a change reaches only the screens it changes", async (t) => {
+  const { room, seen, ids, go } = await rig(t);
+  const before = { ...Object.fromEntries(Object.entries(seen).map(([k, v]) => [k, v.length])) };
+  for (let i = 0; i < 5; i++) room.act(ids[0], { type: "tap" });
+  await go();
+  assert.equal(seen.Riya.length, before.Riya + 1, "five taps in a moment are one message");
+  assert.equal(seen.Riya.at(-1).view.taps, 5);
+  assert.equal(seen.Arjun.length, before.Arjun);
+});
+
+test("a phone that slept comes back to the same place with its key", async (t) => {
+  const { room, tokens, ids, last, watch, go } = await rig(t);
+  room.act(ids[1], { type: "tap" });
+  assert.equal(room.idOf(tokens[1]), ids[1]);
+  watch("again", { player: ids[1] });
+  await go();
+  assert.equal(last("again").view.taps, 1);
+  assert.equal(room.join({ name: "Arjun", photo: PHOTO }, tokens[1]).token, tokens[1]);
+  assert.equal(last("tv").players.length, 3);
+  assert.equal(room.idOf("made-up"), undefined);
+});
+
+test("too few can't start", async (t) => {
+  const { room } = await rig(t, { names: ["Riya", "Arjun"], start: false });
+  assert.match(await room.host({ do: "start" }), /3/);
+});
+
+test("someone who joins during a game waits, and is in the next round", async (t) => {
+  const { room, last, watch, go } = await rig(t);
+  const { token } = room.join({ name: "Kabir", code: room.code });
+  watch("Kabir", { player: room.idOf(token) });
+  await go();
+  assert.equal(last("Kabir").playing, false);
+  assert.equal(last("Kabir").view, null);
+  room.act(room.idOf(token), { type: "tap" });
+  await go(10_000);
+  assert.equal(last("tv").view.total, 0, "a watcher's taps don't count");
+  assert.equal(last("tv").finished, true);
+  await room.host({ do: "start" });
+  await go();
+  assert.equal(last("Kabir").playing, true);
+  assert.equal(last("tv").view.rounds, 2, "the last game's scores carry on");
+});
+
+test("a full game: the next one sits out until the host swaps someone", async (t) => {
+  const names = Array.from({ length: 11 }, (_, i) => `P${i}`);
+  const { room, last, ids, go } = await rig(t, { names: names.slice(0, 10), start: false });
+  room.join({ name: "P10", code: room.code });
+  await go();
+  assert.deepEqual(last("tv").players.filter((p) => p.out).map((p) => p.name), ["P10"]);
+  await room.host({ do: "sit", id: ids[0] });
+  await room.host({ do: "sit", id: last("tv").players.at(-1).id });
+  assert.equal(await room.host({ do: "start" }), null);
+  await go();
+  assert.equal(last("P0").playing, false);
+});
+
+test("pausing stops the clock and the taps, and the clock goes on from where it was", async (t) => {
+  const { room, last, ids, go } = await rig(t);
+  await go(4000);
+  await room.host({ do: "pause" });
+  await go();
+  assert.equal(last("Riya").paused, true);
+  room.act(ids[0], { type: "tap" });
+  await go(60_000);
+  assert.equal(last("tv").view.over, false);
+  assert.equal(last("tv").view.total, 0);
+  await room.host({ do: "resume" });
+  await go();
+  assert.ok(last("tv").endsAt - Date.now() > 5000);
+  await go(6000);
+  assert.equal(last("tv").view.over, true);
+});
+
+test("stopping a game lets every phone out, deletes the selfies and kills the clock", async (t) => {
+  const { room, last, ids, tokens, go, lights } = await rig(t);
+  await room.host({ do: "quit" });
+  await go(20_000);
+  assert.equal(last("tv").phase, "shelf");
+  assert.deepEqual(last("tv").players, []);
+  for (const name of ["Riya", "Arjun", "Dida"]) {
+    assert.equal(last(name).me, null);
+    assert.equal(last(name).view, null);
+  }
+  assert.equal(room.idOf(tokens[0]), undefined);
+  assert.equal(room.photo(ids[0]), undefined);
+  assert.deepEqual(lights.used.at(-1), null, "the lights are given back");
+});
+
+test("the next game needs its own code; the old one no longer lets anyone in", async (t) => {
+  const { room, code, tokens, watch, last, go } = await rig(t);
+  await room.host({ do: "quit" });
+  assert.equal(room.code, null);
+  assert.ok(room.join({ name: "Riya", code }, tokens[0]).error, "nothing to join yet");
+  await room.host({ do: "pick", game: "liar" });
+  assert.notEqual(room.code, code);
+  assert.ok(room.join({ name: "Riya", code }, tokens[0]).error, "the old code");
+  assert.ok(room.join({ name: "Riya" }, tokens[0]).error, "no code");
+  watch("old", { player: null, code });
+  watch("new", { player: null, code: room.code });
+  await go();
+  assert.equal(last("old").codeOk, false);
+  assert.equal(last("new").codeOk, true);
+  assert.ok(!JSON.stringify([last("old"), last("new")]).includes(room.code), "a phone is never told the code");
+  assert.ok(room.join({ name: "Riya", code: room.code }).token);
+});
+
+test("the same game again needs no new scan, and more people can be let in between rounds", async (t) => {
+  const { room, code, last, go } = await rig(t);
+  await go(10_000);
+  await room.host({ do: "lobby" });
+  await go();
+  assert.equal(last("tv").phase, "lobby");
+  assert.equal(last("Riya").phase, "lobby");
+  assert.equal(room.code, code);
+  room.join({ name: "Kabir", code });
+  await room.host({ do: "start" });
+  await go();
+  assert.equal(last("tv").view.rounds, 2, "scores carry on");
+  assert.equal(last("tv").view.names.length, 4);
+});
+
+test("the TV goes off: the game waits for it, and lets everyone out if it stays away", async (t) => {
+  const { room, last, watch, offHost, ids, go } = await rig(t);
+  offHost();
+  await go(3000);
+  assert.equal(last("Riya").away, false, "a reload isn't worth a message");
+  await go(6000);
+  assert.equal(last("Riya").away, true);
+  assert.equal(last("Riya").paused, true);
+  const off = watch("tv2", { host: true });
+  await go();
+  assert.equal(last("Riya").away, false);
+  assert.equal(last("tv2").paused, true, "the TV asks whether to go on");
+  await room.host({ do: "resume" });
+  off();
+  await go(10_000);
+  await go(5 * 60_000);
+  assert.equal(last("Riya").me, null);
+  assert.equal(room.photo(ids[0]), undefined);
+  assert.equal(room.code, null);
+});
+
+test("leaving mid-game tells the game, and the phone is out", async (t) => {
+  const { room, last, ids, tokens, go } = await rig(t);
+  room.leave(ids[2]);
+  await go();
+  assert.equal(last("tv").view.gone, 1);
+  assert.deepEqual(last("tv").view.names, ["Riya", "Arjun"]);
+  assert.equal(last("Dida").me, null);
+  assert.equal(room.idOf(tokens[2]), undefined);
+});
+
+test("a round that breaks goes back to the lobby with everyone still in", async (t) => {
+  t.mock.method(console, "error", () => {});
+  const { room, last, ids, go } = await rig(t);
+  room.act(ids[0], { type: "crash" });
+  await go();
+  assert.equal(last("tv").phase, "lobby");
+  assert.ok(last("tv").oops);
+  assert.equal(last("tv").players.length, 3);
+});
+
+test("names and selfies are checked", async (t) => {
+  const { room, ids, code } = await rig(t, { start: false });
+  assert.deepEqual(room.join({ name: "  ", code }), { error: "What should we call you?" });
+  assert.equal(room.join({ name: "Riya", code }).error, "Someone here is already called Riya");
+  assert.ok(room.join({ name: "Svg", photo: `data:image/svg+xml;base64,${Buffer.from("<svg/>").toString("base64")}`, code }).error);
+  assert.ok(room.join({ name: "Big", photo: PHOTO + "A".repeat(400_000), code }).error);
+  assert.equal(room.photo(ids[0]).type, "image/jpeg");
+  assert.equal(room.join({ name: "x".repeat(80), code }).token.length, 32);
+});
