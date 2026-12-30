@@ -1076,11 +1076,27 @@ describe('About', () => {
     o.view.unmount();
     const view = await see();
     expect(view.getByLabelText('1999  ·  Directed by Ann Lee. Long.')).toBeTruthy();
+    // One part at a time.
+    expect(view.queryByLabelText('Cy, Neo')).toBeNull();
+    await press(view, 'Cast, closed');
     expect(view.getByLabelText('Cy, Neo')).toBeTruthy();
     expect(view.getByLabelText('Di')).toBeTruthy();
+    expect(view.queryByText('Long.')).toBeNull();
+    await press(view, 'Trivia, closed');
     expect(view.getByText('Fact')).toBeTruthy();
+    expect(view.queryByLabelText('Di')).toBeNull();
+    await press(view, 'Trivia, open');
+    expect(view.queryByText('Fact')).toBeNull();
+    await press(view, 'Trivia, closed');
     await tap('left');
     expect(view.queryByText('Fact')).toBeNull();
+  });
+
+  it('opens on the first part there is', async () => {
+    answer({title: 'Film', year: null, directors: [], description: '', cast: [], trivia: ['Fact']});
+    const view = await see();
+    expect(view.getByText('Fact')).toBeTruthy();
+    expect(view.queryByText('Story')).toBeNull();
   });
 
   it('says so when nothing is known', async () => {

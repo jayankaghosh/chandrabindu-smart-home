@@ -115,6 +115,7 @@ final class TheatreTests: XCTestCase {
         StubProtocol.replies["/api/drive/about"] = .init(status: 200, body: #"{"about":{"title":"A","year":1999,"directors":["Ann Lee","Bo Chen"],"description":"Long.","cast":[{"name":"Cy","character":"Neo","photo":"p.jpg"},{"name":"Di"}],"trivia":["Fact"]}}"#)
         let a = try await client().about("a.mkv")
         XCTAssertEqual(a?.madeLine, "1999  ·  Directed by Ann Lee, Bo Chen")
+        XCTAssertEqual(a?.parts.first, .story)
         XCTAssertEqual(a?.cast, [.init(name: "Cy", character: "Neo", photo: "p.jpg"), .init(name: "Di")])
         XCTAssertEqual(a?.isBare, false)
         StubProtocol.replies["/api/drive/about"] = .init(status: 200, body: #"{"about":null}"#)

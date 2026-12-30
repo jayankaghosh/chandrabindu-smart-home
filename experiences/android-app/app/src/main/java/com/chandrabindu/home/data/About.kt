@@ -13,6 +13,18 @@ data class About(val year: Int?, val directors: List<String>, val description: S
 
     val bare: Boolean get() = madeLine.isEmpty() && description.isEmpty() && cast.isEmpty() && trivia.isEmpty()
 
+    /** What there is to open, in order. About starts with the first one open. */
+    enum class Part { Story, Cast, Trivia }
+
+    val parts: List<Part>
+        get() = Part.entries.filter {
+            when (it) {
+                Part.Story -> madeLine.isNotEmpty() || description.isNotEmpty()
+                Part.Cast -> cast.isNotEmpty()
+                Part.Trivia -> trivia.isNotEmpty()
+            }
+        }
+
     companion object {
         const val NONE = "Nothing more is known about this one yet."
         const val LOST = "The hub didn't answer. Open About again to try once more."

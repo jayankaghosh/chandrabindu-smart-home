@@ -607,6 +607,7 @@ real time when the gateway is up.
     a later episode, so clients only draw it. One small file per title, read when About opens, so `library.json` stays small; photos
     go through `/api/drive/thumb`. The Vega types and texts (`experiences/vega-app/src/drive/about.ts`) are shared with the web.
     The TVs' row says "Subtitles" and "Next" so that seven buttons fit.
+    Story, Cast and Trivia fold: one open at a time, the first there is (`aboutParts`) when About opens, the same on every client.
   - **Likes and suggestions** (`lib/driveTaste.ts`, `/api/drive/taste`, `data/driveTaste/<username>.json`): GET gives
     `{ratings, suggested, wanted, rows, best, due}` (`rows`: `groupsFor` picks up to 15 of the library's narrow groups for this person, a
     like or dislike weighing 3, watching now 2, watched 1, a title those suggest 0.5, over the root of the group's size; below

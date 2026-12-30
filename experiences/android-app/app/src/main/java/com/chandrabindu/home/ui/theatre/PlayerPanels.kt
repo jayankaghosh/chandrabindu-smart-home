@@ -127,6 +127,8 @@ private fun PanelItem(
     icon: ImageVector? = null,
     on: Boolean? = null,
     sw: Boolean? = null,
+    /** A heading that opens and closes what is under it. */
+    open: Boolean? = null,
     now: Boolean = false,
     dim: Boolean = false,
     left: (@Composable () -> Unit)? = null,
@@ -134,6 +136,7 @@ private fun PanelItem(
 ) {
     val says = when {
         sw != null -> if (sw) "On" else "Off"
+        open != null -> if (open) "Open" else "Closed"
         on == true -> "Chosen"
         else -> null
     }
@@ -156,6 +159,7 @@ private fun PanelItem(
                     Box(Modifier.size(20.dp).clip(CircleShape).background(Color.White))
                 }
             }
+            open?.let { SIcon(if (it) Lucide.ChevronUp else Lucide.ChevronDown, 22.dp, Tw.slate400) }
         }
     }
 }
@@ -203,7 +207,7 @@ private fun Words(text: String, modifier: Modifier = Modifier, head: String = ""
     }
 }
 
-/** What the video at [path] is, who made it and who is in it. */
+/** What the video at [path] is, who made it and who is in it, one part open at a time. */
 @Composable
 internal fun BoxScope.AboutPanel(repo: HomeRepository, path: String, onClose: (() -> Unit)? = null) {
     var about by remember(path) { mutableStateOf<About?>(null) }
@@ -220,20 +224,27 @@ internal fun BoxScope.AboutPanel(repo: HomeRepository, path: String, onClose: ((
     SidePanel("About", onClose = onClose) {
         val a = about ?: return@SidePanel note.let { if (it != null) PanelNote(it) else Spinner(24.dp, Color.White, Modifier.padding(10.dp)) }
         val start = rememberKeyFocus()
-        LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = ListPadding) {
-            item { Words(a.description, Modifier.focusRequester(start), a.madeLine) }
-            if (a.cast.isNotEmpty()) item { Section("Cast") }
-            items(a.cast) { p ->
-                PanelItem(p.name, small = p.character, left = {
-                    // The person's icon stays when there is no photo, or it doesn't load.
-                    Box(Modifier.size(52.dp).clip(CircleShape).background(PicBg), contentAlignment = Alignment.Center) {
-                        SIcon(Lucide.User, 26.dp, Tw.slate400)
-                        p.photo?.let { Thumb(repo, it, Modifier.fillMaxSize()) }
+        var open by remember { mutableStateOf<About.Part?>(a.parts.first()) }
+        val list = rememberLazyListState()
+        // The headings are all near the top, so the one pressed stays in view.
+        LaunchedEffect(open) { list.scrollToItem(0) }
+        LazyColumn(Modifier.weight(1f).fillMaxWidth(), list, contentPadding = ListPadding) {
+            a.parts.forEachIndexed { i, part ->
+                item(part.name) { PanelItem(part.name, if (i == 0) Modifier.focusRequester(start) else Modifier, open = part == open) { open = part.takeIf { it != open } } }
+                if (part == open) when (part) {
+                    About.Part.Story -> item { Words(a.description, head = a.madeLine) }
+                    About.Part.Cast -> items(a.cast) { p ->
+                        PanelItem(p.name, small = p.character, left = {
+                            // The person's icon stays when there is no photo, or it doesn't load.
+                            Box(Modifier.size(52.dp).clip(CircleShape).background(PicBg), contentAlignment = Alignment.Center) {
+                                SIcon(Lucide.User, 26.dp, Tw.slate400)
+                                p.photo?.let { Thumb(repo, it, Modifier.fillMaxSize()) }
+                            }
+                        }) {}
                     }
-                }) {}
+                    About.Part.Trivia -> items(a.trivia) { Words(it) }
+                }
             }
-            if (a.trivia.isNotEmpty()) item { Section("Trivia") }
-            items(a.trivia) { Words(it) }
         }
     }
 }

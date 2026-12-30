@@ -2,8 +2,8 @@
 
 // The player's side panels: Episodes, Audio and subtitles, About, Speed and Lights. The film goes on beside them.
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Check, House as HouseIcon, Lightbulb, Minus, Plus, User, Wand2, X } from "lucide-react";
-import { ABOUT_LOST, ABOUT_NONE, aboutUrl, isBare, madeLine, type About } from "@tv/drive/about";
+import { Check, ChevronDown, House as HouseIcon, Lightbulb, Minus, Plus, User, Wand2, X } from "lucide-react";
+import { ABOUT_LOST, ABOUT_NONE, aboutParts, aboutUrl, isBare, madeLine, type About, type AboutPart } from "@tv/drive/about";
 import { isTileShown, primaryValue, roomLocked, stepValue, tilesOf } from "@tv/home/controls";
 import type { Track } from "@tv/drive/mkv/mkv";
 import { parseResume, isFinished, timeLeft } from "@tv/drive/resume";
@@ -63,29 +63,40 @@ export function SoundPanel({ audios, audio, onAudio, subs, chosen, onSubs, size,
   );
 }
 
-/** What the title is, who made it and who is in it. The arrow keys go from one part to the next. */
+/** What the title is, who made it and who is in it, one part open at a time. The arrow keys go from one row to the next. */
 export function AboutPanel({ path, onClose }: { path: string; onClose: () => void }) {
   const [about, setAbout] = useState<About | null>();
   const [lost, setLost] = useState(false);
+  // Undefined until one is pressed: the first is open.
+  const [picked, setPicked] = useState<AboutPart | null>();
   useEffect(() => {
     let live = true;
     call<{ about: About | null }>(aboutUrl(path)).then((r) => live && setAbout(r.about ?? null), () => live && setLost(true));
     return () => { live = false; };
   }, [path]);
   const a = about && !isBare(about) ? about : null;
+  const parts = a ? aboutParts(a) : [];
+  const open = picked === undefined ? parts[0] : picked;
+  const inside = (p: AboutPart, a: About) =>
+    p === "Story" ? <li key="story" tabIndex={0} className={s.words}>{madeLine(a) && <small>{madeLine(a)}</small>}{a.description}</li>
+    : p === "Trivia" ? a.trivia.map((t, i) => <li key={`t${i}`} tabIndex={0} className={s.words}>{t}</li>)
+    : a.cast.map((c, i) => (
+        <li key={`c${i}`} tabIndex={0} className={s.person}>
+          <span className={s.face}><User />{c.photo && <Picture urls={[thumbUrl(c.photo)]} className={s.cover} />}</span>
+          <span><b>{c.name}</b>{c.character && <small>{c.character}</small>}</span>
+        </li>
+      ));
   return (
     <Panel title="About" onClose={onClose}>
       {!a && <li className={s.panelNote} role="status">{lost ? ABOUT_LOST : about === undefined ? "Loading" : ABOUT_NONE}</li>}
-      {a && <li tabIndex={0} className={s.words}>{madeLine(a) && <small>{madeLine(a)}</small>}{a.description}</li>}
-      {a && a.cast.length > 0 && <Section>Cast</Section>}
-      {a?.cast.map((p, i) => (
-        <li key={i} tabIndex={0} className={s.person}>
-          <span className={s.face}><User />{p.photo && <Picture urls={[thumbUrl(p.photo)]} className={s.cover} />}</span>
-          <span><b>{p.name}</b>{p.character && <small>{p.character}</small>}</span>
-        </li>
-      ))}
-      {a && a.trivia.length > 0 && <Section>Trivia</Section>}
-      {a?.trivia.map((t, i) => <li key={i} tabIndex={0} className={s.words}>{t}</li>)}
+      {a && parts.map((p) => [
+        <li key={p}>
+          <button className={cx(s.choice, s.fold)} aria-expanded={p === open} onClick={(e) => { e.currentTarget.closest("ul")?.scrollTo(0, 0); setPicked(p === open ? null : p); }}>
+            <span>{p}</span><ChevronDown />
+          </button>
+        </li>,
+        p === open && inside(p, a),
+      ])}
     </Panel>
   );
 }

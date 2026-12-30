@@ -12,7 +12,7 @@ import {useRemote} from '../tv/keys';
 import {Focusable} from '../ui/Focusable';
 import {Icon, IconName} from '../ui/Icon';
 import {SAFE, Tw} from '../ui/theme';
-import {About, ABOUT_LOST, ABOUT_NONE, aboutUrl, isBare, madeLine, Person} from './about';
+import {About, ABOUT_LOST, ABOUT_NONE, AboutPart, aboutParts, aboutUrl, isBare, madeLine, Person} from './about';
 import {authImageSource} from './authImage';
 import {Track} from './mkv/mkv';
 import {ACCENT, CueSize} from './PlayerParts';
@@ -30,6 +30,8 @@ type RowProps = {
   on?: boolean;
   /** An on/off switch at the end. */
   sw?: boolean;
+  /** A heading that opens and closes what is under it. */
+  open?: boolean;
   now?: boolean;
   dim?: boolean;
   preferred?: boolean;
@@ -40,8 +42,8 @@ type RowProps = {
   onBlur?: () => void;
 };
 
-const Row = ({label, small, says, icon, on, sw, now, dim, preferred, left, onPress, onFocus, onBlur}: RowProps) => {
-  const state = sw !== undefined ? (sw ? 'on' : 'off') : on ? 'chosen' : null;
+const Row = ({label, small, says, icon, on, sw, open, now, dim, preferred, left, onPress, onFocus, onBlur}: RowProps) => {
+  const state = sw !== undefined ? (sw ? 'on' : 'off') : open !== undefined ? (open ? 'open' : 'closed') : on ? 'chosen' : null;
   return (
     <Focusable
       label={[label, says ?? small, state, now && 'playing now'].filter(Boolean).join(', ')}
@@ -71,6 +73,11 @@ const Row = ({label, small, says, icon, on, sw, now, dim, preferred, left, onPre
               <View style={[styles.knob, sw && styles.knobOn]} />
             </View>
           )}
+          {open !== undefined && (
+            <View style={{transform: [{rotate: open ? '90deg' : '0deg'}]}}>
+              <Icon name="chevron-right" size={22} color={Tw.slate400} />
+            </View>
+          )}
         </View>
       )}
     </Focusable>
@@ -89,17 +96,24 @@ export const Panel = ({title, small, children}: {title: string; small?: string; 
   </View>
 );
 
-/** Rows that scroll with the focus. */
-const List = ({children}: {children: React.ReactNode[]}) => (
-  <FlatList
-    data={children.flat().filter(Boolean)}
-    keyExtractor={(x: any, i) => x.key ?? `${i}`}
-    renderItem={({item}) => item as React.ReactElement}
-    contentContainerStyle={styles.list}
-    initialNumToRender={20}
-    showsVerticalScrollIndicator={false}
-  />
-);
+/** Rows that scroll with the focus. A new `from` goes back to the top. */
+const List = ({children, from}: {children: React.ReactNode[]; from?: string | null}) => {
+  const list = useRef<FlatList>(null);
+  useEffect(() => {
+    if (from !== undefined) list.current?.scrollToOffset({offset: 0, animated: false});
+  }, [from]);
+  return (
+    <FlatList
+      ref={list}
+      data={(children as any[]).flat(2).filter(Boolean)}
+      keyExtractor={(x: any, i) => x.key ?? `${i}`}
+      renderItem={({item}) => item as React.ReactElement}
+      contentContainerStyle={styles.list}
+      initialNumToRender={20}
+      showsVerticalScrollIndicator={false}
+    />
+  );
+};
 
 export const SPEEDS = [0.75, 1, 1.25, 1.5, 2];
 export const SpeedPanel = ({speed, onPick}: {speed: number; onPick: (v: number) => void}) => (
@@ -144,8 +158,8 @@ export function SoundPanel({audios, audio, onAudio, subs, chosen, onSubs, size, 
 }
 
 /** Words to read: in focus they are lit, so that the remote can go down the panel. */
-const Words = ({head, text, preferred}: {head?: string; text: string; preferred?: boolean}) => (
-  <Focusable label={[head, text].filter(Boolean).join('. ')} radius={14} scale={1} preferred={preferred}>
+const Words = ({head, text}: {head?: string; text: string}) => (
+  <Focusable label={[head, text].filter(Boolean).join('. ')} radius={14} scale={1}>
     {focused => (
       <View style={[styles.words, focused && styles.rowOn]}>
         {!!head && <Text style={styles.made}>{head}</Text>}
@@ -166,6 +180,8 @@ const Face = ({person, lanBase, token}: {person: Person; lanBase: string; token:
 export function AboutPanel({path, lanBase, token}: {path: string; lanBase: string; token: string}) {
   const [about, setAbout] = useState<About | null>();
   const [lost, setLost] = useState(false);
+  // One part at a time. Undefined until one is pressed: the first is open.
+  const [picked, setPicked] = useState<AboutPart | null>();
   useEffect(() => {
     let live = true;
     request<{about: About | null}>(lanBase, aboutUrl(path), {token}).then(
@@ -183,14 +199,20 @@ export function AboutPanel({path, lanBase, token}: {path: string; lanBase: strin
       </Panel>
     );
   const a = about!;
+  const parts = aboutParts(a);
+  const open = picked === undefined ? parts[0] : picked;
+  const inside = {
+    Story: [<Words key="story" head={madeLine(a)} text={a.description} />],
+    Cast: a.cast.map((p, i) => <Row key={`c${i}`} label={p.name} small={p.character} left={<Face person={p} lanBase={lanBase} token={token} />} />),
+    Trivia: a.trivia.map((t, i) => <Words key={`t${i}`} text={t} />),
+  };
   return (
     <Panel key="about" title="About">
-      <List>
-        <Words key="story" head={madeLine(a)} text={a.description} preferred />
-        {a.cast.length > 0 && <Section key="cast" text="Cast" />}
-        {a.cast.map((p, i) => <Row key={`c${i}`} label={p.name} small={p.character} left={<Face person={p} lanBase={lanBase} token={token} />} />)}
-        {a.trivia.length > 0 && <Section key="trivia" text="Trivia" />}
-        {a.trivia.map((t, i) => <Words key={`t${i}`} text={t} />)}
+      <List from={open}>
+        {parts.map((p, i) => [
+          <Row key={p} label={p} open={p === open} preferred={i === 0} onPress={() => setPicked(p === open ? null : p)} />,
+          ...(p === open ? inside[p] : []),
+        ])}
       </List>
     </Panel>
   );

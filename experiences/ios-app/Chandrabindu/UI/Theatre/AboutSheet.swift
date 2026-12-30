@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// What the film or episode is, who made it and who is in it, over the player.
+/// What the film or episode is, who made it and who is in it, over the player. One part is open at a time.
 struct AboutSheet: View {
     @Environment(\.dismiss) private var dismiss
     let store: TheatreStore
@@ -8,6 +8,7 @@ struct AboutSheet: View {
     @State private var about: About?
     /// Nil while it loads.
     @State private var note: String?
+    @State private var open: About.Part?
 
     var body: some View {
         NavigationStack {
@@ -25,37 +26,47 @@ struct AboutSheet: View {
         .task {
             do {
                 let a = try await store.home.drive?.about(card.entry.path)
-                if let a, !a.isBare { about = a } else { note = "Nothing more is known about this one yet." }
+                if let a, !a.isBare { open = a.parts.first; about = a } else { note = "Nothing more is known about this one yet." }
             } catch { note = "The hub didn't answer. Open About again to try once more." }
         }
     }
 
     private func list(_ a: About) -> some View {
         List {
-            Section {
+            ForEach(a.parts, id: \.self) { part in
+                Section {
+                    DisclosureGroup(part.rawValue, isExpanded: Binding { open == part } set: { open = $0 ? part : nil }) { inside(part, a) }
+                        .font(.headline)
+                }
+            }
+        }
+        .tint(Stage.soft)
+    }
+
+    @ViewBuilder private func inside(_ part: About.Part, _ a: About) -> some View {
+        Group {
+            switch part {
+            case .story:
                 VStack(alignment: .leading, spacing: 6) {
                     if !a.madeLine.isEmpty { Text(a.madeLine).font(.subheadline).foregroundStyle(Stage.faint) }
                     if !a.description.isEmpty { Text(a.description) }
                 }
-            }
-            if !a.cast.isEmpty {
-                Section("Cast") {
-                    ForEach(Array(a.cast.enumerated()), id: \.offset) { _, p in
-                        HStack(spacing: 12) {
-                            FaceView(store: store, path: p.photo)
-                            VStack(alignment: .leading) {
-                                Text(p.name)
-                                if let c = p.character { Text(c).font(.subheadline).foregroundStyle(Stage.faint) }
-                            }
+            case .cast:
+                ForEach(Array(a.cast.enumerated()), id: \.offset) { _, p in
+                    HStack(spacing: 12) {
+                        FaceView(store: store, path: p.photo)
+                        VStack(alignment: .leading) {
+                            Text(p.name)
+                            if let c = p.character { Text(c).font(.subheadline).foregroundStyle(Stage.faint) }
                         }
-                        .accessibilityElement(children: .combine)
                     }
+                    .accessibilityElement(children: .combine)
                 }
-            }
-            if !a.trivia.isEmpty {
-                Section("Trivia") { ForEach(Array(a.trivia.enumerated()), id: \.offset) { Text($1) } }
+            case .trivia:
+                ForEach(Array(a.trivia.enumerated()), id: \.offset) { Text($1) }
             }
         }
+        .font(.body)
     }
 }
 
