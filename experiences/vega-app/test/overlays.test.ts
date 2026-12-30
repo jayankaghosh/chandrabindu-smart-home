@@ -36,7 +36,7 @@ beforeEach(() => {
     HouseOverlays = require('../src/home/Overlays').HouseOverlays;
   });
 });
-const el = (h: any, inDrive = false) => React.createElement(HouseOverlays, {house: h, inDrive}, React.createElement(Text, null, 'behind'));
+const el = (h: any, busy = false) => React.createElement(HouseOverlays, {house: h, busy}, React.createElement(Text, null, 'behind'));
 
 test('the app lock takes the place of every screen, swallows Back, and only an admin can unlock', async () => {
   const back = jest.spyOn(BackHandler, 'addEventListener');
