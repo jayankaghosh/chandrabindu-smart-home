@@ -1,11 +1,13 @@
 // The house's side of a game night: the one room, what loads each game, and which lights a game may be lent.
+import fs from "fs";
+import path from "path";
 import { controlKind } from "../icons";
 import { getLoopGuard, isControlProtected, isMainsControl, isRoomLocked, isSuperProtectedControl } from "../config";
 import { getStatusLocal, setCommandLocal } from "../local";
 import { logAction } from "../logger";
 import { isChildLock } from "../panelLock";
 import { getCatalogDevice, getDeviceRoomId, getModel } from "../store";
-import type { Game } from "./engine";
+import type { Game, GameRecord } from "./engine";
 import { GameLights, type Bulb } from "./lights";
 import { Room } from "./room";
 
@@ -14,6 +16,7 @@ const LOAD: Record<string, () => Promise<{ default: Game }>> = {
   liar: () => import("./liar"),
   tambola: () => import("./tambola"),
   ludo: () => import("./ludo"),
+  tower: () => import("./tower"),
 };
 
 const untouchable = (deviceId: string, code: string) =>
@@ -35,6 +38,18 @@ export async function lightRooms(): Promise<{ id: string; name: string; bulbs: B
     .filter((r) => r.bulbs.length);
 }
 
+/** The house records, one a game. */
+const RECORDS = path.join(process.cwd(), "data", "gameRecords.json");
+const records = {
+  all(): Record<string, GameRecord> {
+    try { return JSON.parse(fs.readFileSync(RECORDS, "utf8")); } catch { return {}; }
+  },
+  get: (id: string): GameRecord | null => records.all()[id] ?? null,
+  set(id: string, r: GameRecord): void {
+    try { fs.writeFileSync(RECORDS, JSON.stringify({ ...records.all(), [id]: r })); } catch (e) { console.error("[games]", e); }
+  },
+};
+
 function makeRoom(): Room {
   const lights = new GameLights({
     limit: getLoopGuard,
@@ -52,6 +67,7 @@ function makeRoom(): Room {
   });
   return new Room({
     load: async (id) => (await LOAD[id]()).default,
+    records,
     lights: {
       blink: () => lights.blink(),
       async use(roomId) {

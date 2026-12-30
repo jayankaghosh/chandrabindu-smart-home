@@ -11,6 +11,9 @@ export type Act =
   | { by: "come"; id: string }
   | { by: "back"; ms: number };
 
+/** The best anyone in this house ever did in a game. The only thing a game leaves behind. */
+export interface GameRecord { score: number; name: string; at: number }
+
 export interface Ctx {
   /** Everyone playing, in the order they joined. Someone who left is no longer here. */
   players: readonly string[];
@@ -23,6 +26,8 @@ export interface Ctx {
   now(): number;
   /** Forget a photo a player sent: only the ones a game still shows are kept. */
   drop(photo: string): void;
+  record(): GameRecord | null;
+  keep(record: GameRecord): void;
   random(): number;
   shuffle<T>(list: readonly T[]): T[];
   /** The house lights the host lent the game. Does nothing when there are none. See lights.ts for the limit. */

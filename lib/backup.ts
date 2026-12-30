@@ -23,6 +23,7 @@ const FILES = [
   "linkedDevices.json", // which linked devices were signed out: without it they would count again
   "tvSets.json", // which TV each stick is plugged into, and the key that TV gave the hub
   "confirmations.json", // what is asked before a film or series starts
+  "gameRecords.json", // the house record of each game
   "wattage.json", // learned switch wattages take weeks of switching to rebuild
 ];
 

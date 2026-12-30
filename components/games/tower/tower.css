@@ -1,0 +1,18 @@
+@font-face { font-family: "Bowlby One"; src: url("/games/fonts/bowlby-one.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: Figtree; font-weight: 600 700; src: url("/games/fonts/figtree.woff2") format("woff2"); font-display: swap; }
+.tw { --show: "Bowlby One"; --body: Figtree; --ink: #fff; --ring: #fff; --card: #fff4d6; --card-ink: #0a1a52; --go: #e2502c; --go-ink: #fff; --soft: #fff4d6; --soft-ink: #0a1a52; --line: #0a1a52; --on: #f5ad38; --on-ink: #0a1a52; --round: 8px; background: #0d2a86 url("/games/tower/sky.webp") 30% 100% / cover; }
+.tw.dim { background: linear-gradient(90deg, #0a1a5200 30%, #0a1a52d9 62%), #0d2a86 url("/games/tower/sky.webp") 50% 100% / cover; }
+.tw.dark { background: linear-gradient(#0a1a5299, #0a1a5299), #0d2a86 url("/games/tower/sky.webp") 50% 100% / cover; }
+.gn-tv .tw .gg-btn { box-shadow: 0 8px 0 #c9b887; } .gn-tv .tw .gg-btn.go { box-shadow: 0 8px 0 #8a2b15; } .gn-tv .tw .gg-btn.pick { box-shadow: none; background: #0a1a52; color: #fff; font: 700 23px Figtree; } .gn-tv .tw .gg-btn.pick[aria-pressed="true"] { background: #f5ad38; color: #0a1a52; }
+.tw-view { position: absolute; left: 0; top: 0; transition: transform 0.3s; will-change: transform; }
+.tw-view svg { position: absolute; overflow: visible; }
+.tw-move { will-change: transform; }
+.tw-fall { animation: tw-fall 0.9s cubic-bezier(0.5, 0, 1, 0.7) both; }
+@keyframes tw-fall { to { transform: translate(var(--fx), 760px) rotate(var(--fr)); } }
+.tw-pop { animation: tw-pop 0.25s; display: inline-block; }
+@keyframes tw-pop { 40% { transform: scale(1.25); } }
+.gn .tw-drop { flex: 1; min-height: 240px; margin-top: 24px; margin-bottom: 16px; border-radius: 16px; background: #e2502c; color: #fff; font: 400 66px "Bowlby One"; box-shadow: inset 0 3px 0 #f0876c, 0 14px 0 #8a2b15; touch-action: none; }
+.gn .tw-drop:active { transform: translateY(8px); box-shadow: inset 0 3px 0 #f0876c, 0 6px 0 #8a2b15; }
+.tw-you { animation: tw-you 0.5s 6; }
+@keyframes tw-you { 50% { background-color: #f5ad38; background-image: none; } }
+@media (prefers-reduced-motion: reduce) { .tw-view { transition: none; } .tw-pop, .tw-you { animation: none; } }

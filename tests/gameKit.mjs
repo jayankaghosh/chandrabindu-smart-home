@@ -11,6 +11,8 @@ export function kit(game, players, { last, how, random = Math.random } = {}) {
       finish: () => { k.clock = null; k.done = true; },
       now: () => time,
       drop: (p) => k.dropped.push(p),
+      record: () => k.record ?? null,
+      keep: (r) => { k.record = r; },
       random,
       shuffle: (list) => { const l = [...list]; for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return l; },
       blink: () => k.blinks++,

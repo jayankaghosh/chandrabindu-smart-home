@@ -1,10 +1,10 @@
-// The one room of a game night: who is here, which game is on, and what each screen may see. All in memory, nothing on
-// disk. People belong to one game: each game picked has its own code to scan, and when it is stopped everyone is let
+// The one room of a game night: who is here, which game is on, and what each screen may see. All in memory: only a
+// house record goes to disk. People belong to one game: each game picked has its own code to scan, and when it is stopped everyone is let
 // out and their selfies are gone. Screens only draw what they are sent and send back taps; the rules, clocks
 // and secrets stay here.
 import crypto from "node:crypto";
 import { gameInfo } from "./catalog.ts";
-import type { Act, Ctx, Game } from "./engine.ts";
+import type { Act, Ctx, Game, GameRecord } from "./engine.ts";
 
 interface Photo { type: string; bytes: Buffer }
 interface Player { id: string; token: string; name: string; photo?: Photo; rev: number; wave?: { what: string; n: number } }
@@ -12,7 +12,7 @@ type Who = { host: true } | { player: string | null; code?: string };
 type Screen = { who: Who; send: (json: string) => void; last: string; fed?: { id: string; n: number } };
 interface Playing { id: string; game: Game; state: unknown; ids: string[]; finished: boolean; paused: boolean; pausedAt: number; lobby?: boolean; photos: Map<string, Photo>; clock?: Clock }
 interface Clock { type: string; endsAt: number; left: number; timer?: ReturnType<typeof setTimeout> }
-interface Deps { load(id: string): Promise<Game>; lights: { use(roomId: string | null): unknown; blink(): void } }
+interface Deps { load(id: string): Promise<Game>; lights: { use(roomId: string | null): unknown; blink(): void }; records?: { get(game: string): GameRecord | null; set(game: string, r: GameRecord): void } }
 export type HostAsk = { do: string; game?: unknown; id?: unknown; type?: unknown; data?: unknown; room?: unknown; how?: unknown };
 
 const MAX_PEOPLE = 40;
@@ -270,6 +270,8 @@ export class Room {
       finish: () => { this.stop(g); g.finished = true; },
       now: Date.now,
       drop: (photo) => void g.photos.delete(photo),
+      record: () => this.deps.records?.get(g.id) ?? null,
+      keep: (r) => this.deps.records?.set(g.id, r),
       random: Math.random,
       shuffle: (list) => {
         const l = [...list];
