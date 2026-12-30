@@ -29,12 +29,17 @@
 .gn-shade { position: absolute; inset: 0; background: linear-gradient(90deg, #12063ab8, #12063a70 42%, #0000 64%), linear-gradient(0deg, #12063a8c, #0000 42%); }
 .gn-facts { display: flex; gap: 28px; font-size: 24px; font-weight: 800; }
 .gn-facts span { display: flex; align-items: center; gap: 9px; }
-.gn-boxes { position: absolute; left: 0; right: 0; bottom: 14px; padding: 20px 64px; display: flex; gap: 11px; overflow-x: auto; scrollbar-width: none; }
+/* Ten in a row. Two rows fit, and the top of a third says there is more below. */
+.gn-boxes { position: absolute; left: 0; right: 0; bottom: 0; max-height: calc(312px + var(--by)); padding: 14px 64px 16px; display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 12px; overflow-x: hidden; overflow-y: auto; scrollbar-width: none; }
 .gn-boxes::-webkit-scrollbar { display: none; }
-.gn-tv .gn-box { display: block; flex: 1 0 155px; max-width: 220px; scroll-margin: 0 64px; padding: 0; background: none; text-align: left; }
+.gn-tv .gn-box { display: block; min-width: 0; scroll-margin: 14px 0 28px; padding: 0; background: none; text-align: left; }
 .gn-tv .gn-box:focus { outline: none; }
-.gn-cover { display: block; position: relative; height: 210px; border-radius: 5px 5px 2px 2px; overflow: hidden; box-shadow: inset 7px 0 8px -3px #0005, inset 0 4px 2px #fff5; transition: transform 0.12s; }
-.gn-tv .gn-box:focus .gn-cover { transform: translateY(-6px) scale(1.04); outline: 5px solid #fff; }
+.gn-cover { display: block; position: relative; height: 130px; border-radius: 5px 5px 2px 2px; overflow: hidden; box-shadow: inset 5px 0 6px -3px #0005, inset 0 4px 2px #fff5; transition: transform 0.12s; }
+.gn-tv .gn-box:focus .gn-cover { transform: scale(1.06); outline: 5px solid #fff; }
+
+.gn-keys { display: grid; grid-template-columns: repeat(9, 1fr); gap: 9px; margin-top: 14px; }
+.gn-tv .gn-keys button { height: 56px; padding: 0; border-radius: 12px; background: #000a; font: 800 27px Nunito, sans-serif; display: flex; align-items: center; justify-content: center; }
+.gn-tv .gn-keys button:focus { background: #fff; color: #111; outline: none; }
 
 .gn-veil { position: absolute; inset: calc(0px - var(--by)) calc(0px - var(--bx)); z-index: 20; display: flex; align-items: center; justify-content: center; background: #041c1ed9; }
 .gn-card { width: 620px; padding: 40px 44px; border-radius: 22px; background: #fff8e6; color: #10292b; text-align: center; }

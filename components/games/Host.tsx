@@ -1,8 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
-import { Footprints, Lightbulb, Sofa, Timer, Users, X } from "lucide-react";
-import { GAMES, gameInfo, keepOf, playersText, type GameInfo } from "@/lib/games/catalog";
+import { Delete, Footprints, Lightbulb, Search, Sofa, Timer, Users, X } from "lucide-react";
+import { GAMES, findGames, gameInfo, keepOf, playersText, type GameInfo } from "@/lib/games/catalog";
 import { COVERS, TV } from "./shelf";
 import type { HostRoom, Person, Qr, TvGame } from "./types";
 import { useRemote } from "./useRemote";
@@ -29,6 +29,8 @@ export default function Host({ houseName }: { houseName: string }) {
   const [scale, setScale] = useState<{ k: number; x: number; y: number } | null>(null);
   const [sheet, setSheet] = useState<"quit" | "lights" | { person: string } | null>(null);
   const [note, setNote] = useState<string | null>(null);
+  /** What is looked for on the shelf. null: not searching. */
+  const [search, setSearch] = useState<string | null>(null);
   const [qr, setQr] = useState<Qr | null>(null);
   const [ui, setUi] = useState<{ id: string; game: TvGame } | null>(null);
 
@@ -104,12 +106,13 @@ export default function Host({ houseName }: { houseName: string }) {
     if (onNow) { toShelf(); return void tell({ do: "quit" }); }
     if (front?.how) return open({ game: front.game, how: false });
     if (front) return toShelf();
+    if (search !== null) return setSearch(null);
     location.assign("/");
   });
   useRemote(root, back, `${phase}|${room?.short}|${front?.game}|${front?.how}|${JSON.stringify(sheet)}|${ui?.id}`);
 
   // The Back button of a TV or browser: one spare step in the history while there is something to go back from.
-  const deep = !!onNow || !!front || !!sheet;
+  const deep = !!onNow || !!front || !!sheet || search !== null;
   useEffect(() => {
     if (!deep) return;
     if (!history.state?.gn) history.pushState({ ...history.state, gn: true }, "", location.href);
@@ -143,7 +146,7 @@ export default function Host({ houseName }: { houseName: string }) {
       page = <G.Lobby people={room.players} qr={qr} min={info.min} max={info.max} onStart={(how) => void tell({ do: "start", how })} onTap={(p) => setSheet({ person: p.id })} />;
     } else if (front?.how) page = <G.How onStart={() => void pick(info.id)} />;
     else page = <G.Details onStart={() => void pick(info.id)} onHow={() => open({ game: info.id, how: true })} />;
-  } else page = <Shelf room={room} houseName={houseName} onOpen={(id) => open({ game: id, how: false })} onLights={() => setSheet("lights")} onClose={back} />;
+  } else page = <Shelf room={room} houseName={houseName} search={search} onSearch={setSearch} onOpen={(id) => open({ game: id, how: false })} onLights={() => setSheet("lights")} onClose={back} />;
 
   const person = sheet && typeof sheet === "object" ? room?.players.find((p) => p.id === sheet.person) : undefined;
   return (
@@ -222,11 +225,36 @@ function Scenes({ id }: { id: string }) {
   );
 }
 
-function Shelf({ room, houseName, onOpen, onLights, onClose }: { room: HostRoom; houseName: string; onOpen: (id: string) => void; onLights: () => void; onClose: () => void }) {
+/** Letters for a remote. A real keyboard just types. */
+function Letters({ search, found, onSearch }: { search: string; found: number; onSearch: (s: string) => void }) {
+  const first = useRef<HTMLButtonElement>(null);
+  useEffect(() => { if (!search) first.current?.focus(); /* only as it opens */ }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <div style={{ position: "absolute", left: 64, top: 146, width: 640 }}>
+      <div role="status" className="gn-title" style={{ fontSize: 44, height: 56, whiteSpace: "nowrap", overflow: "hidden" }}>{search ? <>{search}<span style={{ fontSize: 24, marginLeft: 18 }}>{found ? `${found} ${found === 1 ? "game" : "games"}` : "No game like that"}</span></> : "Which game?"}</div>
+      <div className="gn-keys">
+        {[..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"].map((l, i) => <button key={l} ref={i ? undefined : first} onClick={() => onSearch(search + l.toLowerCase())}>{l}</button>)}
+        <button aria-label="Delete the last letter" onClick={() => onSearch(search.slice(0, -1))}><Delete size={28} aria-hidden /></button>
+      </div>
+    </div>
+  );
+}
+
+function Shelf({ room, houseName, search, onSearch, onOpen, onLights, onClose }: { room: HostRoom; houseName: string; search: string | null; onSearch: (s: string | null) => void; onOpen: (id: string) => void; onLights: () => void; onClose: () => void }) {
   const [filter, setFilter] = useState(0);
-  const games = GAMES.filter(FILTERS[filter].fits);
+  const games = search ? findGames(search) : GAMES.filter(FILTERS[filter].fits);
   const [at, setAt] = useState(games[0]?.id);
-  const info = games.find((g) => g.id === at) ?? games[0];
+  const info = games.find((g) => g.id === at) ?? games[0] ?? GAMES[0];
+  const type = useLatest((e: KeyboardEvent) => {
+    if (e.ctrlKey || e.metaKey || e.altKey || document.querySelector("[data-modal]")) return;
+    if (e.key === "Backspace" && search !== null) onSearch(search ? search.slice(0, -1) : null);
+    else if (/^[a-z0-9]$/i.test(e.key) || (e.key === " " && search)) onSearch((search ?? "") + e.key.toLowerCase());
+    else return;
+    e.preventDefault();
+    // Enter opens the first one found.
+    setTimeout(() => document.querySelector<HTMLElement>(".gn-box")?.focus());
+  });
+  useEffect(() => { addEventListener("keydown", type); return () => removeEventListener("keydown", type); }, [type]);
   // A filter that would hide nothing isn't worth a button.
   const filters = FILTERS.map((f, i) => ({ ...f, i, n: GAMES.filter(f.fits).length })).filter((f) => f.i === 0 || (f.n > 0 && f.n < GAMES.length));
   const chip = { padding: "9px 15px", borderRadius: 24, fontSize: 19, fontWeight: 800, whiteSpace: "nowrap" as const };
@@ -240,21 +268,24 @@ function Shelf({ room, houseName, onOpen, onLights, onClose }: { room: HostRoom;
       </div>
       <div style={{ position: "absolute", left: 64, right: 64, top: 86, display: "flex", flexWrap: "wrap", gap: 10 }}>
         {filters.length > 1 && filters.map((f) => (
-          <button key={f.name} aria-pressed={f.i === filter} onClick={() => setFilter(f.i)} style={{ ...chip, background: f.i === filter ? "#fff" : "#000a", color: f.i === filter ? "#111" : "#fff" }}>{f.i ? f.name : `All ${GAMES.length}`}</button>
+          <button key={f.name} aria-pressed={!search && f.i === filter} onClick={() => { setFilter(f.i); onSearch(null); }} style={{ ...chip, background: !search && f.i === filter ? "#fff" : "#000a", color: !search && f.i === filter ? "#111" : "#fff" }}>{f.i ? f.name : `All ${GAMES.length}`}</button>
         ))}
+        <button aria-pressed={search !== null} onClick={() => onSearch(search === null ? "" : null)} style={{ ...chip, background: search !== null ? "#fff" : "#000a", color: search !== null ? "#111" : "#fff", display: "flex", gap: 8, alignItems: "center" }}><Search size={20} strokeWidth={3} aria-hidden /> Search</button>
       </div>
+      {search !== null ? <Letters search={search} found={games.length} onSearch={onSearch} /> : (
       <div style={{ position: "absolute", left: 64, top: 148, width: 640 }}>
         <h2 className="gn-title" style={{ fontSize: 80 }}>{info.name}</h2>
         <p style={{ margin: "16px 0 20px", fontSize: 30, lineHeight: 1.3 }}>{info.line}</p>
         <div className="gn-facts"><span><Users size={26} aria-hidden />{playersText(info)}</span><span><Timer size={26} aria-hidden />{info.minutes} minutes</span><span>{info.place === "couch" ? <Sofa size={26} aria-hidden /> : <Footprints size={26} aria-hidden />}{info.place === "couch" ? "On the couch" : "On your feet"}</span></div>
       </div>
-      <div className="gn-boxes" onWheel={(e) => { e.currentTarget.scrollLeft += e.deltaY; }}>
+      )}
+      <div className="gn-boxes">
         {games.map((g, i) => {
           const c = COVERS[g.id];
           return (
             <button key={g.id} className="gn-box" data-first={i ? undefined : ""} aria-label={`${g.name}, ${playersText(g)}`} onFocus={() => setAt(g.id)} onMouseEnter={(e) => e.currentTarget.focus({ preventScroll: true })} onClick={() => onOpen(g.id)}>
               <span className="gn-cover" style={{ background: c.bg, color: c.ink }}>
-                <span className="gn-title" style={{ position: "absolute", left: 15, right: 6, top: 14, fontSize: 27 }}>{g.name}</span>
+                <span className="gn-title" style={{ position: "absolute", left: 11, right: 4, top: 9, fontSize: 18 }}>{g.name}</span>
                 {c.art}
               </span>
             </button>
