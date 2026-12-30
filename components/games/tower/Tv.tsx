@@ -71,7 +71,7 @@ const Play: TvGame["Play"] = ({ room, view: v, qr, who, act, onAgain, onMore, on
           return (
             <div key={id}>
               <svg width="1" height="1" style={{ position: "absolute", left: x, top: 530, overflow: "visible" }} aria-hidden>{Array.from({ length: n }, (_, k) => <Box key={k} b={[k * 0.8, 64 - k * 0.4, k * 0.4, 64 - k * 0.8]} y={k * h} h={h} n={k + i * 2} />)}</svg>
-              <Face p={who(id)} size={z} style={{ position: "absolute", left: x - z / 2, top: top - z + 12, boxShadow: `0 0 0 ${i ? 4 : 6}px ${i ? "#fff" : "#f5ad38"}` }} />
+              <Face p={who(id)} size={z} style={{ position: "absolute", left: x - z / 2, top: top - z + 12, boxShadow: `0 0 0 ${i ? 4 : 6}px ${i ? "#fff" : "#ffc51c"}` }} />
               <div style={{ position: "absolute", left: x - 70, width: 140, top: 602, textAlign: "center" }}><div className="big" style={{ fontSize: 36 }}>{n}</div><div className="gg-cut" style={{ fontSize: 22 }}>{who(id).name}</div></div>
             </div>
           );
@@ -100,7 +100,7 @@ const Play: TvGame["Play"] = ({ room, view: v, qr, who, act, onAgain, onMore, on
           {up && <>
             {v.tie && <p style={{ fontSize: 25, margin: "0 0 14px" }}>It&rsquo;s a tie! {listNames(Object.keys(v.tie).map((id) => who(id).name))} go once more.</p>}
             <div className="gg-line" style={{ display: "block", padding: "18px 22px" }}><div style={{ fontSize: 22 }}>Next up in <Clock endsAt={room.endsAt} /></div>
-              <div style={{ display: "flex", alignItems: "center", gap: 18, marginTop: 12 }}><Face p={up} size={88} style={{ boxShadow: "0 0 0 5px #f5ad38" }} /><div style={{ minWidth: 0 }}><h2 className="gg-cut" style={{ fontSize: 36, lineHeight: 1.2 }}>{up.name}</h2><div style={{ fontSize: 22, marginTop: 6 }}>{need}</div></div></div></div>
+              <div style={{ display: "flex", alignItems: "center", gap: 18, marginTop: 12 }}><Face p={up} size={88} style={{ boxShadow: "0 0 0 5px #ffc51c" }} /><div style={{ minWidth: 0 }}><h2 className="gg-cut" style={{ fontSize: 36, lineHeight: 1.2 }}>{up.name}</h2><div style={{ fontSize: 22, marginTop: 6 }}>{need}</div></div></div></div>
             <div className="gg-row" style={{ marginTop: 28, gap: 24 }}><button className="gg-btn go" data-first onClick={() => act("go")}>{up.name}, go</button>{v.left > 1 && <button className="gg-btn" onClick={() => act("skip")}>Skip {up.name}</button>}</div>
           </>}
         </div>
@@ -114,7 +114,7 @@ const Play: TvGame["Play"] = ({ room, view: v, qr, who, act, onAgain, onMore, on
     <div className="gg tw dim">
       <Scene now={n} cut={v.cut} moving={!room.paused} skew={room.skew} />
       <div style={{ position: "absolute", left: 760, right: 50, top: 32 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 20 }}><Face p={me} size={92} style={{ boxShadow: "0 0 0 6px #f5ad38" }} /><div style={{ minWidth: 0 }}><h2 className="gg-cut" style={{ fontSize: 36, lineHeight: 1.25 }}>{me.name}</h2><div style={{ fontSize: 23 }}>{LINES[(me.name.length + v.left) % LINES.length]}</div></div></div>
+        <div style={{ display: "flex", alignItems: "center", gap: 20 }}><Face p={me} size={92} style={{ boxShadow: "0 0 0 6px #ffc51c" }} /><div style={{ minWidth: 0 }}><h2 className="gg-cut" style={{ fontSize: 36, lineHeight: 1.25 }}>{me.name}</h2><div style={{ fontSize: 23 }}>{LINES[(me.name.length + v.left) % LINES.length]}</div></div></div>
         <div style={{ display: "flex", alignItems: "flex-end", gap: 16, margin: "16px 0 18px" }}><span className="big" style={{ fontSize: 112, lineHeight: 0.95 }}><span key={n.floors} className="tw-pop">{n.floors}</span></span><span style={{ fontSize: 26, lineHeight: 1.25, paddingBottom: 8 }}>{n.floors === 1 ? "floor" : "floors"}{v.cut?.exact ? ", perfect!" : ""}<br />{!rival ? (v.record ? `House record: ${v.record.score}` : "Nobody to beat yet") : beat > 0 ? `${beat} to beat ${who(rival).name}` : "In the lead!"}</span></div>
         <Lines rows={rows} />
         <div style={{ display: "flex", alignItems: "center", gap: 12, fontSize: 22, marginTop: 14, height: 46 }}>{queue.length ? <>Next: {queue.slice(0, 2).map((id, i) => <span key={i} style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>{i > 0 && "then"}<Face p={who(id)} size={42} style={{ boxShadow: "0 0 0 3px #fff" }} /><span className="gg-cut" style={{ maxWidth: 110 }}>{who(id).name}</span></span>)}</> : "Last turn of the game"}</div>

@@ -2,16 +2,17 @@
 @font-face { font-family: "Special Elite"; src: url("/games/fonts/special-elite.woff2") format("woff2"); font-display: swap; }
 .lr { position: absolute; inset: 0; font-family: "Special Elite", monospace; font-weight: 400; color: #22150a; }
 .lr h1, .lr h2, .lr .big { margin: 0; font-family: "Alfa Slab One", serif; font-weight: 400; line-height: 1.02; }
-.lr-wall { background: #e9ad2b url("/games/liar/wall.webp"); }
+.lr-wall { background: var(--rays), #ffb81c; }
+.lr-table { background: radial-gradient(circle at 50% 40%, #5a6cf5, #0000 62%), var(--dots), #2a2a9c; }
 .lr-lines { position: absolute; inset: calc(0px - var(--by)) calc(0px - var(--bx)); background: linear-gradient(#0000 88px, #22150a40 88px) 0 var(--by) / 100% 92px; }
 .gn-bleed > .lr-lines { inset: 0; }
 .gn-tv .lr-btn { padding: 0 32px; min-height: 62px; border-radius: 4px; font-family: "Alfa Slab One"; font-size: 25px; background: #22150a; color: #fffaf0; }
-.gn-tv .lr-btn.go { background: #b3261e; color: #fff; }
+.gn-tv .lr-btn.go { background: #d81f3f; color: #fff; }
 .gn-tv .lr :focus { outline: 5px solid #22150a; outline-offset: 5px; }
 .gn-tv .lr.dark :focus, .gn-tv .lr .dark :focus { outline-color: #fff; }
 .lr-tag { background: #fffdf4; color: #22150a; border: 3px solid #22150a; padding: 8px 6px 4px; text-align: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .lr-phone { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; padding: 32px 22px max(26px, env(safe-area-inset-bottom)); font-family: "Special Elite", monospace; font-weight: 400; }
 .lr-phone h1 { margin: 0; font-family: "Alfa Slab One", serif; font-weight: 400; font-size: 38px; line-height: 1.06; text-align: center; overflow-wrap: anywhere; }
 .lr-phone p { margin: 0; font-size: 20px; line-height: 1.45; text-align: center; }
-.lr-phone .lr-act { width: 100%; min-height: 68px; border-radius: 4px; background: #e9ad2b; color: #22150a; font-family: "Alfa Slab One", serif; font-size: 23px; }
+.lr-phone .lr-act { width: 100%; min-height: 68px; border-radius: 4px; background: #ffb81c; color: #22150a; font-family: "Alfa Slab One", serif; font-size: 23px; }
 @media (max-height: 640px) { .lr-phone { padding-top: 20px; padding-bottom: 18px; } .lr-phone img { width: 84px; height: 84px; } .lr-phone p { font-size: 18px; } }

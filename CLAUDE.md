@@ -1202,6 +1202,9 @@ HTTPS). Built to grow: the room is shared, each game adds only its rules and scr
 - **Adding a game:** a `catalog.ts` entry, rules implementing `Game` (`lib/games/engine.ts`)
   with a test, the two screens in the game's own look, a cover and a scene in `shelf.tsx` (the scene fills the choosing page while the game is highlighted), a line in both
   loaders, and pictures as small WebP in `public/games/<id>/` (credits in `CREDITS.txt`).
+- **Look:** shiny vinyl toys, between childhood cartoon and real, on bright saturated
+  backdrops (`--rays` and `--dots` in `games.css`, or a toy scene). No photographs,
+  no brown wood, no grey. Each game keeps its own colours and fonts.
 - **Any screen shape:** pages are drawn on 1280x720 but must fill every window. `--bx`/`--by`
   (`games.css`) are the room left at the sides and above/below; a page's background runs into it by
   itself, `gn-bleed` is for full-screen layers and `gn-low` for bottom strips. Never write a bare

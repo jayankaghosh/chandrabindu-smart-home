@@ -1,17 +1,18 @@
 @font-face { font-family: "Abril Fatface"; src: url("/games/fonts/abril-fatface.woff2") format("woff2"); font-display: swap; }
 @font-face { font-family: Karla; font-weight: 500 700; src: url("/games/fonts/karla.woff2") format("woff2"); font-display: swap; }
-.dg { --show: "Abril Fatface"; --body: Karla; --ink: #fff; --ring: #c99a3c; --card: #f7f1e3; --card-ink: #2a1420; --go: #f0bf57; --go-ink: #2a1420; --soft: #33111f; --soft-ink: #fff; --line: #f7f1e3; --line-ink: #2a1420; --on: #f0bf57; --on-ink: #2a1420; --round: 4px; background: #8c4459 url("/games/draw/wall.webp"); }
-.dg-floor { height: 83px; background: #2a1209 url("/games/dark.webp"); box-shadow: 0 -9px #6b2a3e; }
-.dg-frame { background: linear-gradient(135deg, #f3d27a, #a9782a 35%, #f0cf78 60%, #8e6120); padding: 18px; }
-.dg-frame > * { display: block; background: #fffdf6; box-shadow: inset 0 0 0 2px #7a5418; }
-.dg-round { border-radius: 50%; padding: 10px; display: inline-flex; background: linear-gradient(135deg, #f3d27a, #a9782a 35%, #f0cf78 60%, #8e6120); }
-.dg-plate { padding: 4px 14px; background: #f7f1e3; color: #2a1420; font-size: 21px; max-width: 170px; }
-.dgp { --ink: #2a1420; --go: #7d2e46; --go-ink: #fff; --soft: #f0bf57; --soft-ink: #2a1420; --round: 12px; --focus: #2a1420; background: #f7f1e3; }
-.dgp canvas { display: block; width: 100%; background: #fffdf6; border: 3px solid #7d2e46; border-radius: 10px; touch-action: none; }
+.dg { --show: "Abril Fatface"; --body: Karla; --ink: #fff; --ring: #c99a3c; --card: #fff6df; --card-ink: #2a1420; --go: #ffc933; --go-ink: #2a1420; --soft: #3b1391; --soft-ink: #fff; --line: #fff6df; --line-ink: #2a1420; --on: #ffc933; --on-ink: #2a1420; --round: 4px; background: radial-gradient(circle at 50% 35%, #a566ff, #0000 60%), var(--dots), #6a2bd9; }
+.dg-floor { height: 83px; background: repeating-linear-gradient(90deg, #ff9f43 0 156px, #f08a28 0 160px); box-shadow: 0 -9px #fff6df; }
+.dg-floor ~ .gg-facts, .dg-floor ~ * .gg-facts { color: #2a1420; }
+.dg-frame { background: linear-gradient(135deg, #ffe07a, #ffb01f 40%, #ffd75a 65%, #f08c00); padding: 18px; }
+.dg-frame > * { display: block; background: #fffdf6; box-shadow: inset 0 0 0 2px #d97a00; }
+.dg-round { border-radius: 50%; padding: 10px; display: inline-flex; background: linear-gradient(135deg, #ffe07a, #ffb01f 40%, #ffd75a 65%, #f08c00); }
+.dg-plate { padding: 4px 14px; background: #fff6df; color: #2a1420; font-size: 21px; max-width: 170px; }
+.dgp { --ink: #2a1420; --go: #6a2bd9; --go-ink: #fff; --soft: #ffc933; --soft-ink: #2a1420; --round: 12px; --focus: #2a1420; background: #fff6df; }
+.dgp canvas { display: block; width: 100%; background: #fffdf6; border: 3px solid #6a2bd9; border-radius: 10px; touch-action: none; }
 .dgp-ink { display: flex; justify-content: space-between; margin-top: 12px; }
-.gn .dgp-ink button { width: 46px; height: 46px; border-radius: 50%; border: 4px solid #f7f1e3; }
+.gn .dgp-ink button { width: 46px; height: 46px; border-radius: 50%; border: 4px solid #fff6df; }
 .gn .dgp-ink button[aria-pressed="true"] { outline: 4px solid #2a1420; outline-offset: 0; }
 .dgp-tools { display: grid; grid-template-columns: repeat(4, 1fr); gap: 9px; margin-top: 12px; }
 .gn .dgp-tools button { min-height: 56px; border-radius: 10px; background: #fff; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 17px; }
-.gn .dgp-tools button[aria-pressed="true"] { background: #f0bf57; }
-.gn .dgp-tools .do { background: #7d2e46; color: #fff; }
+.gn .dgp-tools button[aria-pressed="true"] { background: #ffc933; }
+.gn .dgp-tools .do { background: #6a2bd9; color: #fff; }

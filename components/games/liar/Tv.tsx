@@ -24,9 +24,9 @@ function Suspect({ p, z, dim, extra }: { p: Person; z: number; dim?: boolean; ex
 }
 
 const Details: TvGame["Details"] = ({ onStart, onHow }) => (
-  <div className="lr" style={{ background: '#5a3a22 url("/games/liar/table.webp")' }}>
-    <div style={{ position: "absolute", left: 60, top: 44, width: 760, height: 640, background: "#d9a55b", borderRadius: 8, transform: "rotate(-1.5deg)", boxShadow: "0 14px 24px #0007" }} />
-    <div style={{ position: "absolute", left: 560, top: 24, width: 220, height: 50, background: "#d9a55b", borderRadius: "10px 10px 0 0", transform: "rotate(-1.5deg)", textAlign: "center", lineHeight: "50px", fontSize: 22 }}>Case no. 42</div>
+  <div className="lr lr-table">
+    <div style={{ position: "absolute", left: 60, top: 44, width: 760, height: 640, background: "#ff9f43", borderRadius: 8, transform: "rotate(-1.5deg)", boxShadow: "0 14px 24px #0007" }} />
+    <div style={{ position: "absolute", left: 560, top: 24, width: 220, height: 50, background: "#ff9f43", borderRadius: "10px 10px 0 0", transform: "rotate(-1.5deg)", textAlign: "center", lineHeight: "50px", fontSize: 22 }}>Case no. 42</div>
     <div style={{ position: "absolute", left: 92, top: 78, width: 700, height: 576, background: "#fffaf0", padding: "38px 44px", display: "flex", flexDirection: "column" }}>
       <h1 style={{ fontSize: 62 }}>Find the liar</h1>
       <p style={{ margin: "16px 0 0", fontSize: 24, lineHeight: 1.4 }}>Everyone gets the same secret word. One of you doesn't. Bluff, accuse, and catch them.</p>
@@ -36,7 +36,7 @@ const Details: TvGame["Details"] = ({ onStart, onHow }) => (
       <div style={{ marginTop: "auto", display: "flex", gap: 22 }}><button className="lr-btn go" data-first onClick={onStart}>Start Game</button><button className="lr-btn" onClick={onHow}>How to Play</button></div>
     </div>
     <div style={{ position: "absolute", left: 858, top: 56, width: 340, height: 400, background: "#fffdf4", transform: "rotate(4deg)", boxShadow: "0 12px 20px #0006", padding: 16 }}>
-      <div style={{ height: 308, background: "#e9ad2b", display: "flex", justifyContent: "center", alignItems: "center" }}><Pic n="magnifier" z={270} /></div>
+      <div style={{ height: 308, background: "#ffb81c", display: "flex", justifyContent: "center", alignItems: "center" }}><Pic n="magnifier" z={270} /></div>
       <div style={{ textAlign: "center", fontSize: 25, marginTop: 20 }}>Trust nobody</div>
     </div>
     <div style={{ position: "absolute", left: 866, top: 500, width: 370, display: "grid", gridTemplateColumns: "1fr 1fr", gap: "20px 14px", color: "#fff3dc", fontSize: 21 }}>
@@ -90,7 +90,7 @@ const Lobby: TvGame["Lobby"] = ({ people, qr, min, max, onStart, onTap }) => {
           <div style={{ fontSize: 20, lineHeight: 1.3, marginTop: 12 }}>Scan with your camera, or open<br />{typed(qr)}<br />and type <b className="big">{qr?.code}</b></div>
         </div>
       )}
-      <div className="dark gn-low" style={{ height: 96, padding: "0 52px 0 96px", display: "flex", justifyContent: "space-between", alignItems: "center", background: "#3a2411", color: "#fff3dc", fontSize: 23 }}>
+      <div className="dark gn-low" style={{ height: 96, padding: "0 52px 0 96px", display: "flex", justifyContent: "space-between", alignItems: "center", background: "#1b1b6b", color: "#fff3dc", fontSize: 23 }}>
         Phones must be on the home Wi-Fi
         <button className="lr-btn go" data-first disabled={more > 0 || (!!max && inNow.length > max)} onClick={() => onStart()}>Start Game</button>
       </div>
@@ -111,7 +111,7 @@ const Play: TvGame["Play"] = ({ room, view: v, who, act, onAgain, onMore, onOthe
     return (
       <div className="lr dark" style={{ background: "#4a2f08", color: "#fff6dd" }}>
         <Lines ink="#d8a94a" />
-        <div className="gn-bleed" style={{ background: "#e9ad2b", clipPath: "polygon(calc(717px + var(--bx)) 0, calc(845px + var(--bx)) 0, calc(1088px + var(--bx)) 100%, calc(550px + var(--bx)) 100%)" }}><div className="lr-lines" /></div>
+        <div className="gn-bleed" style={{ background: "#ffb81c", clipPath: "polygon(calc(717px + var(--bx)) 0, calc(845px + var(--bx)) 0, calc(1088px + var(--bx)) 100%, calc(550px + var(--bx)) 100%)" }}><div className="lr-lines" /></div>
         <div style={{ position: "absolute", left: 96, top: 46, width: 560 }}><h1 style={{ fontSize: 56 }}>{now.name}, one clue please</h1><div style={{ fontSize: 25, marginTop: 16 }}>{v.about}. One sentence, out loud.</div></div>
         {clock}
         <div style={{ ...row, width: 520, ...(small < 90 && { gap: "16px 8px" }) }}>{rest.map((p) => <Suspect key={p.id} p={p} z={small} dim />)}</div>
@@ -127,7 +127,7 @@ const Play: TvGame["Play"] = ({ room, view: v, who, act, onAgain, onMore, onOthe
   if (v.step === "guess") {
     const p = who(v.caught);
     return (
-      <div className="lr dark" style={{ background: "#b3261e", color: "#fff6dd" }}>
+      <div className="lr dark" style={{ background: "#d81f3f", color: "#fff6dd" }}>
         {clock}
         <div style={{ position: "absolute", left: 110, top: 150 }}><Suspect p={p} z={330} /></div>
         <div style={{ position: "absolute", left: 540, right: 60, top: 190 }}><h1 style={{ fontSize: 68 }}>Caught! But wait.</h1><p style={{ margin: "22px 0 0", fontSize: 28, lineHeight: 1.45 }}>{p.name} has one guess at the word. Get it right, and the liar wins after all.</p></div>
@@ -146,10 +146,10 @@ const Play: TvGame["Play"] = ({ room, view: v, who, act, onAgain, onMore, onOthe
       ran: ["The liar has run away!", "Suspicious. The secret word was"],
     }[v.how as string] ?? ["", ""];
     return (
-      <div className="lr dark" style={{ background: "#b3261e", color: "#fff6dd" }}>
-        <div className="gn-bleed" style={{ background: "repeating-conic-gradient(at calc(290px + var(--bx)) calc(330px + var(--by)), #c5362d 0 10deg, #b3261e 10deg 20deg)" }} />
+      <div className="lr dark" style={{ background: "#d81f3f", color: "#fff6dd" }}>
+        <div className="gn-bleed" style={{ background: "repeating-conic-gradient(at calc(290px + var(--bx)) calc(330px + var(--by)), #c5362d 0 10deg, #d81f3f 10deg 20deg)" }} />
         <div style={{ position: "absolute", left: 90, top: 110, transform: "rotate(-3deg)", background: "#fffdf4", padding: "20px 20px 26px", color: "#22150a", textAlign: "center" }}>
-          <div style={{ width: 360, height: 360, background: "#e9ad2b", display: "flex", alignItems: "center", justifyContent: "center" }}>{p.id ? <Face p={p} size={330} /> : <Pic n="hat" z={260} />}</div>
+          <div style={{ width: 360, height: 360, background: "#ffb81c", display: "flex", alignItems: "center", justifyContent: "center" }}>{p.id ? <Face p={p} size={330} /> : <Pic n="hat" z={260} />}</div>
           <div className="big" style={{ fontSize: 40, marginTop: 20 }}>{p.id ? p.name : "Gone"}</div>
         </div>
         <div style={{ position: "absolute", left: 560, right: 48, top: 70 }}>
@@ -179,7 +179,7 @@ const Play: TvGame["Play"] = ({ room, view: v, who, act, onAgain, onMore, onOthe
         <p style={{ margin: "16px 0 0", fontSize: 27 }}>{text}</p>
         {v.step !== "argue" && waiting.length > 0 && <p role="status" style={{ margin: "14px 0 0", fontSize: 23 }}>{waiting.length > 4 ? `Waiting for ${waiting.length} people` : `Waiting for ${listNames(waiting)}`}</p>}
       </div>
-      <div style={{ ...row, width: 1100 }}>{all.map((p) => <Suspect key={p.id} p={p} z={z} extra={v.step !== "argue" && done.includes(p.id) ? <span style={{ position: "absolute", top: z - 26, background: "#b3261e", color: "#fff", padding: "6px 10px 1px", fontSize: 18 }}>{v.step === "peek" ? "Ready" : "Voted"}</span> : null} />)}</div>
+      <div style={{ ...row, width: 1100 }}>{all.map((p) => <Suspect key={p.id} p={p} z={z} extra={v.step !== "argue" && done.includes(p.id) ? <span style={{ position: "absolute", top: z - 26, background: "#d81f3f", color: "#fff", padding: "6px 10px 1px", fontSize: 18 }}>{v.step === "peek" ? "Ready" : "Voted"}</span> : null} />)}</div>
       {v.step === "argue" && <button className="lr-btn go" data-first onClick={() => act("vote")} style={{ position: "absolute", right: 56, bottom: 70 }}>Vote now</button>}
     </div>
   );

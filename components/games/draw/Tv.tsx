@@ -25,10 +25,10 @@ const Details: TvGame["Details"] = ({ onStart, onHow }) => (
 
 const How: TvGame["How"] = ({ onStart }) => (
   <HowTo className="dg" onStart={onStart} foot="First right guess gets 5 points, then 4, 3 and 2. The artist gets 2 for everyone who got it." steps={[
-    { t: "Pick", d: "The artist gets three words on their phone and picks one.", pic: <div className="dg-plate" style={{ background: "#f0bf57" }}>Pressure cooker</div> },
+    { t: "Pick", d: "The artist gets three words on their phone and picks one.", pic: <div className="dg-plate" style={{ background: "#ffc933" }}>Pressure cooker</div> },
     { t: "Draw", d: "With a finger, on the phone. It shows up on the TV as you go.", pic: <Rick w={190} /> },
     { t: "Guess", d: "Type as many as you like. Spelling is forgiven.", pic: <div className="dg-plate">A toaster on wheels?</div> },
-    { t: "Hush", d: "Got it? The TV won't say the word, so don't you either.", pic: <div className="dg-plate" style={{ background: "#f0bf57" }}>Meera got it! Shh</div> },
+    { t: "Hush", d: "Got it? The TV won't say the word, so don't you either.", pic: <div className="dg-plate" style={{ background: "#ffc933" }}>Meera got it! Shh</div> },
   ]} />
 );
 
