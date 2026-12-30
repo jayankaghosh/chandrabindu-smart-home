@@ -254,7 +254,8 @@ function Find({ search, onSearch, onOpen, onClose }: { search: string; onSearch:
         <div role="status" className="gn-typed gn-title">{search ? <span>{search}</span> : <span style={{ opacity: 0.7 }}>Type a name</span>}</div>
         <div className="gn-keys">
           {[..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"].map((l, i) => <button key={l} data-first={i ? undefined : ""} onClick={() => onSearch(search + l.toLowerCase())}>{l}</button>)}
-          <button aria-label="Delete the last letter" onClick={() => onSearch(search.slice(0, -1))}><Delete size={30} aria-hidden /></button>
+          <button style={{ gridColumn: "span 2" }} onClick={() => search && !search.endsWith(" ") && onSearch(search + " ")}>Space</button>
+          <button aria-label="Delete the last letter" style={{ gridColumn: "span 2" }} onClick={() => onSearch(search.slice(0, -1))}><Delete size={30} aria-hidden /></button>
         </div>
       </div>
       <div style={{ position: "absolute", left: 720, right: 64, top: 128, bottom: 0 }}>

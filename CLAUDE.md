@@ -1202,6 +1202,8 @@ HTTPS). Built to grow: the room is shared, each game adds only its rules and scr
   the hub's `/games` (`experiences/vega-app/src/games/`, `ui/tv/TvGames.kt`), signed in with the
   person's token as the `shc_session` cookie while it is open. Back sends the page an Escape;
   the page going anywhere outside `/games` closes the view. New games need no new app.
+  A press the page doesn't hear, or doesn't draw after, for 6 s means it is stuck: the app opens it again (Vega asks the page,
+  `ALIVE_JS`; Android 10+ is told by `onRenderProcessUnresponsive`). Vega can't recover from a script that never ends.
 - **One game loaded at a time.** `lib/games/catalog.ts` is the only thing the shelf knows
   about a game. Rules (`lib/games/<id>.ts`) load through `LOAD` in `lib/games/hub.ts`,
   screens (`components/games/<id>/Tv.tsx`, `Phone.tsx`) through `components/games/shelf.tsx`.
@@ -1233,7 +1235,7 @@ HTTPS). Built to grow: the room is shared, each game adds only its rules and scr
 - **Guests:** `join`, `act`, `photo` and the phone's `events` are `homeOnly`; the
   `gn_player` cookie is a key to this game's room and nothing else. Selfies are shrunk on
   the phone, kept in memory only, and gone when the game is left.
-- **Light on old devices:** no blur, no framer-motion, no house background (`data-ui="games"`
+- **Light on old devices:** no blur, no full-screen conic gradient (`--rays` is a picture: the Fire TV froze on it), no framer-motion, no house background (`data-ui="games"`
   is stamped in `app/layout.tsx`), textures pre-made. The TV page is one 1280x720 drawing
   scaled to the screen; `useRemote.ts` moves the focus with the arrow keys.
 - **What a game may use from the room** (`Ctx`, `Act`, `Game` in `lib/games/engine.ts`):

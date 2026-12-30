@@ -1,4 +1,4 @@
-import {inGames, stayMs} from '../src/games/games';
+import {alive, inGames, stayMs} from '../src/games/games';
 
 const hub = 'http://192.168.68.68';
 
@@ -24,4 +24,11 @@ test('the web view stays until it has loaded, or has had time to start', () => {
   expect(stayMs(1000, false, 1200)).toBe(4800);
   expect(stayMs(1000, false, 9000)).toBe(0);
   expect(stayMs(1000, true, 1200)).toBe(0);
+});
+
+test('a page is alive only when it answers and heard the press', () => {
+  expect(alive('heard 10000', 10200)).toBe(true);
+  expect(alive('heard 12000', 10200)).toBe(true);
+  expect(alive('heard 9000', 10200)).toBe(false);
+  expect(alive('something else', 10200)).toBe(false);
 });

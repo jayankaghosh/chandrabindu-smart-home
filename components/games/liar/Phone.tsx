@@ -29,7 +29,7 @@ const Phone: PhoneGame = ({ room, view: v, me, who, act }) => {
   const [pick, setPick] = useState<string | null>(null);
   useEffect(() => { if (v.speaking) buzz([80, 60, 80]); }, [v.speaking]);
   useEffect(() => { setPick(null); }, [v.step]);
-  const wall = { backgroundColor: "var(--wall, #ffb81c)", backgroundImage: "var(--rays)", color: "#22150a" };
+  const wall = { background: "var(--rays), var(--wall, #ffb81c)", color: "#22150a" };
 
   if (v.step === "clue" && v.speaking) {
     return (
