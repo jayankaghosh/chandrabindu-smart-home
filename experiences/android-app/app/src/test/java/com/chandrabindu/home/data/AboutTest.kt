@@ -14,6 +14,8 @@ class AboutTest {
         assertEquals(listOf(About.Person("Cy", "Neo", "p.jpg"), About.Person("Di", null, null)), a.cast)
         assertEquals(listOf("Fact"), a.trivia)
         assertFalse(a.bare)
+        assertEquals(About.Part.entries, a.parts)
+        assertEquals(listOf(About.Part.Trivia), a.copy(year = null, directors = emptyList(), description = "", cast = emptyList()).parts)
     }
 
     @Test fun `a video nobody described has none, and an empty answer is bare`() {

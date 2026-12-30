@@ -245,6 +245,8 @@
 .choice > span:not(.panelPic) { flex: 1; min-width: 0; }
 .choice b { display: block; font-weight: 400; }
 .choice small { display: block; color: #94a3b8; font-size: calc(var(--u) * 14); }
+.fold svg { flex: none; color: #94a3b8; transition: transform 0.15s; }
+.fold[aria-expanded="true"] svg { transform: rotate(180deg); }
 .panel button:disabled { opacity: 0.45; cursor: default; }
 .words, .person { margin: calc(var(--u) * 2) 0; padding: calc(var(--u) * 8) calc(var(--u) * 12); border-radius: calc(var(--u) * 14); }
 .words { color: #cbd5e1; font-size: calc(var(--u) * 16); line-height: 1.4; user-select: text; }

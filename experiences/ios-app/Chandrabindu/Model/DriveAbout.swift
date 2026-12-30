@@ -19,5 +19,10 @@ struct About: Decodable, Equatable {
     var madeLine: String {
         [year.map(String.init), directors.isEmpty ? nil : "Directed by \(directors.joined(separator: ", "))"].compactMap { $0 }.joined(separator: "  ·  ")
     }
+    /// What there is to open, in order. About starts with the first one open.
+    enum Part: String { case story = "Story", cast = "Cast", trivia = "Trivia" }
+    var parts: [Part] {
+        [madeLine.isEmpty && description.isEmpty ? nil : .story, cast.isEmpty ? nil : .cast, trivia.isEmpty ? nil : .trivia].compactMap { $0 }
+    }
     var isBare: Bool { madeLine.isEmpty && description.isEmpty && cast.isEmpty && trivia.isEmpty }
 }
