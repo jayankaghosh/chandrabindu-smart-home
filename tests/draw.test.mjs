@@ -19,6 +19,9 @@ test("guesses forgive small slips, and say when they were close", () => {
   assert.equal(judge("ches", ["Chess"]), "yes");
   assert.equal(judge("tomato", ["Tomatoes"]), "yes");
   assert.equal(judge("water", ["Watermelon"]), "close");
+  // Two letters is half of a short word.
+  assert.equal(judge("the moon", ["coins", "coin"]), "no");
+  assert.equal(judge("river", ["tiger"]), "no");
   assert.equal(judge("a bus", ["Auto rickshaw"]), "no");
   assert.equal(judge("🙂", ["Bat"]), "no");
   assert.equal(new Set(DRAW_WORDS.map((w) => w[0])).size, DRAW_WORDS.length);

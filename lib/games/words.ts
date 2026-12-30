@@ -28,7 +28,7 @@ export function judge(guess: string, answers: readonly string[]): "yes" | "close
   for (const a of answers.map(bare)) {
     const d = Math.min(apart(g, a), apart(one(g), one(a)));
     if (d === 0 || (d === 1 && one(a).length >= 4 && a.length >= 5) || (d === 2 && one(a).length >= 9)) return "yes";
-    if ((d <= 2 && a.length >= 5) || (one(a).length >= 4 && g.includes(one(a))) || (one(g).length >= 4 && a.includes(one(g)))) best = "close";
+    if ((d <= 2 && one(a).length >= 6) || (one(a).length >= 4 && g.includes(one(a))) || (one(g).length >= 4 && a.includes(one(g)))) best = "close";
   }
   return best;
 }
