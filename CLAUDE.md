@@ -1253,7 +1253,7 @@ HTTPS). Built to grow: the room is shared, each game adds only its rules and scr
     *Draw and guess* (`draw`), *Defuse the bomb* (`bomb`, one has the bomb and the cutters, the others
     the manual), *Photo hunt* (`photo`, photos shrunk on the phone and voted on),
     *Too close* (`close`; its pictures are the only photographs in Game Nights, since they are the puzzle; its category is said for 4 s before
-    each picture and stays up, apart from the hints), *Mind range* (`mind`).
+    each picture and stays up, apart from the hints), *Mind range* (`mind`), *Uno* (`uno`).
   - Too close's pictures: `lib/games/closePhotos.ts` + `public/games/close/p/<n>-<0..3>.webp`
     (the pieces) and `<n>.webp` (the whole). Numbers on purpose, so an address never gives
     the answer away. Add new ones at the end of the list, with a `cat`, only pictures that are free to use,
@@ -1262,6 +1262,11 @@ HTTPS). Built to grow: the room is shared, each game adds only its rules and scr
   each other's in turns, told only higher or lower; the first to find it wins at once. A guess already ruled out is refused.
   Nobody at the phone: 90 s to hide (then the hub picks), 60 s a guess (then the turn passes). Who starts goes back and forth,
   rounds won add up while the room lasts, and `numbers` is in a view only at the end.
+- **Uno** (`uno`): 2 to 10, 108 cards, a card is two letters (`g7`, `rs`, `w`, `wf`: see `DECK`). Standard rules, no stacking; a Wild
+  draw four only when nothing of the colour is held (checked on the hub, so no challenge). 30 s a turn, then one is drawn and the turn
+  passes. "Uno" is pressed with two cards left on your turn, or late until someone presses Catch or the next player acts (`open`). Who
+  leaves puts their cards back in the pile. Only counts are public; `hand` and `can` are in that player's own `phone` view. The cards are
+  SVG (`uno/Cards.tsx`), each colour with its own mark. The phone page never scrolls, only the hand in it.
 
 ## 12. Environment variables
 
