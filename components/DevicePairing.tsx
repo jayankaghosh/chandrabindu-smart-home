@@ -161,7 +161,7 @@ export default function DevicePairing() {
             {devices.map((d) => {
               const Icon = d.client === "telegram" ? Send : Tv;
               return (
-                <li key={d.id} className="flex items-center gap-3 rounded-xl border border-white/60 bg-white/50 px-3 py-2.5 backdrop-blur-md dark:border-white/10 dark:bg-white/[0.06]">
+                <li key={d.id} className="flex items-center gap-3 rounded-xl border border-white/60 bg-white/50 px-3 py-2.5 dark:border-white/10 dark:bg-white/[0.06]">
                   <Icon size={16} className="shrink-0 text-slate-400" />
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-medium text-slate-800 dark:text-slate-200">{d.label}</p>

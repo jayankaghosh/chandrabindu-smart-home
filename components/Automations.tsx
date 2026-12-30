@@ -43,7 +43,7 @@ function valueLabel(fn: DeviceFunction | undefined, v: unknown): string {
 }
 
 const FIELD =
-  "w-full rounded-xl border border-white/60 dark:border-white/10 bg-white/55 dark:bg-white/[0.07] px-3 py-2.5 text-sm text-slate-900 dark:text-slate-100 outline-none backdrop-blur-md transition-colors focus:border-brand-500 focus:bg-white/80";
+  "w-full rounded-xl border border-white/60 dark:border-white/10 bg-white/55 dark:bg-white/[0.07] px-3 py-2.5 text-sm text-slate-900 dark:text-slate-100 outline-none transition-colors focus:border-brand-500 focus:bg-white/80";
 
 export default function Automations({ rooms, isAdmin }: { rooms: Room[]; isAdmin: boolean }) {
   const [automations, setAutomations] = useState<Automation[] | null>(null);
@@ -657,7 +657,7 @@ function ClauseEditor({
             return (
               <li
                 key={i}
-                className="flex items-center justify-between gap-2 rounded-xl border border-white/60 bg-white/50 px-3 py-2 text-sm backdrop-blur-md dark:border-white/10 dark:bg-white/[0.06]"
+                className="flex items-center justify-between gap-2 rounded-xl border border-white/60 bg-white/50 px-3 py-2 text-sm dark:border-white/10 dark:bg-white/[0.06]"
               >
                 <span className="truncate text-slate-700 dark:text-slate-200">
                   {joiner && i > 0 && (
@@ -678,7 +678,7 @@ function ClauseEditor({
           })}
         </ul>
       )}
-      <div className="rounded-2xl border border-white/60 bg-white/40 p-3 backdrop-blur-md dark:border-white/10 dark:bg-white/[0.05]">
+      <div className="rounded-2xl border border-white/60 bg-white/40 p-3 dark:border-white/10 dark:bg-white/[0.05]">
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
           <select value={roomId} onChange={(e) => onRoomChange(e.target.value)} className={FIELD}>
             {rooms.map((r) => (

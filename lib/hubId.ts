@@ -1,5 +1,6 @@
 import fs from "fs";
 import path from "path";
+import { writeSafe } from "./writeSafe.ts";
 import crypto from "crypto";
 
 // Kept in its own file, not config.json: setPassword() rebuilds config.json
@@ -14,7 +15,6 @@ export function getHubId(): string {
     if (id) return id;
   } catch {}
   const id = crypto.randomUUID();
-  fs.mkdirSync(path.dirname(ID_PATH), { recursive: true });
-  fs.writeFileSync(ID_PATH, id, "utf8");
+  writeSafe(ID_PATH, id);
   return id;
 }

@@ -13,6 +13,8 @@ import type { CommandRequest, DeviceStatus } from "./types";
 const GATEWAY_URL = (process.env.GATEWAY_URL || "").replace(/\/+$/, "");
 const GATEWAY_SECRET = process.env.GATEWAY_SECRET || "";
 const TIMEOUT_MS = 3000;
+/** For calls that wait on a panel: longer than the gateway's own 6 s limit, so its answer gets here. */
+export const deviceWait = { ms: 8000 };
 const BREAKER_MS = 15000; // after a failed reach, skip the gateway this long
 
 // When the gateway looks down, stop trying it for a bit so we don't add a
@@ -26,9 +28,9 @@ export function gatewayConfigured(): boolean {
   return GATEWAY_URL !== "";
 }
 
-async function gwFetch(path: string, init?: RequestInit): Promise<Response> {
+async function gwFetch(path: string, init?: RequestInit, timeoutMs = TIMEOUT_MS): Promise<Response> {
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
     const headers: Record<string, string> = { ...((init?.headers as Record<string, string>) || {}) };
     if (GATEWAY_SECRET) headers["x-gateway-secret"] = GATEWAY_SECRET;
@@ -43,21 +45,29 @@ function breakerOpen(): boolean {
 }
 
 /**
+ * A call that waits on one panel. No answer in time is that panel being slow, not the gateway
+ * being down: going direct would fight the gateway for the panel's only connection.
+ */
+async function deviceFetch(path: string, init?: RequestInit): Promise<Response> {
+  if (!gatewayConfigured() || breakerOpen()) throw new GatewayUnavailable();
+  try {
+    return await gwFetch(path, init, deviceWait.ms);
+  } catch (e) {
+    if ((e as Error).name === "AbortError") throw new Error("Device is not reachable right now.");
+    downUntil = Date.now() + BREAKER_MS;
+    throw new GatewayUnavailable();
+  }
+}
+
+/**
  * Live status via the gateway. Throws GatewayUnavailable if the gateway can't be
  * reached (caller should fall back to a direct read). Throws a normal Error if
  * the gateway is up but the device isn't currently reachable (caller should NOT
  * fall back — going direct would fight the gateway's connection).
  */
 export async function gatewayGetStatus(id: string, fresh = false): Promise<DeviceStatus[]> {
-  if (!gatewayConfigured() || breakerOpen()) throw new GatewayUnavailable();
-  let res: Response;
-  try {
-    // fresh: the gateway asks the device itself instead of answering from cache.
-    res = await gwFetch(`/status/${encodeURIComponent(id)}${fresh ? "?fresh=1" : ""}`);
-  } catch {
-    downUntil = Date.now() + BREAKER_MS;
-    throw new GatewayUnavailable();
-  }
+  // fresh: the gateway asks the device itself instead of answering from cache.
+  const res = await deviceFetch(`/status/${encodeURIComponent(id)}${fresh ? "?fresh=1" : ""}`);
   if (!res.ok) throw new Error(`Gateway returned ${res.status}`);
   const data = await res.json().catch(() => null);
   if (!data) throw new Error("Bad gateway response");
@@ -133,18 +143,11 @@ export async function gatewayCommand(
   commands: CommandRequest[],
   { allowMainsOff = false }: { allowMainsOff?: boolean } = {},
 ): Promise<void> {
-  if (!gatewayConfigured() || breakerOpen()) throw new GatewayUnavailable();
-  let res: Response;
-  try {
-    res = await gwFetch(`/command/${encodeURIComponent(id)}`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(allowMainsOff ? { commands, allowMainsOff } : { commands }),
-    });
-  } catch {
-    downUntil = Date.now() + BREAKER_MS;
-    throw new GatewayUnavailable();
-  }
+  const res = await deviceFetch(`/command/${encodeURIComponent(id)}`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(allowMainsOff ? { commands, allowMainsOff } : { commands }),
+  });
   if (!res.ok) {
     const d = await res.json().catch(() => ({}) as any);
     throw new Error(d?.error || `Gateway returned ${res.status}`);

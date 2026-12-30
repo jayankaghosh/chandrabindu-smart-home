@@ -17,8 +17,18 @@ export class UploadError extends Error {
 
 type Meta = { user: string; dir: string; name: string; size: number; chunkSize: number; created: number };
 
-/** Test seam: swap `link` to simulate a filesystem without hard links. */
-export const hooks = { link: fs.linkSync as (a: string, b: string) => void };
+/** Test seams: a filesystem without hard links, and how much room is left. */
+export const hooks = {
+  link: fs.linkSync as (a: string, b: string) => void,
+  free: (dir: string) => { const d = fs.statfsSync(dir); return d.bavail * d.bsize; },
+};
+
+/** Kept free for the hub itself: its settings are on the same disk as the films. */
+const SPARE = 5 * 1024 ** 3;
+// 400 and not 413: the apps try a 413 again.
+const needRoom = (root: string, bytes: number) => {
+  if (hooks.free(root) - bytes < SPARE) throw new UploadError("There isn't enough space left on the hub", 400);
+};
 
 /** Uploads with an append in flight; a second overlapping append would corrupt the file. */
 // On globalThis so every route bundle in the server process shares it.
@@ -52,6 +62,7 @@ export function startUpload(
     throw e;
   }
   cleanStale(root, Date.now());
+  needRoom(root, size);
   const uploadId = crypto.randomUUID();
   const chunkSize = req.chunkSize ?? CHUNK_SIZE;
   fs.mkdirSync(updir(root), { recursive: true });
@@ -81,6 +92,7 @@ export async function appendChunk(
   let start: number;
   try { start = fs.statSync(part).size; } catch { throw new UploadError("Unknown upload", 404); }
   if (offset !== start || active.has(id)) throw new UploadError(active.has(id) ? "Upload busy" : "Offset mismatch", 409, start);
+  needRoom(root, m.size - start);
   active.add(id);
   try {
     return await append(root, id, m, part, start, body);

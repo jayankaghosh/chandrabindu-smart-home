@@ -4,6 +4,7 @@
 
 import fs from "fs";
 import path from "path";
+import { writeSafe } from "./writeSafe.ts";
 
 const FAV_DIR = path.join(process.cwd(), "data", "favourites");
 const MAX_ITEMS = 200;
@@ -42,12 +43,7 @@ export function readFavourites(username: string): Favourite[] {
 }
 
 function writeFavourites(username: string, items: Favourite[]): void {
-  fs.mkdirSync(FAV_DIR, { recursive: true });
-  fs.writeFileSync(
-    fileFor(username),
-    JSON.stringify({ items, updatedAt: Date.now() }, null, 2),
-    "utf8",
-  );
+  writeSafe(fileFor(username), JSON.stringify({ items, updatedAt: Date.now() }, null, 2));
 }
 
 /**

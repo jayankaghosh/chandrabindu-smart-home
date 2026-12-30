@@ -38,6 +38,19 @@ final class HomeStoreTests: XCTestCase {
         XCTAssertFalse(store.isAdmin, "a role change applies on the next refresh, no sign-out")
     }
 
+    func testLiveUpdatesComeBackAfterTheHubHadNoStream() async throws {
+        StubProtocol.replies["/api/metadata"] = .init(status: 200, body: #"{"name":"Chandrabindu Smart Home","hubId":"h1"}"#)
+        StubProtocol.queued["/api/events"] = [.init(status: 204, body: "")]
+        StubProtocol.replies["/api/events"] = .init(status: 200, body: "event: snapshot\ndata: {\"devices\":[{\"id\":\"d1\",\"connected\":true,\"status\":{\"switch_1\":true}}]}\n\n")
+        let live = HomeStore(live: true)
+        live.noStreamRetry = 0
+        live.attach(HubClient(base: "http://hub.test", configuration: StubProtocol.configuration),
+                    session: StoredSession(token: "t", username: "admin", role: "admin"), hubId: "h1", onLost: {}, onUnauthorized: {})
+        defer { live.detach() }
+        for _ in 0..<200 where live.values["d1"]?["switch_1"] == nil { try await Task.sleep(nanoseconds: 20_000_000) }
+        XCTAssertEqual(live.values["d1"]?["switch_1"], .bool(true))
+    }
+
     func testRefreshLoadsHouse() {
         XCTAssertEqual(store.rooms.first?.name, "Kitchen")
         XCTAssertEqual(store.houseName, "Chandrabindu")

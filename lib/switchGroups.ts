@@ -5,6 +5,7 @@
 import crypto from "crypto";
 import fs from "fs";
 import path from "path";
+import { writeSafe } from "./writeSafe.ts";
 import type { SwitchGroup, SwitchGroupMember } from "./types";
 
 const DATA_DIR = path.join(process.cwd(), "data");
@@ -21,8 +22,7 @@ function read(): SwitchGroup[] {
 }
 
 function write(list: SwitchGroup[]): void {
-  fs.mkdirSync(DATA_DIR, { recursive: true });
-  fs.writeFileSync(PATH, JSON.stringify({ groups: list }, null, 2), "utf8");
+  writeSafe(PATH, JSON.stringify({ groups: list }, null, 2));
 }
 
 function isGroup(x: any): x is SwitchGroup {

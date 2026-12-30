@@ -10,6 +10,7 @@ import type { Room } from "@/lib/types";
 import { setTimeFormat } from "./clock";
 import { favKey } from "./favKey";
 import { goSignIn, leaveIfSignedOut } from "./signedOut";
+import { useKeepFresh } from "./useKeepFresh";
 import type { QualityState } from "./PowerQualityBanner";
 
 export interface DeviceStatusState {
@@ -46,6 +47,7 @@ export function useHomeData() {
   const liveRef = useRef(live);
   liveRef.current = live;
 
+  const loaded = useRef(false);
   const load = useCallback(async () => {
     setError(null);
     try {
@@ -65,8 +67,10 @@ export function useHomeData() {
       setSuperProtectedConfigured(Boolean(data.superProtected?.configured));
       setMains(data.mains ?? null);
       setMe(data.me ?? null);
+      loaded.current = true;
     } catch (e) {
-      setError((e as Error).message);
+      // With rooms on screen, keep them: this was only a refresh.
+      if (!loaded.current) setError((e as Error).message);
     } finally {
       setLoading(false);
     }
@@ -74,6 +78,7 @@ export function useHomeData() {
   useEffect(() => {
     load();
   }, [load]);
+  useKeepFresh(load);
 
   // `fresh` asks the device itself rather than the gateway's cache. Resolves to
   // whether the device answered.
@@ -98,6 +103,7 @@ export function useHomeData() {
   useEffect(() => {
     let es: EventSource | null = null;
     let closed = false;
+    let dropped = false;
     let retry: ReturnType<typeof setTimeout> | null = null;
     const applySnapshot = (devices: { id: string; connected: boolean; status: Record<string, unknown> }[]) => {
       setStatusByDevice((prev) => {
@@ -129,6 +135,8 @@ export function useHomeData() {
       es = new EventSource("/api/events");
       es.addEventListener("snapshot", (e) => {
         setLive(true);
+        if (dropped) load(); // rooms may have changed while there was no stream
+        dropped = false;
         const d = parse(e);
         if (d?.devices) applySnapshot(d.devices);
         setQuality(d?.quality ?? null);
@@ -156,6 +164,7 @@ export function useHomeData() {
       });
       es.onerror = () => {
         setLive(false);
+        dropped = true;
         setQuality(null); // unknown until the stream is back
         es?.close();
         leaveIfSignedOut();

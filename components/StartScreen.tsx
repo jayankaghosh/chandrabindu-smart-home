@@ -30,7 +30,7 @@ function Choice({ icon: Icon, title, note, disabled, onClick }: { icon: LucideIc
     <button
       onClick={onClick}
       disabled={disabled}
-      className="flex min-h-[11rem] flex-col items-start rounded-3xl border border-white/50 bg-white/50 p-7 text-left shadow-lg backdrop-blur-2xl transition hover:bg-white/70 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-400 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 dark:border-white/10 dark:bg-white/[0.06] dark:hover:bg-white/[0.1] sm:min-h-[15rem]"
+      className="flex min-h-[11rem] flex-col items-start rounded-3xl border border-white/50 bg-white/50 p-7 text-left shadow-lg transition hover:bg-white/70 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-400 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 dark:border-white/10 dark:bg-white/[0.06] dark:hover:bg-white/[0.1] sm:min-h-[15rem]"
     >
       <Icon size={44} className="text-brand-500 dark:text-white" aria-hidden />
       <span className="mt-auto pt-6 text-2xl font-semibold text-slate-900 dark:text-slate-100">{title}</span>
