@@ -572,8 +572,8 @@ real time when the gateway is up.
        description and `nextAt` (the second its credits start, found by looking at that very file's last minutes; if a scene
        follows the credits, where that scene ends). Copy the old `library.json` aside before replacing it.
     9. **About:** `Theatre/Library/about/<name>.json` for every new title, named as `about` in its library entry (format in README):
-       directors, main cast with characters, a longer description, up to 10 famous and certain trivia, and for a series every
-       episode. Nothing given away, in trivia and character names either. **One photo per person** in `Theatre/Library/people/`:
+       directors, main cast with characters, a longer description, trivia (up to 10 juicy, sourced behind-the-scenes stories only
+       real fans know; never awards, box office or encyclopedia facts), and for a series every episode. Nothing given away, in trivia and character names either. **One photo per person** in `Theatre/Library/people/`:
        use the one that is there, fetch only for someone new.
     10. **Check:** `node scripts/check-library.mjs <the drive's folder>` on the hub, until no film or show is named (it looks
        only in Theatre; someone's own videos belong in their folder in `Drive/`).

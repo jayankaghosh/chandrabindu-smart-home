@@ -211,12 +211,14 @@ overwrite a video that is already there.
    { "directors": ["Jack Bender"], "description": "A longer one than in the library.",
      "cast": [ { "name": "Matthew Fox", "character": "Dr. Jack Shephard", "photo": "Theatre/Library/people/matthew-fox.jpg" },
                { "name": "Henry Ian Cusick", "character": "Desmond Hume", "from": "2x1" } ],
-     "trivia": ["The show was filmed almost entirely on Oahu."],
+     "trivia": ["The lead actor hid a broken ankle for weeks, afraid of being replaced."],
      "episodes": { "1x1": { "year": 2004, "directors": ["J.J. Abrams"], "description": "…", "cast": [], "trivia": ["…"] } } }
    ```
 
    - **`description`**: 300 to 550 characters for a film or show, 220 to 420 for an episode, in your own words.
-   - **`trivia`**: up to 10 well-known facts you are sure of. An episode shows its own first, then the show's.
+   - **`trivia`**: up to 10 stories from behind the scenes that only real fans know: fights, sackings, pranks, injuries, scenes that
+     went wrong. Never awards, box office, "based on a book" or other encyclopedia facts. Each one read in an interview or a making-of
+     piece, with "is said to" for hearsay; three good ones beat ten dull ones. An episode shows its own first, then the show's.
    - **`cast`**: 6 to 12 people, the main ones first. No `photo` shows a plain figure. `[]` when there is nobody to name.
      **One photo per person**, `Theatre/Library/people/<name>.jpg`, about 320 px: look for it there before fetching another.
    - **Nothing given away**, in the names and trivia either. `from` (a series only) hides someone until that episode.
