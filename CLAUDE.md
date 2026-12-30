@@ -136,7 +136,7 @@ to the browser), `app/api/gateway/route.ts` + `app/api/gateway/reinit/route.ts`
 | `overrides.json` | Local edits that survive re-sync: `deviceRoom`, `deviceName`, `roomName`, `controlName`, `extraRooms` | Settings/rename, `lib/store.ts` |
 | `automations.json` | `automations[]` (match all/any, conditions[] incl. time/sun triggers, actions[] incl. run-routine) | web UI, `lib/automations.ts` |
 | `switchGroups.json` | `groups[]` (name + member switches kept in sync) | web UI, `lib/switchGroups.ts` |
-| `gameRecords.json` | Best score ever per game (only Stack the tower keeps one): `{<game>: {score, name, at}}`. | `lib/games/hub.ts` |
+| `gameRecords.json` | Best score ever per game (Stack the tower, Six hitter, Cut in half, Make the number): `{<game>: {score, name, at}}`. | `lib/games/hub.ts` |
 | `gameUsed.json` | What this house has already had in each game (words, pictures, prompts): `{<game>: string[]}`, so an evening doesn't repeat the last | `lib/games/hub.ts` |
 | `goodnight/<username>.json` | That user's last finished Goodnight round: `{checkedAt, on[]}` (ignored after 12h) | `lib/goodnight.ts` |
 | `shortcuts.json` | `shortcuts[]` (manually run IF/THEN: match, conditions incl. group + time window, actions, `apiEnabled`) | web UI, `lib/shortcuts.ts` |
@@ -1244,7 +1244,7 @@ HTTPS). Built to grow: the room is shared, each game adds only its rules and scr
   Keep them light: they are in every game's download.
 - **What a game may ask for** in its catalogue entry: `late` (join while it is played: Stack the tower), `photos`
   (players send photos: Photo hunt), `keep` (Tambola goes on with 2). Below `keep` the room ends the game itself.
-- **House record** (Stack the tower): `data/gameRecords.json`. With `data/gameUsed.json` it is all Game Nights saves.
+- **House record** (Stack the tower, Six hitter, Cut in half, Make the number): `data/gameRecords.json`. With `data/gameUsed.json` it is all Game Nights saves.
 - **Never the same game twice, and good enough for adults.** A game must not be solvable from memory after a few rounds, and must
   not be only for children. Every new game needs an answer to both:
   - **Relaxed / Tricky** (`LevelPick` + `useLevel` in `Front.tsx`, remembered per screen, Tricky unless chosen otherwise): the lobby
@@ -1268,7 +1268,7 @@ HTTPS). Built to grow: the room is shared, each game adds only its rules and scr
     *Draw and guess* (`draw`), *Defuse the bomb* (`bomb`, one has the bomb and the cutters, the others
     the manual), *Photo hunt* (`photo`, photos shrunk on the phone and voted on),
     *Too close* (`close`; its pictures are the only photographs in Game Nights, since they are the puzzle; its category is said for 4 s before
-    each picture and stays up, apart from the hints), *Mind range* (`mind`), *Uno* (`uno`).
+    each picture and stays up, apart from the hints), *Mind range* (`mind`), *Uno* (`uno`), *Six hitter* (`six`), *Cut in half* (`half`), *Make the number* (`number`).
   - Too close's pictures: `lib/games/closePhotos.ts` + `public/games/close/p/<n>-<0..3>.webp`
     (the pieces) and `<n>.webp` (the whole). Numbers on purpose, so an address never gives
     the answer away. Add new ones at the end of the list, with a `cat`, only pictures that are free to use,
@@ -1282,6 +1282,17 @@ HTTPS). Built to grow: the room is shared, each game adds only its rules and scr
   passes. "Uno" is pressed with two cards left on your turn, or late until someone presses Catch or the next player acts (`open`). Who
   leaves puts their cards back in the pile. Only counts are public; `hand` and `can` are in that player's own `phone` view. The cards are
   SVG (`uno/Cards.tsx`), each colour with its own mark. The phone page never scrolls, only the hand in it.
+- **Good for one person too:** *Six hitter*, *Cut in half* and *Make the number* start with one phone, take people in while they are
+  played, and keep a house record, so someone alone has something to beat.
+- **Six hitter** (`six`): six balls each, one batter at a time, any number of people. The phone has three pads (left, straight, right); when it is
+  tapped decides how well it is hit (`WINDOWS`), which pad decides where it goes, and a shot at a fielder earns little or is caught. The hub picks the
+  ball and its times (`Ball.t0`), so it judges the tap by its own clock. `BOWLERS` each have their own mix of `KINDS`. `six/Ground.tsx`
+  places the ball with the same camera the stadium picture was made with: a new picture needs the same camera.
+- **Cut in half** (`half`): one straight cut across a piece of food, weighed by area on the hub (`halfShapes.ts`: shapes are made up
+  each round, some with holes). Tricky adds thirds, quarters, two at once and one from memory.
+- **Make the number** (`number`): a target and up to six numbers, each used once at most, whole numbers only. The target is worked out
+  from the numbers (`makePuzzle`), so there is always an answer, shown at the end. Phones send steps, never a result; the hub works them out (`numberMath.ts`).
+  Tricky adds a rule per round (`TWISTS`).
 
 ## 12. Environment variables
 

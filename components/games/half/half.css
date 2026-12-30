@@ -1,0 +1,29 @@
+@font-face { font-family: Chango; src: url("/games/fonts/chango.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "DM Sans"; font-weight: 600 700; src: url("/games/fonts/dm-sans.woff2") format("woff2"); font-display: swap; }
+.hf { --show: Chango; --body: "DM Sans"; --ink: #fff; --ring: #fff; --card: #fff6e6; --card-ink: #4a0f1c; --go: #ffd43a; --go-ink: #4a0f1c; --soft: #4a0f1c; --soft-ink: #fff6e6; --line: #fff6e6; --line-ink: #4a0f1c; --on: #ffd43a; --on-ink: #4a0f1c; --round: 24px; background: conic-gradient(#ff6a55 25%, #ff5644 0 50%, #ff6a55 0 75%, #ff5644 0) 0 0 / 120px 120px; }
+.gn-tv .hf .gg-btn { box-shadow: 0 7px 0 #22040b; font-size: 23px; } .gn-tv .hf .gg-btn.go { box-shadow: 0 7px 0 #c08a00; } .gn-tv .hf .gg-btn.pick { box-shadow: none; background: #4a0f1c; color: #fff; font: 700 23px "DM Sans"; } .gn-tv .hf .gg-btn.pick[aria-pressed="true"] { background: #ffd43a; color: #4a0f1c; }
+/* A round board, with a rim. */
+.hf-board { display: flex; align-items: center; justify-content: center; border-radius: 50%; background: repeating-linear-gradient(100deg, #e9b774 0 26px, #e2ac66 26px 52px, #edbf80 52px 74px); box-shadow: inset 0 0 0 12px #c98b45, inset 0 0 0 16px #a86c2c, 0 14px 0 #8a1f1a55; }
+.hf-cards { position: absolute; left: 50px; right: 50px; top: 118px; bottom: 28px; display: flex; flex-wrap: wrap; gap: 14px; align-content: center; justify-content: center; }
+.hf-one { background: #fff6e6; color: #4a0f1c; border-radius: 24px; display: flex; flex-direction: column; align-items: center; overflow: hidden; padding: 6px 10px 12px; }
+.hf-one.top { box-shadow: 0 0 0 7px #ffd43a; }
+/* Wood behind the food, so an egg or icing shows on the pale card. */
+.hf-one .hf-part { background: #e2ac66; border-radius: 18px; margin-bottom: 6px; }
+.hf-part { animation: hf-part 0.6s cubic-bezier(0.3, 1.5, 0.5, 1) both; } @keyframes hf-part { from { transform: scale(0.86); } }
+.hf-knife { stroke: #4a0f1c; stroke-width: 2.6; stroke-dasharray: 7 6; }
+
+/* The phone. The food has to stay put under a finger, so its board doesn't scroll. */
+.hf-pad { touch-action: none; aspect-ratio: 1; margin: 12px auto 0; -webkit-user-select: none; user-select: none; max-width: min(480px, 58vh) !important; max-width: min(480px, 58dvh) !important; }
+.hf-pad svg { display: block; width: 100%; height: 100%; }
+@media (prefers-reduced-motion: reduce) { /* Wood behind the food, so an egg or icing shows on the pale card. */
+.hf-one .hf-part { background: #e2ac66; border-radius: 18px; margin-bottom: 6px; }
+.hf-part { animation: none; } }
+/* A phone on its side: the board on the left, the rest beside it. */
+@media (orientation: landscape) and (max-height: 480px) {
+  .ggp.hf-work { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto 1fr auto; gap: 0 24px; height: 100vh; height: 100dvh; }
+  .hf-work > * { grid-column: 2; }
+  .hf-work [role="status"] { padding-right: 34px !important; }
+  .hf-work [role="status"] .gn-face { display: none; }
+  .hf-work .big { font-size: 27px !important; margin: 10px 0 !important; }
+  .hf-work .hf-pad { grid-column: 1; grid-row: 1 / 5; margin: 0; width: calc(100vh - 34px); max-width: none !important; }
+}

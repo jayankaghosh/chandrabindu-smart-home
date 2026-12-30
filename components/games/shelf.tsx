@@ -42,6 +42,9 @@ export const COVERS: Record<string, { bg: string; ink: string; art: ReactNode; s
   tower: { bg: "#c2308f", ink: "#fff", art: <Art src="tower/cover" />, scene: '#3a1494 url("/games/tower/sky.webp") 50% 100% / cover', pic: <Prop src="tower/front" w={400} h={443} top={40} /> },
   mind: { bg: "#ff2d95", ink: "#fff", art: <Art src="mind/front" />, scene: '#5a17b8 url("/games/mind/stage.webp") center / cover', pic: <Prop src="mind/front" w={410} top={56} /> },
   uno: { bg: "#a6e22e", ink: "#2b1048", art: <Art src="uno/front" />, scene: "radial-gradient(circle at 74% 34%, #efff9a, #0000 55%), var(--rays), #8fd11c", pic: <Prop src="uno/front" w={410} top={56} /> },
+  six: { bg: "#1fa8ff", ink: "#fff", art: <Art src="six/front" />, scene: 'linear-gradient(#0a3a8a40, #0a3a8a40), #4cb648 url("/games/six/stadium.webp") 50% 40% / cover', pic: <Prop src="six/front" w={410} top={56} /> },
+  half: { bg: "#ff5b4a", ink: "#fff", art: <Art src="half/front" />, scene: "radial-gradient(circle at 74% 34%, #ffc2a8, #0000 55%), var(--dots), #ee3f33", pic: <Prop src="half/front" w={430} top={50} /> },
+  number: { bg: "#2d4bff", ink: "#ffe14a", art: <Art src="number/front" />, scene: "radial-gradient(circle at 74% 34%, #7fb0ff, #0000 55%), var(--rays), #1f38e0", pic: <Prop src="number/front" w={410} top={56} /> },
 };
 
 const Wait = () => <div style={{ position: "absolute", inset: 0 }} aria-busy />;
@@ -58,6 +61,9 @@ export const TV: Record<string, () => Promise<{ default: TvGame }>> = {
   tower: () => import("./tower/Tv"),
   mind: () => import("./mind/Tv"),
   uno: () => import("./uno/Tv"),
+  six: () => import("./six/Tv"),
+  half: () => import("./half/Tv"),
+  number: () => import("./number/Tv"),
 };
 export const PHONE: Record<string, PhoneGame> = {
   liar: dynamic(() => import("./liar/Phone"), { ssr: false, loading: Wait }) as PhoneGame,
@@ -70,4 +76,7 @@ export const PHONE: Record<string, PhoneGame> = {
   tower: dynamic(() => import("./tower/Phone"), { ssr: false, loading: Wait }) as PhoneGame,
   mind: dynamic(() => import("./mind/Phone"), { ssr: false, loading: Wait }) as PhoneGame,
   uno: dynamic(() => import("./uno/Phone"), { ssr: false, loading: Wait }) as PhoneGame,
+  six: dynamic(() => import("./six/Phone"), { ssr: false, loading: Wait }) as PhoneGame,
+  half: dynamic(() => import("./half/Phone"), { ssr: false, loading: Wait }) as PhoneGame,
+  number: dynamic(() => import("./number/Phone"), { ssr: false, loading: Wait }) as PhoneGame,
 };
