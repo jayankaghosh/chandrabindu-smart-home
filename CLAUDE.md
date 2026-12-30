@@ -1181,18 +1181,35 @@ HTTPS). Built to grow: the room is shared, each game adds only its rules and scr
   `/play?c=`, or typed). Quitting, or picking another game, lets everyone out, deletes the
   selfies and ends the code; "Play again" and "Add players" keep it. The phone remembers its
   own name and selfie, so joining again is a scan and a tap.
-- **When a game stops,** each phone says what happened (`Phone.tsx`): stopped, over, closed
-  before it began, taken off the list, TV gone quiet (game held after 8 s, everyone let out
-  5 minutes later), hub out of reach. A `beat` event every 10 s lets a screen notice a hub
-  that lost its power.
+- **When a game stops,** each phone says what happened (`Phone.tsx`): over, closed on
+  the TV ("Oops, the game has closed", scan the new code), taken off the list, TV gone quiet
+  (game held after 8 s, everyone let out 20 s later), hub out of reach. A `beat` event every
+  10 s lets a screen notice a hub that lost its power; the TV's page answers each one
+  (`host {do:"here"}`), so a laptop that slept is noticed too (25 s without an answer).
+- **Someone leaves mid-game:** the room tells the game (`by: "gone"`) and it plays on, unless fewer are left than
+  the catalogue's `keep` (default `min`): then the room ends it itself and the shell says who left and how many it
+  needs, on every screen (`short`), with "Let more people join". A phone asked to confirm Leave says so first (`endsIt`).
+- **Way out:** the shell draws Quit / Back in the TV's top right corner (`gn-quit`, above y 40,
+  right of x 1170: games keep it free) and Leave on a player's phone (top right, above y 30).
+- **TV apps:** the launcher of both has Game Nights beside Home Control and Drive: a web view on
+  the hub's `/games` (`experiences/vega-app/src/games/`, `ui/tv/TvGames.kt`), signed in with the
+  person's token as the `shc_session` cookie while it is open. Back sends the page an Escape;
+  the page going anywhere outside `/games` closes the view. New games need no new app.
 - **One game loaded at a time.** `lib/games/catalog.ts` is the only thing the shelf knows
   about a game. Rules (`lib/games/<id>.ts`) load through `LOAD` in `lib/games/hub.ts`,
   screens (`components/games/<id>/Tv.tsx`, `Phone.tsx`) through `components/games/shelf.tsx`.
   Never import a game from the shared files (`tests/gameRoutes.test.mjs` checks). Opening a
   second game reloads the page so the first one's code goes.
 - **Adding a game:** a `catalog.ts` entry, rules implementing `Game` (`lib/games/engine.ts`)
-  with a test, the two screens in the game's own look, a cover in `shelf.tsx`, a line in both
+  with a test, the two screens in the game's own look, a cover and a scene in `shelf.tsx` (the scene fills the choosing page while the game is highlighted), a line in both
   loaders, and pictures as small WebP in `public/games/<id>/` (credits in `CREDITS.txt`).
+- **Look:** shiny vinyl toys, between childhood cartoon and real, on bright saturated
+  backdrops (`--rays` and `--dots` in `games.css`, or a toy scene). No photographs,
+  no brown wood, no grey. Each game keeps its own colours and fonts.
+- **Any screen shape:** pages are drawn on 1280x720 but must fill every window. `--bx`/`--by`
+  (`games.css`) are the room left at the sides and above/below; a page's background runs into it by
+  itself, `gn-bleed` is for full-screen layers and `gn-low` for bottom strips. Never write a bare
+  `inset: 0` or `left: 0; right: 0` for something painted. Check laptop, 4:3, ultrawide and phone.
 - **Lights guardrail** (`lib/games/lights.ts`): a game can only call `ctx.blink()`. Whatever
   it asks, one switch changes at most once a second and at most half as often as loop
   protection allows, across games. Only plain light switches in the one room the host lent
@@ -1216,6 +1233,8 @@ HTTPS). Built to grow: the room is shared, each game adds only its rules and scr
 - **Shared screen pieces:** `components/games/Front.tsx` (join card, who has joined, facts,
   how-to cards, start and end buttons, score lines, buzz) and `Parts.tsx` (face, clock, QR).
   Keep them light: they are in every game's download.
+- **What a game may ask for** in its catalogue entry: `late` (join while it is played: Stack the tower), `photos`
+  (players send photos: Photo hunt), `keep` (Tambola goes on with 2). Below `keep` the room ends the game itself.
 - **Tests:** `tests/gameKit.mjs` (`kit`) plays a game's rules without the room.
 - **The games** (rules agreed with the household; each file starts with its own):
   - *Find the liar* (`liar`), *Tambola* (`tambola`, the TV calls the numbers; claims

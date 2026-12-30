@@ -7,14 +7,14 @@ import "./bomb.css";
 
 const PAINT: Record<string, string> = { red: "#dc3545", blue: "#2f7fe0", yellow: "#f5c518", white: "#f2f2f2", black: "#17191a", green: "#36b44a" };
 const PAGE: Record<string, string> = { wires: "the wires", pictures: "the pictures", lamp: "the lamp" };
-const Tape = ({ low }: { low?: boolean }) => <div className="bb-tape" style={low ? { bottom: 0 } : { top: 0 }} />;
+const Tape = ({ low }: { low?: boolean }) => <div className="bb-tape" style={{ [low ? "bottom" : "top"]: "calc(0px - var(--by))" }} />;
 
 const Details: TvGame["Details"] = ({ onStart, onHow }) => (
   <div className="gg bb">
     <Tape /><Tape low />
     <Pic src="bomb/clock" z={470} style={{ position: "absolute", left: 30, top: 116 }} />
     <div style={{ position: "absolute", left: 516, right: 50, top: 74 }}>
-      <h1 style={{ fontSize: 82 }}>Defuse the bomb</h1>
+      <h1 style={{ fontSize: 74, whiteSpace: "nowrap" }}>Defuse the bomb</h1>
       <p style={{ fontSize: 31, margin: "14px 0 26px", lineHeight: 1.25 }}>One of you can see it. The others know how to stop it. Shout nicely.</p>
       <div className="bb-blue" style={{ padding: "24px 30px", fontSize: 29, lineHeight: 1.4, marginBottom: 32 }}>The defuser faces the TV and holds the cutters.<br />The experts turn their backs. No peeking!<br />Experts read the manual on their phones.<br />Three mistakes, or zero seconds, and it&rsquo;s over.</div>
       <StartButtons onStart={onStart} onHow={onHow} />
@@ -80,7 +80,7 @@ const Play: TvGame["Play"] = ({ room, view: v, who, act, onAgain, onMore, onOthe
         <div style={{ position: "absolute", left: 0, right: 0, top: 330, display: "flex", justifyContent: "center", gap: 56 }}>
           {all.map((p, i) => <div key={p.id} className={boom ? "bb-toss" : ""} style={{ textAlign: "center", width: 170, animationDelay: `${i * 0.08}s` }}><Face p={p} size={150} style={{ boxShadow: "0 0 0 6px #ffd23f", transform: `translateY(${boom ? [-20, 24, -8, 16, -26, 10][i] : 0}px) rotate(${boom ? [-16, 12, 24, -9, 14, -20][i] : 0}deg)` }} /></div>)}
         </div>
-        <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: 124, background: "#191b16", color: "#fff", display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0 50px", gap: 20 }}>
+        <div className="gn-low" style={{ height: 124, background: "#191b16", color: "#fff", display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0 50px", gap: 20 }}>
           <div style={{ fontSize: 30, lineHeight: 1.2 }}>{text}<div style={{ color: "#ffd23f", fontSize: 25 }}>{boom && room.lights ? "The lights just blinked. That was us." : v.beaten > 0 ? `${v.beaten} defused tonight.` : ""}</div></div>
           <div className="night bb" style={{ background: "none" }}><EndButtons onAgain={onAgain} onMore={onMore} onOther={onOther} style={{ gap: 14 }} /></div>
         </div>

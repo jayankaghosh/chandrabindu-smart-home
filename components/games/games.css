@@ -4,30 +4,38 @@
 @font-face { font-family: "Nunito"; font-weight: 600 800; src: url("/games/fonts/nunito.woff2") format("woff2"); font-display: swap; }
 
 .gn, .gn * { box-sizing: border-box; }
-.gn { font-family: Nunito, system-ui, sans-serif; font-weight: 700; color: #fff; -webkit-tap-highlight-color: transparent; }
+.gn { --bx: 0px; --by: 0px; --rays: repeating-conic-gradient(from 0deg at 50% 42%, #ffffff17 0 9deg, #0000 0 18deg); --dots: radial-gradient(#ffffff26 5px, #0000 6px) 0 0 / 46px 46px; font-family: Nunito, system-ui, sans-serif; font-weight: 700; color: #fff; -webkit-tap-highlight-color: transparent; }
 .gn button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action: manipulation; }
 .gn button:disabled { opacity: 0.55; cursor: default; }
 
-/* TV and desktop: one 1280x720 drawing, scaled to the screen. */
+/* TV and desktop: one 1280x720 drawing, scaled to the screen. A screen of another shape has room left over: --bx on each side,
+   --by above and below. What is behind a page runs on into it, so there are never bars; what is to be read stays inside. */
 .gn-tv { position: fixed; inset: 0; overflow: hidden; background: #062f32; }
-.gn-stage { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; overflow: hidden; transform-origin: 0 0; }
+.gn-stage { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; transform-origin: 0 0; }
+/* A see-through border as wide as the room left over: the background is painted under it, and nothing inside the page moves. */
+.gn-stage > .gg, .gn-stage > .lr, .gn-stage > .gn-shelf { inset: calc(0px - var(--by)) calc(0px - var(--bx)) !important; border: solid #0000; border-width: var(--by) var(--bx); background-origin: border-box !important; }
+.gn-bleed { position: absolute; inset: calc(0px - var(--by)) calc(0px - var(--bx)); }
+/* A strip along the bottom, the same way. */
+.gn-low { position: absolute; left: calc(0px - var(--bx)); right: calc(0px - var(--bx)); bottom: calc(0px - var(--by)); box-sizing: content-box !important; border: solid #0000; border-width: 0 var(--bx) var(--by); }
 .gn-tv :focus { outline: 5px solid #fff; outline-offset: 5px; }
 .gn-title { font-family: "Lilita One", Nunito, sans-serif; font-weight: 400; line-height: 1; margin: 0; }
 .gn-face { display: inline-flex; flex: none; align-items: center; justify-content: center; border-radius: 50%; background: #35565a center / cover; color: #fff; font-weight: 800; overflow: hidden; }
 
-.gn-shelf { background: #0d6e74 url("/games/wall.webp"); }
-.gn-row { position: relative; height: 258px; }
-.gn-row + .gn-row { margin-top: 7px; }
-.gn-plank { position: absolute; left: 0; right: 0; bottom: 0; height: 52px; background: url("/games/shelf.webp"); box-shadow: inset 0 6px 4px -2px #ffd9a055, 0 10px 14px #0006; }
-.gn-boxes { position: absolute; left: 64px; right: 70px; bottom: 9px; display: flex; gap: 12px; align-items: flex-end; }
-.gn-tv .gn-box { display: block; width: 155px; padding: 0; background: none; text-align: left; }
+.gn-shelf { background: var(--rays), #0a8a86; }
+/* Choosing a game: the highlighted one's scene fills the screen, and only its opacity ever moves. */
+.gn-scene { position: absolute; inset: 0; animation: gn-in 0.35s both; }
+@keyframes gn-in { from { opacity: 0; } }
+.gn-shade { position: absolute; inset: 0; background: linear-gradient(90deg, #12063ab8, #12063a70 42%, #0000 64%), linear-gradient(0deg, #12063a8c, #0000 42%); }
+.gn-facts { display: flex; gap: 28px; font-size: 24px; font-weight: 800; }
+.gn-facts span { display: flex; align-items: center; gap: 9px; }
+.gn-boxes { position: absolute; left: 0; right: 0; bottom: 14px; padding: 20px 64px; display: flex; gap: 11px; overflow-x: auto; scrollbar-width: none; }
+.gn-boxes::-webkit-scrollbar { display: none; }
+.gn-tv .gn-box { display: block; flex: 1 0 155px; max-width: 220px; scroll-margin: 0 64px; padding: 0; background: none; text-align: left; }
 .gn-tv .gn-box:focus { outline: none; }
 .gn-cover { display: block; position: relative; height: 210px; border-radius: 5px 5px 2px 2px; overflow: hidden; box-shadow: inset 7px 0 8px -3px #0005, inset 0 4px 2px #fff5; transition: transform 0.12s; }
 .gn-tv .gn-box:focus .gn-cover { transform: translateY(-6px) scale(1.04); outline: 5px solid #fff; }
-.gn-label { display: flex; justify-content: space-between; align-items: center; height: 33px; margin-top: 14px; padding: 0 11px; border-radius: 4px; background: #fff8e6; color: #2b1a0b; font-weight: 800; font-size: 20px; }
-.gn-label span { display: flex; align-items: center; gap: 6px; }
 
-.gn-veil { position: absolute; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; background: #041c1ed9; }
+.gn-veil { position: absolute; inset: calc(0px - var(--by)) calc(0px - var(--bx)); z-index: 20; display: flex; align-items: center; justify-content: center; background: #041c1ed9; }
 .gn-card { width: 620px; padding: 40px 44px; border-radius: 22px; background: #fff8e6; color: #10292b; text-align: center; }
 .gn-tv .gn-btn { min-height: 60px; padding: 0 28px; border-radius: 16px; background: #0b4f53; color: #fff; font-size: 23px; font-weight: 800; }
 .gn-tv .gn-btn.hot { background: #ff5a36; color: #2a0a02; }
@@ -36,9 +44,15 @@
 .gn-wave { position: absolute; right: -6px; top: -10px; animation: gn-wave 2.6s forwards; font-size: 44px; line-height: 1; }
 @keyframes gn-wave { 0% { transform: scale(0); } 12% { transform: scale(1.25); } 20%, 85% { transform: scale(1); opacity: 1; } 100% { transform: scale(1); opacity: 0; } }
 
+/* The way out, in the one corner every game leaves free: above y 40, right of x 1170. */
+.gn-tv .gn-quit { position: absolute; right: calc(10px - var(--bx)); top: calc(5px - var(--by)); z-index: 10; height: 33px; padding: 0 13px 0 9px; border-radius: 17px; display: flex; align-items: center; gap: 5px; background: #10292bd9; color: #fff; font: 800 17px Nunito, sans-serif; }
+.gn-tv .gn-quit:focus { outline-width: 4px; outline-offset: 1px; }
+
 /* Phones */
+.gn .gn-leave { position: fixed; right: 0; top: env(safe-area-inset-top); z-index: 10; padding: 4px 8px 10px 16px; background: none; }
+.gn .gn-leave span { display: block; padding: 3px 11px; border-radius: 12px; background: #10292bd9; color: #fff; font: 800 14px/18px Nunito, sans-serif; }
 .gn-phone { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; padding: 32px 22px max(26px, env(safe-area-inset-bottom)); max-width: 480px; margin: 0 auto; }
-.gn-phone.gn-shelf, .gn-room { background: #0d6e74 url("/games/wall.webp"); }
+.gn-phone.gn-shelf, .gn-room { background: var(--rays), #0a7f7c; }
 .gn-phone h1 { font-size: 34px; text-align: center; line-height: 1.08; }
 .gn-phone p { margin: 0; font-size: 18px; line-height: 1.4; text-align: center; }
 .gn-phone .gn-go { width: 100%; min-height: 64px; border-radius: 18px; background: #ff5a36; color: #2a0a02; font-family: "Lilita One"; font-weight: 400; font-size: 24px; box-shadow: 0 5px 0 #0004; }
@@ -46,7 +60,7 @@
 .gn-phone input[type="text"] { width: 100%; height: 60px; border: 0; border-radius: 16px; padding: 0 18px; font: 700 20px Nunito, sans-serif; color: #10292b; background: #fff; }
 .gn-phone :focus-visible { outline: 4px solid #fff; outline-offset: 3px; }
 .gn-grow { flex: 1; min-height: 20px; }
-@media (prefers-reduced-motion: reduce) { .gn-wave { animation-duration: 0.01s; animation-delay: 2.5s; } .gn-cover { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .gn-wave { animation-duration: 0.01s; animation-delay: 2.5s; } .gn-cover { transition: none; } .gn-scene { animation: none; } }
 
 /* The base of a game's own pages. A game sets the variables on its .gg (TV) and .ggp (phone) and adds what is only its own.
    --show and --body: its letters. --ring: round a face. --card, --go, --soft: fills, each with its -ink. */
@@ -60,7 +74,8 @@
 .gg-facts span { display: flex; align-items: center; gap: 9px; white-space: nowrap; }
 .gg-card, .gg-join { background: var(--card); color: var(--card-ink); border-radius: var(--round, 10px); }
 .gg-join { padding: 24px 22px; text-align: center; box-shadow: 0 14px 28px #0006; }
-.gg-pic { height: 190px; display: flex; align-items: center; justify-content: center; gap: 8px; background: var(--pic, #0002); }
+.gg-card:nth-child(4n + 1) { --pic: #7fdcff; } .gg-card:nth-child(4n + 2) { --pic: #ffd35c; } .gg-card:nth-child(4n + 3) { --pic: #ff9dbf; } .gg-card:nth-child(4n) { --pic: #bfa3ff; }
+.gg-pic { height: 215px; display: flex; align-items: center; justify-content: center; gap: 8px; background: var(--pic, #0002); }
 .gg-crowd { display: flex; flex-wrap: wrap; gap: 24px 28px; }
 .gn-tv .gg-seat { padding: 0; background: none; border-radius: 12px; display: flex; flex-direction: column; align-items: center; gap: 13px; }
 .gg-free { display: flex; align-items: center; justify-content: center; border-radius: 50%; border: 5px dashed currentColor; font-size: 24px; }

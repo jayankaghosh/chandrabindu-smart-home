@@ -14,6 +14,7 @@ const GLYPHS = {
   'chevron-right': require('../../assets/icons/chevron-right.png'),
   clock: require('../../assets/icons/clock.png'),
   'cooking-pot': require('../../assets/icons/cooking-pot.png'),
+  dices: require('../../assets/icons/dices.png'),
   'door-open': require('../../assets/icons/door-open.png'),
   fan: require('../../assets/icons/fan.png'),
   'fast-forward': require('../../assets/icons/fast-forward.png'),

@@ -18,7 +18,7 @@ export interface TambolaState {
   /** How many numbers must be out before this player may claim again. */
   wait: Record<string, number>;
   claim: { id: string; what: Prize; ok: boolean; n: number } | null;
-  how: "full" | "out" | "short" | null;
+  how: "full" | "out" | null;
   scores: Record<string, number>;
 }
 
@@ -71,7 +71,7 @@ const tambola: Game<TambolaState> = {
   act(s, a, ctx) {
     if (s.how) return;
     if (a.by === "clock" || (a.by === "host" && a.type === "next")) return call(s, ctx);
-    if (a.by === "gone") { delete s.tickets[a.id]; if (ctx.players.length < 2) end(s, ctx, "short"); return; }
+    if (a.by === "gone") { delete s.tickets[a.id]; return; }
     if (a.by !== "player" || !s.tickets[a.id]) return;
     const t = s.tickets[a.id], marks = s.marks[a.id];
     if (a.type === "mark") {

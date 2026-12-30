@@ -80,7 +80,7 @@ const Details: TvGame["Details"] = ({ onStart, onHow }) => (
   <div className="gg ld">
     {/* eslint-disable-next-line @next/next/no-img-element */}
     <img src="/games/ludo/front.webp" alt="" width={700} height={680} style={{ position: "absolute", left: 8, top: 20 }} />
-    <div style={{ position: "absolute", left: 730, right: 48, top: 62 }}>
+    <div style={{ position: "absolute", left: 730, right: 48, top: 40 }}>
       <h1 style={{ fontSize: 108 }}>Ludo</h1>
       <p style={{ fontSize: 27, fontWeight: 500, lineHeight: 1.4, margin: "14px 0 0" }}>The one that ends friendships. The board is on the TV, the dice are in your hand.</p>
       <div className="gg-card" style={{ margin: "28px 0 34px", padding: "20px 26px", fontSize: 23, lineHeight: 1.5 }}>Roll a six to leave your yard.<br />Six, capture or home: roll again.<br />Land on someone to send them back.<br />Stars are safe. Three sixes, turn lost.</div>
@@ -132,8 +132,8 @@ const tally = (at: Place[]) => {
 };
 function Row({ s, p, on, place }: { s: Seat; p: Person; on?: boolean; place?: number }) {
   return (
-    <div className={`gg-line ${on ? "on" : ""} ${s.colour}`} style={{ borderLeft: "14px solid var(--c)", padding: "10px 14px" }}>
-      <Face p={p} size={64} style={{ boxShadow: "0 0 0 4px var(--c)" }} />
+    <div className={`gg-line ${on ? "on" : ""} ${s.colour}`} style={{ borderLeft: "14px solid var(--c)", padding: place === undefined ? "10px 14px" : "4px 14px" }}>
+      <Face p={p} size={place === undefined ? 64 : 54} style={{ boxShadow: "0 0 0 4px var(--c)" }} />
       <span style={{ minWidth: 0, flex: 1 }}><span className="gg-cut" style={{ fontSize: 25, fontWeight: 700 }}>{p.name}</span><span className="gg-cut" style={{ fontSize: 20, fontWeight: 500 }}>{tally(s.at)}</span></span>
       {place !== undefined && place >= 0 && <span className="big" style={{ fontSize: 26 }}>{["1st", "2nd", "3rd", "4th"][place]}</span>}
     </div>
@@ -152,8 +152,8 @@ const Play: TvGame["Play"] = ({ view: v, who, act, onAgain, onMore, onOther }) =
         <Board all={shown} can={[]} turn="" />
         <div style={{ position: "absolute", left: 744, right: 44, top: 34 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 20 }}><Face p={first} size={104} style={{ boxShadow: "0 0 0 6px #fffaf0" }} /><h1 style={{ fontSize: 42 }}>{first.name} wins!</h1></div>
-          <p style={{ margin: "14px 0", fontSize: 23, lineHeight: 1.35 }}>{all.length < 2 ? "Everyone else has left the table." : "All four home. Somebody please hide the board."}</p>
-          <div style={{ display: "grid", gap: 9 }}>{v.rank.map((id: string, i: number) => { const s = all.find((x) => x.id === id); return s && <Row key={id} s={s} p={who(id)} on={!i} place={i} />; })}</div>
+          <p style={{ margin: "10px 0", fontSize: 23, lineHeight: 1.35 }}>{all.length < 2 ? "Everyone else has left the table." : "Somebody please hide the board."}</p>
+          <div style={{ display: "grid", gap: 7 }}>{v.rank.map((id: string, i: number) => { const s = all.find((x) => x.id === id); return s && <Row key={id} s={s} p={who(id)} on={!i} place={i} />; })}</div>
           {wins.some((w) => w.n > 1) && <p style={{ margin: "12px 0 0", fontSize: 22 }}>Tonight: {wins.map((w) => `${w.p.name} ${w.n}`).join(", ")}</p>}
         </div>
         <EndButtons onAgain={onAgain} onMore={onMore} onOther={onOther} style={{ position: "absolute", left: 744, bottom: 30, gap: 10, flexWrap: "wrap", width: 500 }} />

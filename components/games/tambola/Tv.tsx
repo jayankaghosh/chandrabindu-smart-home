@@ -26,7 +26,7 @@ const Details: TvGame["Details"] = ({ onStart, onHow }) => (
   <div className="gg tb">
     <Flowers />
     <Pic src="tambola/chest" z={300} style={{ position: "absolute", left: 36, top: 128 }} />
-    <Pic src="tambola/elephant" z={310} style={{ position: "absolute", right: 30, top: 112 }} />
+    <Pic src="tambola/elephant" z={290} style={{ position: "absolute", right: 14, top: 118 }} />
     <div style={{ position: "absolute", left: 330, right: 330, top: 82, textAlign: "center" }}>
       <h1 style={{ fontSize: 150, lineHeight: 0.95 }}>Tambola</h1>
       <h2 style={{ fontSize: 42, color: "#fff" }}>Housie, as some of you call it</h2>
@@ -96,7 +96,7 @@ const Play: TvGame["Play"] = ({ view: v, who, act, onAgain, onMore, onOther }) =
   return (
     <div className="gg tb">
       <Flowers />
-      <div style={{ position: "absolute", left: 48, top: 84, width: 700, height: 588, background: 'url("/games/dark.webp")', borderRadius: 18, padding: 20, boxShadow: "inset 0 0 0 6px #e09b3d", display: "grid", gridTemplateColumns: "repeat(10, minmax(0, 1fr))", gridTemplateRows: "repeat(9, minmax(0, 1fr))", gap: 7 }}>
+      <div style={{ position: "absolute", left: 48, top: 84, width: 700, height: 588, background: "linear-gradient(#ffb43d, #ff8a1f)", borderRadius: 18, padding: 20, boxShadow: "inset 0 0 0 6px #e09b3d", display: "grid", gridTemplateColumns: "repeat(10, minmax(0, 1fr))", gridTemplateRows: "repeat(9, minmax(0, 1fr))", gap: 7 }}>
         {Array.from({ length: 90 }, (_, i) => i + 1).map((n) => <div key={n} style={{ display: "flex", alignItems: "center", justifyContent: "center", borderRadius: 7, fontSize: 27, lineHeight: 1, paddingTop: 4, ...(n === now ? { background: "#c2185b", color: "#fff", fontWeight: 800, boxShadow: "0 0 0 4px #ffc107" } : out.has(n) ? { background: "#ffc107", color: "#4a0a28", fontWeight: 800 } : { background: "#fff6d6", color: "#7a5a63" }) }}>{n}</div>)}
       </div>
       <div style={{ position: "absolute", left: 786, right: 44, top: 84 }}>

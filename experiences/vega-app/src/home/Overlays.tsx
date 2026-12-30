@@ -12,13 +12,13 @@ import type {ControlRef, House} from './Tile';
 /** "Not now" lasts until the app is started again. */
 let dismissed = false;
 
-type Props = {house: House; /** A film or song isn't interrupted by the protected-off alert. */ inDrive: boolean; children: React.ReactNode};
+type Props = {house: House; /** A film, a song or a game isn't interrupted by the protected-off alert. */ busy: boolean; children: React.ReactNode};
 
 /**
  * An overlay takes the place of the screens instead of lying on top, so nothing behind it can hold the
  * focus, hear a key or send a command. A playing film stops, with its position saved.
  */
-export function HouseOverlays({house, inDrive, children}: Props) {
+export function HouseOverlays({house, busy, children}: Props) {
   const s = useTheme();
   const [over, setOver] = useState(dismissed);
   const [sending, setSending] = useState(0);
@@ -36,7 +36,7 @@ export function HouseOverlays({house, inDrive, children}: Props) {
     setSending(n => n - 1);
   };
 
-  const alert = isAdmin && !over && !inDrive && !houseBlocked(house) && (refs.length > 0 || sending > 0);
+  const alert = isAdmin && !over && !busy && !houseBlocked(house) && (refs.length > 0 || sending > 0);
   // It has to be seen, so the screensaver gives way to it.
   useKeepAwake(alert);
 

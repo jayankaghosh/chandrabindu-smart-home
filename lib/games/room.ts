@@ -3,14 +3,14 @@
 // out and their selfies are gone. Screens only draw what they are sent and send back taps; the rules, clocks
 // and secrets stay here.
 import crypto from "node:crypto";
-import { gameInfo } from "./catalog.ts";
+import { gameInfo, keepOf } from "./catalog.ts";
 import type { Act, Ctx, Game, GameRecord } from "./engine.ts";
 
 interface Photo { type: string; bytes: Buffer }
 interface Player { id: string; token: string; name: string; photo?: Photo; rev: number; wave?: { what: string; n: number } }
 type Who = { host: true } | { player: string | null; code?: string };
 type Screen = { who: Who; send: (json: string) => void; last: string; fed?: { id: string; n: number } };
-interface Playing { id: string; game: Game; state: unknown; ids: string[]; finished: boolean; paused: boolean; pausedAt: number; lobby?: boolean; photos: Map<string, Photo>; clock?: Clock }
+interface Playing { id: string; game: Game; state: unknown; ids: string[]; finished: boolean; paused: boolean; pausedAt: number; lobby?: boolean; short?: string; photos: Map<string, Photo>; clock?: Clock }
 interface Clock { type: string; endsAt: number; left: number; timer?: ReturnType<typeof setTimeout> }
 interface Deps { load(id: string): Promise<Game>; lights: { use(roomId: string | null): unknown; blink(): void }; records?: { get(game: string): GameRecord | null; set(game: string, r: GameRecord): void } }
 export type HostAsk = { do: string; game?: unknown; id?: unknown; type?: unknown; data?: unknown; room?: unknown; how?: unknown };
@@ -24,7 +24,9 @@ const NAME_MAX = 16;
 const FLUSH_MS = 20;
 /** A TV page that reloads is back well within this. */
 const AWAY_MS = 8_000;
-const ENDS_MS = 5 * 60_000;
+const ENDS_MS = 20_000;
+/** The TV's page answers the hub's beat every 10 seconds. A laptop that slept or lost its Wi-Fi leaves a stream that looks open. */
+const SILENT_MS = 25_000;
 export const WAVES = ["laugh", "clap", "heart", "party"];
 
 const cleanName = (n: unknown) => (typeof n === "string" ? [...n.normalize("NFKC").replace(/[\s\p{C}]+/gu, " ").trim()].slice(0, NAME_MAX).join("").trim() : "");
@@ -53,6 +55,7 @@ export class Room {
   private oops = false;
   private flushing?: ReturnType<typeof setTimeout>;
   private waiting?: ReturnType<typeof setTimeout>;
+  private silent?: ReturnType<typeof setTimeout>;
 
   constructor(deps: Deps) {
     this.deps = deps;
@@ -112,13 +115,24 @@ export class Room {
     return !!gameInfo(this.playing?.id)?.photos;
   }
 
+  /** Without this many the game is over, so a game's own rules never see fewer. */
+  private tooFew(g: Playing, n: number): boolean {
+    return n < keepOf(gameInfo(g.id)!);
+  }
+
   leave(id: string): void {
+    const name = this.people.get(id)?.name;
     if (!this.people.delete(id)) return;
     this.out.delete(id);
     const g = this.playing;
     if (g?.ids.includes(id)) {
       g.ids = g.ids.filter((x) => x !== id);
-      if (!g.finished) this.run({ by: "gone", id });
+      if (!g.finished && this.tooFew(g, g.ids.length)) {
+        this.stop(g);
+        g.finished = true;
+        g.paused = false;
+        g.short = name;
+      } else if (!g.finished) this.run({ by: "gone", id });
     }
     this.changed();
   }
@@ -153,6 +167,11 @@ export class Room {
     const g = this.playing;
     const id = typeof a.id === "string" ? a.id : "";
     switch (a.do) {
+      case "here":
+        this.hostIsBack();
+        this.silent = setTimeout(() => this.hostIsGone(0), SILENT_MS);
+        this.silent.unref?.();
+        break;
       case "pick": {
         const info = gameInfo(a.game);
         if (!info || (g && !g.finished)) return "That game can't be opened now.";
@@ -313,12 +332,15 @@ export class Room {
 
   private hostIsBack(): void {
     clearTimeout(this.waiting);
+    clearTimeout(this.silent);
     this.waiting = undefined;
     this.away = false;
   }
 
-  /** The TV was switched off or its page closed: hold the game for it, and after a while let everyone go. */
-  private hostIsGone(): void {
+  /** The TV was switched off or its page closed: hold the game for it a moment, then let everyone go. */
+  private hostIsGone(after = AWAY_MS): void {
+    clearTimeout(this.waiting);
+    clearTimeout(this.silent);
     this.waiting = setTimeout(() => {
       this.away = true;
       this.pause();
@@ -330,7 +352,7 @@ export class Room {
         this.changed();
       }, ENDS_MS);
       this.waiting.unref?.();
-    }, AWAY_MS);
+    }, after);
     this.waiting.unref?.();
   }
 
@@ -363,7 +385,7 @@ export class Room {
     this.guard(() => {
       json = JSON.stringify("host" in s.who ? this.tv() : this.phone(s.who.player, s.who.code));
       const g = this.playing, id = "host" in s.who ? null : s.who.player;
-      if (!g || g.lobby || !("host" in s.who || g.ids.includes(id!))) return;
+      if (!g || g.lobby || g.short || !("host" in s.who || g.ids.includes(id!))) return;
       const f = g.game.feed?.(g.state, id);
       if (!f) return;
       const same = s.fed?.id === f.id, from = same ? s.fed!.n : 0;
@@ -383,6 +405,7 @@ export class Room {
       phase: g && !g.lobby ? "playing" : this.picked ? "lobby" : "shelf",
       game: this.picked,
       finished: !!g?.finished && !g.lobby,
+      short: (!g?.lobby && g?.short) || null,
       paused: !!g?.paused,
       endsAt: g?.clock ? (g.paused ? null : g.clock.endsAt) : null,
     };
@@ -401,13 +424,13 @@ export class Room {
       code: this.code,
       lights: this.lightsRoom,
       oops: this.oops,
-      view: g && !g.lobby ? g.game.tv(g.state, this.ctx(g)) : null,
+      view: g && !g.lobby && !g.short ? g.game.tv(g.state, this.ctx(g)) : null,
     };
   }
 
   private phone(id: string | null, code?: string) {
     const me = this.people.get(id ?? "");
-    if (!me) return { ...this.shared(), away: this.away, codeOk: this.codeOk(code), me: null, playing: false, players: [], view: null };
+    if (!me) return { ...this.shared(), away: this.away, codeOk: this.codeOk(code), me: null, playing: false, endsIt: false, players: [], view: null };
     const g = this.playing?.lobby ? null : this.playing;
     const playing = !!g?.ids.includes(me.id);
     return {
@@ -416,8 +439,9 @@ export class Room {
       codeOk: true,
       me: this.card(me),
       playing: g ? playing : !this.out.has(me.id),
+      endsIt: !!g && playing && !g.finished && this.tooFew(g, g.ids.length - 1),
       players: [...this.people.values()].map((p) => this.card(p)),
-      view: g && playing ? g.game.phone(g.state, me.id, this.ctx(g)) : null,
+      view: g && playing && !g.short ? g.game.phone(g.state, me.id, this.ctx(g)) : null,
     };
   }
 }

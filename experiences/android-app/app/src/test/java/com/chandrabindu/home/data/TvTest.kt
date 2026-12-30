@@ -171,4 +171,12 @@ class TvTest {
     }
 
     // endregion
+
+    @Test
+    fun gamesStayOnTheirOwnPage() {
+        val hub = "http://192.168.68.68"
+        for (u in listOf("/games", "/games?g=liar", "/games?g=liar&how", "/games#x", "/games/")) assertTrue(u, TvSides.inGames(hub + u, hub))
+        for (u in listOf("/", "/login?next=/games", "/gamesroom", "/home")) assertFalse(u, TvSides.inGames(hub + u, hub))
+        assertFalse(TvSides.inGames("$hub.example.com/games", hub))
+    }
 }

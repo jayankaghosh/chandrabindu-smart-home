@@ -13,7 +13,7 @@ const Phone: PhoneGame = ({ room, view: v, me, who, act }) => {
   useEffect(() => { if (soon) buzz([200, 100, 200, 100, 300]); }, [soon]);
   // A second finger, or a bounce, isn't a second drop: the next block needs a moment to appear.
   const last = useRef(0);
-  const head = (t: string, s: string) => <div style={{ display: "flex", alignItems: "center", gap: 14 }}><Face p={me} size={62} style={{ boxShadow: "0 0 0 4px #f5ad38" }} /><div role="status" style={{ minWidth: 0 }}><h1 style={{ fontSize: 25 }}>{t}</h1><p style={{ fontSize: 18 }}>{s}</p></div></div>;
+  const head = (t: string, s: string) => <div style={{ display: "flex", alignItems: "center", gap: 14 }}><Face p={me} size={62} style={{ boxShadow: "0 0 0 4px #ffc51c" }} /><div role="status" style={{ minWidth: 0 }}><h1 style={{ fontSize: 25 }}>{t}</h1><p style={{ fontSize: 18 }}>{s}</p></div></div>;
 
   if (v.mine && v.step === "build") {
     const more = v.beat ? v.beat.floors - v.floors + 1 : 0;

@@ -112,7 +112,13 @@ object LinkQr {
  * level returns to that choice (Back there leaves the app).
  */
 object TvSides {
-    enum class Side { HOME, DRIVE }
+    enum class Side { HOME, DRIVE, GAMES }
+
+    /** True while the web view is on the hub's Game Nights page; anywhere else (its way out, or a sign-in page) ends it. */
+    fun inGames(url: String, address: String): Boolean {
+        val rest = url.removePrefix("$address/games")
+        return rest != url && (rest.isEmpty() || rest[0] in "?#/")
+    }
 
     /** Drive can be picked only once the hub says it's set up; [enabled] is null while that's being asked. A phone's Drive also has the file browser. */
     fun driveNote(enabled: Boolean?, phone: Boolean = false): String = when (enabled) {

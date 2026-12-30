@@ -5,6 +5,7 @@ import {request} from './api/hub';
 import {get, set} from './api/storage';
 import {Session} from './api/types';
 import {DriveScreen} from './drive/DriveScreen';
+import {GamesScreen} from './games/GamesScreen';
 import {HomeControl} from './home/HomeControl';
 import {HouseOverlays} from './home/Overlays';
 import {Screensaver} from './home/Screensaver';
@@ -148,7 +149,7 @@ function Note({text, onRetry, onChangeHub}: {text: string; onRetry: () => void; 
 
 type Hub = ReturnType<typeof useSession>;
 
-/** Signed in: the launcher, Home Control or Drive. The side last left is remembered for this run only. */
+/** Signed in: the launcher, Home Control, Drive or Game Nights. The side last left is remembered for this run only. */
 function SignedIn({hub}: {hub: Hub}) {
   const {address, hubId, lanBase, refreshLan} = hub;
   const {token, username, role, avatar} = hub.session!;
@@ -190,6 +191,7 @@ function SignedIn({hub}: {hub: Hub}) {
         <DriveScreen session={session} refreshLan={refreshLan} onHome={() => go('home')} onExit={() => go(null)} />
       </HouseContext.Provider>
     );
+  else if (side === 'games') screen = <GamesScreen address={address} token={token} onExit={() => go(null)} />;
   else if (side === 'home')
     screen = (
       <HomeControl
@@ -205,7 +207,7 @@ function SignedIn({hub}: {hub: Hub}) {
   else screen = <Launcher houseName={house.houseName} driveEnabled={driveEnabled} lastSide={lastSide} onPick={go} />;
   return (
     <MeContext.Provider value={{name, avatar, address, avatars, error, switchUser, save, clearError}}>
-      <HouseOverlays house={house} inDrive={side === 'drive'}>
+      <HouseOverlays house={house} busy={side === 'drive' || side === 'games'}>
         {screen}
       </HouseOverlays>
       <Screensaver house={house} session={session} />
