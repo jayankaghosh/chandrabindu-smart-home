@@ -1,23 +1,25 @@
 "use client";
 
 import type { LucideIcon } from "lucide-react";
-import { HardDrive, House } from "lucide-react";
+import { Dices, HardDrive, House } from "lucide-react";
 import { go } from "./pages";
 import { usePageTitle } from "./pageTitle";
 
-/** The first screen: Home Control or Drive, like the TV apps' (experiences/vega-app/src/shell/Launcher.tsx). */
+/** The first screen: Home Control, Drive or Game Nights, like the TV apps' (experiences/vega-app/src/shell/Launcher.tsx). */
 export default function StartScreen({ houseName, driveOn }: { houseName: string; driveOn: boolean }) {
   usePageTitle("");
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-4xl flex-col items-center justify-center gap-8 px-5 py-10">
+    <main className="mx-auto flex min-h-screen w-full max-w-5xl flex-col items-center justify-center gap-8 px-5 py-10">
       <div className="flex max-w-full items-center gap-4">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/logo.png" alt="" className="h-14 w-14 shrink-0 rounded-2xl object-cover shadow-md" />
         <h1 className="truncate text-3xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">{houseName}</h1>
       </div>
-      <div className="grid w-full gap-5 sm:grid-cols-2">
+      <div className="grid w-full gap-5 sm:grid-cols-3">
         <Choice icon={House} title="Home Control" note="Rooms, favourites, routines and the rest of the house" onClick={() => go("/home")} />
         <Choice icon={HardDrive} title="Drive" note={driveOn ? "Films, series and your files" : "The drive isn't set up on this hub"} disabled={!driveOn} onClick={() => go("/theatre")} />
+        {/* Its own page, not a part of this app: nothing of the house is loaded while a game is on. */}
+        <Choice icon={Dices} title="Game Nights" note="Play together on this screen, with phones in hand" onClick={() => location.assign("/games")} />
       </div>
     </main>
   );

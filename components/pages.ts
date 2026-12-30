@@ -88,7 +88,7 @@ export function safeNext(v: string | null | undefined): string {
   if (!v || !/^\/(?![/\\])/.test(v)) return "/";
   try {
     const u = new URL(v, "http://hub");
-    return u.origin === "http://hub" && (readPlace(u.pathname) || LINK_PAGE.test(u.pathname)) ? u.pathname + u.search : "/";
+    return u.origin === "http://hub" && (readPlace(u.pathname) || LINK_PAGE.test(u.pathname) || u.pathname === "/games") ? u.pathname + u.search : "/";
   } catch {
     return "/";
   }

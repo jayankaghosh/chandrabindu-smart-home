@@ -1166,6 +1166,45 @@ other; most files here name the Kotlin file they were ported from.
 
 ---
 
+## 11f. Game Nights (`/games`, `/play`)
+
+Games the household plays together: a TV or desktop is the screen (`/games`, signed in),
+phones on the home Wi-Fi join by QR in a plain browser (`/play`, no account, no app, no
+HTTPS). Built to grow: the room is shared, each game adds only its rules and screens.
+- **The hub does the work.** `lib/games/room.ts` (`Room`, one for the house, in memory
+  on `globalThis`) holds people, selfies, clocks, pausing, who sits out and the running
+  game. Each screen gets its own small picture of the state over SSE
+  (`/api/games/events`, `?as=host` for the TV), sent only when it changes. Secrets are only
+  ever in the `phone()` view of the player who may see them.
+- **A code for each game.** Picking a game makes a new 4-digit code (in the QR as
+  `/play?c=`, or typed). Quitting, or picking another game, lets everyone out, deletes the
+  selfies and ends the code; "Play again" and "Add players" keep it. The phone remembers its
+  own name and selfie, so joining again is a scan and a tap.
+- **When a game stops,** each phone says what happened (`Phone.tsx`): stopped, over, closed
+  before it began, taken off the list, TV gone quiet (game held after 8 s, everyone let out
+  5 minutes later), hub out of reach. A `beat` event every 10 s lets a screen notice a hub
+  that lost its power.
+- **One game loaded at a time.** `lib/games/catalog.ts` is the only thing the shelf knows
+  about a game. Rules (`lib/games/<id>.ts`) load through `LOAD` in `lib/games/hub.ts`,
+  screens (`components/games/<id>/Tv.tsx`, `Phone.tsx`) through `components/games/shelf.tsx`.
+  Never import a game from the shared files (`tests/gameRoutes.test.mjs` checks). Opening a
+  second game reloads the page so the first one's code goes.
+- **Adding a game:** a `catalog.ts` entry, rules implementing `Game` (`lib/games/engine.ts`)
+  with a test, the two screens in the game's own look, a cover in `shelf.tsx`, a line in both
+  loaders, and pictures as small WebP in `public/games/<id>/` (credits in `CREDITS.txt`).
+- **Lights guardrail** (`lib/games/lights.ts`): a game can only call `ctx.blink()`. Whatever
+  it asks, one switch changes at most once a second and at most half as often as loop
+  protection allows, across games. Only plain light switches in the one room the host lent
+  (default none); never protected, super-protected, mains, `child_lock`, Bluetooth or
+  locked rooms. They go back to how they were.
+- **Guests:** `join`, `act`, `photo` and the phone's `events` are `homeOnly`; the
+  `gn_player` cookie is a key to this game's room and nothing else. Selfies are shrunk on
+  the phone, kept in memory only, and gone when the game is left.
+- **Light on old devices:** no blur, no framer-motion, no house background (`data-ui="games"`
+  is stamped in `app/layout.tsx`), textures pre-made. The TV page is one 1280x720 drawing
+  scaled to the screen; `useRemote.ts` moves the focus with the arrow keys.
+- Games so far: Find the liar.
+
 ## 12. Environment variables
 
 | Var | Used by | Purpose |

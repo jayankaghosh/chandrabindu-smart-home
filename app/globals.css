@@ -84,6 +84,12 @@ body::after {
     rgba(8, 10, 16, 0.74)
   );
 }
+/* Game pages draw their own background, and guests' phones needn't download the house's. */
+html[data-ui="games"] body::before,
+html[data-ui="games"] body::after {
+  content: none;
+  background: none;
+}
 
 @layer components {
   /* Liquid-glass surface */
