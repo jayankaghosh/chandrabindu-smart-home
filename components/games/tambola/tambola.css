@@ -1,0 +1,22 @@
+@font-face { font-family: Rakkas; src: url("/games/fonts/rakkas.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "Baloo 2"; font-weight: 500 800; src: url("/games/fonts/baloo-2.woff2") format("woff2"); font-display: swap; }
+.tb { --show: Rakkas; --body: "Baloo 2"; --ink: #fff; --ring: #ffc107; --card: #fff6d6; --card-ink: #5c0a34; --go: #ffc107; --go-ink: #4a0a28; --soft: #5c0a34; --soft-ink: #fff; --line: #5c0a34; --on: #ffc107; --on-ink: #4a0a28; --round: 10px; background: #8d1246 url("/games/tambola/velvet.webp"); }
+.tb h1, .tb h2, .tb .gold { color: #ffd54a; }
+.tb .gg-card h2, .tb .gg-join h2 { color: #8d1246; }
+.gn-tv .tb .gg-btn { border-radius: 40px; font-size: 32px; padding: 4px 34px 0; }
+/* Marigolds along the top: two rows of painted circles. */
+.tb-flowers { position: absolute; left: 0; right: 0; top: 0; height: 66px; pointer-events: none;
+  background: radial-gradient(circle at 23px 14px, #ff6f00 0 9px, #ffa000 9px 20px, #0000 21px) 0 0 / 46px 46px repeat-x,
+    radial-gradient(circle at 23px 12px, #fff3c4 0 6px, #ffd54a 6px 14px, #0000 15px) 23px 28px / 46px 40px repeat-x; }
+.tb-ball { display: flex; align-items: center; justify-content: center; flex: none; border-radius: 50%; background: radial-gradient(circle at 35% 25%, #ff9fc4, #e91e63 45%, #8d0f3c); color: #4a0a28; font-weight: 800; }
+.tb-ball > span { display: flex; align-items: center; justify-content: center; width: 62%; height: 62%; border-radius: 50%; background: #fff; line-height: 1; padding-top: 0.12em; }
+.tb-pop { animation: tb-pop 0.35s; }
+@keyframes tb-pop { from { transform: scale(0.4); } 70% { transform: scale(1.08); } }
+.tb-ticket { padding: 12px 10px; border-radius: 12px; background: #fff0c2; color: #5c0a34; }
+.tb-grid { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 3px; margin-top: 8px; }
+.tb-grid > * { height: 54px; display: flex; align-items: center; justify-content: center; background: #ecd9a0; border-radius: 4px; }
+.gn .tb-grid button { padding: 0; background: #fffdf4; color: #5c0a34; font-size: 20px; font-weight: 800; }
+.tb-grid .on span { width: 34px; height: 34px; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: #c2185b; color: #fff; }
+.tb-grid .no { animation: tb-no 0.3s; }
+@keyframes tb-no { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+@media (prefers-reduced-motion: reduce) { .tb-pop, .tb-grid .no { animation: none; } }

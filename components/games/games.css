@@ -47,3 +47,33 @@
 .gn-phone :focus-visible { outline: 4px solid #fff; outline-offset: 3px; }
 .gn-grow { flex: 1; min-height: 20px; }
 @media (prefers-reduced-motion: reduce) { .gn-wave { animation-duration: 0.01s; animation-delay: 2.5s; } .gn-cover { transition: none; } }
+
+/* The base of a game's own pages. A game sets the variables on its .gg (TV) and .ggp (phone) and adds what is only its own.
+   --show and --body: its letters. --ring: round a face. --card, --go, --soft: fills, each with its -ink. */
+.gg { position: absolute; inset: 0; font-family: var(--body), system-ui, sans-serif; font-weight: 600; color: var(--ink); }
+.gg h1, .gg h2, .gg .big, .ggp h1, .ggp h2, .ggp .big { margin: 0; font-family: var(--show), serif; font-weight: 400; line-height: 1.04; }
+.gn-tv .gg-btn { min-height: 64px; padding: 0 30px; border-radius: var(--round, 10px); background: var(--soft); color: var(--soft-ink); font-family: var(--show); font-weight: 400; font-size: 25px; white-space: nowrap; }
+.gn-tv .gg-btn.go { background: var(--go); color: var(--go-ink); }
+.gn-tv .gg :focus { outline-color: var(--focus, #fff); }
+.gg-row { display: flex; gap: 20px; }
+.gg-facts { display: flex; flex-wrap: wrap; gap: 12px 26px; font-size: 22px; }
+.gg-facts span { display: flex; align-items: center; gap: 9px; white-space: nowrap; }
+.gg-card, .gg-join { background: var(--card); color: var(--card-ink); border-radius: var(--round, 10px); }
+.gg-join { padding: 24px 22px; text-align: center; box-shadow: 0 14px 28px #0006; }
+.gg-pic { height: 190px; display: flex; align-items: center; justify-content: center; gap: 8px; background: var(--pic, #0002); }
+.gg-crowd { display: flex; flex-wrap: wrap; gap: 24px 28px; }
+.gn-tv .gg-seat { padding: 0; background: none; border-radius: 12px; display: flex; flex-direction: column; align-items: center; gap: 13px; }
+.gg-free { display: flex; align-items: center; justify-content: center; border-radius: 50%; border: 5px dashed currentColor; font-size: 24px; }
+.gg-name, .gg-cut { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gg-out { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 5px 9px; border-radius: 6px; background: #111; color: #fff; font-size: 17px; white-space: nowrap; }
+.gg-line { display: flex; align-items: center; gap: 14px; padding: 8px 18px 8px 10px; border-radius: var(--round, 10px); background: var(--line); color: var(--line-ink, inherit); line-height: 1.15; text-align: left; }
+.gg-line.on { background: var(--on); color: var(--on-ink); }
+.ggp { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; padding: 26px 20px max(24px, env(safe-area-inset-bottom)); font-family: var(--body), system-ui, sans-serif; font-weight: 600; color: var(--ink); }
+.ggp > * { width: 100%; max-width: 480px; margin-left: auto; margin-right: auto; }
+.ggp h1 { font-size: 30px; }
+.ggp p { margin: 0; font-size: 19px; line-height: 1.4; }
+.ggp .gg-act { width: 100%; min-height: 66px; padding: 8px 14px; border-radius: var(--round, 14px); background: var(--go); color: var(--go-ink); font-family: var(--show); font-size: 25px; }
+.ggp .gg-act.soft { background: var(--soft); color: var(--soft-ink); }
+.ggp input[type="text"] { width: 100%; height: 58px; padding: 0 16px; border: 3px solid var(--card-ink); border-radius: var(--round, 10px); background: #fff; color: #111; font: 600 20px var(--body), sans-serif; }
+.ggp :focus-visible { outline: 4px solid var(--focus, #fff); outline-offset: 2px; }
+@media (max-height: 640px) { .ggp { padding-top: 16px; padding-bottom: 14px; } .ggp h1 { font-size: 26px; } .ggp p { font-size: 17px; } }

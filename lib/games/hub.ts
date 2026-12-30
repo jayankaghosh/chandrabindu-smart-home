@@ -12,6 +12,7 @@ import { Room } from "./room";
 // Each game's rules are read from disk the first time it is played.
 const LOAD: Record<string, () => Promise<{ default: Game }>> = {
   liar: () => import("./liar"),
+  tambola: () => import("./tambola"),
 };
 
 const untouchable = (deviceId: string, code: string) =>

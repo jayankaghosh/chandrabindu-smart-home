@@ -126,9 +126,9 @@ export default function Host({ houseName }: { houseName: string }) {
   else if (showing && info) {
     if (!G) page = <div className="gn-shelf" style={{ position: "absolute", inset: 0 }} />;
     else if (phase === "playing") {
-      page = <G.Play room={room} view={room.view} who={who} act={(type, data) => void tell({ do: "act", type, data })} onAgain={() => void tell({ do: "start" })} onMore={() => void tell({ do: "lobby" })} onOther={() => { toShelf(); void tell({ do: "quit" }); }} />;
+      page = <G.Play room={room} view={room.view} qr={qr} who={who} act={(type, data) => void tell({ do: "act", type, data })} onAgain={() => void tell({ do: "start" })} onMore={() => void tell({ do: "lobby" })} onOther={() => { toShelf(); void tell({ do: "quit" }); }} />;
     } else if (phase === "lobby") {
-      page = <G.Lobby people={room.players} qr={qr} min={info.min} max={info.max} onStart={() => void tell({ do: "start" })} onTap={(p) => setSheet({ person: p.id })} />;
+      page = <G.Lobby people={room.players} qr={qr} min={info.min} max={info.max} onStart={(how) => void tell({ do: "start", how })} onTap={(p) => setSheet({ person: p.id })} />;
     } else if (front?.how) page = <G.How onStart={() => void pick(info.id)} />;
     else page = <G.Details onStart={() => void pick(info.id)} onHow={() => open({ game: info.id, how: true })} />;
   } else page = <Shelf room={room} houseName={houseName} onOpen={(id) => open({ game: id, how: false })} onLights={() => setSheet("lights")} />;

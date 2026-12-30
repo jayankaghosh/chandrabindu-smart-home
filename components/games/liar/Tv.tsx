@@ -92,7 +92,7 @@ const Lobby: TvGame["Lobby"] = ({ people, qr, min, max, onStart, onTap }) => {
       )}
       <div className="dark" style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: 96, padding: "0 52px 0 96px", display: "flex", justifyContent: "space-between", alignItems: "center", background: "#3a2411", color: "#fff3dc", fontSize: 23 }}>
         Phones must be on the home Wi-Fi
-        <button className="lr-btn go" data-first disabled={more > 0 || (!!max && inNow.length > max)} onClick={onStart}>Start Game</button>
+        <button className="lr-btn go" data-first disabled={more > 0 || (!!max && inNow.length > max)} onClick={() => onStart()}>Start Game</button>
       </div>
     </div>
   );

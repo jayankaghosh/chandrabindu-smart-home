@@ -8,12 +8,17 @@ export interface GameInfo {
   max: number | null;
   place: "couch" | "feet";
   minutes: number;
+  /** People can join while it is being played. */
+  late?: true;
+  /** Players send photos in it. */
+  photos?: true;
   /** One line, for the shelf. */
   line: string;
 }
 
 export const GAMES: GameInfo[] = [
   { id: "liar", name: "Find the liar", min: 3, max: 10, place: "couch", minutes: 10, line: "Everyone knows the secret word, except one of you." },
+  { id: "tambola", name: "Tambola", min: 3, max: 15, place: "couch", minutes: 20, line: "Housie, with a caller who never gets tired." },
 ];
 
 export const gameInfo = (id: unknown): GameInfo | undefined => GAMES.find((g) => g.id === id);

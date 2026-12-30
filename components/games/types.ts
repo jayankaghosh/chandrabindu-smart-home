@@ -9,6 +9,10 @@ interface Shared {
   paused: boolean;
   /** When the game's clock runs out, in this screen's own time. */
   endsAt: number | null;
+  /** The hub's time is this screen's time less this. */
+  skew: number;
+  /** Everything the game has fed this screen so far (see Game.feed): one list that grows. */
+  feed: { id: string; items: any[] } | null;
 }
 export interface HostRoom extends Shared { players: HostPerson[]; code: string | null; lights: string | null; oops: boolean; view: any }
 export interface PhoneRoom extends Shared {
@@ -24,8 +28,8 @@ export interface Qr { url: string; code: string; size: number; path: string }
 export interface TvGame {
   Details: ComponentType<{ onStart: () => void; onHow: () => void }>;
   How: ComponentType<{ onStart: () => void }>;
-  Lobby: ComponentType<{ people: HostPerson[]; qr: Qr | null; min: number; max: number | null; onStart: () => void; onTap: (p: HostPerson) => void }>;
-  Play: ComponentType<{ room: HostRoom; view: any; who: (id: string) => Person; act: (type: string, data?: unknown) => void; onAgain: () => void; onMore: () => void; onOther: () => void }>;
+  Lobby: ComponentType<{ people: HostPerson[]; qr: Qr | null; min: number; max: number | null; onStart: (how?: unknown) => void; onTap: (p: HostPerson) => void }>;
+  Play: ComponentType<{ room: HostRoom; view: any; qr: Qr | null; who: (id: string) => Person; act: (type: string, data?: unknown) => void; onAgain: () => void; onMore: () => void; onOther: () => void }>;
 }
 /** A game's screens on a phone (components/games/<id>/Phone.tsx). */
 export type PhoneGame = ComponentType<{ room: PhoneRoom; view: any; me: Person; who: (id: string) => Person; act: (type: string, data?: unknown) => void }>;
