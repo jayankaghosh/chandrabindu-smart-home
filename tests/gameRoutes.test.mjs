@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { safeNext } from "../components/pages.ts";
-import { GAMES, findGames } from "../lib/games/catalog.ts";
+import { ASKS, GAMES, findGames, picked, suits } from "../lib/games/catalog.ts";
 
 const root = path.resolve(import.meta.dirname, "..");
 const dir = path.join(root, "app/api/games");
@@ -41,4 +41,18 @@ test("a game is found by its name, by a few of its letters, or by what it is abo
   assert.deepEqual(ids("housie"), ["tambola"]);
   assert.deepEqual(ids("zzz"), []);
   assert.equal(ids("").length, GAMES.length);
+});
+
+test("the filters go together, and every answer has a game", () => {
+  const ids = (w) => suits(w).map((g) => g.id);
+  assert.equal(ids({}).length, GAMES.length);
+  assert.deepEqual(ids({ many: "1", mood: "think" }), ["number"]);
+  assert.ok(ids({ many: "2" }).includes("mind") && !ids({ many: "3" }).includes("mind"));
+  assert.ok(!ids({ many: "7" }).includes("draw") && ids({ many: "11" }).includes("tambola"));
+  assert.deepEqual(picked({ place: "feet", many: "3" }).map((p) => p.name), ["3 or 4", "On your feet"]);
+  for (const a of ASKS) for (const p of a.picks) assert.ok(ids({ [a.key]: p.id }).length, p.name);
+});
+
+test("every game has a small picture for its box", () => {
+  for (const g of GAMES) assert.ok(fs.statSync(path.join(root, `public/games/covers/${g.id}.webp`)).size < 25_000, g.id);
 });
