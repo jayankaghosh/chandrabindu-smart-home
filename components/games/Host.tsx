@@ -305,7 +305,8 @@ function Shelf({ room, houseName, on, onOn, onSearch, onOpen, onLights, onClose 
         })}
       </div>
       <div style={{ position: "absolute", left: 64, top: 148, width: 640 }}>
-        <h2 className="gn-title" style={{ fontSize: 80 }}>{info.name}</h2>
+        {/* Always one line, or the facts end up behind the boxes. */}
+        <h2 className="gn-title" style={{ height: 80, fontSize: Math.min(80, 1500 / info.name.length), lineHeight: "80px", whiteSpace: "nowrap" }}>{info.name}</h2>
         <p style={{ margin: "16px 0 20px", fontSize: 30, lineHeight: 1.3 }}>{info.line}</p>
         <div className="gn-facts"><span><Users size={26} aria-hidden />{playersText(info)}</span><span><Timer size={26} aria-hidden />{info.minutes} minutes</span><span>{info.place === "couch" ? <Sofa size={26} aria-hidden /> : <Footprints size={26} aria-hidden />}{info.place === "couch" ? "On the couch" : "On your feet"}</span></div>
       </div>
