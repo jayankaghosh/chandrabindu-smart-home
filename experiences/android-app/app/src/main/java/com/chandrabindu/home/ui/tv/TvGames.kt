@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -63,6 +64,11 @@ internal fun TvGames(s: HomeState, onExit: () -> Unit) {
     var web by remember { mutableStateOf<WebView?>(null) }
 
     BackHandler { if (phase == Web.OPEN) web?.evaluateJavascript(BACK_JS, null) else onExit() }
+    // The sign-in is lent to the page only while this is open. Not taken back with a page: a stuck one closes after the next has opened.
+    DisposableEffect(s.serverAddress) {
+        val lentTo = s.serverAddress
+        onDispose { CookieManager.getInstance().setCookie(lentTo, "$COOKIE=; Path=/; Max-Age=0") }
+    }
     // Everyone looks at the TV and plays on their phones: no key comes for minutes.
     LaunchedEffect(phase) { while (phase == Web.OPEN) { Idle.touched(); delay(5_000) } }
 
@@ -82,8 +88,6 @@ internal fun TvGames(s: HomeState, onExit: () -> Unit) {
                     },
                     modifier = Modifier.fillMaxSize(),
                     onRelease = {
-                        // The sign-in is lent to the page only while it is open.
-                        CookieManager.getInstance().setCookie(s.serverAddress, "$COOKIE=; Path=/; Max-Age=0")
                         if (web === it) web = null
                         it.destroy()
                     },
