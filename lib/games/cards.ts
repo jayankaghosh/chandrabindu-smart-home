@@ -6,7 +6,7 @@ import { fresh, levelOf, type Ctx, type Game, type Level } from "./engine.ts";
 import { dropTurns, give, party, rounds, settle, standing, type Party } from "./party.ts";
 
 export interface Card { word: string; ban?: string[] }
-interface Rules { deck: Record<Level, Card[]>; twists: string[]; watched: boolean }
+interface Rules { deck: Record<Level | "adult", Card[]>; twists: string[]; watched: boolean }
 const READY = 45_000, PLAY = 60_000, RECAP = 9_000, SKIPS = 3, HAND = 16;
 
 export interface CardState extends Party {
@@ -35,7 +35,7 @@ export function cardGame({ deck, twists, watched }: Rules): Game<CardState> {
   }
   function play(s: CardState, ctx: Ctx): void {
     s.step = "play";
-    s.hand = fresh(ctx, deck[s.level], HAND, (c) => c.word);
+    s.hand = fresh(ctx, deck[s.adult ? "adult" : s.level], HAND, (c) => c.word);
     ctx.after(PLAY, "play");
   }
   function close(s: CardState, ctx: Ctx): void {

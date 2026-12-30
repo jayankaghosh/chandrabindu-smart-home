@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import liar from "../lib/games/liar.ts";
-import { HARD_WORDS, TWINS, WORDS } from "../lib/games/liarWords.ts";
+import { PAIRS, wordsAbout } from "../lib/games/liarWords.ts";
 
 function game(n = 4, { level = "easy", random = () => 0.37 } = {}) {
   let used = [];
@@ -19,11 +19,14 @@ function game(n = 4, { level = "easy", random = () => 0.37 } = {}) {
   return { s, ctx, ids, P, clock, honest, toVote };
 }
 
-test("one liar, and only the liar isn't told the word", () => {
-  const { s, ctx, ids } = game();
-  const told = ids.map((i) => liar.phone(s, i, ctx).word);
-  assert.equal(told.filter((w) => w === null).length, 1);
-  assert.equal(new Set(told.filter(Boolean)).size, 1);
+test("one spy with a word of their own, and nobody can tell from their phone who has it", () => {
+  for (const level of ["easy", "hard"]) {
+    const { s, ctx, ids } = game(4, { level }), phones = ids.map((i) => liar.phone(s, i, ctx));
+    assert.ok(s.twin && s.twin !== s.word);
+    assert.deepEqual(phones.filter((p) => p.word === s.twin).length, 1);
+    assert.equal(phones.filter((p) => p.word === s.word).length, 3);
+    assert.equal(new Set(phones.map((p) => JSON.stringify({ ...p, word: null, others: null, speaking: null }))).size, 1);
+  }
 });
 
 test("until the end the TV and the other phones never carry the word or the liar", () => {
@@ -31,8 +34,8 @@ test("until the end the TV and the other phones never carry the word or the liar
   const leak = () => {
     const tv = JSON.stringify(liar.tv(s, ctx));
     assert.ok(!tv.includes(s.word), `${s.step}: the word is on the TV`);
-    assert.ok(!/"liar"/.test(tv), `${s.step}: the liar is on the TV`);
-    assert.ok(!/"liar"/.test(JSON.stringify(liar.phone(s, honest()[0], ctx))));
+    assert.ok(!tv.includes(s.twin) && !/"liar"|"twin"/.test(tv), `${s.step}: the spy is on the TV`);
+    for (const i of [honest()[0], s.liar]) assert.ok(!/"liar"|"twin"/.test(JSON.stringify(liar.phone(s, i, ctx))));
     assert.ok(!JSON.stringify(liar.phone(s, s.liar, ctx)).includes(`"word":"${s.word}"`));
   };
   leak();
@@ -74,7 +77,7 @@ test("the liar is caught, guesses wrong: each who saw it gets 2", () => {
   g.P(g.s.liar, "vote", g.honest()[0]);
   assert.equal(g.s.step, "guess");
   const { choices } = liar.phone(g.s, g.s.liar, g.ctx);
-  assert.ok(choices.includes(g.s.word));
+  assert.ok(choices.includes(g.s.word) && !choices.includes(g.s.twin));
   g.P(g.honest()[0], "guess", g.s.word);
   assert.equal(g.s.step, "guess", "only the liar guesses");
   g.P(g.s.liar, "guess", choices.find((w) => w !== g.s.word));
@@ -83,6 +86,7 @@ test("the liar is caught, guesses wrong: each who saw it gets 2", () => {
   assert.equal(g.s.scores[g.s.liar] ?? 0, 0);
   assert.ok(g.ctx.finished);
   assert.equal(liar.tv(g.s, g.ctx).word, g.s.word);
+  assert.equal(liar.tv(g.s, g.ctx).twin, g.s.twin);
 });
 
 test("a caught liar who names the word wins after all", () => {
@@ -99,10 +103,10 @@ test("a caught liar who names the word wins after all", () => {
 test("playing again keeps the scores and never repeats a word until all are used", () => {
   const { ctx, s } = game();
   s.scores.p1 = 5;
-  const all = Object.values(WORDS).flat().length;
+  const all = PAIRS.easy.length;
   let now = s;
-  const used = new Set([s.word]);
-  for (let i = 1; i < all; i++) { now = liar.start(ctx, now); used.add(now.word); }
+  const pair = (g) => [g.word, g.twin].sort().join(), used = new Set([pair(s)]);
+  for (let i = 1; i < all; i++) { now = liar.start(ctx, now); used.add(pair(now)); }
   assert.equal(used.size, all);
   assert.equal(now.scores.p1, 5);
   assert.ok(liar.start(ctx, now).word);
@@ -133,37 +137,8 @@ test("votes still come to an end when someone leaves without voting", () => {
   assert.equal(g.s.step, "guess");
 });
 
-test("every list has enough words for the liar's choices, and no word twice", () => {
-  const all = Object.values(WORDS).flat();
-  assert.equal(new Set(all.map((w) => w.toLowerCase())).size, all.length);
-  for (const [k, list] of Object.entries(WORDS)) assert.ok(list.length >= 6, k);
-});
-
-test("on Tricky a round may give the liar a word much like it, and nobody can tell from their phone who has it", () => {
-  const { s, ctx, ids, P, toVote, honest } = game(4, { level: "hard", random: () => 0.2 });
-  assert.ok(s.twin && s.twin !== s.word);
-  const phones = ids.map((i) => liar.phone(s, i, ctx));
-  assert.deepEqual(new Set(phones.map((p) => p.word)), new Set([s.word, s.twin]));
-  assert.ok(phones.every((p) => p.twins && p.word));
-  assert.equal(new Set(phones.map((p) => JSON.stringify({ ...p, word: null, others: null, speaking: null }))).size, 1);
-  toVote();
-  for (const v of [liar.tv(s, ctx), ...ids.map((i) => liar.phone(s, i, ctx))]) assert.ok(!/"liar"|"twin"/.test(JSON.stringify(v)));
-  honest().forEach((i) => P(i, "vote", s.liar));
-  P(s.liar, "vote", honest()[0]);
-  const { choices } = liar.phone(s, s.liar, ctx);
-  assert.ok(choices.includes(s.word) && !choices.includes(s.twin));
-  P(s.liar, "guess", s.word);
-  assert.equal(liar.tv(s, ctx).twin, s.twin);
-});
-
-test("on Tricky the other rounds still have a liar with no word", () => {
-  const { s, ctx } = game(4, { level: "hard", random: () => 0.9 });
-  assert.equal(s.twin, null);
-  assert.equal(liar.phone(s, s.liar, ctx).word, null);
-});
-
-test("every kind of word has enough to choose from, and no pair or word is there twice", () => {
-  for (const [about, list] of Object.entries(HARD_WORDS)) { assert.ok(list.length >= 6, about); assert.equal(new Set(list).size, list.length, about); }
-  for (const t of TWINS) { assert.equal(t.length, 3, t.join()); assert.ok(HARD_WORDS[t[0]], t[0]); assert.notEqual(t[1], t[2]); }
-  assert.equal(new Set(TWINS.map((t) => t.join())).size, TWINS.length);
+test("every kind of word has enough to choose from, and no pair is there twice", () => {
+  const all = [...PAIRS.easy, ...PAIRS.hard];
+  for (const t of all) { assert.equal(t.length, 3, t.join()); assert.notEqual(t[1], t[2]); assert.ok(wordsAbout(t[0]).length >= 8, t[0]); }
+  assert.equal(new Set(all.map((t) => t.slice(1).sort().join())).size, all.length);
 });

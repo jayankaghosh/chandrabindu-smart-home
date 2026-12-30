@@ -1257,8 +1257,7 @@ HTTPS). Built to grow: the room is shared, each game adds only its rules and scr
     sends `how.level`, the rules read it with `levelOf(how, last)`. Each game's css gives `.gg-btn.pick[aria-pressed="true"]` its look.
   - **`fresh(ctx, all, n, name)`** (`engine.ts`) deals things this house hasn't had yet, then the ones longest ago. Use it for
     every list of words, pictures or prompts.
-  - What Tricky adds: *bomb* harder rules and all seven puzzles; *liar* harder words, and in about half the rounds (`TWINS`) the odd one has a
-    look-alike word and nobody, themselves included, knows it; *draw* two of the three words are ideas or sayings, worth
+  - What Tricky adds: *bomb* harder rules and all seven puzzles; *liar* pairs of words that are nearly the same; *draw* two of the three words are ideas or sayings, worth
     2 more; *photo* a twist per round; *tambola* five prizes drawn from nine besides the full house (`tambolaPrizes.ts`, read
     by hub and phones); *mind* each may have one answer about their number turned round (`lie`), so nothing is refused as ruled out
     and the lies are told only at the end. Stack the tower has no level: from the eighth floor its speed and side vary.
@@ -1267,7 +1266,8 @@ HTTPS). Built to grow: the room is shared, each game adds only its rules and scr
     pages, and the manual never goes to the TV.
 - **Tests:** `tests/gameKit.mjs` (`kit`) plays a game's rules without the room.
 - **The games** (rules agreed with the household; each file starts with its own):
-  - *Find the liar* (`liar`), *Tambola* (`tambola`, the TV calls the numbers; claims
+  - *Secret word spy* (`liar`; it replaced Find the liar and kept its id. Everyone has the same word but one, whose word is close to it, `liarWords.ts` `PAIRS`, and
+    nobody knows who that is), *Tambola* (`tambola`, the TV calls the numbers; claims
     are checked on the hub), *Ludo* (`ludo`, full rules, the hub moves for someone who
     doesn't), *Stack the tower* (`tower`, one player at a time on the phone, high score wins,
     latecomers welcome; the hub works out where the block was at the moment of the tap),
@@ -1301,14 +1301,21 @@ HTTPS). Built to grow: the room is shared, each game adds only its rules and scr
   from the numbers (`makePuzzle`), so there is always an answer, shown at the end. Phones send steps, never a result; the hub works them out (`numberMath.ts`).
   Tricky adds a rule per round (`TWISTS`).
 - **The party games** (tag Party night; words, wit and acting, hardly any typing): *Don't say it* (`say`), *Act it out* (`mime`), *Bad translator* (`lost`), *Alibi* (`alibi`),
-  *Defend the impossible* (`plead`), *Who am I?* (`who`), *Fake it* (`fib`, three or more), *Truth or dare* (`dare`). `lib/games/party.ts` holds what they share: scores and the
+  *Defend the impossible* (`plead`), *Who am I?* (`who`), *Fake it* (`fib`, three or more), *Truth or dare* (`dare`),
+  *Fill in the blank* (`blank`), *Worst advice* (`advice`). `lib/games/party.ts` holds what they share: scores and the
   forfeit whoever comes last pays, chosen in the lobby (nothing, a sip, water, a silly dare; nobody pays when all are level). `components/games/party.tsx` + `party.css` are their
-  first page, lobby, end page and phone pieces, so a new one is its rules, its cards and a `Stage`. `lib/games/cards.ts` + `Cards.tsx` are the rules and screens Don't say it and Act it out share.
+  first page, lobby, end page and phone pieces, so a new one is its rules, its cards and a `Stage`. `lib/games/cards.ts` + `Cards.tsx` are the rules and screens Don't say it and Act it out share,
+  `lib/games/deck.ts` + `Deck.tsx` those of Fill in the blank (one judge a round; decks Mild for children too, Spicy for grown-up families, Wild 18+) and Worst advice (everyone votes; you may write one).
   - Every step has a clock and a button on the TV, so a game goes on when someone puts their phone down.
   - What is secret stays out of the views: a card is only in its holder's (and the listener's) `phone` view, your own name in Who am I? never reaches your phone, and the TV
     doesn't say when an Alibi word was used.
   - The cards are `lib/games/<id>Cards.ts`; `tests/gameParty.test.mjs` checks them. Bad translator's films only say how they begin (no spoilers); Fake it only has facts that are certain;
     a truth or a dare never asks for touching, undressing, drinking, or ringing or messaging someone outside the room.
+- **18+** (`adult: true` in the catalog, also a filter on the shelf): every party game and Secret word spy has it as a last choice in the lobby, with its own cards (`ADULT` in
+  `<id>Cards.ts`). The room holds the switch (`Room.adult`, host action `adult`, lobby only, off again for every new game and never remembered) and tells the game (`how.adult`), whatever
+  the start button says. A phone shows and does nothing in such a game until its owner has said they are 18 or older (`asks`, tap `grown`); the game can't start before everyone in it has.
+  It is their word: nothing proves an age. While it is on, everything is red on the TV and on phones: `.gn-adult` in `games.css`, and only there, so a new game gets it by itself.
+  These cards are about sex and flirting in words only: nobody under age, no real person, nothing without consent, no jokes about anyone's faith, caste or body.
 
 ## 12. Environment variables
 

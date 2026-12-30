@@ -123,3 +123,56 @@ The last biscuit in the packet: Food
 The Leaning Tower of Pisa: Building
 `, true),
 ];
+/** 18+: only used once the host has asked for it and everyone playing has said they are an adult. People from stories, kinds of people and things: nobody real and living. */
+export const ADULT: Who[] = list(`
+Casanova: A famous lover
+Romeo: He dies for love
+Mata Hari: She danced, and spied
+A vampire with a crush: He goes for the neck
+Cupid: He shoots people
+Aphrodite: A goddess
+Don Juan: A famous lover
+Eve: The first
+A stripper: A job
+A bachelor party: An event
+The ex: You try to forget them
+A one-night stand: It doesn't last
+A condom: It comes in a small packet
+A vibrator: It lives in a drawer
+Handcuffs: They need a key
+The other woman: She is a secret
+A sugar daddy: He pays
+The best man: He is at a wedding
+A bra: Clothing
+A thong: Clothing, only just
+Whipped cream: Food, usually
+A nudist: A kind of person
+A gigolo: A job
+The hot neighbour: A kind of person
+A love bite: It fades
+A waterbed: Furniture
+A hot tub: It bubbles
+A lap dance: It costs money
+Viagra: It is blue
+A dating app: It is on your phone
+A jealous husband: A kind of person
+A mistress: A kind of person
+A massage therapist: A job
+The Kamasutra: A book
+A pole dancer: A job
+A naughty photo: Handle with care
+A blow-up doll: She never complains
+A nude model: A job
+A wedding night: It happens once, hopefully
+The hangover: The next morning
+A love letter: On paper
+Leather trousers: Clothing
+A mirror on the ceiling: Part of a room
+A shirtless firefighter: He is on a calendar
+A flirty bartender: A job
+A mother-in-law on the honeymoon: Nobody invited her
+A blindfold: You wear it
+The first kiss: You remember it
+A cougar: An animal, or not
+A romance novel: It has a man with no shirt on it
+`);

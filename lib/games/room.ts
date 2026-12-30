@@ -7,13 +7,13 @@ import { gameInfo, keepOf, type Plays } from "./catalog.ts";
 import type { Act, Ctx, Game, GameRecord } from "./engine.ts";
 
 interface Photo { type: string; bytes: Buffer }
-interface Player { id: string; token: string; name: string; photo?: Photo; rev: number; wave?: { what: string; n: number } }
+interface Player { id: string; token: string; name: string; photo?: Photo; rev: number; wave?: { what: string; n: number }; /** Said they are 18 or older. */ grown?: boolean }
 type Who = { host: true } | { player: string | null; code?: string };
 type Screen = { who: Who; send: (json: string) => void; last: string; fed?: { id: string; n: number } };
 interface Playing { id: string; game: Game; state: unknown; ids: string[]; finished: boolean; paused: boolean; pausedAt: number; lobby?: boolean; short?: string; photos: Map<string, Photo>; clock?: Clock }
 interface Clock { type: string; endsAt: number; left: number; timer?: ReturnType<typeof setTimeout> }
 interface Deps { load(id: string): Promise<Game>; lights: { use(roomId: string | null): unknown; blink(): void }; records?: { get(game: string): GameRecord | null; set(game: string, r: GameRecord): void }; used?: { get(game: string): string[] | null; set(game: string, list: string[]): void }; plays?: { get(): Plays; add(game: string, people: number): void } }
-export type HostAsk = { do: string; game?: unknown; id?: unknown; type?: unknown; data?: unknown; room?: unknown; how?: unknown };
+export type HostAsk = { do: string; game?: unknown; id?: unknown; type?: unknown; data?: unknown; room?: unknown; how?: unknown; on?: unknown };
 
 const MAX_PEOPLE = 40;
 const MAX_SCREENS = 100;
@@ -49,6 +49,8 @@ export class Room {
   private away = false;
   /** Here, but not in the next game: tapped by the host, or came when it was full. */
   private out = new Set<string>();
+  /** The next game, or the one being played, is with the 18+ cards. Only ever switched on by the host, for this game. */
+  private adult = false;
   private playing: Playing | null = null;
   private starting = false;
   private lightsRoom: string | null = null;
@@ -106,6 +108,11 @@ export class Room {
     return undefined;
   }
 
+  /** This phone sees nothing of an 18+ game until its owner has said they are old enough. */
+  private asks(p: Player): boolean {
+    return this.adult && !p.grown;
+  }
+
   photo(id: string) {
     return this.people.get(id)?.photo ?? this.playing?.photos.get(id);
   }
@@ -146,8 +153,12 @@ export class Room {
       p.wave = { what: String(a.data), n: (p.wave?.n ?? 0) + 1 };
       return this.changed();
     }
+    if (a.type === "grown") {
+      p.grown = true;
+      return this.changed();
+    }
     const g = this.playing;
-    if (!g || g.paused || g.finished || !g.ids.includes(id)) return;
+    if (!g || g.paused || g.finished || !g.ids.includes(id) || this.asks(p)) return;
     let data = a.data;
     const sent = (data as { photo?: unknown } | null | undefined)?.photo;
     if (sent !== undefined) {
@@ -186,6 +197,9 @@ export class Room {
       case "sit":
         if (!this.people.has(id)) break;
         if (!this.out.delete(id)) this.out.add(id);
+        break;
+      case "adult":
+        if (gameInfo(this.picked)?.adult && (!g || g.lobby)) this.adult = a.on === true;
         break;
       case "remove":
         this.leave(id);
@@ -244,12 +258,14 @@ export class Room {
       const ids = this.inNext();
       if (ids.length < info.min) return `${info.name} needs ${info.min} ${info.min === 1 ? "player" : "players"}.`;
       if (info.max && ids.length > info.max) return `Only ${info.max} can play ${info.name}. Tap someone to let them sit this one out.`;
+      const young = info.adult ? ids.map((id) => this.people.get(id)!).filter((p) => this.asks(p)) : [];
+      if (young.length) return `${young.map((p) => p.name).join(", ")} still ${young.length > 1 ? "have" : "has"} to say they are 18 or older.`;
       const g: Playing = { id: info.id, game, state: undefined, ids, finished: false, paused: false, pausedAt: 0, photos: new Map() };
       this.playing = g;
       this.oops = false;
       this.deps.plays?.add(info.id, ids.length);
       void this.deps.lights.use(this.lightsRoom);
-      this.guard(() => { g.state = game.start(this.ctx(g), last?.state as never, how); });
+      this.guard(() => { g.state = game.start(this.ctx(g), last?.state as never, info.adult ? { ...(how as object | undefined), adult: this.adult } : how); });
     } catch (e) {
       console.error("[games]", e);
       return "That game didn't open. Try again.";
@@ -329,6 +345,7 @@ export class Room {
     this.picked = null;
     this.code = null;
     this.oops = false;
+    this.adult = false;
     this.people.clear();
     this.out.clear();
   }
@@ -410,6 +427,7 @@ export class Room {
       finished: !!g?.finished && !g.lobby,
       short: (!g?.lobby && g?.short) || null,
       paused: !!g?.paused,
+      adult: this.adult,
       endsAt: g?.clock ? (g.paused ? null : g.clock.endsAt) : null,
     };
   }
@@ -423,7 +441,7 @@ export class Room {
     const on = new Set([...this.screens].map((s) => ("player" in s.who ? s.who.player : null)));
     return {
       ...this.shared(),
-      players: [...this.people.values()].map((p) => ({ ...this.card(p), on: on.has(p.id), out: this.out.has(p.id), wave: p.wave })),
+      players: [...this.people.values()].map((p) => ({ ...this.card(p), on: on.has(p.id), out: this.out.has(p.id), wave: p.wave, asked: this.asks(p) })),
       code: this.code,
       lights: this.lightsRoom,
       oops: this.oops,
@@ -434,7 +452,7 @@ export class Room {
 
   private phone(id: string | null, code?: string) {
     const me = this.people.get(id ?? "");
-    if (!me) return { ...this.shared(), away: this.away, codeOk: this.codeOk(code), me: null, playing: false, endsIt: false, players: [], view: null };
+    if (!me) return { ...this.shared(), away: this.away, codeOk: this.codeOk(code), me: null, asks: false, playing: false, endsIt: false, players: [], view: null };
     const g = this.playing?.lobby ? null : this.playing;
     const playing = !!g?.ids.includes(me.id);
     return {
@@ -442,10 +460,11 @@ export class Room {
       away: this.away,
       codeOk: true,
       me: this.card(me),
+      asks: this.asks(me),
       playing: g ? playing : !this.out.has(me.id),
       endsIt: !!g && playing && !g.finished && this.tooFew(g, g.ids.length - 1),
       players: [...this.people.values()].map((p) => this.card(p)),
-      view: g && playing && !g.short ? g.game.phone(g.state, me.id, this.ctx(g)) : null,
+      view: g && playing && !g.short && !this.asks(me) ? g.game.phone(g.state, me.id, this.ctx(g)) : null,
     };
   }
 }

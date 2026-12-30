@@ -10,10 +10,13 @@ import { FIBS } from "../lib/games/fibCards.ts";
 import { DARES, TRUTHS } from "../lib/games/dareCards.ts";
 import { CRIMES, QUESTIONS, WORDS } from "../lib/games/alibiCards.ts";
 import { CLAIMS, FACTS } from "../lib/games/pleadCards.ts";
+import { BLANKS } from "../lib/games/blankCards.ts";
+import { ADVICE } from "../lib/games/adviceCards.ts";
+import { HAND } from "../lib/games/deck.ts";
 
 const load = async (id) => (await import(`../lib/games/${id}.ts`)).default;
-const [say, mime, lost, alibi, plead, who, fib, dare] = await Promise.all(["say", "mime", "lost", "alibi", "plead", "who", "fib", "dare"].map(load));
-const ALL = { say, mime, lost, alibi, plead, who, fib, dare };
+const [say, mime, lost, alibi, plead, who, fib, dare, blank, advice] = await Promise.all(["say", "mime", "lost", "alibi", "plead", "who", "fib", "dare", "blank", "advice"].map(load));
+const ALL = { say, mime, lost, alibi, plead, who, fib, dare, blank, advice };
 const three = ["a", "b", "c"];
 const unique = (l) => new Set(l).size === l.length;
 
@@ -32,7 +35,7 @@ test("the cards are whole, and none is there twice", () => {
 
 test("every party game gets to its end by the clock alone, whoever leaves on the way", () => {
   for (const [id, game] of Object.entries(ALL)) for (const n of [2, 3, 8]) for (const gone of [false, true]) {
-    if (n - gone < (id === "fib" ? 3 : 2)) continue;
+    if (n - gone < (["fib", "blank", "advice"].includes(id) ? 3 : 2)) continue;
     const k = kit(game, [..."abcdefgh"].slice(0, n), { random: seeded(n + 5), how: { forfeit: "sip", level: "hard" } });
     let i = 0;
     while (!k.done && i++ < 900) {
@@ -186,4 +189,129 @@ test("Truth or dare: everyone gets their share, one swap, and names in the text 
 
 test("every game's name and line fit above the boxes on the choosing page", () => {
   for (const g of GAMES) { assert.ok(g.name.length <= 28, g.name); assert.ok(g.line.length <= 80, g.line); }
+});
+
+test("Fill in the blank and Worst advice have plenty of cards, each fits its place, and none is there twice", () => {
+  assert.deepEqual(Object.keys(BLANKS), ["mild", "spicy", "wild"]);
+  for (const [k, d] of [...Object.entries(BLANKS), ["advice", ADVICE]]) {
+    assert.ok(d.prompts.length >= 80 && d.cards.length >= 170, k);
+    assert.ok(unique(d.prompts) && unique(d.cards), k);
+    for (const c of d.cards) assert.ok(c.length <= (k === "advice" ? 70 : 60) && !c.includes("____"), c);
+    for (const p of d.prompts) assert.ok(p.length <= 90 && (k === "advice" || p.split("____").length === 2), p);
+  }
+  assert.ok(unique(Object.values(BLANKS).flatMap((d) => d.cards)), "a card belongs to one deck only");
+});
+
+test("Fill in the blank: only cards of the chosen deck, a hand is its owner's secret, and the judge alone decides", () => {
+  for (const heat of ["mild", "spicy", "wild"]) {
+    const k = kit(blank, three, { how: { heat, adult: heat === "wild" }, random: seeded(2) });
+    for (let i = 0; !k.done && i < 40; i++) { if (k.tv().step === "play") { assert.ok(BLANKS[heat].prompts.includes(k.tv().prompt)); for (const p of three) assert.ok(k.phone(p).hand.every((c) => BLANKS[heat].cards.includes(c))); } k.ring(); }
+    assert.ok(k.done);
+  }
+  assert.equal(kit(blank, three, {}).tv().heat, "mild", "the one for everybody, unless asked otherwise");
+  assert.equal(kit(blank, three, { how: { heat: "constructor" } }).tv().heat, "mild");
+  const k = kit(blank, ["a", "b", "c", "d"], { how: { adult: true }, random: seeded(5) }), judge = k.tv().judge, [x, y, z] = k.players.filter((p) => p !== judge);
+  const hands = k.players.map((p) => k.phone(p).hand);
+  assert.ok(hands.every((h) => h.length === HAND) && unique(hands.flat()));
+  assert.ok(!hands.flat().some((c) => JSON.stringify(k.tv()).includes(c)));
+  k.tap(judge, "play", k.phone(judge).hand[0]);
+  k.tap(x, "play", k.phone(y).hand[0]);
+  assert.deepEqual(k.tv().played, [], "not the judge, and not somebody else's card");
+  const card = k.phone(x).hand[0];
+  k.tap(x, "play", card); k.tap(x, "play", k.phone(x).hand[0]);
+  assert.equal(k.phone(x).played, card);
+  k.tap(y, "swap"); const second = k.phone(y).hand; k.tap(y, "swap");
+  assert.deepEqual(k.phone(y).hand, second, "one new hand in a game");
+  k.tap(y, "play", second[0]); k.tap(z, "play", k.phone(z).hand[0]);
+  assert.equal(k.tv().step, "vote");
+  assert.ok(k.tv().options.length === 3 && !JSON.stringify(k.tv().options).includes('"by"'));
+  assert.equal(k.phone(x).options, null);
+  const at = k.phone(judge).options.findIndex((o) => o.text === card);
+  k.tap(x, "vote", at);
+  assert.equal(k.tv().step, "vote", "only the judge");
+  k.tap(judge, "vote", at);
+  assert.deepEqual(k.tv().options[at], { text: card, by: x, n: 1, won: true });
+  assert.equal(k.phone(x).score, 1);
+  k.ring();
+  assert.notEqual(k.tv().judge, judge);
+  assert.ok(k.players.every((p) => k.phone(p).hand.length === HAND));
+});
+
+test("Fill in the blank: when the judge leaves everyone has their card back and the next one judges", () => {
+  for (const step of ["play", "vote"]) {
+    const k = kit(blank, ["a", "b", "c", "d"], { random: seeded(7) }), judge = k.tv().judge, x = k.players.find((p) => p !== judge), card = k.phone(x).hand[0];
+    k.tap(x, "play", card);
+    if (step === "vote") k.host("next");
+    k.leave(judge);
+    const v = k.tv();
+    assert.equal(v.step, "play");
+    assert.ok(v.judge && v.judge !== judge && v.played.length === 0);
+    assert.ok(k.phone(x).hand.includes(card));
+    assert.ok(k.players.every((p) => k.phone(p).hand.length === HAND));
+  }
+});
+
+test("a deck that runs out never gives two people the same card", () => {
+  let last, used = [];
+  for (let g = 0; g < 4; g++) {
+    const k = kit(blank, [..."abcdefghij"], { last, used, how: { adult: true }, random: seeded(g + 1) });
+    for (let i = 0; !k.done && i < 60; i++) { if (k.tv().step === "play") assert.ok(unique(k.players.flatMap((p) => k.phone(p).hand))); k.ring(); }
+    last = k.state; used = k.used;
+  }
+});
+
+test("Worst advice: everyone votes, never for their own, and may write one", () => {
+  const k = kit(advice, three, { random: seeded(3) }), card = k.phone("b").hand[1];
+  assert.equal(k.tv().judge, null);
+  k.tap("a", "own", "  "); assert.equal(k.phone("a").played, null);
+  k.tap("a", "own", "  Sell   the house "); k.tap("b", "play", card); k.tap("c", "play", k.phone("c").hand[0]);
+  const at = (t) => k.tv().options.findIndex((o) => o.text === t), mine = at("Sell the house");
+  assert.ok(mine >= 0);
+  k.tap("a", "vote", mine); assert.deepEqual(k.tv().voted, []);
+  k.tap("a", "vote", at(card)); k.tap("c", "vote", at(card)); k.tap("b", "vote", mine);
+  assert.equal(k.tv().step, "show");
+  assert.deepEqual(["a", "b", "c"].map((p) => k.phone(p).score), [1, 2, 0]);
+  assert.deepEqual(k.tv().options.filter((o) => o.won).map((o) => o.by), ["b"]);
+  const f = kit(blank, three, { random: seeded(3) }), x = f.players.find((p) => p !== f.tv().judge);
+  f.tap(x, "own", "Anything"); assert.equal(f.phone(x).played, null, "only in Worst advice");
+});
+
+const adultText = {
+  say: () => import("../lib/games/sayCards.ts").then((m) => m.ADULT.map((c) => c.word)),
+  mime: () => import("../lib/games/mimeCards.ts").then((m) => m.ADULT.map((c) => c.word)),
+  lost: () => import("../lib/games/lostCards.ts").then((m) => m.ADULT.map((c) => c.a)),
+  alibi: () => import("../lib/games/alibiCards.ts").then((m) => m.ADULT.crimes),
+  plead: () => import("../lib/games/pleadCards.ts").then((m) => m.ADULT.claims),
+  who: () => import("../lib/games/whoCards.ts").then((m) => m.ADULT.map((c) => c.name)),
+  fib: () => import("../lib/games/fibCards.ts").then((m) => m.ADULT.map((c) => c.q)),
+  dare: async () => [...TRUTHS.adult, ...DARES.adult].map((t) => t.split("{x}")[0]).filter((t) => t.length > 12),
+  blank: () => import("../lib/games/blankCards.ts").then((m) => [...m.BLANKS.wild.prompts, ...m.BLANKS.wild.cards]),
+  advice: () => import("../lib/games/adviceCards.ts").then((m) => [...m.ADULT.prompts, ...m.ADULT.cards]),
+  liar: () => import("../lib/games/liarWords.ts").then((m) => m.PAIRS.adult.flatMap(([, a, b]) => [a, b])),
+};
+test("18+ cards come out when they were asked for, and never otherwise", async () => {
+  assert.deepEqual(GAMES.filter((g) => g.adult).map((g) => g.id).sort(), Object.keys(adultText).sort());
+  for (const [id, text] of Object.entries(adultText)) {
+    const cards = await text(), game = (await import(`../lib/games/${id}.ts`)).default;
+    assert.ok(unique(cards), `${id}: the same card twice`);
+    const hot = (how, last, seed) => {
+      const k = kit(game, ["a", "b", "c", "d"], { how, last, random: seeded(seed) });
+      for (let i = 0; i < 3; i++) k.host?.("next");
+      const seen = JSON.stringify(k.state);
+      return { state: k.state, is: cards.some((c) => seen.includes(JSON.stringify(c).slice(1, -1))) };
+    };
+    const yes = hot({ adult: true }, undefined, 3);
+    assert.equal(yes.state.adult, true, id);
+    if (id !== "dare") assert.ok(yes.is, `${id}: no 18+ card was dealt`);
+    // Off again for the next round, even when it asks for the wild ones by name.
+    for (let seed = 1; seed < 12; seed++) for (const heat of ["wild", "adult", undefined]) assert.ok(!hot({ adult: false, heat }, yes.state, seed).is, `${id}: an 18+ card in a normal game`);
+  }
+});
+test("18+ decks are big enough and fit their boxes", async () => {
+  const { ADULT: say } = await import("../lib/games/sayCards.ts"), { ADULT: lost } = await import("../lib/games/lostCards.ts"), { ADULT: fib } = await import("../lib/games/fibCards.ts"), { ADULT: advice } = await import("../lib/games/adviceCards.ts"), { PAIRS } = await import("../lib/games/liarWords.ts");
+  for (const c of say) assert.ok(c.ban.length === 5 && c.ban.every((b) => b && !c.word.toLowerCase().includes(b.toLowerCase())), c.word);
+  for (const kind of new Set(lost.map((x) => x.kind))) assert.ok(lost.filter((x) => x.kind === kind).length >= 7, kind);
+  for (const f of fib) { assert.equal(f.lies.length, 3, f.q); assert.ok(unique([f.a, ...f.lies]) && [f.a, ...f.lies].every((x) => x.length <= 60), f.q); }
+  assert.ok(advice.prompts.length >= 48 && advice.cards.length >= 90 && TRUTHS.adult.length >= 40 && DARES.adult.length >= 40 && PAIRS.adult.length >= 40);
+  for (const t of [...advice.prompts, ...advice.cards]) assert.ok(t.length <= 90, t);
 });

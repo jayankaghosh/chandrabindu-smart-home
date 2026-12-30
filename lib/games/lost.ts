@@ -1,7 +1,7 @@
 // Bad translator: something famous, told by someone who understood none of it. Everyone picks what it really is; the faster, the more.
 import { fresh, levelOf, type Ctx, type Game, type Level } from "./engine.ts";
 import { give, party, settle, standing, type Party } from "./party.ts";
-import { LOST, type Lost } from "./lostCards.ts";
+import { ADULT, LOST, type Lost } from "./lostCards.ts";
 
 const ROUNDS = 8, READ = 6_000, PICK = 30_000, SHOW = 9_000;
 export interface LostState extends Party { step: "read" | "pick" | "show" | "end"; level: Level; list: Lost[]; n: number; choices: string[]; picks: { id: string; a: string }[]; got: Record<string, number> }
@@ -13,7 +13,7 @@ function ask(s: LostState, ctx: Ctx, n: number): void {
   s.step = "read";
   s.picks = [];
   s.got = {};
-  s.choices = ctx.shuffle([it.a, ...ctx.shuffle([...new Set(LOST.filter((x) => x.kind === it.kind && x.a !== it.a).map((x) => x.a))]).slice(0, s.level === "hard" ? 5 : 3)]);
+  s.choices = ctx.shuffle([it.a, ...ctx.shuffle([...new Set((s.adult ? ADULT : LOST).filter((x) => x.kind === it.kind && x.a !== it.a).map((x) => x.a))]).slice(0, s.level === "hard" ? 5 : 3)]);
   ctx.after(READ, "read");
 }
 function show(s: LostState, ctx: Ctx): void {
@@ -23,7 +23,8 @@ function show(s: LostState, ctx: Ctx): void {
 }
 const lost: Game<LostState> = {
   start(ctx, last, how) {
-    const s: LostState = { ...party(how, last), step: "read", level: levelOf(how, last), list: fresh(ctx, LOST, ROUNDS, (x) => x.a), n: 0, choices: [], picks: [], got: {} };
+    const base = party(how, last);
+    const s: LostState = { ...base, step: "read", level: levelOf(how, last), list: fresh(ctx, base.adult ? ADULT : LOST, ROUNDS, (x) => x.a), n: 0, choices: [], picks: [], got: {} };
     ask(s, ctx, 0);
     return s;
   },

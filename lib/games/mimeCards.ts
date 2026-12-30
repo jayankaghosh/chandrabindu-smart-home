@@ -129,3 +129,66 @@ Two rival chefs tasting each other's food
 `),
 };
 export const TWISTS = ["Everything in slow motion", "Only from the waist up", "Without moving your arms", "As if you're underwater", "Very, very small", "With your back to them", "As a soap opera", "Sitting down the whole time", "Angrily", "As if you're on a catwalk"];
+/** 18+: only dealt once the host has asked for it and the player has said they are an adult. */
+export const ADULT: Card[] = cards(`
+Opening a condom wrapper in the dark
+A striptease that gets stuck at the jumper
+Faking it, and winning an award for it
+Trying to unhook a bra with one hand
+Sneaking out after a one-night stand
+A lap dance on a wobbly chair
+Buying condoms from a chemist who knows your mother
+Flirting with somebody who is holding a baby
+Getting a full-body wax
+Skinny dipping in very cold water
+A stripper with a bad back
+Sending a naughty photo to the wrong person
+Trying on lingerie two sizes too small
+A nude model with an itch
+Reading the Kamasutra and trying a position
+A massage that is a little too relaxing
+Doing it quietly because the in-laws are next door
+Being handcuffed to the bed when the doorbell rings
+A pole dancer on her first day
+Pretending the noise was the washing machine
+Putting on very tight leather trousers
+An overconfident lover removing a belt
+Blowing in someone's ear and getting it wrong
+A drunk person trying to look sober and sexy
+A cramp at the worst possible moment
+Hiding in the cupboard when the husband comes home
+Shaving in places you can't see
+A very bad kisser
+Turning the lights down and walking into the bed
+Looking for your underwear in the morning
+Eating a banana without making it weird
+Role play: the naughty plumber
+Role play: a very strict teacher of grown-ups
+Slow dancing with somebody who smells wonderful
+A seductive walk in broken heels
+Licking whipped cream off something surprising
+Finding out the bed squeaks
+Getting caught in the shower by the landlord
+The Tinder date who looks nothing like the photo
+A cat watching you have sex
+Checking your breath before a kiss
+Two people fighting for the armrest, then falling in love
+A romance novel cover
+Your partner's face at the end
+Explaining sex to an alien
+Trying to be sexy while eating noodles
+A bachelor party at 4 in the morning
+Dropping the soap
+A blindfolded person looking for their lover
+Champagne that won't open on the wedding night
+Winking at someone in a sauna
+A spanking that went a bit too well
+Pretending to be asleep so that you don't have to
+A jealous ex at the wedding
+An underwear model with hiccups
+Sexy car wash
+Phone sex with a bad signal
+Rubbing in sun cream, slowly
+Someone who has just found the right spot
+Doing the walk of shame past your boss
+`);

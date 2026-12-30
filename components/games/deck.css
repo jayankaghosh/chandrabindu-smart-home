@@ -1,0 +1,19 @@
+/* Fill in the blank and Worst advice: a dark card asks, light cards answer. Colours come from each game's own css. */
+.dk-black { display: flex; align-items: center; padding: 18px 44px; border-radius: 26px; background: var(--ask); color: var(--ask-ink); box-shadow: 0 12px 0 #0004; }
+.dk-black h1 { color: inherit; text-wrap: pretty; }
+.dk-hole { display: inline-block; width: 4.2em; height: 0.95em; margin: 0 0.12em; vertical-align: -0.12em; border-radius: 0.22em; border: 0.075em dashed var(--mark); }
+.dk-in { color: var(--mark); }
+.dk-grid { position: absolute; left: 60px; right: 60px; top: 254px; display: grid; gap: 14px; }
+.dk-card { display: flex; flex-direction: column; justify-content: space-between; gap: 4px; min-width: 0; padding: 14px 20px; border-radius: 20px; background: var(--card); color: var(--card-ink); line-height: 1.18; box-shadow: 0 7px 0 #0003; overflow: hidden; }
+.dk-card.on { background: var(--go); color: var(--go-ink); outline: 6px solid #fff; animation: pp-pop 0.45s both; } .dk-card.off { opacity: 0.72; }
+.dk-by { display: flex; align-items: center; gap: 9px; min-width: 0; font-size: 21px; }
+.dk-by b { margin-left: auto; font-size: 25px; }
+.ggp .dk-black { padding: 16px 18px; border-radius: 20px; font: 400 21px/1.35 var(--show); box-shadow: 0 6px 0 #0004; }
+.ggp .dk-hand { display: grid; gap: 9px; padding: 16px 0 6px; }
+.gn.ggp .dk-hand button { min-height: 54px; padding: 10px 16px; border-radius: 15px; background: var(--card); color: var(--card-ink); font-size: 19px; line-height: 1.22; text-align: left; box-shadow: 0 4px 0 #0003; }
+.gn.ggp .dk-hand button[aria-pressed="true"] { background: var(--go); color: var(--go-ink); outline: 4px solid #fff; }
+.gn.ggp .dk-hand button:disabled { opacity: 0.55; }
+/* Always within reach, however long the hand is. */
+.ggp .dk-foot { position: sticky; bottom: 0; margin: auto -20px 0; width: calc(100% + 40px); padding: 10px 20px max(10px, env(safe-area-inset-bottom)); background: var(--deep); }
+.gn.ggp .dk-foot .soft { flex: 1; min-height: 54px; padding: 0 8px; font-size: 18px; }
+@media (max-height: 640px) { .ggp .dk-black { padding: 12px 15px; font-size: 18px; } .gn.ggp .dk-hand button { min-height: 46px; padding: 7px 13px; font-size: 17px; } .ggp .dk-hand { gap: 7px; } }

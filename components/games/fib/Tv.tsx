@@ -24,6 +24,7 @@ function Stage({ room, view: v, who, next }: StageProps) {
 export default partyGame({
   id: "fib", cls: "fb", Stage, lobby: "Liars wanted",
   about: "A question whose true answer sounds made up. Hide it among your own lies, and see who falls for what.",
+  adult: "True facts about sex. Yes, really.",
   steps: [
     { t: "A strange question", d: "The answer is true, and hard to believe.", pic: "party/eyes" },
     { t: "Pick a lie", d: "Two are ready on your phone. Or write a better one.", pic: "fib/front" },

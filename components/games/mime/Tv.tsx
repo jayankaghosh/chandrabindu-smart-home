@@ -8,6 +8,7 @@ export default partyGame({
   id: "mime", cls: "mm", Stage: cardStage("is performing", "mime"), lobby: "Who's on stage?", flip: true,
   about: "One minute, no words, no sounds, and something ridiculous to act out. Dignity is optional.",
   level: { easy: "Things anyone can act.", hard: "Awkward moments, and a twist in the second half." },
+  adult: "Things you would not act out in front of your mother.",
   steps: [
     { t: "Get your part", d: "It's on your phone. Nobody else can see it.", pic: "party/phone" },
     { t: "Act it out", d: "Stand up. No words, no sounds, no pointing at things in the room.", pic: "mime/front" },

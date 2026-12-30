@@ -36,7 +36,8 @@ function judge(s: DareState, ctx: Ctx): void {
 const dare: Game<DareState> = {
   start(ctx, last, how) {
     const heat = (how as { heat?: Heat } | undefined)?.heat;
-    const s: DareState = { ...party(how, last), step: "spin", heat: heat && HEATS.includes(heat) ? heat : last?.heat ?? "spicy", n: 0, of: Math.max(8, ctx.players.length * 2), who: "", had: {}, kind: null, text: "", swap: true, votes: {}, did: false };
+    const base = party(how, last), kept = last && last.heat !== "adult" ? last.heat : "spicy";
+    const s: DareState = { ...base, step: "spin", heat: base.adult ? "adult" : heat && HEATS.includes(heat) ? heat : kept, n: 0, of: Math.max(8, ctx.players.length * 2), who: "", had: {}, kind: null, text: "", swap: true, votes: {}, did: false };
     spin(s, ctx, 0);
     return s;
   },

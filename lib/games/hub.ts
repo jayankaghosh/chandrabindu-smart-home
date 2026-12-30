@@ -36,6 +36,8 @@ const LOAD: Record<string, () => Promise<{ default: Game }>> = {
   who: () => import("./who"),
   fib: () => import("./fib"),
   dare: () => import("./dare"),
+  blank: () => import("./blank"),
+  advice: () => import("./advice"),
 };
 
 const untouchable = (deviceId: string, code: string) =>

@@ -1,8 +1,8 @@
-// Find the liar: everyone gets the same secret word except one. Two rounds of spoken clues, an argument, a vote. A caught
-// liar gets one guess at the word. On Tricky, some rounds give that one player a word much like it instead of none, and nobody,
-// not even they, knows who it is.
+// Secret word spy (it replaced Find the liar, whose id it keeps so the house's counts carry on): everyone gets the same secret word
+// except one, who gets a word much like it. Nobody, not even they, knows who that is. Two rounds of spoken clues, an argument, a
+// vote. A caught spy gets one guess at the others' word.
 import { fresh, levelOf, type Ctx, type Game, type Level } from "./engine.ts";
-import { HARD_WORDS, TWINS, WORDS } from "./liarWords.ts";
+import { PAIRS, wordsAbout } from "./liarWords.ts";
 
 const PEEK = 40_000, CLUE = 25_000, ARGUE = 120_000, VOTE = 45_000, GUESS = 30_000;
 const ROUNDS = 2;
@@ -12,9 +12,11 @@ export interface LiarState {
   step: "peek" | "clue" | "argue" | "vote" | "guess" | "end";
   about: string;
   word: string;
-  /** The liar's own word, when they have one. */
-  twin: string | null;
+  /** The spy's word. */
+  twin: string;
   level: Level;
+  /** The 18+ words are out. */
+  adult: boolean;
   liar: string;
   order: string[];
   turn: number;
@@ -28,14 +30,9 @@ export interface LiarState {
   scores: Record<string, number>;
 }
 
-const listOf = (level: Level) => (level === "hard" ? HARD_WORDS : WORDS);
-function pickWord(ctx: Ctx, level: Level): { about: string; word: string; twin: string | null } {
-  if (level === "hard" && ctx.random() < 0.5) {
-    const [[about, ...pair]] = fresh(ctx, TWINS, 1, (t) => t.slice(1).join("/")), [word, twin] = ctx.shuffle(pair);
-    return { about, word, twin };
-  }
-  const all = Object.entries(listOf(level)).flatMap(([about, list]) => list.map((word) => ({ about, word, twin: null })));
-  return fresh(ctx, all, 1, (w) => w.word)[0];
+function pickWord(ctx: Ctx, level: Level | "adult"): { about: string; word: string; twin: string } {
+  const [[about, ...pair]] = fresh(ctx, PAIRS[level], 1, (t) => t.slice(1).join("/")), [word, twin] = ctx.shuffle(pair);
+  return { about, word, twin };
 }
 
 function speak(s: LiarState, ctx: Ctx, turn: number): void {
@@ -61,7 +58,7 @@ function count(s: LiarState, ctx: Ctx): void {
   const top = Object.keys(n).filter((id) => n[id] === most);
   if (top.length !== 1 || top[0] !== s.liar) return end(s, ctx, "away");
   s.step = "guess";
-  s.choices = ctx.shuffle([s.word, ...ctx.shuffle(listOf(s.level)[s.about].filter((w) => w !== s.word && w !== s.twin)).slice(0, CHOICES - 1)]);
+  s.choices = ctx.shuffle([s.word, ...ctx.shuffle(wordsAbout(s.about).filter((w) => w !== s.word && w !== s.twin)).slice(0, CHOICES - 1)]);
   ctx.after(GUESS, "guess");
 }
 
@@ -77,10 +74,11 @@ function end(s: LiarState, ctx: Ctx, how: NonNullable<LiarState["how"]>): void {
 
 const liar: Game<LiarState> = {
   start(ctx, last, how) {
-    const level = levelOf(how, last), { about, word, twin } = pickWord(ctx, level);
+    const asked = (how as { adult?: unknown } | undefined)?.adult, adult = typeof asked === "boolean" ? asked : last?.adult ?? false;
+    const level = levelOf(how, last), { about, word, twin } = pickWord(ctx, adult ? "adult" : level);
     ctx.after(PEEK, "peek");
     return {
-      step: "peek", level, about, word, twin,
+      step: "peek", level, adult, about, word, twin,
       liar: ctx.players[Math.floor(ctx.random() * ctx.players.length)],
       order: ctx.shuffle(ctx.players), turn: 0, seen: [], votes: {}, choices: [], guess: null, how: null, got: {}, scores: { ...last?.scores },
     };
@@ -127,7 +125,7 @@ const liar: Game<LiarState> = {
   tv(s) {
     const speaking = s.step === "clue";
     return {
-      step: s.step, about: s.about, twins: Boolean(s.twin), order: s.order, seen: s.seen,
+      step: s.step, about: s.about, order: s.order, seen: s.seen,
       speaker: speaking ? s.order[s.turn % s.order.length] : null,
       next: speaking && s.turn + 1 < s.order.length * ROUNDS ? s.order[(s.turn + 1) % s.order.length] : null,
       round: Math.floor(s.turn / s.order.length) + 1, rounds: ROUNDS,
@@ -141,7 +139,7 @@ const liar: Game<LiarState> = {
   phone(s, id) {
     const mine = id === s.liar;
     return {
-      step: s.step, about: s.about, word: mine && s.step !== "end" ? s.twin : s.word, twins: Boolean(s.twin),
+      step: s.step, about: s.about, word: mine && s.step !== "end" ? s.twin : s.word,
       seen: s.seen.includes(id), speaking: s.step === "clue" && s.order[s.turn % s.order.length] === id,
       others: s.order.filter((x) => x !== id), vote: s.votes[id] ?? null,
       choices: mine && s.step === "guess" ? s.choices : null,

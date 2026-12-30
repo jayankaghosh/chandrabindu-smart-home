@@ -122,3 +122,66 @@ An elevator: Tiny room where everyone looks at the numbers.
 A New Year's resolution: A promise with twelve days of battery.
 `),
 ];
+/** 18+: only used once the host has asked for it and everyone playing has said they are an adult. */
+export const ADULT: Lost[] = [
+  ...list("thing", `
+A condom: Raincoat for a very short party.
+A one-night stand: Two people swap everything except surnames.
+A bra: Two hammocks and a puzzle at the back.
+A strip club: You pay people to become less dressed while you become poorer.
+Foreplay: The trailers. Some people skip straight to the film.
+Viagra: Blue sweet that makes an old flag stand up again.
+A honeymoon: Expensive trip where nobody looks at the view.
+A vasectomy: Taking the seeds out of the fruit, by appointment.
+Handcuffs: Bracelets that need trust and a spare key.
+A vibrator: The most loyal thing in the drawer, until the battery goes.
+A hickey: A bruise with a romantic story and a scarf.
+A striptease: Undressing at a quarter of the speed, with music.
+A threesome: Group project where somebody always feels left out.
+Sexting: Typing with one hand and hoping you chose the right name.
+A nude beach: Everyone forgot the same thing at home and nobody goes back for it.
+A lap dance: Somebody uses you as a chair, but you're not allowed to help.
+Skinny dipping: Swimming with nothing to dry afterwards.
+The walk of shame: Fashion show at 7 in the morning, in last night's clothes.
+Friends with benefits: A job with all the perks and no contract.
+A thong: Two shoelaces that met by accident.
+Phone sex: Customer care with much better service.
+A sugar daddy: A cash machine with grey hair and opinions.
+The morning after: Two strangers discuss breakfast very politely.
+A mirror on the ceiling: For people who like to watch themselves go to sleep, supposedly.
+An orgasm: A sneeze, but with better reviews.
+Make-up sex: The quarrel was real, the ending was worth it.
+A dating app: Shopping for people while sitting on the toilet.
+A bikini wax: Paying a stranger to hurt you somewhere private.
+`),
+  ...list("saying", `
+Size doesn't matter: Something kind people say after a short silence.
+Not tonight, I have a headache: A medical reason that arrives at bedtime.
+It's not you, it's me: It is definitely you.
+Is it in?: The three worst words ever whispered.
+I'll just stay for one drink: How four people ended up in a fountain.
+Netflix and chill: An invitation to miss a whole film.
+We're just friends: Said by two people who share a toothbrush.
+Your place or mine?: Choosing whose messy bedroom to apologise for.
+Once you go there, you can't go back: A travel warning about a person.
+I've never done this before: The opening line of somebody who has a routine.
+That's what she said: Turns any sentence about furniture into a dirty one.
+Sorry, wrong hole: Golf, or a very quick apology.
+What happens in Goa stays in Goa: A promise made by people who are already uploading the photos.
+`),
+  ...list("film", `
+Fifty Shades of Grey: Rich man with a tidy playroom asks a student to sign paperwork.
+Basic Instinct: A police interview goes badly because of how someone sits.
+Dirty Dancing: Holiday camp guest carries a watermelon, then takes lessons.
+American Pie: Four friends make a pact. A dessert gets hurt.
+Magic Mike: Roof repairs don't pay enough, so he takes his shirt off at night.
+Pretty Woman: Businessman asks for directions and ends up paying for a week of shopping.
+Vicky Donor: A fertility doctor notices a young man with an unusual talent.
+The Hangover: Four go to Las Vegas, three wake up with a tiger.
+The Full Monty: Jobless steelworkers decide the town would pay to see less of their clothes.
+Lust Stories: Several directors look at what respectable people do when the door is shut.
+Showgirls: She hitchhikes to Las Vegas with big plans and very few clothes.
+Sex and the City: Four women have lunch and discuss everybody.
+Bridget Jones's Diary: She counts her cigarettes, her weight and her mistakes with the boss.
+`),
+];

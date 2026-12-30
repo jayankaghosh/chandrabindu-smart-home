@@ -52,7 +52,7 @@ export default function Phone() {
 function Joined({ code, onCode }: { code: string; onCode: (c: string) => void }) {
   const { room, lost, again } = useRoom<PhoneRoom>(`c=${encodeURIComponent(code)}`);
   const [editing, setEditing] = useState(false);
-  const [left, setLeft] = useState(false);
+  const [left, setLeft] = useState<"bye" | "young" | null>(null);
   const [leaving, setLeaving] = useState(false);
   /** The game this phone was in when it last heard from the hub, to say what became of it. */
   const [was, setWas] = useState<{ name: string; finished: boolean; begun: boolean } | null>(null);
@@ -79,12 +79,13 @@ function Joined({ code, onCode }: { code: string; onCode: (c: string) => void })
 
   const needs = (() => { const g = gameInfo(room?.game), n = g ? keepOf(g) : 0; return `${g?.name} needs ${n} ${n === 1 ? "player" : "players"}`; })();
   const act = (type: string, data?: unknown) => void ask("act", { type, data });
-  const shell = (body: React.ReactNode) => <main className="gn gn-room"><div className="gn-phone">{body}</div></main>;
+  const red = room?.adult ? " gn-adult" : "";
+  const shell = (body: React.ReactNode) => <main className={`gn gn-room${red}`}><div className="gn-phone">{body}</div></main>;
   const say = (title: string, text: string, more?: React.ReactNode) => shell(<><div className="gn-grow" /><h1 className="gn-title" role="status">{title}</h1><p style={{ marginTop: 14 }}>{text}</p><div className="gn-grow" />{more}</>);
   const gone = longLost ? "The hub may have been switched off, and the game with it. Once it's back, scan the new code on the TV to carry on." : "Is this phone on the home Wi-Fi? We'll keep trying.";
 
-  const leave = async () => { if (!(await ask("act", { type: "leave" }))) setLeft(true); setLeaving(false); };
-  if (left) return say("Thanks for playing", "See you in the next one.", <button className="gn-go" onClick={() => { setLeft(false); setWas(null); again(); }}>Join again</button>);
+  const leave = async (why: "bye" | "young" = "bye") => { if (!(await ask("act", { type: "leave" }))) setLeft(why); setLeaving(false); };
+  if (left) return say(left === "young" ? "Not this one, then" : "Thanks for playing", left === "young" ? "You're out of this game. Ask for one that everyone can play next." : "See you in the next one.", <button className="gn-go" onClick={() => { setLeft(null); setWas(null); again(); }}>Join again</button>);
   if (!room) return lost ? say("Can't find the hub", gone) : say("One moment", "Finding the game");
   if (!room.me && !room.codeOk) {
     const entry = <CodeEntry wrong={!was && !!code} onCode={onCode} />;
@@ -101,7 +102,7 @@ function Joined({ code, onCode }: { code: string; onCode: (c: string) => void })
   const hold = lost ? [longLost ? "Oops, the hub is gone" : "Reconnecting", gone] : room.away ? ["The TV has gone quiet", "If it isn't back in a few seconds, the game closes."] : room.paused ? ["Paused", "The TV has the remote. Breathe."] : null;
   if (Game && room.view) {
     return (
-      <>
+      <div className={red || undefined}>
         <Game room={room} view={room.view} me={me} who={who} act={act} />
         <div className="gn"><button className="gn-leave" onClick={() => setLeaving(true)}><span>Leave</span></button></div>
         {leaving && (
@@ -117,17 +118,25 @@ function Joined({ code, onCode }: { code: string; onCode: (c: string) => void })
         {hold && (
           <div className="gn gn-veil" role="status" style={{ position: "fixed" }}><div style={{ padding: 30, textAlign: "center" }}><h2 className="gn-title" style={{ fontSize: 38 }}>{hold[0]}</h2><p style={{ fontSize: 19, marginTop: 12 }}>{hold[1]}</p></div></div>
         )}
-      </>
+      </div>
     );
   }
   if (hold) return say(hold[0], hold[1]);
   if (room.short) return say(`${room.short} has left`, `${needs}, so this game is over. Stay here if you're up for another: it starts from the TV.`, <button className="gn-soft" onClick={() => void leave()}>Leave</button>);
 
   const name = gameInfo(room.game)?.name;
+  if (room.asks) {
+    return say("This is an 18+ game", `${name} is being played with its adult cards: sex, flirting and dirty jokes. Are you 18 or older?`, (
+      <>
+        <button className="gn-go" onClick={() => act("grown")}>Yes, I&apos;m 18 or older</button>
+        <button className="gn-soft" style={{ marginTop: 14 }} onClick={() => void leave("young")}>No, leave me out</button>
+      </>
+    ));
+  }
   const [title, text] =
     room.phase === "playing" ? ["Next round is yours", `${name} has already started. Watch the TV, you're in after this.`]
     : room.phase === "lobby" && !room.playing ? ["You're up next", `${name} is full, so you sit this one out. Heckling is allowed.`]
-    : [`You're in, ${me.name}`, `Look up at the TV. ${name} starts from there.`];
+    : [`You're in, ${me.name}`, `${room.adult ? "It's an 18+ game. " : ""}Look up at the TV. ${name} starts from there.`];
   return shell(
     <>
       <h1 className="gn-title">{title}</h1>

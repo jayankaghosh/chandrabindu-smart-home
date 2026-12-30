@@ -146,7 +146,7 @@ export default function Host({ houseName }: { houseName: string }) {
     } else if (phase === "playing") {
       page = <G.Play room={room} view={room.view} qr={qr} who={who} act={(type, data) => void tell({ do: "act", type, data })} onAgain={() => void tell({ do: "start" })} onMore={() => void tell({ do: "lobby" })} onOther={() => { toShelf(); void tell({ do: "quit" }); }} />;
     } else if (phase === "lobby") {
-      page = <G.Lobby people={room.players} qr={qr} min={info.min} max={info.max} onStart={(how) => void tell({ do: "start", how })} onTap={(p) => setSheet({ person: p.id })} />;
+      page = <G.Lobby people={room.players} qr={qr} min={info.min} max={info.max} onStart={(how) => void tell({ do: "start", how })} onTap={(p) => setSheet({ person: p.id })} adult={room.adult} onAdult={(on) => void tell({ do: "adult", on })} />;
     } else if (front?.how) page = <G.How onStart={() => void pick(info.id)} />;
     else page = <G.Details onStart={() => void pick(info.id)} onHow={() => open({ game: info.id, how: true })} />;
   } else if (search !== null) page = <Find search={search} onSearch={setSearch} onOpen={(id) => { setSearch(null); open({ game: id, how: false }); }} onClose={back} />;
@@ -155,9 +155,10 @@ export default function Host({ houseName }: { houseName: string }) {
   const person = sheet && typeof sheet === "object" ? room?.players.find((p) => p.id === sheet.person) : undefined;
   return (
     <div className="gn gn-tv" data-deep={deep ? "" : undefined}>
-      <div ref={root} className="gn-stage" style={scale ? { transform: `translate(${scale.x}px, ${scale.y}px) scale(${scale.k})`, "--bx": `${scale.x / scale.k}px`, "--by": `${scale.y / scale.k}px`, "--k": scale.k } as CSSProperties : { visibility: "hidden" }}>
+      <div ref={root} className={`gn-stage${room?.adult ? " gn-adult" : ""}`} style={scale ? { transform: `translate(${scale.x}px, ${scale.y}px) scale(${scale.k})`, "--bx": `${scale.x / scale.k}px`, "--by": `${scale.y / scale.k}px`, "--k": scale.k } as CSSProperties : { visibility: "hidden" }}>
         {page}
         {showing && <button className="gn-quit" data-last onClick={back}><X size={18} strokeWidth={3} aria-hidden />{onNow ? "Quit" : "Back"}</button>}
+        {room?.adult && <span className="gn-18">18+</span>}
         {sheet === "quit" && (
           <Sheet title={`Quit ${info?.name ?? "the game"}?`} text={`${phase === "playing" ? "The game is paused. If you quit, it ends for everyone." : "Everyone who joined is let out."} They scan a new code for the next game.`}>
             <button className="gn-btn hot" data-first onClick={back}>{phase === "playing" ? "Keep playing" : "Stay"}</button>
