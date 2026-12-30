@@ -1,15 +1,15 @@
-// Too close: a tiny piece of a picture. When everyone gives up it zooms out a little and says a bit more, three times at most.
+// Too close: what kind of thing it is, then a tiny piece of its picture. When everyone gives up it zooms out a little and says a bit more, three times at most.
 import { CLOSE_PHOTOS } from "./closePhotos.ts";
 import type { Ctx, Game } from "./engine.ts";
 import { cleanText, judge } from "./words.ts";
 
-const PICTURES = 10, LEVELS = 4, LOOK = 30_000, SHOWN = 15_000;
+const PICTURES = 10, LEVELS = 4, CAT = 4_000, LOOK = 30_000, SHOWN = 15_000;
 
 export interface CloseState {
   queue: number[];
   n: number;
   of: number;
-  step: "look" | "shown" | "end";
+  step: "cat" | "look" | "shown" | "end";
   photo: number;
   /** How many hints are out, which is also how far the picture has zoomed out. */
   level: number;
@@ -26,7 +26,11 @@ function picture(s: CloseState, ctx: Ctx): void {
   const photo = s.queue.shift();
   if (photo === undefined) { s.step = "end"; return ctx.finish(); }
   s.used.push(photo);
-  Object.assign(s, { n: s.n + 1, step: "look", photo, level: 0, got: [], skipped: [], said: {} });
+  Object.assign(s, { n: s.n + 1, step: "cat", photo, level: 0, got: [], skipped: [], said: {} });
+  ctx.after(CAT, "look");
+}
+function look(s: CloseState, ctx: Ctx): void {
+  s.step = "look";
   ctx.after(LOOK, "zoom");
 }
 function show(s: CloseState, ctx: Ctx): void {
@@ -66,7 +70,7 @@ const close: Game<CloseState> = {
       if (s.step === "look") check(s, ctx);
       return;
     }
-    if (a.by === "clock" || (a.by === "host" && a.type === "next")) return s.step === "look" ? zoom(s, ctx) : picture(s, ctx);
+    if (a.by === "clock" || (a.by === "host" && a.type === "next")) return s.step === "cat" ? look(s, ctx) : s.step === "look" ? zoom(s, ctx) : picture(s, ctx);
     if (a.by !== "player" || s.step !== "look" || s.got.some((g) => g.id === a.id)) return;
     if (a.type === "skip") {
       if (!s.skipped.includes(a.id)) s.skipped.push(a.id);
@@ -90,7 +94,7 @@ const close: Game<CloseState> = {
   tv(s, ctx) {
     const p = it(s), shown = s.step === "shown";
     return {
-      step: s.step, n: s.n, of: s.of, photo: s.photo, level: s.level, hints: p.hints.slice(0, s.level), points: points(s.level), players: ctx.players, got: s.got, skipped: s.skipped,
+      step: s.step, n: s.n, of: s.of, cat: p.cat, photo: s.photo, level: s.level, hints: p.hints.slice(0, s.level), points: points(s.level), players: ctx.players, got: s.got, skipped: s.skipped,
       // A near miss would give it away.
       said: Object.fromEntries(Object.entries(s.said).map(([id, x]) => [id, x.close ? "So close!" : x.text])), scores: s.scores,
       name: shown ? p.name : null, at: shown ? p.at : null, unused: shown && s.level < p.hints.length ? { n: s.level + 1, text: p.hints[s.level] } : null,
@@ -100,7 +104,7 @@ const close: Game<CloseState> = {
   phone(s, id) {
     const mine = s.got.find((g) => g.id === id), p = it(s);
     return {
-      step: s.step, n: s.n, photo: s.photo, level: s.level, hint: s.level ? p.hints[s.level - 1] : null, points: points(s.level), got: mine ? points(mine.level) : 0, first: s.got[0]?.id === id,
+      step: s.step, n: s.n, cat: p.cat, photo: s.photo, level: s.level, hint: s.level ? p.hints[s.level - 1] : null, points: points(s.level), got: mine ? points(mine.level) : 0, first: s.got[0]?.id === id,
       skipped: s.skipped.includes(id), last: s.said[id] ?? null, name: s.step === "shown" ? p.name : null, score: s.scores[id] ?? 0,
       place: 1 + Object.values(s.scores).filter((n) => n > (s.scores[id] ?? 0)).length,
     };

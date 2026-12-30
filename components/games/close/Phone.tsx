@@ -14,11 +14,12 @@ const Phone: PhoneGame = ({ room, view: v, me, act }) => {
   const big = (title: string, say: string) => <div className="gn ggp cl clp" style={{ alignItems: "center", justifyContent: "center", textAlign: "center", gap: 18 }}><Face p={me} size={150} style={{ boxShadow: "0 0 0 8px #fff" }} /><h1 role="status">{title}</h1><p>{say}</p></div>;
   if (v.step === "end") return big(v.place === 1 && v.score ? "You win!" : `${v.score} points`, "Look at the TV for the scores.");
   if (v.step === "shown") return big(`It was ${v.name}`, v.got ? `Plus ${v.got}. ${v.score} in all.` : `Nothing this time. ${v.score} in all.`);
+  if (v.step === "cat") return big(v.cat, `Picture ${v.n} is coming up.`);
   if (v.got) return big(v.first ? "First!" : "You got it!", `Plus ${v.got}. Look smug, say nothing.`);
   const send = () => { const t = text.trim(); if (t) { act("guess", t); setText(""); } };
   return (
     <div className="gn ggp cl clp">
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 14 }}><h1>What is it?</h1><span className="big" style={{ fontSize: 30 }}><Clock endsAt={room.endsAt} /></span></div>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 14 }}><h1>{v.cat}</h1><span className="big" style={{ fontSize: 30 }}><Clock endsAt={room.endsAt} /></span></div>
       <div style={{ display: "flex", justifyContent: "center", marginTop: 14 }}><Lens photo={v.photo} level={v.level} z={190} /></div>
       <p style={{ textAlign: "center", marginTop: 12, minHeight: 26 }}>{v.hint ? <>Hint {v.level}: <b>{v.hint}</b></> : "No hint yet. That's 4 points."}</p>
       <form onSubmit={(e) => { e.preventDefault(); send(); }} style={{ marginTop: 12 }}>

@@ -22,7 +22,7 @@ const Details: TvGame["Details"] = ({ onStart, onHow }) => (
 
 const How: TvGame["How"] = ({ onStart }) => (
   <HowTo className="cl red" onStart={onStart} foot="Ten pictures. Spelling is forgiven, and wrong guesses cost nothing but dignity." steps={[
-    { t: "Look", d: "The TV shows a tiny piece of a picture. No hint, no mercy.", pic: <Pic src="close/front" z={190} /> },
+    { t: "Look", d: "The TV says what kind of thing it is, then shows a tiny piece of it.", pic: <Pic src="close/front" z={190} /> },
     { t: "Guess", d: "Type it on your phone. Right away is worth 4 points.", pic: <span className="big" style={{ fontSize: 110 }}>4</span> },
     { t: "Give up", d: "When everyone skips, it zooms out and gives a hint. Then it's worth 3, 2 and 1.", pic: <span className="big" style={{ fontSize: 70 }}>3 2 1</span> },
     { t: "Groan", d: "The whole picture. It was obvious all along, wasn't it?", pic: <Pic src="close/p/0" z={215} /> },
@@ -75,13 +75,21 @@ const Play: TvGame["Play"] = ({ room, view: v, who, act, onAgain, onMore, onOthe
       </div>
     );
   }
+  if (v.step === "cat") return (
+    <div className="gg cl red cl-cat">
+      <div style={{ fontSize: 28 }}>Picture {v.n} of {v.of}</div><h1 role="status" style={{ fontSize: 96, lineHeight: 1 }}>{v.cat}</h1>
+      <button className="gg-btn go" data-first onClick={() => act("next")}>Show the picture</button>
+      {/* The piece loads meanwhile, so it is there at once. */}
+      <link rel="preload" as="image" href={`/games/close/p/${v.photo}-0.webp`} />
+    </div>
+  );
   const ids: string[] = v.players;
   return (
     <div className="gg cl">
       <div style={{ position: "absolute", left: 40, top: 40 }}><Lens photo={v.photo} level={v.level} z={640} /></div>
       <div style={{ position: "absolute", left: 726, right: 50, top: 54 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}><span style={{ fontSize: 24 }}>Picture {v.n} of {v.of}</span><span className="big" style={{ fontSize: 46 }}><Clock endsAt={room.endsAt} /></span></div>
-        <h1 style={{ fontSize: 58, margin: "2px 0 14px" }}>What is it?</h1>
+        <h1 style={{ fontSize: v.cat.length > 20 ? 34 : 42, lineHeight: 1.1, margin: "6px 0 16px" }}>{v.cat}</h1>
         <div style={{ display: "grid", gap: 10 }}>{[0, 1, 2].map((i) => <div key={i} className={`cl-hint ${i < v.level ? "" : "shut"}`}><b>{i + 1}</b>{v.hints[i] ?? (i === v.level ? "When everyone gives up" : "Later")}</div>)}</div>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: "8px", marginTop: 18 }}>
           {ids.map((id) => { const ok = got.some((g) => g.id === id), out = v.skipped.includes(id); return <div key={id} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 5, minWidth: 0, fontSize: 17 }}><Face p={who(id)} size={58} style={{ boxShadow: `0 0 0 5px ${ok ? "#1f8a4c" : out ? "#14181a66" : "#fff"}`, opacity: out ? 0.6 : 1 }} /><span className="gg-cut" style={{ maxWidth: "100%" }}>{ok ? "Got it!" : out ? "Gives up" : v.said[id] ? `${v.said[id]}` : who(id).name}</span></div>; })}

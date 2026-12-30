@@ -6,10 +6,32 @@ import { CLOSE_PHOTOS } from "../lib/games/closePhotos.ts";
 import { judge } from "../lib/games/words.ts";
 import { kit, seeded } from "./gameKit.mjs";
 
-const table = (n = 3) => {
+const table = (n = 3, look = true) => {
   const k = kit(close, ["a", "b", "c", "d"].slice(0, n), { random: seeded(8) });
+  if (look) k.ring();
   return { k, answer: () => CLOSE_PHOTOS[k.state.photo].answers[0] };
 };
+
+test("the category comes first, on its own, and is not one of the hints", () => {
+  const { k, answer } = table(2, false);
+  const { cat, hints } = CLOSE_PHOTOS[k.state.photo];
+  assert.equal(k.state.step, "cat");
+  for (const v of [k.tv(), k.phone("a")]) assert.equal(v.cat, cat);
+  k.tap("a", "guess", answer());
+  k.tap("a", "skip");
+  k.tap("b", "skip");
+  assert.deepEqual([k.state.step, k.state.level, k.state.scores.a], ["cat", 0, 0]);
+  k.ring();
+  assert.equal(k.state.step, "look");
+  assert.equal(k.tv().cat, cat);
+  assert.deepEqual(k.tv().hints, []);
+  k.tap("a", "skip");
+  k.tap("b", "skip");
+  assert.deepEqual(k.tv().hints, [hints[0]]);
+  k.leave("a");
+  k.ring(); k.ring(); k.ring(); k.ring();
+  assert.equal(k.state.step, "cat");
+});
 
 test("it zooms out only when everyone who is still looking has given up, three hints at most", () => {
   const { k, answer } = table();
@@ -69,6 +91,8 @@ test("the library: every picture is there with three hints that don't say it, an
   CLOSE_PHOTOS.forEach((p, i) => {
     for (const f of [`${i}`, ...[0, 1, 2, 3].map((l) => `${i}-${l}`)]) assert.ok(fs.existsSync(`public/games/close/p/${f}.webp`), f);
     assert.equal(p.hints.length, 3);
+    assert.ok(p.cat, p.name);
+    for (const a of p.answers) assert.ok(!new RegExp(`\\b${a}\\b`, "i").test(p.cat), `${p.name}: ${p.cat}`);
     for (const h of p.hints) for (const a of p.answers) assert.ok(!new RegExp(`\\b${a}\\b`, "i").test(h), `${p.name}: ${h}`);
     assert.equal(judge(p.name, p.answers), "yes", p.name);
     assert.ok(p.at.length === 3 && p.at[0] - p.at[2] >= -0.001 && p.at[0] + p.at[2] <= 1.001 && p.at[1] - p.at[2] >= -0.001 && p.at[1] + p.at[2] <= 1.001, p.name);

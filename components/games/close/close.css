@@ -12,3 +12,4 @@
 .cl-hint.shut b { background: #14181a80; }
 .clp { --focus: #14181a; --round: 32px; --go: #f23b4f; --go-ink: #14181a; --soft: #14181a; --soft-ink: #fff; }
 .clp input { border: 3px solid #14181a !important; border-radius: 14px !important; }
+.cl-cat { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 34px; padding: 0 90px; text-align: center; }
