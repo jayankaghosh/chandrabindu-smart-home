@@ -10,7 +10,8 @@
 
 /* TV and desktop: one 1280x720 drawing, scaled to the screen. A screen of another shape has room left over: --bx on each side,
    --by above and below. What is behind a page runs on into it, so there are never bars; what is to be read stays inside. */
-.gn-tv { position: fixed; inset: 0; overflow: hidden; background: #062f32; }
+/* clip, not only hidden: a hidden box still scrolls to whatever gets the focus, which pulls the page off its edge. */
+.gn-tv { position: fixed; inset: 0; overflow: hidden; overflow: clip; background: #062f32; }
 .gn-stage { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; transform-origin: 0 0; }
 /* A see-through border as wide as the room left over: the background is painted under it, and nothing inside the page moves. */
 .gn-stage > .gg, .gn-stage > .lr, .gn-stage > .gn-shelf { inset: calc(0px - var(--by)) calc(0px - var(--bx)) !important; border: solid #0000; border-width: var(--by) var(--bx); background-origin: border-box !important; }

@@ -233,17 +233,19 @@ function Shelf({ room, houseName, onOpen, onLights, onClose }: { room: HostRoom;
   return (
     <div className="gn-bleed">
       <Scenes id={info.id} />
-      <div style={{ position: "absolute", left: 64, right: 64, top: 24, display: "flex", alignItems: "center", gap: 10 }}>
+      <div style={{ position: "absolute", left: 64, right: 64, top: 20, display: "flex", alignItems: "center", gap: 10 }}>
         <h1 className="gn-title" style={{ fontSize: 45, marginRight: "auto", whiteSpace: "nowrap" }}>Game Nights</h1>
-        {filters.length > 1 && filters.map((f) => (
-          <button key={f.name} aria-pressed={f.i === filter} onClick={() => setFilter(f.i)} style={{ ...chip, background: f.i === filter ? "#fff" : "#000a", color: f.i === filter ? "#111" : "#fff" }}>{f.i ? f.name : `All ${GAMES.length}`}</button>
-        ))}
         <button onClick={onLights} style={{ ...chip, background: "#000a", display: "flex", gap: 8, alignItems: "center" }}><Lightbulb size={22} aria-hidden /> {room.lights ? "Lights join in" : "Lights"}</button>
         <button onClick={onClose} style={{ ...chip, background: "#000a", display: "flex", gap: 8, alignItems: "center" }}><X size={22} aria-hidden /> Close</button>
       </div>
-      <div style={{ position: "absolute", left: 64, top: 128, width: 640 }}>
-        <h2 className="gn-title" style={{ fontSize: 88 }}>{info.name}</h2>
-        <p style={{ margin: "18px 0 24px", fontSize: 30, lineHeight: 1.3 }}>{info.line}</p>
+      <div style={{ position: "absolute", left: 64, right: 64, top: 86, display: "flex", flexWrap: "wrap", gap: 10 }}>
+        {filters.length > 1 && filters.map((f) => (
+          <button key={f.name} aria-pressed={f.i === filter} onClick={() => setFilter(f.i)} style={{ ...chip, background: f.i === filter ? "#fff" : "#000a", color: f.i === filter ? "#111" : "#fff" }}>{f.i ? f.name : `All ${GAMES.length}`}</button>
+        ))}
+      </div>
+      <div style={{ position: "absolute", left: 64, top: 148, width: 640 }}>
+        <h2 className="gn-title" style={{ fontSize: 80 }}>{info.name}</h2>
+        <p style={{ margin: "16px 0 20px", fontSize: 30, lineHeight: 1.3 }}>{info.line}</p>
         <div className="gn-facts"><span><Users size={26} aria-hidden />{playersText(info)}</span><span><Timer size={26} aria-hidden />{info.minutes} minutes</span><span>{info.place === "couch" ? <Sofa size={26} aria-hidden /> : <Footprints size={26} aria-hidden />}{info.place === "couch" ? "On the couch" : "On your feet"}</span></div>
       </div>
       <div className="gn-boxes" onWheel={(e) => { e.currentTarget.scrollLeft += e.deltaY; }}>
