@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { kit, seeded } from "./gameKit.mjs";
+import { GAMES } from "../lib/games/catalog.ts";
 import { DECK as SAY } from "../lib/games/sayCards.ts";
 import { DECK as MIME } from "../lib/games/mimeCards.ts";
 import { LOST } from "../lib/games/lostCards.ts";
@@ -181,4 +182,8 @@ test("Truth or dare: everyone gets their share, one swap, and names in the text 
   }
   assert.ok(Math.max(...Object.values(had)) - Math.min(...Object.values(had)) <= 1, JSON.stringify(had));
   assert.ok(k.tv().table.every((r) => r.n === had[r.id] * 2));
+});
+
+test("every game's name and line fit above the boxes on the choosing page", () => {
+  for (const g of GAMES) { assert.ok(g.name.length <= 28, g.name); assert.ok(g.line.length <= 80, g.line); }
 });
