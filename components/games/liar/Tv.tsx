@@ -3,7 +3,7 @@
 
 import { MessagesSquare, Sofa, Timer, Users } from "lucide-react";
 import { Clock, Face, QrCode, listNames, typed } from "../Parts";
-import { useLevel } from "../Front";
+import { seats, useLevel } from "../Front";
 import { Wave } from "../Wave";
 import type { HostPerson, Person, TvGame } from "../types";
 import "./liar.css";
@@ -29,10 +29,10 @@ const Details: TvGame["Details"] = ({ onStart, onHow }) => (
     <div style={{ position: "absolute", left: 60, top: 44, width: 760, height: 640, background: "#ff9f43", borderRadius: 8, transform: "rotate(-1.5deg)", boxShadow: "0 14px 24px #0007" }} />
     <div style={{ position: "absolute", left: 560, top: 24, width: 220, height: 50, background: "#ff9f43", borderRadius: "10px 10px 0 0", transform: "rotate(-1.5deg)", textAlign: "center", lineHeight: "50px", fontSize: 22 }}>Case no. 42</div>
     <div style={{ position: "absolute", left: 92, top: 78, width: 700, height: 576, background: "#fffaf0", padding: "38px 44px", display: "flex", flexDirection: "column" }}>
-      <h1 style={{ fontSize: 62 }}>Find the liar</h1>
-      <p style={{ margin: "16px 0 0", fontSize: 24, lineHeight: 1.4 }}>Everyone gets the same secret word. One of you doesn't. Bluff, accuse, and catch them.</p>
+      <h1 style={{ fontSize: 58 }}>Secret word spy</h1>
+      <p style={{ margin: "16px 0 0", fontSize: 24, lineHeight: 1.4 }}>Everyone gets the same secret word, except one spy, whose word is nearly the same. The spy doesn't know it. It could be you.</p>
       <ol style={{ margin: "24px 0 0", padding: "0 0 0 34px", listStyle: "decimal", display: "grid", gap: 13, fontSize: 23, lineHeight: 1.3 }}>
-        <li>Read your word. Keep a straight face.</li><li>Take turns to say one clue aloud.</li><li>Argue, then vote on your phone.</li><li>Caught? The liar can still win by guessing the word.</li>
+        <li>Read your word. Say nothing about it.</li><li>Take turns to say one clue aloud.</li><li>Argue, then vote on your phone.</li><li>Caught? The spy can still win by naming your word.</li>
       </ol>
       <div style={{ marginTop: "auto", display: "flex", gap: 22 }}><button className="lr-btn go" data-first onClick={onStart}>Start Game</button><button className="lr-btn" onClick={onHow}>How to Play</button></div>
     </div>
@@ -47,10 +47,10 @@ const Details: TvGame["Details"] = ({ onStart, onHow }) => (
 );
 
 const STEPS = [
-  { t: "Peek", d: "Your phone shows the word. The liar's phone only says \"You are the liar\".", bg: "#7cc4d8", pics: ["magnifier", "hat"] },
-  { t: "Hint", d: "The word is football. \"I broke a window with one\" is good. \"Goal\" gives it away.", bg: "#f7d774", pics: ["megaphone", "football"] },
-  { t: "Accuse", d: "You have two minutes to argue about who sounded unsure. Then vote.", bg: "#ef8a62", pics: ["mousetrap", "hammer"] },
-  { t: "Unmask", d: "Most votes is out. A caught liar gets one guess at the word.", bg: "#b9a0dc", pics: ["bust", "goblets"] },
+  { t: "Peek", d: "Everyone's phone shows a word. One is a little different, and nobody is told whose.", bg: "#7cc4d8", pics: ["magnifier", "hat"] },
+  { t: "Hint", d: "The word is football. \"I broke a window with one\" is good. \"Goal\" tells the spy too much.", bg: "#f7d774", pics: ["megaphone", "football"] },
+  { t: "Accuse", d: "Two minutes to work out whose clue didn't fit. If it was yours, blame someone quickly.", bg: "#ef8a62", pics: ["mousetrap", "hammer"] },
+  { t: "Unmask", d: "Most votes is out. A caught spy gets one guess at the word everyone else had.", bg: "#b9a0dc", pics: ["bust", "goblets"] },
 ];
 const How: TvGame["How"] = ({ onStart }) => (
   <div className="lr lr-wall" style={{ padding: "36px 48px 36px", display: "flex", flexDirection: "column", gap: 22 }}>
@@ -63,16 +63,18 @@ const How: TvGame["How"] = ({ onStart }) => (
         </div>
       ))}
     </div>
-    <div style={{ fontSize: 22 }}>Points: 2 to everyone who catches the liar. 3 to a liar who gets away, or who names the word.</div>
+    <div style={{ fontSize: 22 }}>Points: 2 to everyone who catches the spy. 3 to a spy who gets away, or who names the word.</div>
     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 23 }}>Press Back when you're ready<button className="lr-btn go" data-first onClick={onStart}>Start Game</button></div>
   </div>
 );
 
-const Lobby: TvGame["Lobby"] = ({ people, qr, min, max, onStart, onTap }) => {
+const Lobby: TvGame["Lobby"] = ({ people, qr, min, max, onStart, onTap, adult, onAdult }) => {
+  const pick = (is: boolean) => ({ padding: "0 22px", background: is ? "var(--wall, #ffb81c)" : "#ffffff26", color: is ? "#22150a" : "#fff3dc" });
+  const { ready, note: waits } = seats(people, min, max), asked = people.some((p) => !p.out && p.asked);
   const inNow = people.filter((p) => !p.out), full = !!max && inNow.length >= max, more = min - inNow.length;
   const z = people.length > 10 ? 96 : people.length > 5 ? 112 : 146;
   const [level, setLevel] = useLevel();
-  const note = full ? "The line-up is full." : more > 0 ? `${inNow.length ? `${inNow.length} in.` : "Nobody yet."} ${more} more and you can start.` : `${inNow.length} are in. ${max! - inNow.length} more can still join.`;
+  const note = asked ? waits : full ? "The line-up is full." : more > 0 ? `${inNow.length ? `${inNow.length} in.` : "Nobody yet."} ${more} more and you can start.` : `${inNow.length} are in. ${max! - inNow.length} more can still join.`;
   return (
     <div className="lr lr-wall">
       <Lines />
@@ -92,9 +94,9 @@ const Lobby: TvGame["Lobby"] = ({ people, qr, min, max, onStart, onTap }) => {
           <div style={{ fontSize: 20, lineHeight: 1.3, marginTop: 12 }}>Scan with your camera, or open<br />{typed(qr)}<br />and type <b className="big">{qr?.code}</b></div>
         </div>
       )}
-      <div className="dark gn-low" style={{ height: 96, padding: "0 52px 0 96px", display: "flex", justifyContent: "space-between", alignItems: "center", background: "#1b1b6b", color: "#fff3dc", fontSize: 23 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 12 }}>{(["easy", "hard"] as const).map((l) => <button key={l} className="lr-btn" aria-pressed={level === l} onClick={() => setLevel(l)} style={{ background: level === l ? "#ffb81c" : "#33339a", color: level === l ? "#22150a" : "#fff3dc" }}>{l === "easy" ? "Relaxed" : "Tricky"}</button>)}<span style={{ maxWidth: 330, lineHeight: 1.25 }}>{level === "easy" ? "Everyday words" : "Sometimes even the liar doesn't know"}</span></div>
-        <button className="lr-btn go" data-first disabled={more > 0 || (!!max && inNow.length > max)} onClick={() => onStart({ level })}>Start Game</button>
+      <div className="dark gn-low" style={{ height: 96, padding: "0 52px 0 96px", display: "flex", justifyContent: "space-between", alignItems: "center", background: "var(--bar, #1b1b6b)", color: "#fff3dc", fontSize: 23 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 12 }}>{(["easy", "hard"] as const).map((l) => <button key={l} className="lr-btn" aria-pressed={!adult && level === l} onClick={() => { setLevel(l); onAdult(false); }} style={pick(!adult && level === l)}>{l === "easy" ? "Relaxed" : "Tricky"}</button>)}<button className="lr-btn" aria-pressed={adult} onClick={() => onAdult(true)} style={pick(adult)}>18+</button><span style={{ maxWidth: 330, lineHeight: 1.25 }}>{adult ? "Secrets from the bedroom" : level === "easy" ? "Two everyday things" : "Words that are nearly the same"}</span></div>
+        <button className="lr-btn go" data-first disabled={!ready} onClick={() => onStart({ level })}>Start Game</button>
       </div>
     </div>
   );
@@ -111,9 +113,9 @@ const Play: TvGame["Play"] = ({ room, view: v, who, act, onAgain, onMore, onOthe
     const now = who(v.speaker);
     const rest = all.filter((p) => p.id !== now.id), small = rest.length > 6 ? 76 : rest.length > 3 ? 112 : 146;
     return (
-      <div className="lr dark" style={{ background: "#4a2f08", color: "#fff6dd" }}>
+      <div className="lr dark" style={{ background: "var(--dim, #4a2f08)", color: "#fff6dd" }}>
         <Lines ink="#d8a94a" />
-        <div className="gn-bleed" style={{ background: "#ffb81c", clipPath: "polygon(calc(717px + var(--bx)) 0, calc(845px + var(--bx)) 0, calc(1088px + var(--bx)) 100%, calc(550px + var(--bx)) 100%)" }}><div className="lr-lines" /></div>
+        <div className="gn-bleed" style={{ background: "var(--wall, #ffb81c)", clipPath: "polygon(calc(717px + var(--bx)) 0, calc(845px + var(--bx)) 0, calc(1088px + var(--bx)) 100%, calc(550px + var(--bx)) 100%)" }}><div className="lr-lines" /></div>
         <div style={{ position: "absolute", left: 96, top: 46, width: 560 }}><h1 style={{ fontSize: 56 }}>{now.name}, one clue please</h1><div style={{ fontSize: 25, marginTop: 16 }}>{v.about}. One sentence, out loud.</div></div>
         {clock}
         <div style={{ ...row, width: 520, ...(small < 90 && { gap: "16px 8px" }) }}>{rest.map((p) => <Suspect key={p.id} p={p} z={small} dim />)}</div>
@@ -132,7 +134,7 @@ const Play: TvGame["Play"] = ({ room, view: v, who, act, onAgain, onMore, onOthe
       <div className="lr dark" style={{ background: "#d81f3f", color: "#fff6dd" }}>
         {clock}
         <div style={{ position: "absolute", left: 110, top: 150 }}><Suspect p={p} z={330} /></div>
-        <div style={{ position: "absolute", left: 540, right: 60, top: 190 }}><h1 style={{ fontSize: 68 }}>Caught! But wait.</h1><p style={{ margin: "22px 0 0", fontSize: 28, lineHeight: 1.45 }}>{p.name} has one guess at the word. Get it right, and the liar wins after all.</p></div>
+        <div style={{ position: "absolute", left: 540, right: 60, top: 190 }}><h1 style={{ fontSize: 68 }}>Caught! But wait.</h1><p style={{ margin: "22px 0 0", fontSize: 28, lineHeight: 1.45 }}>{p.name} has one guess at your word. Get it right, and the spy wins after all.</p></div>
       </div>
     );
   }
@@ -142,10 +144,10 @@ const Play: TvGame["Play"] = ({ room, view: v, who, act, onAgain, onMore, onOthe
     const got = Object.entries(v.got as Record<string, number>).map(([id, n]) => ({ p: who(id), n }));
     const board = Object.entries(v.scores as Record<string, number>).map(([id, n]) => ({ p: who(id), n })).filter((x) => x.p.id).sort((a, b) => b.n - a.n);
     const [title, text] = {
-      caught: [v.twin ? `${p.name} had the odd word!` : `${p.name} was lying all along!`, `${v.guess ? `The guess was ${v.guess}. ` : ""}The secret word was`],
-      guessed: [`${p.name} lied, and won!`, "Caught, but named the word:"],
+      caught: [`${p.name} was the spy!`, `${v.guess ? `The guess was ${v.guess}. ` : ""}The secret word was`],
+      guessed: [`${p.name} was the spy, and won!`, "Caught, but named the word:"],
       away: [`${p.name} got away with it!`, "Nobody was sure enough. The secret word was"],
-      ran: ["The liar has run away!", "Suspicious. The secret word was"],
+      ran: ["The spy has run away!", "Suspicious. The secret word was"],
     }[v.how as string] ?? ["", ""];
     return (
       <div className="lr dark" style={{ background: "#d81f3f", color: "#fff6dd" }}>
@@ -158,7 +160,7 @@ const Play: TvGame["Play"] = ({ room, view: v, who, act, onAgain, onMore, onOthe
           <h1 style={{ fontSize: 62 }}>{title}</h1>
           <p style={{ margin: "20px 0 0", fontSize: 26, lineHeight: 1.4 }}>{text}</p>
           <div className="big" style={{ fontSize: 50, marginTop: 6, color: "#ffd76a" }}>{v.word}</div>
-          {v.twin && <p style={{ margin: "4px 0 0", fontSize: 26 }}>{p.name || "They"} had <b>{v.twin}</b>.</p>}
+          <p style={{ margin: "4px 0 0", fontSize: 26 }}>{p.name || "The spy"} had <b>{v.twin}</b>.</p>
           {got.length > 0 && <div style={{ display: "flex", flexWrap: "wrap", gap: 12, marginTop: 22 }}>{got.map(({ p: q, n }) => <div key={q.id} style={{ display: "flex", alignItems: "center", gap: 10, background: "#7d1710", padding: "8px 16px 8px 10px", fontSize: 25 }}><Face p={q} size={50} />+{n}</div>)}</div>}
           {board.length > 0 && <p style={{ margin: "20px 0 0", fontSize: 23, lineHeight: 1.5 }}>Tonight: {board.slice(0, 6).map((b) => `${b.p.name} ${b.n}`).join(", ")}</p>}
           <div style={{ display: "flex", gap: 18, marginTop: 30 }}><button className="lr-btn" data-first onClick={onAgain} style={{ background: "#fff6dd", color: "#22150a" }}>Play again</button><button className="lr-btn" onClick={onMore}>Add players</button><button className="lr-btn" onClick={onOther}>Another game</button></div>
@@ -170,9 +172,9 @@ const Play: TvGame["Play"] = ({ room, view: v, who, act, onAgain, onMore, onOthe
   const done: string[] = v.step === "peek" ? v.seen : v.voted;
   const waiting = all.filter((p) => !done.includes(p.id)).map((p) => p.name);
   const [title, text] =
-    v.step === "peek" ? ["Check your phone", v.twins ? `${v.about}. One of you has a slightly different word, and doesn't know it.` : `${v.about}. Read your secret, then hide it.`]
-    : v.step === "argue" ? ["Now argue", v.twins ? "Whose clue didn't quite fit? Was it yours?" : "Who sounded unsure? Who said too little?"]
-    : [v.twins ? "Who has the odd word?" : "Who is lying?", v.twins ? "Vote on your phone. If you think it's you, look innocent." : "Vote on your phone. You can change your mind."];
+    v.step === "peek" ? ["Check your phone", `${v.about}. One of you has a slightly different word, and doesn't know it.`]
+    : v.step === "argue" ? ["Now argue", "Whose clue didn't quite fit? Was it yours?"]
+    : ["Who is the spy?", "Vote on your phone. If you think it's you, look innocent."];
   return (
     <div className="lr lr-wall">
       <Lines />

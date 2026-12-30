@@ -8,6 +8,7 @@ export default partyGame({
   id: "say", cls: "sy", Stage: cardStage("has the card", "say"), lobby: "Mind your words",
   about: "Get the others to say the word on your card. The five words you'd want most are forbidden, and somebody is listening for them.",
   level: { easy: "Everyday words.", hard: "Trickier words, and a twist in the second half." },
+  adult: "Filthy words, and flirting without naming it.",
   steps: [
     { t: "Get a card", d: "Only you see the word, and five you can't say. You have a minute.", pic: "party/phone" },
     { t: "Talk around it", d: "No rhymes, no spelling, no other languages. Hands are fine.", pic: "party/bubbles" },

@@ -25,6 +25,7 @@ export default partyGame({
   id: "plead", cls: "pd", Stage, lobby: "Order, order!",
   about: "Pick a claim no sane person would make and argue for it for one minute. Strange facts will land while you speak. Use them.",
   level: { easy: "One surprise fact.", hard: "Three surprise facts, one after the other." },
+  adult: "Shameless cases, with embarrassing evidence.",
   steps: [
     { t: "Pick your side", d: "Two ridiculous claims on your phone. Choose the one you can live with.", pic: "party/phone" },
     { t: "Make your case", d: "One minute, standing up, with total confidence.", pic: "plead/front" },

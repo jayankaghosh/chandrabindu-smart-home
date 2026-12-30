@@ -73,6 +73,15 @@
 .gn-grow { flex: 1; min-height: 20px; }
 @media (prefers-reduced-motion: reduce) { .gn-wave { animation-duration: 0.01s; animation-delay: 2.5s; } }
 
+.gn-18 { position: absolute; left: calc(10px - var(--bx)); bottom: calc(6px - var(--by)); z-index: 10; padding: 3px 11px; border-radius: 15px; background: #fff; color: #8c0520; font: 800 18px Nunito, sans-serif; }
+
+/* 18+ in any game: everything turns red, on the TV and on every phone. Only here, so a new game gets it by itself. */
+.gn-adult .gg, .gn-adult .ggp { --ink: #fff; --ring: #fff; --focus: #fff; --card: #fff0ec; --card-ink: #3a0210; --go: #ffb0a3; --go-ink: #3a0210; --soft: #ffe0da; --soft-ink: #5c0619; --line: #fff0ec; --line-ink: #3a0210; --on: #ff8d85; --on-ink: #3a0210; --deep: #4d0416; --hot: #c4002f; --ask: #2c020c; --ask-ink: #fff; --mark: #ff7b80; }
+.gn-adult .gg, .gn-adult .ggp, .gn-adult.gn-room, .gn-adult .lr-table { background-color: #8c0520 !important; background-image: radial-gradient(circle at 50% 38%, #d8173a, #0000 64%), var(--rays) !important; background-size: auto !important; background-position: 0 0 !important; background-repeat: repeat !important; }
+.gn-adult .lr, .gn-adult .lr-phone { --wall: #ff5964; --bar: #4d0416; --dim: #2c020c; }
+.gn-adult .gg-card, .gn-adult .gg-pic { --pic: #ffc2b8; }
+.gn-adult .dr-table { background: radial-gradient(circle, #ff6a5e, #d8203a 62%, #7d0a1e 63% 66%, #ffb0a3 67%); }
+
 /* The base of a game's own pages. A game sets the variables on its .gg (TV) and .ggp (phone) and adds what is only its own.
    --show and --body: its letters. --ring: round a face. --card, --go, --soft: fills, each with its -ink. */
 .gg { position: absolute; inset: 0; font-family: var(--body), system-ui, sans-serif; font-weight: 600; color: var(--ink); }

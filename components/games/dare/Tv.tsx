@@ -19,7 +19,7 @@ function Ring({ ids, to, who }: { ids: string[]; to: string; who: StageProps["wh
     </div>
   );
 }
-const HEAT: Record<string, string> = { mild: "Mild", spicy: "Spicy", wild: "Wild" };
+const HEAT: Record<string, string> = { mild: "Mild", spicy: "Spicy", wild: "Wild", adult: "18+" };
 function Stage({ room, view: v, who, next }: StageProps) {
   const count = <span className="pp-tag" style={{ position: "absolute", left: 48, top: 36 }}>{HEAT[v.heat]}&ensp;{v.n} of {v.of}</span>;
   if (v.step === "spin") return <>{count}<Ring key={v.n} ids={v.players} to={v.who} who={who} /></>;
@@ -37,6 +37,7 @@ export default partyGame({
   id: "dare", cls: "dr", Stage, lobby: "Gather round", flip: true,
   about: "The bottle picks you. You pick truth or dare. The room decides if you really did it.",
   pick: { key: "heat", first: "spicy", of: { mild: ["Mild", "Silly and safe, for any company."], spicy: ["Spicy", "Embarrassing, among friends."], wild: ["Wild", "For people who know each other well."] } },
+  adult: "Flirty truths and steamy dares. Clothes stay on.",
   steps: [
     { t: "Spin", d: "The bottle spins by itself. Nobody gets left out, and nobody gets out of it.", pic: "party/bottle" },
     { t: "Truth or dare", d: "Choose on your phone. If you hate what you get, you may swap it once.", pic: "party/phone" },

@@ -130,3 +130,110 @@ mattress
 perfume
 catapult
 `);
+/** 18+: only used once the host has asked for it and everyone playing has said they are an adult. */
+export const ADULT = {
+  crimes: lines(`
+The hotel's honeymoon bed collapsed at 3 am, and you were booked in alone.
+A pair of handcuffs was found on your ceiling fan. Whose are they, and why the fan?
+You were seen climbing out of your neighbour's bedroom window in a towel.
+The stripper at the office party turned out to be you.
+Somebody's bra is flying from the society's flagpole on Republic Day. It was your turn to raise the flag.
+Your very private voice note was played at your cousin's engagement.
+The massage parlour has framed your photo as "customer of the year".
+You were found naked in a hotel lift, holding a pineapple.
+A love letter to your boss was printed 400 times on the office printer, from your computer.
+The caterer found lipstick on the wedding horse. Your shade.
+You left the bachelor party with a tiger-print thong and came home with a goat.
+Your dating profile uses your best friend's body and your uncle's job.
+The nudist beach has banned you. Nobody has ever been banned before.
+There are three toothbrushes in your bathroom, and you live alone.
+A blow-up doll was found in your seat on the flight, wearing your seat belt.
+Your ex, your boss and your dentist all have the same love poem from you.
+The couple next door say the moaning at midnight comes from your flat. You say it's yoga.
+Whipped cream was found on every door handle in the hotel, and you ordered nine cans.
+You were caught kissing somebody in the wedding photo. It wasn't your partner. It wasn't your wedding.
+The sauna had to be closed for a week after your visit.
+A very rude statue has appeared in the park, and it has your nose.
+Your search history was shown on the big screen at the annual meeting.
+You came back from a "work trip" with a tan, a tattoo and somebody else's trousers.
+The adult shop has a loyalty card in your name, and it's full.
+`),
+  questions: lines(`
+What exactly were you wearing?
+Who else was in the room, and how close were they?
+Why did the neighbours hear you shout "yes"?
+What was the oil for?
+Where was your underwear at that moment?
+Why did you give the name of your boss?
+How long did it last? Be honest.
+Did anybody take photos?
+What did you whisper to the receptionist?
+Why is there glitter on your chest?
+Who tied the knots?
+What does your partner think you were doing?
+Why did you need so many candles?
+Was it your first time?
+What did you do with the handcuffs?
+How do you explain the scratches on your back?
+Why did you pay in cash?
+What was the safe word?
+Who is "Bunny" in your phone?
+Why was the door locked from the inside?
+What happened after the third bottle?
+Would you do it again?
+How did your shirt lose all its buttons?
+Whose perfume is that?
+`),
+  words: lines(`
+moist
+naked
+spank
+nipple
+lubricant
+thong
+moan
+orgasm
+cucumber
+tongue
+handcuffs
+seductive
+throbbing
+leather
+bottom
+massage
+virgin
+melons
+whip
+stripper
+horny
+lipstick
+kinky
+condom
+bedroom
+juicy
+flexible
+sausage
+hickey
+stiff
+goddess
+tickle
+blindfold
+sweaty
+peach
+naughty
+velvet
+bareback
+hot tub
+cleavage
+wet
+banana
+climax
+corset
+satin
+aubergine
+honeymoon
+tight
+feather
+threesome
+`),
+};

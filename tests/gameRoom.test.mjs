@@ -429,3 +429,39 @@ test("how hard a game is stays as it was when played again, and is tricky unless
   assert.equal(levelOf(undefined, { level: "easy" }), "easy");
   assert.equal(levelOf({ level: "silly" }, { level: "easy" }), "easy");
 });
+
+test("an 18+ game waits for everyone to say they are old enough, and shows nobody else anything", async (t) => {
+  const { room, go, last, ids, code } = await rig(t, { start: false });
+  await room.host({ do: "adult", on: true });
+  await go();
+  assert.ok(last("tv").adult && last("Riya").adult && last("Riya").asks && last("tv").players.every((p) => p.asked));
+  assert.match(await room.host({ do: "start" }), /Riya, Arjun, Dida still have to say/);
+  ids.slice(0, 2).forEach((id) => room.act(id, { type: "grown" }));
+  assert.match(await room.host({ do: "start" }), /^Dida still has to say/);
+  await room.host({ do: "sit", id: ids[2] });
+  await room.host({ do: "quit" });
+  await go();
+  assert.ok(!last("tv").adult, "the next game starts out for everyone");
+  assert.equal(room.codeOk?.(code), false);
+});
+test("the game is told what the room knows about 18+, not what the start button says", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: 1_000_000 });
+  const told = [], game = { ...toy, start: (ctx, l, how) => { told.push(how); return toy.start(ctx, l); } };
+  const room = new Room({ load: async () => game, lights: { use() {}, blink() {} } }), seen = [];
+  await room.host({ do: "pick", game: "liar" });
+  const ids = ["Riya", "Arjun", "Dida"].map((name) => room.idOf(room.join({ name, code: room.code }).token));
+  room.attach({ player: ids[0] }, (j) => seen.push(JSON.parse(j)));
+  assert.equal(await room.host({ do: "start", how: { level: "easy", adult: true } }), null);
+  assert.deepEqual(told[0], { level: "easy", adult: false });
+  await room.host({ do: "adult", on: true });
+  t.mock.timers.tick(40);
+  assert.ok(!seen.at(-1).adult && seen.at(-1).view, "not in the middle of a game");
+  t.mock.timers.tick(10_000);
+  await room.host({ do: "lobby" });
+  await room.host({ do: "adult", on: true });
+  ids.forEach((id) => room.act(id, { type: "grown" }));
+  assert.equal(await room.host({ do: "start" }), null);
+  assert.equal(told[1].adult, true);
+  t.mock.timers.tick(40);
+  assert.ok(seen.at(-1).view && !seen.at(-1).asks);
+});

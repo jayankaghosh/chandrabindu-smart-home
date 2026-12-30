@@ -4,7 +4,7 @@ import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { Footprints, Sofa, Timer, Users } from "lucide-react";
 import { gameInfo, playersText } from "@/lib/games/catalog";
 import type { Level } from "@/lib/games/engine";
-import { Face, QrCode, typed } from "./Parts";
+import { Face, listNames, QrCode, typed } from "./Parts";
 import { Wave } from "./Wave";
 import type { HostPerson, Person, Qr } from "./types";
 
@@ -14,9 +14,10 @@ import type { HostPerson, Person, Qr } from "./types";
 /** Who is in, and whether the game can start. */
 export function seats(people: HostPerson[], min: number, max: number | null) {
   const n = people.filter((p) => !p.out).length, more = Math.max(0, min - n), full = max !== null && n >= max;
-  const note = full ? "Everyone fits, and nobody else does." : more ? `${n ? `${n} in.` : "Nobody yet."} ${more} more and you can start.`
+  const asked = people.filter((p) => !p.out && p.asked).map((p) => p.name);
+  const note = asked.length ? `Waiting for ${asked.length > 3 ? `${asked.length} people` : listNames(asked)} to say they are 18 or older.` : full ? "Everyone fits, and nobody else does." : more ? `${n ? `${n} in.` : "Nobody yet."} ${more} more and you can start.`
     : max === null ? `${n} ${n === 1 ? "is" : "are"} in. Room for everyone else too.` : `${n} ${n === 1 ? "is" : "are"} in. ${max - n} more can still join.`;
-  return { n, more, full, note, ready: !more && (max === null || n <= max) };
+  return { n, more, full, note, ready: !more && !asked.length && (max === null || n <= max) };
 }
 
 export function Facts({ id, style }: { id: string; style?: CSSProperties }) {
@@ -46,15 +47,18 @@ export function useLevel(): [Level, (l: Level) => void] {
   useEffect(() => { try { if (localStorage.getItem(LEVEL) === "easy") set("easy"); } catch { /* no storage: tricky */ } }, []);
   return [level, (l) => { set(l); try { localStorage.setItem(LEVEL, l); } catch { /* not kept */ } }];
 }
-/** The choice itself, for a lobby. `say` is what each one means in this game. */
-export function LevelPick({ level, onPick, say, style }: { level: Level; onPick: (l: Level) => void; say: Record<Level, string>; style?: CSSProperties }) {
+/** A row of choices for a lobby, with what the chosen one means under it. */
+export function Choices({ of, on, onPick, style }: { of: Record<string, [string, string]>; on: string; onPick: (k: string) => void; style?: CSSProperties }) {
   return (
     <div style={{ fontSize: 22, ...style }}>
-      <div className="gg-row" style={{ gap: 12 }}>{(["easy", "hard"] as const).map((l) => <button key={l} className="gg-btn pick" aria-pressed={level === l} onClick={() => onPick(l)} style={{ minHeight: 54 }}>{l === "easy" ? "Relaxed" : "Tricky"}</button>)}</div>
-      <div role="status" style={{ marginTop: 10 }}>{say[level]}</div>
+      <div className="gg-row" style={{ gap: 12 }}>{Object.entries(of).map(([k, [name]]) => <button key={k} className="gg-btn pick" aria-pressed={on === k} onClick={() => onPick(k)} style={{ minHeight: 54 }}>{name}</button>)}</div>
+      <div role="status" style={{ marginTop: 10 }}>{of[on]?.[1]}</div>
     </div>
   );
 }
+export const levels = (say: Record<Level, string>): Record<Level, [string, string]> => ({ easy: ["Relaxed", say.easy], hard: ["Tricky", say.hard] });
+/** The level, for a lobby. `say` is what each one means in this game. */
+export const LevelPick = ({ level, onPick, say, style }: { level: Level; onPick: (l: Level) => void; say: Record<Level, string>; style?: CSSProperties }) => <Choices of={levels(say)} on={level} onPick={(l) => onPick(l as Level)} style={style} />;
 
 /** The code to scan, and what to type when a camera won't read it. */
 export function JoinCard({ qr, size = 280, title = "Scan to join", foot, className = "", style }: { qr: Qr | null; size?: number; title?: string; foot?: string; className?: string; style?: CSSProperties }) {

@@ -1,0 +1,3 @@
+@font-face { font-family: "Lilita One"; src: url("/games/fonts/lilita-one.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "Figtree"; font-weight: 500 800; src: url("/games/fonts/figtree.woff2") format("woff2"); font-display: swap; }
+.av { --show: "Lilita One"; --body: "Figtree"; --ink: #fff; --ring: #ff4f9a; --card: #fffdf4; --card-ink: #0b3a4a; --go: #ff4f9a; --go-ink: #fff; --soft: #fff; --soft-ink: #0b3a4a; --line: #fffdf4; --line-ink: #0b3a4a; --on: #ff4f9a; --on-ink: #fff; --round: 24px; --deep: #06485a; --hot: #ff4f9a; --ask: #ffe14a; --ask-ink: #0b3a4a; --mark: #d3145a; background: radial-gradient(circle at 74% 40%, #5fe8d4, #0000 60%), var(--dots), #079089; }

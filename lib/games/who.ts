@@ -2,7 +2,7 @@
 // and one of them taps it. A yes lets you ask again, a no passes the turn. Whoever works themselves out first gets the most.
 import { fresh, levelOf, type Ctx, type Game, type Level } from "./engine.ts";
 import { give, party, settle, standing, type Party } from "./party.ts";
-import { WHO, type Who } from "./whoCards.ts";
+import { ADULT, WHO, type Who } from "./whoCards.ts";
 
 const TURN = 60_000, SHOW = 7_000, ASKS = 3, LAPS = 10;
 /** After this many turns the TV starts to help. */
@@ -24,8 +24,8 @@ function go(s: WhoState, ctx: Ctx, from: number): void {
 }
 const who: Game<WhoState> = {
   start(ctx, last, how) {
-    const level = levelOf(how, last), order = ctx.shuffle(ctx.players), cards = fresh(ctx, WHO.filter((w) => level === "hard" || !w.hard), order.length, (w) => w.name);
-    const s: WhoState = { ...party(how, last), step: "ask", level, order, turn: 0, who: Object.fromEntries(order.map((id, i) => [id, cards[i]])), turns: {}, asked: 0, q: 0, said: null, found: [] };
+    const base = party(how, last), level = levelOf(how, last), order = ctx.shuffle(ctx.players), cards = fresh(ctx, base.adult ? ADULT : WHO.filter((w) => level === "hard" || !w.hard), order.length, (w) => w.name);
+    const s: WhoState = { ...base, step: "ask", level, order, turn: 0, who: Object.fromEntries(order.map((id, i) => [id, cards[i]])), turns: {}, asked: 0, q: 0, said: null, found: [] };
     go(s, ctx, 0);
     return s;
   },

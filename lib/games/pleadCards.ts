@@ -90,3 +90,71 @@ There are only six left in the world.
 Your notes are in another language.
 It was your idea to ban it last year.
 `);
+/** 18+: only used once the host has asked for it and everyone playing has said they are an adult. */
+export const ADULT = {
+  claims: lines(`
+Sex should have a referee
+One-night stands should come with a feedback form
+Everyone should faint a little after an orgasm, out of politeness
+Condoms should be sold by weight
+Marriage should be renewed every year, like a gym membership
+Underwear is a conspiracy by laundry companies
+Nudity should be compulsory in meetings
+The best lover is a lazy lover
+Your ex should be allowed to write you a reference
+Handcuffs are the perfect anniversary present
+Missionary is the most adventurous position there is
+Flirting should be taught by the government
+Every couple should have a separate bedroom and a shared sofa
+Faking it is an art and deserves a prize
+Size matters, but only in shoes
+Dirty talk should always be in a regional language
+Strip clubs should offer a children-free breakfast buffet
+Phone sex is better than the real thing
+Sleeping with your boss is just networking
+A quickie is worth more than a candlelit dinner
+Dating apps should show what people look like at 6 am
+Couples should have sex by appointment only
+Jealousy is the sexiest emotion
+Every bachelor party should be led by the bride
+Thongs should be formal wear
+Socks should stay on
+Moaning should be marked out of ten
+A threesome is the best way to settle an argument
+Love bites should be tax deductible
+Nobody should marry before trying the other person's snoring
+Lap dances belong on the health insurance
+Morning breath is an aphrodisiac
+The Kamasutra needs a chapter on back pain
+Everyone should have to read their old love letters aloud
+Kissing on a first date is far too late
+Celibacy is the new sexy
+`),
+  facts: lines(`
+You were caught doing the exact opposite last night.
+Your partner has just walked in.
+There is a video.
+You sell the lubricant.
+Three of your exes are in the audience.
+You have never actually done it.
+Your doctor has told you to stop.
+You said this in your wedding vows.
+Your mother agrees with you, loudly.
+You are not wearing anything under that.
+The hotel still has your deposit.
+It lasted four minutes.
+Your safe word is "democracy".
+Your landlord gave you the idea.
+You learnt it from a romance novel.
+The neighbours have signed a petition.
+You were asked to leave Goa because of it.
+You have a certificate in it.
+It once put you in a neck brace.
+You charge by the hour.
+Your last lover wrote a one-star review.
+It only works with olive oil.
+The handcuffs key is still missing.
+You are blushing, and everybody can see it.
+Someone here was there.
+`),
+};

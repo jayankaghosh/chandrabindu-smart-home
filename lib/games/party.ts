@@ -8,11 +8,11 @@ const DARES = [
   "Dance for 20 seconds with no music.", "Make the next round of snacks.", "Speak only in questions for five minutes.", "Tell the worst joke you know, with total confidence.", "Let the others choose your name for the next game.",
   "Hold a dramatic farewell speech for your glass.", "Be the house butler for ten minutes.",
 ];
-export interface Party { forfeit: Forfeit; scores: Record<string, number>; pay: { who: string[]; text: string } | null }
+export interface Party { forfeit: Forfeit; scores: Record<string, number>; pay: { who: string[]; text: string } | null; /** The 18+ cards are out. The room asks every phone first, and everything turns red. */ adult: boolean }
 
 export function party(how: unknown, last?: Party): Party {
-  const asked = (how as { forfeit?: unknown } | undefined)?.forfeit;
-  return { forfeit: typeof asked === "string" && Object.hasOwn(FORFEITS, asked) ? (asked as Forfeit) : last?.forfeit ?? "none", scores: { ...last?.scores }, pay: null };
+  const { forfeit: asked, adult } = (how ?? {}) as { forfeit?: unknown; adult?: unknown };
+  return { forfeit: typeof asked === "string" && Object.hasOwn(FORFEITS, asked) ? (asked as Forfeit) : last?.forfeit ?? "none", scores: { ...last?.scores }, pay: null, adult: typeof adult === "boolean" ? adult : last?.adult ?? false };
 }
 export function give(s: Party, id: string, n: number): void {
   if (n) s.scores[id] = (s.scores[id] ?? 0) + n;

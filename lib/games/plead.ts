@@ -2,7 +2,7 @@
 // The others say how convinced they are; nobody hears who said what.
 import { fresh, levelOf, type Ctx, type Game, type Level } from "./engine.ts";
 import { dropTurns, give, party, rounds, settle, standing, type Party } from "./party.ts";
-import { CLAIMS, FACTS } from "./pleadCards.ts";
+import { ADULT, CLAIMS, FACTS } from "./pleadCards.ts";
 
 const CHOOSE = 30_000, PART = 15_000, VOTE = 30_000, SHOW = 9_000;
 export interface PleadState extends Party { step: "choose" | "speak" | "vote" | "show" | "end"; level: Level; order: string[]; turn: number; two: string[]; claim: string; facts: string[]; part: number; votes: Record<string, number>; got: number }
@@ -10,8 +10,8 @@ function next(s: PleadState, ctx: Ctx, turn: number): void {
   s.turn = turn;
   if (turn >= s.order.length) { s.step = "end"; return settle(s, ctx); }
   s.step = "choose";
-  s.two = fresh(ctx, CLAIMS, 2, (x) => x);
-  s.facts = fresh(ctx, FACTS, s.level === "hard" ? 3 : 1, (x) => x);
+  s.two = fresh(ctx, s.adult ? ADULT.claims : CLAIMS, 2, (x) => x);
+  s.facts = fresh(ctx, s.adult ? ADULT.facts : FACTS, s.level === "hard" ? 3 : 1, (x) => x);
   s.claim = "";
   s.votes = {};
   s.part = 0;

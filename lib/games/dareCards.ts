@@ -1,5 +1,6 @@
-// Truth or dare. {x} is someone else in the room. Nothing here is about touching, undressing, drinking or ringing up someone who isn't playing.
-export type Heat = "mild" | "spicy" | "wild";
+// Truth or dare. {x} is someone else in the room. Nothing here is about touching, undressing, drinking or ringing up someone who isn't playing,
+// the flirty ones for adults included: those are words, looks and acting.
+export type Heat = "mild" | "spicy" | "wild" | "adult";
 const lines = (t: string) => t.trim().split("\n");
 export const TRUTHS: Record<Heat, string[]> = {
   mild: lines(`
@@ -84,6 +85,53 @@ Which decision would you take back tonight if you could?
 What's the boldest message you've ever sent first?
 What does {x} think you don't know about?
 `),
+  adult: lines(`
+What's the most adventurous place you've ever had sex?
+What's the first thing that attracts you to somebody?
+Who in this room would you kiss, if there were no consequences?
+What's your biggest turn-on?
+What instantly turns you off?
+What's a fantasy you've never told anyone?
+What's the naughtiest message you've ever sent?
+Have you ever sent one of those to the wrong person?
+What's the worst thing that has happened to you during sex?
+Have you ever faked it? How good is the acting?
+What's the shortest it has ever lasted?
+Which part of your body do you most like being kissed on?
+What's the best kiss of your life, and with whom?
+And the worst kiss?
+Lights on or lights off, and why?
+Have you ever been caught in the act? By whom?
+What's something you'd like to try but haven't dared to ask for?
+What song would you put on to seduce somebody?
+What would {x} be like in bed? Three words, please.
+What do you wear when you want to be noticed?
+Have you ever had a crush on a friend's partner?
+What's the most ridiculous thing you've said in bed?
+Have you ever had a dream about someone in this room? What sort?
+What's the age gap you'd be happy with?
+What's your go-to flirting move?
+Have you ever used a toy? Which would you recommend?
+What's the strangest thing that turns you on?
+How long is the longest you've gone without?
+Which film scene do you always rewind?
+Have you ever kissed two people on the same day?
+Have you ever kissed someone whose name you didn't know?
+Describe your last dirty dream, tastefully or not.
+What's hidden in your bedside drawer?
+Which position is overrated?
+Have you ever had a friend with benefits? Who ended it?
+What's the best compliment you've had with no clothes on?
+Would you ever have a threesome? Who'd be the host?
+What do you think about to make it last longer?
+Which ex was the best in bed, and does the present one know?
+What's the most romantic thing you've done just to get somebody into bed?
+If {x} were single and so were you, how would you ask them out?
+What's the boldest thing you've done on a first date?
+Have you ever skinny dipped? Who else was there?
+What outfit on somebody else makes you lose your train of thought?
+What would your lovers write in a review of you?
+`),
 };
 export const DARES: Record<Heat, string[]> = {
   mild: lines(`
@@ -163,5 +211,47 @@ Describe {x} as if they were a wine.
 Say three things you'd never do. The room picks the least believable.
 Do a dramatic reading of the last thing you bought online.
 Make a speech about why everyone here is lucky to know you.
+`),
+  adult: lines(`
+Look {x} in the eyes for 30 seconds without laughing, as if you were in love.
+Read out the last message you sent, in your sexiest voice.
+Do a slow, seductive walk across the room, and look back once.
+Give {x} your best pick-up line, and mean it.
+Do a sexy dance with a chair for 20 seconds. The chair consents.
+Seduce a cushion. You have half a minute.
+Whisper the word "moisturiser" to the room as filthily as you can.
+Describe {x} as though they were the hero of a romance novel.
+Eat something, a biscuit will do, as seductively as possible.
+Act out your own face at the best moment. No sound.
+Now with sound: moan the first line of a nursery rhyme.
+Sell a condom to {x} like a TV shopping host.
+Give everyone here a sexy nickname and explain one of them.
+Write a two-line love poem for {x} and perform it on your knees.
+Read a recipe from your phone as if it were an erotic story.
+Pretend to be a stripper whose zip is stuck. All clothes stay on.
+Demonstrate how you'd flirt with {x} across a crowded bar, without a word.
+Leave an imaginary voice note for a lover, out loud. Make it steamy.
+Do your best impression of {x} flirting.
+Bite your lip and hold a smouldering stare until somebody laughs.
+Give the room a weather forecast that sounds like phone sex.
+Show the room your three best dating profile poses.
+Explain what makes {x} attractive, in detail, looking at them.
+Say "I've been very naughty" in five different accents.
+Do a catwalk in imaginary lingerie.
+Act out the worst date of your life in one minute.
+Play a naughty plumber who has come about {x}'s pipes.
+Slowly take off one sock as if a full theatre were watching.
+Improvise a trailer for an adult film called "The Tiffin Man".
+Dance as if you were trying to get {x} to buy you a drink.
+Rank everyone here by how good a kisser they must be. No proof needed.
+Order a pizza from {x} in the voice of a sex-line operator.
+Break up with a pillow, then have make-up sex with it, words only.
+Make up a Kamasutra position, name it, and explain it with your hands.
+Tell {x} what you'd wear on a date with them, from the inside out.
+Give a safety announcement for a bedroom, like cabin crew.
+Fan yourself and faint dramatically because {x} walked in.
+Flirt with the TV until it blushes.
+Read the washing label on your shirt as if it were a love letter.
+Do your best "come here" look at every person in turn.
 `),
 };

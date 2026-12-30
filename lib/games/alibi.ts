@@ -2,7 +2,7 @@
 // story: tap each as you say it. The others buzz when they think they heard one. Two questions from the detective on the way.
 import { fresh, levelOf, type Ctx, type Game, type Level } from "./engine.ts";
 import { dropTurns, give, party, rounds, settle, standing, type Party } from "./party.ts";
-import { CRIMES, QUESTIONS, WORDS } from "./alibiCards.ts";
+import { ADULT, CRIMES, QUESTIONS, WORDS } from "./alibiCards.ts";
 
 const READY = 60_000, PART = 28_000, PARTS = 3, SHOW = 14_000, BUZZES = 3;
 /** A buzz counts from just before the tap (people are slow to tap their own word) to a few seconds after it. */
@@ -16,9 +16,9 @@ function next(s: AlibiState, ctx: Ctx, turn: number): void {
   if (turn >= s.order.length) { s.step = "end"; return settle(s, ctx); }
   // One list of what was used for all three kinds, so each leaves the others' alone.
   s.step = "ready";
-  s.crime = fresh(ctx, CRIMES, 1, (x) => x)[0];
-  s.words = fresh(ctx, WORDS, s.level === "hard" ? 4 : 3, (x) => x).map((word) => ({ word, at: null, by: [] }));
-  s.questions = fresh(ctx, QUESTIONS, PARTS - 1, (x) => x);
+  s.crime = fresh(ctx, s.adult ? ADULT.crimes : CRIMES, 1, (x) => x)[0];
+  s.words = fresh(ctx, s.adult ? ADULT.words : WORDS, s.level === "hard" ? 4 : 3, (x) => x).map((word) => ({ word, at: null, by: [] }));
+  s.questions = fresh(ctx, s.adult ? ADULT.questions : QUESTIONS, PARTS - 1, (x) => x);
   s.part = 0;
   s.buzzes = {};
   ctx.after(READY, "ready");

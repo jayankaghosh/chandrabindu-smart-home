@@ -24,6 +24,7 @@ export default partyGame({
   id: "alibi", cls: "ab", Stage, lobby: "The usual suspects", flip: true,
   about: "You're accused of something absurd. Talk your way out of it, and smuggle a few very odd words into your story without anyone noticing.",
   level: { easy: "Three words to hide.", hard: "Four words to hide." },
+  adult: "Scandals, towels and very awkward words.",
   steps: [
     { t: "Hear the charge", d: "The TV reads it out. Your phone shows the odd words you must use.", pic: "alibi/front" },
     { t: "Tell your story", d: "Tap each word on your phone as you say it. The detective interrupts twice.", pic: "party/bubbles" },

@@ -27,6 +27,7 @@ export default partyGame({
   id: "who", cls: "wi", Stage, lobby: "Forget who you are", flip: true,
   about: "Everyone's phone says who you are. Everyone's except yours. Ask the room and work it out before they do.",
   level: { easy: "Names everyone knows.", hard: "Harder names too, and hints come later." },
+  adult: "Lovers, lingerie and things from the bottom drawer.",
   steps: [
     { t: "Look at the others", d: "Your phone tells you who everyone else is. Your own stays a mystery.", pic: "party/phone" },
     { t: "Ask out loud", d: "Am I alive? Am I famous for my moustache? Yes or no questions only.", pic: "who/front" },

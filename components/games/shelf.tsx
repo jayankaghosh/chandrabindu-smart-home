@@ -53,6 +53,8 @@ export const COVERS: Record<string, { bg: string; ink: string; scene: string; pi
   who: { bg: "#ffc400", ink: "#3a1070", scene: "radial-gradient(circle at 74% 34%, #ffe980, #0000 55%), var(--rays), #f5a800", pic: <Prop src="who/front" w={420} top={54} /> },
   fib: { bg: "#6a22e8", ink: "#fff", scene: "radial-gradient(circle at 74% 34%, #b795ff, #0000 55%), var(--dots), #6a22e8", pic: <Prop src="fib/front" w={420} top={54} /> },
   dare: { bg: "#b30a8a", ink: "#fff", scene: "radial-gradient(circle at 74% 34%, #ff5fae, #0000 55%), var(--rays), #7a0a86", pic: <Prop src="dare/front" w={420} top={54} /> },
+  blank: { bg: "#ffd400", ink: "#1b1030", scene: "radial-gradient(circle at 74% 34%, #ff9a5a, #0000 55%), var(--rays), #f2402c", pic: <Prop src="blank/front" w={420} top={54} /> },
+  advice: { bg: "#0fb5a6", ink: "#fff", scene: "radial-gradient(circle at 74% 34%, #7df0dc, #0000 55%), var(--dots), #0a9a92", pic: <Prop src="advice/front" w={420} top={54} /> },
 };
 
 const Wait = () => <div style={{ position: "absolute", inset: 0 }} aria-busy />;
@@ -80,6 +82,8 @@ export const TV: Record<string, () => Promise<{ default: TvGame }>> = {
   who: () => import("./who/Tv"),
   fib: () => import("./fib/Tv"),
   dare: () => import("./dare/Tv"),
+  blank: () => import("./blank/Tv"),
+  advice: () => import("./advice/Tv"),
 };
 export const PHONE: Record<string, PhoneGame> = {
   liar: dynamic(() => import("./liar/Phone"), { ssr: false, loading: Wait }) as PhoneGame,
@@ -103,4 +107,6 @@ export const PHONE: Record<string, PhoneGame> = {
   who: dynamic(() => import("./who/Phone"), { ssr: false, loading: Wait }) as PhoneGame,
   fib: dynamic(() => import("./fib/Phone"), { ssr: false, loading: Wait }) as PhoneGame,
   dare: dynamic(() => import("./dare/Phone"), { ssr: false, loading: Wait }) as PhoneGame,
+  blank: dynamic(() => import("./blank/Phone"), { ssr: false, loading: Wait }) as PhoneGame,
+  advice: dynamic(() => import("./advice/Phone"), { ssr: false, loading: Wait }) as PhoneGame,
 };

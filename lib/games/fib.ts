@@ -3,7 +3,7 @@
 import { fresh, type Ctx, type Game } from "./engine.ts";
 import { give, party, settle, standing, type Party } from "./party.ts";
 import { judge } from "./words.ts";
-import { FIBS, type Fib } from "./fibCards.ts";
+import { ADULT, FIBS, type Fib } from "./fibCards.ts";
 
 const ROUNDS = 5, WRITE = 75_000, VOTE = 45_000, SHOW = 14_000, LONG = 40, LEAST = 4;
 interface Option { text: string; by: string[]; true?: boolean }
@@ -49,7 +49,8 @@ function show(s: FibState, ctx: Ctx): void {
 }
 const fib: Game<FibState> = {
   start(ctx, last, how) {
-    const s: FibState = { ...party(how, last), step: "write", list: fresh(ctx, FIBS, ROUNDS, (f) => f.q), n: 0, ready: {}, lies: {}, hit: [], options: [], votes: {}, got: {} };
+    const base = party(how, last);
+    const s: FibState = { ...base, step: "write", list: fresh(ctx, base.adult ? ADULT : FIBS, ROUNDS, (f) => f.q), n: 0, ready: {}, lies: {}, hit: [], options: [], votes: {}, got: {} };
     ask(s, ctx, 0);
     return s;
   },

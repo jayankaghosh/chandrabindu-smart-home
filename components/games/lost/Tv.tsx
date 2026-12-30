@@ -30,6 +30,7 @@ export default partyGame({
   id: "lost", cls: "lt", Stage, lobby: "Something was lost",
   about: "Something famous, explained by someone who understood none of it. Work out what it really is before the others do.",
   level: { easy: "Four answers to pick from.", hard: "Six answers to pick from." },
+  adult: "Naughty things, told by someone very innocent.",
   steps: [
     { t: "Hear him out", d: "The translator describes a film, a show, a saying or something you use every day.", pic: "lost/front" },
     { t: "Think", d: "Argue about it out loud. Mislead people if you like.", pic: "party/bubbles" },

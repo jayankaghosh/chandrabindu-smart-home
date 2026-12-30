@@ -2,7 +2,7 @@
 @font-face { font-family: "Special Elite"; src: url("/games/fonts/special-elite.woff2") format("woff2"); font-display: swap; }
 .lr { position: absolute; inset: 0; font-family: "Special Elite", monospace; font-weight: 400; color: #22150a; }
 .lr h1, .lr h2, .lr .big { margin: 0; font-family: "Alfa Slab One", serif; font-weight: 400; line-height: 1.02; }
-.lr-wall { background: var(--rays), #ffb81c; }
+.lr-wall { background: var(--rays), var(--wall, #ffb81c); }
 .lr-table { background: radial-gradient(circle at 50% 40%, #5a6cf5, #0000 62%), var(--dots), #2a2a9c; }
 .lr-lines { position: absolute; inset: calc(0px - var(--by)) calc(0px - var(--bx)); background: linear-gradient(#0000 88px, #22150a40 88px) 0 var(--by) / 100% 92px; }
 .gn-bleed > .lr-lines { inset: 0; }
@@ -14,5 +14,5 @@
 .lr-phone { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; padding: 32px 22px max(26px, env(safe-area-inset-bottom)); font-family: "Special Elite", monospace; font-weight: 400; }
 .lr-phone h1 { margin: 0; font-family: "Alfa Slab One", serif; font-weight: 400; font-size: 38px; line-height: 1.06; text-align: center; overflow-wrap: anywhere; }
 .lr-phone p { margin: 0; font-size: 20px; line-height: 1.45; text-align: center; }
-.lr-phone .lr-act { width: 100%; min-height: 68px; border-radius: 4px; background: #ffb81c; color: #22150a; font-family: "Alfa Slab One", serif; font-size: 23px; }
+.lr-phone .lr-act { width: 100%; min-height: 68px; border-radius: 4px; background: var(--wall, #ffb81c); color: #22150a; font-family: "Alfa Slab One", serif; font-size: 23px; }
 @media (max-height: 640px) { .lr-phone { padding-top: 20px; padding-bottom: 18px; } .lr-phone img { width: 84px; height: 84px; } .lr-phone p { font-size: 18px; } }

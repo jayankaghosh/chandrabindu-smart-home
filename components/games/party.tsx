@@ -5,7 +5,7 @@ import { FORFEITS, type Forfeit } from "@/lib/games/party";
 import type { Level } from "@/lib/games/engine";
 import { gameInfo } from "@/lib/games/catalog";
 import { Clock, Face, listNames } from "./Parts";
-import { Crowd, EndButtons, Facts, HowTo, JoinCard, LevelPick, Lines, Pic, seats, StartButtons, useLevel } from "./Front";
+import { Choices, Crowd, EndButtons, Facts, HowTo, JoinCard, levels, Lines, Pic, seats, StartButtons, useLevel } from "./Front";
 import type { HostRoom, Person, PhoneRoom, TvGame } from "./types";
 import "./party.css";
 
@@ -20,6 +20,8 @@ interface Setup {
   about: string;
   /** The lobby's title. */
   lobby: string;
+  /** What its 18+ cards are like. */
+  adult: string;
   level?: Record<Level, string>;
   /** Another choice in the lobby instead of the level: its name in `how`, and what each means. */
   pick?: { key: string; first: string; of: Record<string, [string, string]> };
@@ -39,7 +41,7 @@ function useKept(key: string, first: string, ok: (v: string) => boolean): [strin
 }
 const SHORT: Record<Forfeit, string> = { none: "Nothing", sip: "A sip", water: "Water", dare: "A dare" };
 
-export function partyGame({ id, cls, about, lobby, level: say, pick, steps, foot, flip, Stage }: Setup): TvGame {
+export function partyGame({ id, cls, about, lobby, level: say, adult, pick, steps, foot, flip, Stage }: Setup): TvGame {
   const root = `gg pp ${cls}`, name = gameInfo(id)!.name;
   const Details: TvGame["Details"] = ({ onStart, onHow }) => (
     <div className={root}>
@@ -53,7 +55,7 @@ export function partyGame({ id, cls, about, lobby, level: say, pick, steps, foot
     </div>
   );
   const How: TvGame["How"] = ({ onStart }) => <HowTo className={`pp ${cls}`} onStart={onStart} foot={foot} steps={steps.map((s) => ({ ...s, pic: <Pic src={s.pic} z={186} /> }))} />;
-  const Lobby: TvGame["Lobby"] = ({ people, qr, min, max, onStart, onTap }) => {
+  const Lobby: TvGame["Lobby"] = ({ people, qr, min, max, onStart, onTap, adult: is18, onAdult }) => {
     const s = seats(people, min, max), [level, setLevel] = useLevel();
     const [forfeit, setForfeit] = useKept("games-forfeit", "none", (v) => v in FORFEITS);
     const [extra, setExtra] = useKept(`games-${id}`, pick?.first ?? "", (v) => !!pick && v in pick.of);
@@ -67,8 +69,8 @@ export function partyGame({ id, cls, about, lobby, level: say, pick, steps, foot
             <div className="gg-row" style={{ gap: 9 }}>{(Object.keys(FORFEITS) as Forfeit[]).map((f) => <button key={f} className="gg-btn pick" style={{ padding: "0 14px" }} aria-pressed={forfeit === f} onClick={() => setForfeit(f)}>{SHORT[f]}</button>)}</div></div>
         </div>
         <div style={{ position: "absolute", left: 60, top: 556 }}>
-          {pick ? <div style={{ fontSize: 22 }}><div className="gg-row" style={{ gap: 10 }}>{Object.entries(pick.of).map(([k, [t]]) => <button key={k} className="gg-btn pick" aria-pressed={extra === k} onClick={() => setExtra(k)}>{t}</button>)}</div><div role="status" style={{ marginTop: 10 }}>{pick.of[extra]?.[1]}</div></div>
-            : say && <LevelPick level={level} onPick={setLevel} say={say} />}
+          {/* 18+ is never remembered: it is asked for again every time. */}
+          <Choices of={{ ...(pick ? pick.of : say ? levels(say) : { all: ["For everyone", "Nothing here to blush about."] }), adult: ["18+", adult] }} on={is18 ? "adult" : pick ? extra : say ? level : "all"} onPick={(k) => { onAdult(k === "adult"); if (k !== "adult") { if (pick) setExtra(k); else if (say) setLevel(k as Level); } }} />
         </div>
         <button className="gg-btn go" data-first disabled={!s.ready} onClick={() => onStart({ forfeit, level, ...(pick && { [pick.key]: extra }) })} style={{ position: "absolute", right: 56, width: 380, bottom: 40 }}>Start Game</button>
         <JoinCard qr={qr} size={270} style={{ position: "absolute", right: 56, top: 72, width: 380 }} />

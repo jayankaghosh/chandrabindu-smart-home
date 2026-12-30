@@ -129,3 +129,66 @@ Main character energy: film, important, hero, centre, attention
 `),
 };
 export const TWISTS = ["Whisper every word", "Keep your eyes closed", "Speak like a news reader", "Only three words at a time", "Sound heartbroken about it", "No hands: sit on them", "Speak as if you're on a bad phone line", "Sell it like a TV advert", "Stand on one leg", "Answer every guess with \"interesting\" first"];
+/** 18+: only dealt once the host has asked for it and the player has said they are an adult. */
+export const ADULT: Card[] = cards(`
+Handcuffs: police, lock, key, wrists, tie
+One-night stand: sex, stranger, morning, once, bar
+Condom: safe, rubber, protection, sex, chemist
+Foreplay: before, sex, kiss, touch, start
+Striptease: clothes, dance, take off, slowly, club
+Kamasutra: positions, book, sex, ancient, India
+Orgasm: finish, climax, sex, fake, scream
+Hickey: neck, love, bite, mark, scarf
+Lap dance: club, stripper, sit, legs, money
+Friends with benefits: sex, relationship, just, casual, feelings
+Skinny dipping: naked, swim, pool, sea, night
+Walk of shame: morning, night, clothes, home, last
+Lingerie: underwear, lace, bra, sexy, wear
+Aphrodisiac: oysters, chocolate, mood, food, desire
+Threesome: trio, two, sex, couple, extra
+Dirty talk: words, bed, say, whisper, phone
+Blindfold: eyes, see, dark, cover, tie
+Quickie: fast, sex, lunch, minutes, short
+Vibrator: toy, battery, buzz, pleasure, women
+Viagra: pill, blue, old, up, men
+Nude beach: clothes, sand, naked, sea, swimsuit
+Sexting: phone, message, photo, send, naughty
+Strip poker: cards, clothes, lose, take off, game
+Massage oil: rub, back, slippery, hands, relax
+Morning wood: wake, erection, men, bed, up
+Cougar: older, woman, younger, man, cat
+Sugar daddy: old, rich, money, young, gifts
+Role play: nurse, costume, pretend, character, bed
+Whipped cream: lick, cake, white, body, spray
+Booty call: late, phone, sex, night, text
+Mile-high club: plane, toilet, sex, member, sky
+Friend zone: like, just, girl, boy, relationship
+Cleavage: breasts, dress, low, look, chest
+G-spot: find, woman, inside, pleasure, letter
+Love handles: waist, fat, hold, belly, sides
+Bedroom eyes: look, stare, seductive, flirt, face
+Edible underwear: eat, candy, knickers, taste, sexy
+Make-up sex: fight, argue, sorry, after, bed
+Wet dream: sleep, night, sheets, wake, erotic
+Safe word: stop, say, bondage, code, secret
+Silk sheets: bed, smooth, soft, satin, sleep
+French kiss: tongue, mouth, lips, Paris, deep
+Spanking: slap, bottom, hand, naughty, hit
+Bikini wax: hair, pain, strip, Brazilian, remove
+Swingers: couples, swap, party, partners, keys
+Pole dancing: club, stripper, metal, spin, exercise
+Seduction: charm, attract, flirt, tempt, bed
+Love bite: neck, teeth, mark, hickey, vampire
+Naked: clothes, nude, bare, shower, birthday suit
+Affair: cheat, married, secret, husband, wife
+Champagne bath: tub, bubbles, bottle, luxury, naked
+Sex toy: shop, vibrator, battery, drawer, play
+Pick-up line: bar, flirt, chat, cheesy, girl
+Adult film: porn, watch, website, actor, naked
+Erection: hard, up, man, stiff, Viagra
+Bedsprings: noise, squeak, mattress, neighbours, bounce
+Hangover: drink, head, morning, alcohol, sick
+Body shot: tequila, lick, salt, stomach, drink
+Swipe right: Tinder, dating, app, match, phone
+Doggy style: position, behind, animal, knees, sex
+`);
