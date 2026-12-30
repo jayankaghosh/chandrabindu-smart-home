@@ -1223,7 +1223,11 @@ HTTPS). Built to grow: the room is shared, each game adds only its rules and scr
 - **What a game may ask for** in its catalogue entry: `late` (join while it is played: Stack the tower), `photos`
   (players send photos, kept in memory for that game only: Photo hunt), `keep` (Tambola goes on with 2).
 - **House record** (Stack the tower): `data/gameRecords.json`, the only thing Game Nights saves.
-- Games so far: Find the liar, Tambola, Ludo, Stack the tower, Draw and guess, Defuse the bomb, Photo hunt.
+- Games so far: Find the liar, Tambola, Ludo, Stack the tower, Draw and guess, Defuse the bomb, Photo hunt, Mind range.
+- **Mind range** (`mind`): exactly two. Each hides a number (1 to 100, 1,000 or 10,000, chosen on the TV) and they guess
+  each other's in turns, told only higher or lower; the first to find it wins at once. A guess already ruled out is refused.
+  Nobody at the phone: 90 s to hide (then the hub picks), 60 s a guess (then the turn passes). Who starts goes back and forth,
+  rounds won add up while the room lasts, and `numbers` is in a view only at the end.
 
 ## 12. Environment variables
 
