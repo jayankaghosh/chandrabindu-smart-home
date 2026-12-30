@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { Footprints, Lightbulb, Sofa, Timer, Users, X } from "lucide-react";
 import { GAMES, gameInfo, keepOf, playersText, type GameInfo } from "@/lib/games/catalog";
 import { COVERS, TV } from "./shelf";
@@ -148,7 +148,7 @@ export default function Host({ houseName }: { houseName: string }) {
   const person = sheet && typeof sheet === "object" ? room?.players.find((p) => p.id === sheet.person) : undefined;
   return (
     <div className="gn gn-tv" data-deep={deep ? "" : undefined}>
-      <div ref={root} className="gn-stage" style={scale ? { transform: `translate(${scale.x}px, ${scale.y}px) scale(${scale.k})` } : { visibility: "hidden" }}>
+      <div ref={root} className="gn-stage" style={scale ? { transform: `translate(${scale.x}px, ${scale.y}px) scale(${scale.k})`, "--bx": `${scale.x / scale.k}px`, "--by": `${scale.y / scale.k}px` } as CSSProperties : { visibility: "hidden" }}>
         {page}
         {showing && <button className="gn-quit" data-last onClick={back}><X size={18} strokeWidth={3} aria-hidden />{onNow ? "Quit" : "Back"}</button>}
         {sheet === "quit" && (
@@ -231,7 +231,7 @@ function Shelf({ room, houseName, onOpen, onLights, onClose }: { room: HostRoom;
   const filters = FILTERS.map((f, i) => ({ ...f, i, n: GAMES.filter(f.fits).length })).filter((f) => f.i === 0 || (f.n > 0 && f.n < GAMES.length));
   const chip = { padding: "9px 15px", borderRadius: 24, fontSize: 19, fontWeight: 800, whiteSpace: "nowrap" as const };
   return (
-    <div style={{ position: "absolute", inset: 0 }}>
+    <div className="gn-bleed">
       <Scenes id={info.id} />
       <div style={{ position: "absolute", left: 64, right: 64, top: 24, display: "flex", alignItems: "center", gap: 10 }}>
         <h1 className="gn-title" style={{ fontSize: 45, marginRight: "auto", whiteSpace: "nowrap" }}>Game Nights</h1>

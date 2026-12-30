@@ -1,31 +1,31 @@
 @font-face { font-family: "Black Ops One"; src: url("/games/fonts/black-ops-one.woff2") format("woff2"); font-display: swap; }
 @font-face { font-family: "Share Tech Mono"; src: url("/games/fonts/share-tech-mono.woff2") format("woff2"); font-display: swap; }
 @font-face { font-family: "Barlow Condensed"; font-weight: 600; src: url("/games/fonts/barlow-condensed.woff2") format("woff2"); font-display: swap; }
-.bb { --show: "Black Ops One"; --body: "Barlow Condensed"; --ink: #191b16; --ring: #ffd23f; --card: #fff; --card-ink: #191b16; --go: #191b16; --go-ink: #ffd23f; --soft: #fff; --soft-ink: #191b16; --line: #191b16; --line-ink: #fff; --on: #ffd23f; --on-ink: #191b16; --round: 10px; background: #e8702f url("/games/bomb/wall.webp"); }
-.bb.night { --ink: #fff; --go: #ffd23f; --go-ink: #191b16; --soft: #3f4537; --soft-ink: #fff; background: radial-gradient(#0000, #000b), #2a1a0e url("/games/wood.webp"); }
-.bb-tape { position: absolute; left: 0; right: 0; height: 36px; background: repeating-linear-gradient(-45deg, #191b16 0 26px, #ffd23f 26px 52px); }
+.bb { --show: "Black Ops One"; --body: "Barlow Condensed"; --ink: #191b16; --ring: #ffd23f; --card: #fff; --card-ink: #191b16; --go: #191b16; --go-ink: #ffd23f; --soft: #fff; --soft-ink: #191b16; --line: #191b16; --line-ink: #fff; --on: #ffd23f; --on-ink: #191b16; --round: 10px; background: var(--rays), #ff7a1f; }
+.bb.night { --ink: #fff; --go: #ffd23f; --go-ink: #191b16; --soft: #4a3fc4; --soft-ink: #fff; background: radial-gradient(circle, #8a4dff, #0000 70%), var(--rays), #4420a8; }
+.bb-tape { position: absolute; left: calc(0px - var(--bx)); right: calc(0px - var(--bx)); height: 36px; background: repeating-linear-gradient(-45deg, #191b16 0 26px, #ffd23f 26px 52px); }
 .bb-blue { background: repeating-linear-gradient(0deg, #ffffff1f 0 1px, #0000 1px 24px), repeating-linear-gradient(90deg, #ffffff1f 0 1px, #0000 1px 24px), #1f5fa8; color: #fff; }
 .bb-mono { font-family: "Share Tech Mono", monospace; font-weight: 400; }
-.bb-case { position: absolute; left: 60px; right: 60px; top: 104px; height: 500px; border-radius: 26px; background: linear-gradient(#7d866b, #5b6350); box-shadow: inset 0 5px 0 #a4ad91, inset 0 -9px 0 #3f4537, 0 24px 34px #0008; }
-.bb-hole { position: absolute; border-radius: 16px; background: #3a4033; box-shadow: inset 0 5px 0 #262a20; }
-.bb-hole.ok { box-shadow: inset 0 5px 0 #262a20, 0 0 0 5px #6fce5a; }
+.bb-case { position: absolute; left: 60px; right: 60px; top: 104px; height: 500px; border-radius: 26px; background: linear-gradient(#ff5d6c, #e02a47); box-shadow: inset 0 6px 0 #ff9aa3, inset 0 -10px 0 #a3142e, 0 24px 34px #0008; }
+.bb-hole { position: absolute; border-radius: 16px; background: #2c2f7a; box-shadow: inset 0 5px 0 #1a1c52; }
+.bb-hole.ok { box-shadow: inset 0 5px 0 #1a1c52, 0 0 0 5px #6fce5a; }
 .bb-screw { position: absolute; width: 26px; height: 26px; border-radius: 50%; background: linear-gradient(135deg, #eee, #888); }
-.bb-lamp { width: 104px; height: 104px; border-radius: 50%; border: 9px solid #20241b; background: var(--l); }
+.bb-lamp { width: 104px; height: 104px; border-radius: 50%; border: 9px solid #1a1c52; background: var(--l); }
 .bb-lamp.blinks { animation: bb-blink 1s steps(1) infinite; }
 @keyframes bb-blink { 50% { background: #191b16; } }
 .bb-shake { animation: bb-shake 0.45s; }
 @keyframes bb-shake { 20% { transform: translate(-14px, 6px); } 40% { transform: translate(12px, -8px); } 60% { transform: translate(-9px, -4px); } 80% { transform: translate(6px, 4px); } }
-.bb.bb-boom { background: #1a0500 url("/games/bomb/fire.webp") center / cover; }
+.bb.bb-boom { background: url("/games/bomb/fire.webp") center / auto 118% no-repeat, repeating-conic-gradient(#ff8a1f 0 10deg, #ffb52e 0 20deg); }
 .bb-toss { animation: bb-toss 0.7s cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
 @keyframes bb-toss { from { transform: translateY(260px) scale(0.2); } }
-.bbp { --ink: #fff; --go: #d6283f; --go-ink: #fff; --soft: #3f4537; --soft-ink: #fff; background: #5b6350; }
+.bbp { --ink: #fff; --go: #d6283f; --go-ink: #fff; --soft: #4a3fc4; --soft-ink: #fff; background: #3a2fae; }
 .bbp.paper { background: repeating-linear-gradient(0deg, #ffffff1a 0 1px, #0000 1px 24px), repeating-linear-gradient(90deg, #ffffff1a 0 1px, #0000 1px 24px), #1f5fa8; --soft: #143f73; }
 .bbp-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; margin-top: 16px; }
-.gn .bbp-tabs button { min-height: 50px; border-radius: 10px; background: #3f4537; color: #fff; font-size: 20px; }
+.gn .bbp-tabs button { min-height: 50px; border-radius: 10px; background: #4a3fc4; color: #fff; font-size: 20px; }
 .gn.paper .bbp-tabs button { background: #143f73; }
 .gn.bbp .bbp-tabs button[aria-pressed="true"] { background: #ffd23f; color: #191b16; }
-.bbp-box { margin-top: 14px; padding: 12px; border-radius: 14px; background: #3a4033; }
-.gn .bbp-wire { width: 100%; min-height: 58px; padding: 0 14px; display: flex; align-items: center; gap: 16px; border-radius: 10px; background: #4b5343; color: #fff; font-size: 21px; margin-bottom: 8px; text-transform: capitalize; }
+.bbp-box { margin-top: 14px; padding: 12px; border-radius: 14px; background: #2c2f7a; }
+.gn .bbp-wire { width: 100%; min-height: 58px; padding: 0 14px; display: flex; align-items: center; gap: 16px; border-radius: 10px; background: #4a3fc4; color: #fff; font-size: 21px; margin-bottom: 8px; text-transform: capitalize; }
 .gn .bbp-wire[aria-pressed="true"] { background: #ffd23f; color: #191b16; }
 .bbp-wire i { flex: 1; height: 15px; border-radius: 8px; background: var(--w); border: 2px solid #0005; }
 .bbp-wire.cut i { background: linear-gradient(90deg, var(--w) 38%, #0000 38% 62%, var(--w) 62%); border-color: #0000; }

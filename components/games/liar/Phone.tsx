@@ -18,7 +18,7 @@ function Secret({ v, name, onSeen }: { v: any; name: string; onSeen: () => void 
   return (
     <div className="gn lr-phone" style={DARK}>
       <p>For {name}'s eyes only</p>
-      <div style={{ flex: 1, margin: "22px 0", padding: 20, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 20, background: "#b3261e", border: "6px solid #fff6dd" }}>
+      <div style={{ flex: 1, margin: "22px 0", padding: 20, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 20, background: "#d81f3f", border: "6px solid #fff6dd" }}>
         <img src="/games/liar/magnifier.webp" alt="" width={150} height={150} />
         {open ? <><h1>{v.word ?? "You are the liar"}</h1><p>{v.word ? `${v.about}. One of you hasn't seen it. Show that you have, without giving it away.` : `${v.about}. That's all you get. Listen to the others and blend in.`}</p></>
           : <><h1>Hidden</h1><p>{v.step === "peek" ? "Waiting for the others." : "Look at the TV."}</p></>}
@@ -32,7 +32,7 @@ const Phone: PhoneGame = ({ room, view: v, me, who, act }) => {
   const [pick, setPick] = useState<string | null>(null);
   useEffect(() => { if (v.speaking) buzz([80, 60, 80]); }, [v.speaking]);
   useEffect(() => { setPick(null); }, [v.step]);
-  const wall = { backgroundColor: "#e9ad2b", backgroundImage: 'url("/games/liar/wall.webp")', color: "#22150a" };
+  const wall = { backgroundColor: "#ffb81c", backgroundImage: "var(--rays)", color: "#22150a" };
 
   if (v.step === "clue" && v.speaking) {
     return (
@@ -56,7 +56,7 @@ const Phone: PhoneGame = ({ room, view: v, me, who, act }) => {
         <div style={{ marginTop: 24, display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
           {v.others.map((id: string) => {
             const p = who(id), on = now === id;
-            return <button key={id} aria-pressed={on} onClick={() => setPick(id)} style={{ minWidth: 0, padding: "14px 6px 10px", display: "flex", flexDirection: "column", alignItems: "center", gap: 10, border: "5px solid #22150a", borderRadius: 4, background: on ? "#b3261e" : "#fffdf4", color: on ? "#fff" : "#22150a", fontSize: 21 }}><Face p={p} size={92} /><span style={{ maxWidth: "100%", overflow: "hidden", textOverflow: "ellipsis" }}>{p.name}</span></button>;
+            return <button key={id} aria-pressed={on} onClick={() => setPick(id)} style={{ minWidth: 0, padding: "14px 6px 10px", display: "flex", flexDirection: "column", alignItems: "center", gap: 10, border: "5px solid #22150a", borderRadius: 4, background: on ? "#d81f3f" : "#fffdf4", color: on ? "#fff" : "#22150a", fontSize: 21 }}><Face p={p} size={92} /><span style={{ maxWidth: "100%", overflow: "hidden", textOverflow: "ellipsis" }}>{p.name}</span></button>;
           })}
         </div>
         <div className="gn-grow" />
@@ -68,7 +68,7 @@ const Phone: PhoneGame = ({ room, view: v, me, who, act }) => {
 
   if (v.step === "guess") {
     return (
-      <div className="gn lr-phone" style={{ background: "#b3261e", color: "#fff6dd" }}>
+      <div className="gn lr-phone" style={{ background: "#d81f3f", color: "#fff6dd" }}>
         {v.choices ? (
           <><h1>Caught!</h1><p style={{ marginTop: 14 }}>Name the word and you still win. One guess, <Clock endsAt={room.endsAt} />.</p>
             <div style={{ marginTop: 24, display: "grid", gap: 12 }}>{v.choices.map((w: string) => <button key={w} className="lr-act" style={{ background: "#fff6dd" }} onClick={() => act("guess", w)}>{w}</button>)}</div></>
@@ -79,7 +79,7 @@ const Phone: PhoneGame = ({ room, view: v, me, who, act }) => {
 
   if (v.step === "end") {
     return (
-      <div className="gn lr-phone" style={{ background: "#b3261e", color: "#fff6dd", justifyContent: "center", gap: 18 }}>
+      <div className="gn lr-phone" style={{ background: "#d81f3f", color: "#fff6dd", justifyContent: "center", gap: 18 }}>
         <h1 style={{ fontSize: 52 }}>{v.got ? `${v.got} points!` : "No points"}</h1>
         <p>{v.got ? "Look at the TV and enjoy it." : "There is always the next round."}</p>
       </div>

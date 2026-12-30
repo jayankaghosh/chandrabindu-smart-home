@@ -7,7 +7,7 @@ export interface Slide { t0: number; ms: number; axis: 0 | 1; from: 1 | -1 }
 export interface Now { id: string; floors: number; blocks: Block[]; top: Block; slide: Slide }
 export interface Cut { block: Block; axis: 0 | 1; side: 1 | -1; n: number; exact: boolean }
 
-const HUES = ["#d9482b", "#e76a2c", "#f08c2e", "#f5ad38", "#f3c84b", "#d8cf62", "#9fc46f", "#5fb58a", "#3aa3a0", "#3b86b8", "#6a6fc4", "#a45fb5", "#cf5a8c"];
+const HUES = ["#ff3b5c", "#ff5f2e", "#ff8a1a", "#ffab14", "#ffc51c", "#b4d62c", "#58c93f", "#1fc98a", "#19c0b0", "#2f8bff", "#5a6bff", "#8a4dff", "#ff5fb0"];
 export const H = 40, REACH = 300;
 const shade = (c: string, f: number) => `rgb(${[1, 3, 5].map((i) => Math.min(255, Math.round(parseInt(c.slice(i, i + 2), 16) * f))).join(" ")})`;
 const pt = (x: number, z: number, y: number) => `${((x - z) * 0.87).toFixed(1)},${((x + z) * 0.5 - y).toFixed(1)}`;
@@ -18,8 +18,8 @@ export const Box = memo(function Box({ b: [x0, x1, z0, z1], y, h = H, n }: { b: 
   return (
     <>
       <polygon points={`${pt(x0, z0, t)} ${pt(x1, z0, t)} ${pt(x1, z1, t)} ${pt(x0, z1, t)}`} fill={shade(c, 1.02)} />
-      <polygon points={`${pt(x0, z1, t)} ${pt(x1, z1, t)} ${pt(x1, z1, y)} ${pt(x0, z1, y)}`} fill={shade(c, 0.7)} />
-      <polygon points={`${pt(x1, z0, t)} ${pt(x1, z1, t)} ${pt(x1, z1, y)} ${pt(x1, z0, y)}`} fill={shade(c, 0.45)} />
+      <polygon points={`${pt(x0, z1, t)} ${pt(x1, z1, t)} ${pt(x1, z1, y)} ${pt(x0, z1, y)}`} fill={shade(c, 0.82)} />
+      <polygon points={`${pt(x1, z0, t)} ${pt(x1, z1, t)} ${pt(x1, z1, y)} ${pt(x1, z0, y)}`} fill={shade(c, 0.62)} />
       <path d={`M${pt(x0, z1, t)}L${pt(x1, z1, t)}L${pt(x1, z0, t)}`} fill="none" stroke="#fff" strokeOpacity={0.5} strokeWidth={h > 20 ? 1.5 : 0.7} />
     </>
   );
