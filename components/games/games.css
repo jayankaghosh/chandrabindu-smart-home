@@ -38,18 +38,10 @@
 .gn-cover { display: block; position: relative; height: 148px; border-radius: 5px 5px 2px 2px; overflow: hidden; box-shadow: inset 5px 0 6px -3px #0005, inset 0 4px 2px #fff5; }
 /* A ring and nothing that grows: growing makes a TV draw the box again at every size on the way. */
 .gn-tv .gn-box:focus .gn-cover { outline: 7px solid #fff; }
-/* Search and the filters: pages of their own over the shelf, which isn't drawn meanwhile. */
+/* Search: a page of its own over the shelf, which isn't drawn meanwhile. */
 .gn-pop { background: var(--dots), #3a1494; }
 .gn-typed { height: 68px; padding: 0 22px; border-radius: 16px; background: #fff; color: #2a0f6e; font-size: 38px; display: flex; align-items: center; overflow: hidden; white-space: nowrap; }
 .gn-found { position: absolute; left: -14px; right: -14px; top: 58px; bottom: 0; padding: 12px 14px 28px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; gap: 18px; overflow-x: hidden; overflow-y: auto; scrollbar-width: none; }
-.gn-asks { position: absolute; left: 64px; right: 64px; top: 128px; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 32px 12px; }
-/* In columns, so that up and down on a remote go to the next row. */
-.gn-asks > div { grid-column: span var(--n); }
-.gn-picks { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 12px; }
-.gn-tv .gn-pick { min-height: 64px; padding: 0 6px; border-radius: 18px; background: #0000004d; font-size: 23px; font-weight: 800; white-space: nowrap; }
-.gn-tv .gn-pick[aria-pressed="true"] { background: #ffd21f; color: #2a0f6e; }
-.gn-tv .gn-pick:disabled { opacity: 0.35; }
-
 .gn-keys { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; margin-top: 20px; }
 .gn-tv .gn-keys button { height: 74px; padding: 0; border-radius: 12px; background: #000a; font: 800 32px Nunito, sans-serif; display: flex; align-items: center; justify-content: center; }
 .gn-tv .gn-keys button:focus { background: #fff; color: #111; outline: none; }

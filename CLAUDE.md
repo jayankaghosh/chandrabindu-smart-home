@@ -1216,8 +1216,11 @@ HTTPS). Built to grow: the room is shared, each game adds only its rules and scr
 - **Choosing page with many games:** the boxes are a grid that scrolls down: six in a row on a TV, more on a wide screen, fewer in a small window. A box draws its picture only while it is on screen or within
   one screen of it (`Art` in `shelf.tsx`), so the number of games doesn't add to a TV's memory. That picture is `public/games/covers/<id>.webp`
   (200 px). The scene behind changes only once the arrows have rested, and the focused box gets a ring, never a size change: drawing is what a TV is slow at.
-- **Search and filters** are pages of their own (`Find`, `Sift` in `Host.tsx`): the shelf isn't drawn meanwhile. The filters are the questions in
-  `ASKS` (`catalog.ts`: how many, mood, how long, where), one answer each; an answer that would leave no game can't be picked, and what was picked stays on the shelf as chips to take off.
+- **Search** is a page of its own (`Find` in `Host.tsx`): the shelf isn't drawn meanwhile. It also finds a game by what it is good for ("party").
+- **Filters** are one row of chips on the shelf, never a form. `offers()` (`catalog.ts`) picks what to show next: only tags that leave some games and take some
+  away, no two that come to the same, the most telling first, changed after every pick. It knows the hour (Party night comes first after 19:00), how many played last time
+  ("The 4 of us") and what was never played, from `data/gamePlays.json` (`room.ts` adds a line at each start; sent to the TV only on the shelf). "Surprise us" goes to a
+  game not played yet, then to the longest ago. A new game only needs its `mood`s; loud games for adults get `party`.
 - **Any screen shape:** pages are drawn on 1280x720 but must fill every window. `--bx`/`--by`
   (`games.css`) are the room left at the sides and above/below; a page's background runs into it by
   itself, `gn-bleed` is for full-screen layers and `gn-low` for bottom strips. Never write a bare
@@ -1247,7 +1250,7 @@ HTTPS). Built to grow: the room is shared, each game adds only its rules and scr
   Keep them light: they are in every game's download.
 - **What a game may ask for** in its catalogue entry: `late` (join while it is played: Stack the tower), `photos`
   (players send photos: Photo hunt), `keep` (Tambola goes on with 2). Below `keep` the room ends the game itself.
-- **House record** (Stack the tower, Six hitter, Cut in half, Make the number): `data/gameRecords.json`. With `data/gameUsed.json` it is all Game Nights saves.
+- **House record** (Stack the tower, Six hitter, Cut in half, Make the number): `data/gameRecords.json`. With `data/gameUsed.json` and `data/gamePlays.json` it is all Game Nights saves.
 - **Never the same game twice, and good enough for adults.** A game must not be solvable from memory after a few rounds, and must
   not be only for children. Every new game needs an answer to both:
   - **Relaxed / Tricky** (`LevelPick` + `useLevel` in `Front.tsx`, remembered per screen, Tricky unless chosen otherwise): the lobby

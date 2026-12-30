@@ -8,6 +8,7 @@ import { logAction } from "../logger";
 import { isChildLock } from "../panelLock";
 import { getCatalogDevice, getDeviceRoomId, getModel } from "../store";
 import { writeSafe } from "../writeSafe";
+import type { Plays } from "./catalog";
 import type { Game, GameRecord } from "./engine";
 import { GameLights, type Bulb } from "./lights";
 import { Room } from "./room";
@@ -55,12 +56,27 @@ function shelf<T>(name: string) {
     try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return {}; }
   };
   return {
+    all,
     get: (id: string): T | null => all()[id] ?? null,
     set(id: string, v: T): void {
       try { writeSafe(file, JSON.stringify({ ...all(), [id]: v })); } catch (e) { console.error("[games]", e); }
     },
   };
 }
+
+/** What was played, for the choosing page's suggestions. */
+const played = shelf<Plays["games"][string] & { people?: number }>("gamePlays.json");
+const plays = {
+  get(): Plays {
+    const { last, ...games } = played.all();
+    return { people: last?.people, games };
+  },
+  add(id: string, people: number): void {
+    const at = Date.now();
+    played.set(id, { n: (played.get(id)?.n ?? 0) + 1, at });
+    played.set("last", { n: 0, at, people });
+  },
+};
 
 function makeRoom(): Room {
   const lights = new GameLights({
@@ -81,6 +97,7 @@ function makeRoom(): Room {
     load: async (id) => (await LOAD[id]()).default,
     records: shelf<GameRecord>("gameRecords.json"),
     used: shelf<string[]>("gameUsed.json"),
+    plays,
     lights: {
       blink: () => lights.blink(),
       async use(roomId) {

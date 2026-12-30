@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { safeNext } from "../components/pages.ts";
-import { ASKS, GAMES, findGames, picked, suits } from "../lib/games/catalog.ts";
+import { GAMES, findGames, offers, suits, surprise, tags } from "../lib/games/catalog.ts";
 
 const root = path.resolve(import.meta.dirname, "..");
 const dir = path.join(root, "app/api/games");
@@ -39,18 +39,37 @@ test("a game is found by its name, by a few of its letters, or by what it is abo
   assert.deepEqual(ids("Stack the"), ["tower"]);
   assert.deepEqual(ids("stackth"), ["tower"]);
   assert.deepEqual(ids("housie"), ["tambola"]);
+  assert.ok(ids("party").includes("liar") && !ids("party").includes("mind"));
   assert.deepEqual(ids("zzz"), []);
   assert.equal(ids("").length, GAMES.length);
 });
 
-test("the filters go together, and every answer has a game", () => {
-  const ids = (w) => suits(w).map((g) => g.id);
-  assert.equal(ids({}).length, GAMES.length);
-  assert.deepEqual(ids({ many: "1", mood: "think" }), ["number"]);
-  assert.ok(ids({ many: "2" }).includes("mind") && !ids({ many: "3" }).includes("mind"));
-  assert.ok(!ids({ many: "7" }).includes("draw") && ids({ many: "11" }).includes("tambola"));
-  assert.deepEqual(picked({ place: "feet", many: "3" }).map((p) => p.name), ["3 or 4", "On your feet"]);
-  for (const a of ASKS) for (const p of a.picks) assert.ok(ids({ [a.key]: p.id }).length, p.name);
+test("the shelf only offers what narrows it down, and learns from the house", () => {
+  const night = tags({ people: 5, games: { uno: { n: 3, at: 9 }, liar: { n: 1, at: 5 } } }, 21), day = tags({ games: {} }, 11);
+  const names = (all, on = []) => offers(all, on).map((t) => t.name);
+  assert.deepEqual(names(night).slice(0, 2).sort(), ["Party night", "The 5 of us"]);
+  assert.ok(!names(day).includes("Not played yet") && names(night).includes("Not played yet"));
+  // Whatever is picked, everything still offered leaves at least one game and takes at least one away.
+  const walk = (all, on) => {
+    for (const t of offers(all, on)) {
+      const n = suits([...on, t]).length;
+      assert.ok(n > 0 && n < suits(on).length, [...on, t].map((x) => x.name).join(" + "));
+      walk(all, [...on, t]);
+    }
+  };
+  walk(night, []);
+  walk(day, []);
+  const two = day.find((t) => t.id === "2");
+  assert.ok(suits([two]).some((g) => g.id === "mind") && !offers(day, [two]).some((t) => t.group === "size"));
+});
+
+test("a surprise is something not played yet, then what was longest ago", () => {
+  const list = GAMES.filter((g) => ["uno", "ludo", "mind"].includes(g.id));
+  const at = (uno, ludo, mind) => ({ games: Object.fromEntries(Object.entries({ uno, ludo, mind }).filter(([, x]) => x).map(([k, x]) => [k, { n: 1, at: x }])) });
+  assert.equal(surprise(list, at(5, 6, 0)).id, "mind");
+  assert.notEqual(surprise(list, at(9, 2, 3)).id, "uno");
+  assert.equal(surprise(list.slice(0, 1), at(5), list[0].id).id, list[0].id);
+  assert.equal(surprise([], at(5)), undefined);
 });
 
 test("every game has a small picture for its box", () => {

@@ -1,4 +1,5 @@
 import type { ComponentType } from "react";
+import type { Plays } from "@/lib/games/catalog";
 
 export interface Person { id: string; name: string; photo: number }
 export interface HostPerson extends Person { on: boolean; out: boolean; wave?: { what: string; n: number } }
@@ -16,7 +17,7 @@ interface Shared {
   /** Everything the game has fed this screen so far (see Game.feed): one list that grows. */
   feed: { id: string; items: any[] } | null;
 }
-export interface HostRoom extends Shared { players: HostPerson[]; code: string | null; lights: string | null; oops: boolean; view: any }
+export interface HostRoom extends Shared { players: HostPerson[]; code: string | null; lights: string | null; oops: boolean; /** On the shelf only. */ plays?: Plays; view: any }
 export interface PhoneRoom extends Shared {
   /** The TV went off; the game is held for it. */
   away: boolean;
