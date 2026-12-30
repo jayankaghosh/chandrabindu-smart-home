@@ -1208,13 +1208,16 @@ HTTPS). Built to grow: the room is shared, each game adds only its rules and scr
   Never import a game from the shared files (`tests/gameRoutes.test.mjs` checks). Opening a
   second game reloads the page so the first one's code goes.
 - **Adding a game:** a `catalog.ts` entry, rules implementing `Game` (`lib/games/engine.ts`)
-  with a test, the two screens in the game's own look, a cover and a scene in `shelf.tsx` (the scene fills the choosing page while the game is highlighted), a line in both
+  with a test, the two screens in the game's own look, its `mood`s for the filters, a small picture in `public/games/covers/`, colours and a scene in `shelf.tsx` (the scene fills the choosing page while the game is highlighted), a line in both
   loaders, and pictures as small WebP in `public/games/<id>/` (credits in `CREDITS.txt`).
 - **Look:** shiny vinyl toys, between childhood cartoon and real, on bright saturated
   backdrops (`--rays` and `--dots` in `games.css`, or a toy scene). No photographs,
   no brown wood, no grey. Each game keeps its own colours and fonts.
 - **Choosing page with many games:** the boxes are a grid that scrolls down: six in a row on a TV, more on a wide screen, fewer in a small window. A box draws its picture only while it is on screen or within
-  one screen of it (`Art` in `shelf.tsx`), so the number of games doesn't add to a TV's memory.
+  one screen of it (`Art` in `shelf.tsx`), so the number of games doesn't add to a TV's memory. That picture is `public/games/covers/<id>.webp`
+  (200 px). The scene behind changes only once the arrows have rested, and the focused box gets a ring, never a size change: drawing is what a TV is slow at.
+- **Search and filters** are pages of their own (`Find`, `Sift` in `Host.tsx`): the shelf isn't drawn meanwhile. The filters are the questions in
+  `ASKS` (`catalog.ts`: how many, mood, how long, where), one answer each; an answer that would leave no game can't be picked, and what was picked stays on the shelf as chips to take off.
 - **Any screen shape:** pages are drawn on 1280x720 but must fill every window. `--bx`/`--by`
   (`games.css`) are the room left at the sides and above/below; a page's background runs into it by
   itself, `gn-bleed` is for full-screen layers and `gn-low` for bottom strips. Never write a bare
