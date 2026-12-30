@@ -20,7 +20,7 @@ function Secret({ v, name, onSeen }: { v: any; name: string; onSeen: () => void 
       <p>For {name}'s eyes only</p>
       <div style={{ flex: 1, margin: "22px 0", padding: 20, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 20, background: "#d81f3f", border: "6px solid #fff6dd" }}>
         <img src="/games/liar/magnifier.webp" alt="" width={150} height={150} />
-        {open ? <><h1>{v.word ?? "You are the liar"}</h1><p>{v.word ? `${v.about}. One of you hasn't seen it. Show that you have, without giving it away.` : `${v.about}. That's all you get. Listen to the others and blend in.`}</p></>
+        {open ? <><h1>{v.word ?? "You are the liar"}</h1><p>{v.word ? v.twins ? `${v.about}. One of you has a slightly different word and doesn't know it. It could be you.` : `${v.about}. One of you hasn't seen it. Show that you have, without giving it away.` : `${v.about}. That's all you get. Listen to the others and blend in.`}</p></>
           : <><h1>Hidden</h1><p>{v.step === "peek" ? "Waiting for the others." : "Look at the TV."}</p></>}
       </div>
       <button className="lr-act" onClick={() => { if (open && !v.seen) onSeen(); setOpen(!open); }}>{open ? "Hide my secret" : "Show it again"}</button>
@@ -52,7 +52,7 @@ const Phone: PhoneGame = ({ room, view: v, me, who, act }) => {
     const now = pick ?? v.vote;
     return (
       <div className="gn lr-phone" style={wall}>
-        <h1>Who is lying?</h1>
+        <h1>{v.twins ? "Who has the odd word?" : "Who is lying?"}</h1>
         <div style={{ marginTop: 24, display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
           {v.others.map((id: string) => {
             const p = who(id), on = now === id;
@@ -70,7 +70,7 @@ const Phone: PhoneGame = ({ room, view: v, me, who, act }) => {
     return (
       <div className="gn lr-phone" style={{ background: "#d81f3f", color: "#fff6dd" }}>
         {v.choices ? (
-          <><h1>Caught!</h1><p style={{ marginTop: 14 }}>Name the word and you still win. One guess, <Clock endsAt={room.endsAt} />.</p>
+          <><h1>Caught!</h1><p style={{ marginTop: 14 }}>{v.twins ? "Yours was the odd word. Name everyone else's and you still win. One guess" : "Name the word and you still win. One guess"}, <Clock endsAt={room.endsAt} />.</p>
             <div style={{ marginTop: 24, display: "grid", gap: 12 }}>{v.choices.map((w: string) => <button key={w} className="lr-act" style={{ background: "#fff6dd" }} onClick={() => act("guess", w)}>{w}</button>)}</div></>
         ) : <><div className="gn-grow" /><h1>Got them!</h1><p style={{ marginTop: 14 }}>The liar has one guess at the word. Keep a straight face.</p><div className="gn-grow" /></>}
       </div>

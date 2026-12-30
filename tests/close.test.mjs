@@ -74,7 +74,7 @@ test("ten pictures, none twice, and other ones the next time", () => {
   const { k } = table(2);
   while (!k.done) { if (k.state.step === "look" && !k.state.level) seen.push(k.state.photo); k.ring(); }
   assert.equal(new Set(seen).size, 10);
-  const next = kit(close, ["a", "b"], { last: k.state });
+  const next = kit(close, ["a", "b"], { last: k.state, used: k.used });
   assert.ok(![next.state.photo, ...next.state.queue].some((p) => seen.includes(p)));
 });
 

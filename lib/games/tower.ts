@@ -5,7 +5,7 @@ import type { Act, Ctx, Game, GameRecord } from "./engine.ts";
 export const SIZE = 230;
 /** How far past the tower the block slides, each way. */
 export const REACH = 300;
-const CLOSE = 5, NEXT = 6_000, IDLE = 20_000, GAP = 260, LATE = 400;
+const CLOSE = 5, NEXT = 6_000, IDLE = 20_000, GAP = 260, LATE = 400, WINDY = 8;
 /** One crossing, in ms: quicker with every floor. */
 const speed = (floor: number) => Math.max(820, 1_900 - floor * 48);
 
@@ -40,7 +40,9 @@ const score = (s: TowerState, id: string) => (s.best[id] ?? 0) * 1000 + (s.tie?.
 export const ranked = (s: TowerState) => Object.keys(s.best).sort((a, b) => score(s, b) - score(s, a));
 
 function slide(ctx: Ctx, floor: number): Slide {
-  return { t0: ctx.now() + GAP, ms: speed(floor), axis: (floor % 2) as 0 | 1, from: Math.floor(floor / 2) % 2 ? -1 : 1 };
+  // High up nothing can be counted on: the side it comes from and its speed change, so a rhythm learnt by heart is no use.
+  const windy = floor >= WINDY, from = (windy ? ctx.random() < 0.5 : Math.floor(floor / 2) % 2) ? -1 : 1;
+  return { t0: ctx.now() + GAP, ms: Math.round(speed(floor) * (windy ? 0.85 + ctx.random() * 0.4 : 1)), axis: (floor % 2) as 0 | 1, from };
 }
 
 function begin(s: TowerState, ctx: Ctx): void {

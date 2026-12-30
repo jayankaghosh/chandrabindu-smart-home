@@ -2,7 +2,7 @@
 
 import { Heart } from "lucide-react";
 import { Clock, Face, listNames } from "../Parts";
-import { Crowd, EndButtons, Facts, HowTo, JoinCard, Lines, Pic, StartButtons, seats } from "../Front";
+import { Crowd, EndButtons, Facts, HowTo, JoinCard, LevelPick, Lines, Pic, seats, StartButtons, useLevel } from "../Front";
 import type { TvGame } from "../types";
 import "./photo.css";
 
@@ -33,8 +33,8 @@ const How: TvGame["How"] = ({ onStart }) => (
 );
 
 const Lobby: TvGame["Lobby"] = ({ people, qr, min, max, onStart, onTap }) => {
-  const s = seats(people, min, max);
-  const z = people.length > 5 ? 92 : people.length > 2 ? 122 : 170;
+  const s = seats(people, min, max), [level, setLevel] = useLevel();
+  const z = people.length > 5 ? 88 : people.length > 2 ? 116 : 160;
   return (
     <div className="gg ph out">
       <Washing />
@@ -43,7 +43,8 @@ const Lobby: TvGame["Lobby"] = ({ people, qr, min, max, onStart, onTap }) => {
       <Crowd people={people} onTap={onTap} size={z} room={!s.full} style={{ position: "absolute", left: 54, top: 168, width: s.full ? 1170 : 750, gap: "10px 22px" }}
         card={(p, face) => <span style={{ display: "block", transform: `rotate(${TILT[people.findIndex((x) => x.id === p?.id) + 1]}deg)` }}><Peg /><span className="ph-pol" style={{ alignItems: "center" }}>{face}<span className="big gg-cut" style={{ maxWidth: z + 6 }}>{p?.name ?? "And you?"}</span></span></span>} />
       {!s.full && <div style={{ position: "absolute", right: 56, top: 104, width: 370 }}><Peg /><JoinCard qr={qr} size={290} /></div>}
-      <button className="gg-btn go" data-first disabled={!s.ready} onClick={() => onStart()} style={{ position: "absolute", left: 50, bottom: 34 }}>Start Game</button>
+      <button className="gg-btn go" data-first disabled={!s.ready} onClick={() => onStart({ level })} style={{ position: "absolute", left: 50, bottom: 34 }}>Start Game</button>
+      <LevelPick level={level} onPick={setLevel} say={{ easy: "Find it and photograph it.", hard: "Every photo comes with a catch." }} style={{ position: "absolute", left: 330, bottom: 34, display: "flex", alignItems: "center", gap: 18, background: "#fff", color: "#08263a", padding: "5px 18px 5px 5px" }} />
     </div>
   );
 };
@@ -89,8 +90,8 @@ const Play: TvGame["Play"] = ({ room, view: v, who, act, onAgain, onMore, onOthe
       <div className="gg ph note">
         <svg className="ph-line" width="1280" height="720" aria-hidden><path d="M-920 1190L-20 560C180 420 300 640 520 500S820 390 940 470s220 60 360-80l900-900" fill="none" stroke="#e63946" strokeWidth="10" strokeDasharray="4 30" strokeLinecap="round" /></svg>
         <div style={{ position: "absolute", left: 60, top: 46, fontSize: 28 }}>Round {v.round} of {v.rounds}. Find and photograph</div>
-        <h1 style={{ position: "absolute", left: 60, top: 94, width: 830, fontSize: v.prompt.length > 30 ? 78 : 94, lineHeight: 1 }}>{v.prompt}</h1>
-        <Pic src="photo/boots" z={200} style={{ position: "absolute", left: 300, top: 366, transform: "rotate(-14deg)" }} />
+        <div style={{ position: "absolute", left: 60, top: 94, width: 830 }}><h1 style={{ fontSize: v.prompt.length > 30 ? (v.twist ? 68 : 78) : 94, lineHeight: 1 }}>{v.prompt}</h1>{v.twist && <div className="big" style={{ display: "inline-block", marginTop: 26, padding: "12px 20px", background: "#ffd84d", color: "#08263a", fontSize: 38, transform: "rotate(-1.5deg)" }}>{v.twist}</div>}</div>
+        <Pic src="photo/boots" z={v.twist ? 150 : 200} style={{ position: "absolute", left: v.twist ? 640 : 300, top: v.twist ? 430 : 366, transform: "rotate(-14deg)" }} />
         <Pic src="photo/watch" z={300} style={{ position: "absolute", right: 60, top: 40 }} />
         <div className="big" style={{ position: "absolute", right: 50, top: 350, width: 320, textAlign: "center", fontSize: 78 }}><Clock endsAt={room.endsAt} /></div>
         <button className="gg-btn" data-first onClick={() => act("next")} style={{ position: "absolute", right: 60, bottom: 150 }}>Time&rsquo;s up</button>

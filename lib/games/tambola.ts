@@ -1,11 +1,9 @@
 // Tambola (Housie): the TV calls 1 to 90 in a random order, each phone has a ticket. First to claim a prize gets it. A
 // claim counts only the numbers the player marked, and a wrong one keeps them out of the next number.
-import type { Ctx, Game } from "./engine.ts";
+import { levelOf, type Ctx, type Game, type Level } from "./engine.ts";
+import { CLASSIC, missing, POINTS, PRIZES, type Prize } from "./tambolaPrizes.ts";
 
 const FIRST = 6_000, EVERY = 7_000, LAST = 20_000;
-export const PRIZES = ["five", "top", "middle", "bottom", "full"] as const;
-export type Prize = (typeof PRIZES)[number];
-const POINTS: Record<Prize, number> = { five: 2, top: 3, middle: 3, bottom: 3, full: 6 };
 /** Three rows of nine, 0 where there is no number. */
 export type Ticket = number[][];
 
@@ -14,6 +12,9 @@ export interface TambolaState {
   called: number[];
   tickets: Record<string, Ticket>;
   marks: Record<string, number[]>;
+  level: Level;
+  /** What there is to win this time: the usual five, or five drawn from all of them. The full house always. */
+  prizes: Prize[];
   won: Partial<Record<Prize, string>>;
   /** How many numbers must be out before this player may claim again. */
   wait: Record<string, number>;
@@ -41,8 +42,13 @@ export function makeTicket(ctx: Pick<Ctx, "random" | "shuffle">): Ticket {
   return rows;
 }
 
-const need = (t: Ticket, what: Prize) => (what === "five" || what === "full" ? t.flat() : t[{ top: 0, middle: 1, bottom: 2 }[what]]).filter(Boolean);
-const has = (t: Ticket, marks: number[], what: Prize) => (what === "five" ? marks.length >= 5 : need(t, what).every((n) => marks.includes(n)));
+const has = (t: Ticket, marks: number[], what: Prize) => { const left = missing(t, new Set(marks), what); return Array.isArray(left) ? !left.length : !left; };
+function choosePrizes(ctx: Ctx, level: Level, last?: Prize[]): Prize[] {
+  if (level === "easy") return CLASSIC;
+  // What wasn't there last time comes first.
+  const all = ctx.shuffle(PRIZES.filter((p) => p !== "full")), five = [...all.filter((p) => !last?.includes(p)), ...all.filter((p) => last?.includes(p))].slice(0, 5);
+  return PRIZES.filter((p) => p === "full" || five.includes(p));
+}
 
 function call(s: TambolaState, ctx: Ctx): void {
   const n = s.bag.pop();
@@ -58,13 +64,14 @@ function end(s: TambolaState, ctx: Ctx, how: NonNullable<TambolaState["how"]>): 
 }
 
 const tambola: Game<TambolaState> = {
-  start(ctx, last) {
+  start(ctx, last, how) {
+    const level = levelOf(how, last);
     ctx.after(FIRST, "call");
     return {
       bag: ctx.shuffle(Array.from({ length: 90 }, (_, i) => i + 1)), called: [],
       tickets: Object.fromEntries(ctx.players.map((id) => [id, makeTicket(ctx)])),
       marks: Object.fromEntries(ctx.players.map((id) => [id, []])),
-      won: {}, wait: {}, claim: null, how: null, scores: { ...last?.scores },
+      level, prizes: choosePrizes(ctx, level, last?.prizes), won: {}, wait: {}, claim: null, how: null, scores: { ...last?.scores },
     };
   },
 
@@ -78,7 +85,7 @@ const tambola: Game<TambolaState> = {
       const n = Number(a.data);
       if (n && t.flat().includes(n) && s.called.includes(n) && !marks.includes(n)) marks.push(n);
     } else if (a.type === "claim") {
-      const what = PRIZES.find((p) => p === a.data);
+      const what = s.prizes.find((p) => p === a.data);
       if (!what || s.won[what] || s.called.length < (s.wait[a.id] ?? 0)) return;
       const ok = has(t, marks, what);
       s.claim = { id: a.id, what, ok, n: (s.claim?.n ?? 0) + 1 };
@@ -90,13 +97,13 @@ const tambola: Game<TambolaState> = {
     }
   },
 
-  tv: (s) => ({ called: s.called, won: s.won, claim: s.claim, how: s.how, scores: s.how ? s.scores : null }),
+  tv: (s) => ({ called: s.called, prizes: s.prizes, won: s.won, claim: s.claim, how: s.how, scores: s.how ? s.scores : null }),
 
   phone(s, id) {
     const barred = (s.wait[id] ?? 0) - s.called.length;
     return {
-      ticket: s.tickets[id], marks: s.marks[id], called: s.called, won: s.won,
-      barred: Math.max(0, barred), how: s.how, mine: PRIZES.filter((p) => s.won[p] === id),
+      ticket: s.tickets[id], marks: s.marks[id], called: s.called, prizes: s.prizes, won: s.won,
+      barred: Math.max(0, barred), how: s.how, mine: s.prizes.filter((p) => s.won[p] === id),
     };
   },
 };

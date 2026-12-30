@@ -90,7 +90,7 @@ const Phone: PhoneGame = ({ room, view: v, me, who, act }) => {
     return middle(
       <>
         <h1>Your turn, {me.name}</h1><p style={{ marginTop: 8 }}>Pick one to draw. Don&rsquo;t say it out loud.</p>
-        <div style={{ display: "grid", gap: 14, margin: "28px auto 0" }}>{v.words.map((w: string, i: number) => <button key={w} className="gg-act" style={{ minHeight: 88, fontSize: 28 }} onClick={() => act("word", i)}>{w}</button>)}</div>
+        <div style={{ display: "grid", gap: 14, margin: "28px auto 0" }}>{v.words.map((w: string, i: number) => <button key={w} className="gg-act" style={{ minHeight: 88, fontSize: 28 }} onClick={() => act("word", i)}>{w}{v.extras[i] > 0 && <span style={{ display: "block", font: "700 17px Karla" }}>{v.extras[i]} extra points each time</span>}</button>)}</div>
         <p style={{ marginTop: 24 }}>Choosing for you in <Clock endsAt={room.endsAt} /></p>
       </>,
     );

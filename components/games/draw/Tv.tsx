@@ -1,7 +1,7 @@
 "use client";
 
 import { Clock, Face, listNames } from "../Parts";
-import { Crowd, EndButtons, Facts, HowTo, JoinCard, Lines, StartButtons, seats } from "../Front";
+import { Crowd, EndButtons, Facts, HowTo, JoinCard, LevelPick, Lines, seats, StartButtons, useLevel } from "../Front";
 import type { TvGame } from "../types";
 import { Paper } from "./Paper";
 import "./draw.css";
@@ -33,8 +33,8 @@ const How: TvGame["How"] = ({ onStart }) => (
 );
 
 const Lobby: TvGame["Lobby"] = ({ people, qr, min, max, onStart, onTap }) => {
-  const s = seats(people, min, max);
-  const z = s.full ? 150 : people.length > 5 ? 104 : 132;
+  const s = seats(people, min, max), [level, setLevel] = useLevel();
+  const z = s.full ? 150 : people.length > 5 ? 100 : 124;
   return (
     <div className="gg dg">
       <div className="gn-low dg-floor" />
@@ -42,7 +42,8 @@ const Lobby: TvGame["Lobby"] = ({ people, qr, min, max, onStart, onTap }) => {
       <Crowd people={people} onTap={onTap} size={z} room={!s.full} style={{ position: "absolute", left: 60, top: 166, width: s.full ? 1160 : 740, gap: s.full ? "22px 110px" : "24px 34px" }}
         card={(p, face) => <><span className="dg-round">{face}</span><span className="dg-plate gg-cut">{p?.name ?? "Free wall"}</span></>} />
       {!s.full && <JoinCard qr={qr} size={280} style={{ position: "absolute", right: 56, top: 56, width: 370 }} />}
-      <button className="gg-btn go" data-first disabled={!s.ready} onClick={() => onStart()} style={{ position: "absolute", left: 60, bottom: 16 }}>Start Game</button>
+      <button className="gg-btn go" data-first disabled={!s.ready} onClick={() => onStart({ level })} style={{ position: "absolute", left: 60, bottom: 16 }}>Start Game</button>
+      <LevelPick level={level} onPick={setLevel} say={{ easy: "Everyday things to draw.", hard: "Sayings and ideas, for more points." }} style={{ position: "absolute", left: 340, bottom: 16, display: "flex", alignItems: "center", gap: 18 }} />
     </div>
   );
 };
@@ -76,7 +77,7 @@ const Play: TvGame["Play"] = ({ room, view: v, who, act, onAgain, onMore, onOthe
       </div>
       {v.step !== "pick" && <div className="gg-card" style={{ position: "absolute", left: 176, top: 588, width: 396, padding: "12px 20px 14px", textAlign: "center", minHeight: 74 }}>
         <div style={{ fontSize: 20 }}>{shown && !v.left ? `By ${artist.name}` : `Untitled, by ${artist.name}`}</div>
-        {v.word ? <h2 style={{ fontSize: 36 }}>{v.word}</h2> : v.blanks && <div aria-label={`${v.blanks.length} letters`} style={{ font: `700 ${Math.min(30, 410 / v.blanks.length)}px/38px Karla`, letterSpacing: "0.23em", whiteSpace: "pre" }}>{v.blanks}</div>}
+        {v.word ? <h2 style={{ fontSize: v.word.length > 18 ? 27 : 36 }}>{v.word}</h2> : v.blanks && <div aria-label={`${v.blanks.length} letters`} style={{ font: `700 ${Math.min(30, 410 / v.blanks.length)}px/38px Karla`, letterSpacing: "0.23em", whiteSpace: "pre" }}>{v.blanks}</div>}
       </div>}
       <div style={{ position: "absolute", left: 740, right: 50, top: 50 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 14 }}>

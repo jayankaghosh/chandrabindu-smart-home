@@ -1,7 +1,7 @@
 // Photo hunt: a prompt, a run through the house, one photo each, and a vote. The photos are the room's (room.ts): this
 // holds only their names, and lets go of them as soon as the wall comes down.
-import type { Ctx, Game } from "./engine.ts";
-import { PROMPTS } from "./photoPrompts.ts";
+import { fresh, levelOf, type Ctx, type Game, type Level } from "./engine.ts";
+import { PROMPTS, TWISTS } from "./photoPrompts.ts";
 import { cleanText } from "./words.ts";
 
 const ROUNDS = 5, HUNT = 90_000, VOTE = 45_000, RESULT = 20_000;
@@ -12,22 +12,23 @@ export interface PhotoState {
   step: "hunt" | "vote" | "result" | "end";
   prompt: string;
   wall: string;
+  level: Level;
+  /** How the photo has to be taken, and the ones for the rounds to come. */
+  twist: string | null;
+  twists: string[];
   shots: Shot[];
   votes: Record<string, string>;
   scores: Record<string, number>;
   /** The winner of every round so far, kept for the last page. */
   best: Shot[];
-  used: string[];
 }
 
 const hearts = (s: PhotoState, id: string) => Object.values(s.votes).filter((v) => v === id).length;
 
 function round(s: PhotoState, ctx: Ctx): void {
   for (const x of s.shots) if (!s.best.includes(x)) ctx.drop(x.photo);
-  if (PROMPTS.length - s.used.length < 1) s.used = [];
-  const [prompt, wall] = ctx.shuffle(PROMPTS.filter((p) => !s.used.includes(p[0])))[0];
-  s.used.push(prompt);
-  Object.assign(s, { round: s.round + 1, step: "hunt", prompt, wall, shots: [], votes: {} });
+  const [[prompt, wall]] = fresh(ctx, PROMPTS, 1, (p) => p[0]);
+  Object.assign(s, { round: s.round + 1, step: "hunt", prompt, wall, twist: s.twists.pop() ?? null, shots: [], votes: {} });
   ctx.after(HUNT, "time");
 }
 
@@ -63,8 +64,9 @@ const allIn = (s: PhotoState, ctx: Ctx) => ctx.players.every((id) => s.shots.som
 const allVoted = (s: PhotoState, ctx: Ctx) => ctx.players.every((id) => id in s.votes);
 
 const photo: Game<PhotoState> = {
-  start(ctx, last) {
-    const s = { round: 0, shots: [], best: [], votes: {}, scores: Object.fromEntries(ctx.players.map((id) => [id, 0])), used: last?.used ?? [] } as unknown as PhotoState;
+  start(ctx, last, how) {
+    const level = levelOf(how, last);
+    const s = { round: 0, level, twists: level === "hard" ? ctx.shuffle(TWISTS).slice(0, ROUNDS) : [], shots: [], best: [], votes: {}, scores: Object.fromEntries(ctx.players.map((id) => [id, 0])) } as unknown as PhotoState;
     round(s, ctx);
     return s;
   },
@@ -103,7 +105,7 @@ const photo: Game<PhotoState> = {
   },
 
   tv: (s, ctx) => ({
-    step: s.step, round: s.round, rounds: ROUNDS, prompt: s.prompt, wall: s.wall, sent: s.shots.map((x) => x.id), voted: Object.keys(s.votes).length, players: ctx.players,
+    step: s.step, round: s.round, rounds: ROUNDS, prompt: s.prompt, twist: s.twist, wall: s.wall, sent: s.shots.map((x) => x.id), voted: Object.keys(s.votes).length, players: ctx.players,
     // Each photo is seen by everyone at the same moment.
     shots: s.step === "hunt" ? [] : s.shots.map((x) => ({ ...x, hearts: hearts(s, x.id) })), best: s.step === "end" ? s.best : [], scores: s.scores,
   }),
@@ -111,7 +113,7 @@ const photo: Game<PhotoState> = {
   phone(s, id) {
     const mine = s.shots.find((x) => x.id === id);
     return {
-      step: s.step, round: s.round, rounds: ROUNDS, prompt: s.prompt, wall: s.wall, mine: mine ?? null, hearts: hearts(s, id), vote: s.votes[id] ?? null,
+      step: s.step, round: s.round, rounds: ROUNDS, prompt: s.prompt, twist: s.twist, wall: s.wall, mine: mine ?? null, hearts: hearts(s, id), vote: s.votes[id] ?? null,
       shots: s.step === "vote" ? s.shots.filter((x) => x.id !== id) : [], score: s.scores[id] ?? 0, place: 1 + Object.values(s.scores).filter((n) => n > (s.scores[id] ?? 0)).length,
     };
   },

@@ -61,6 +61,7 @@ const Phone: PhoneGame = ({ room, view: v, me, who, act }) => {
         <input ref={camera} type="file" accept="image/*" capture="environment" hidden onChange={took} />
         <input ref={gallery} type="file" accept="image/*" hidden onChange={took} />
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 14 }}><h1 style={{ fontSize: 25 }}>{v.prompt}</h1><span className="big" style={{ fontSize: 32 }}><Clock endsAt={room.endsAt} /></span></div>
+        {v.twist && <p style={{ marginTop: 10 }}><b style={{ background: "#ffd84d", padding: "4px 10px" }}>{v.twist}</b></p>}
         {pic ? (
           <div className="ph-pol" style={{ margin: "22px auto 0", width: "min(300px, 84%)", transform: "rotate(-2deg)" }}><div className="im" style={{ height: "min(230px, 30vh)", backgroundImage: `url("${pic}")` }} /><div className="big" style={{ minHeight: 26 }}>{done ? v.mine.words : words}</div></div>
         ) : (

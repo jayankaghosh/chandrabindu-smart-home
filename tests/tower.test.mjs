@@ -102,3 +102,14 @@ test("a pause doesn't move the block, and nobody drops for someone else", () => 
   assert.equal(k.state.now.floors, 0);
   assert.equal(k.state.cut, null);
 });
+
+test("from the eighth floor its speed and side can't be learnt by heart", () => {
+  const at = (floor) => new Set(Array.from({ length: 40 }, (_, i) => {
+    const k = kit(tower, ["a", "b"], { random: seeded(i * 977 + 1) });
+    k.ring();
+    while (k.state.now.floors < floor && !k.done) dropAt(k, 0);
+    return `${k.state.now.slide.ms} ${k.state.now.slide.from}`;
+  }));
+  assert.equal(at(3).size, 1);
+  assert.ok(at(12).size > 20);
+});

@@ -14,7 +14,7 @@ const pick = <T>(d: Dice, list: readonly T[]): T => list[upto(d, list.length)];
 // ---- wires: lines of rules, and the first that fits counts
 export const WIRES = ["red", "blue", "yellow", "white", "black"] as const;
 export type Wire = (typeof WIRES)[number];
-type Test = { is: "none" | "two" | "many" | "first" | "last"; c: Wire } | { is: "odd" | "even" | "twins" };
+type Test = { is: "none" | "two" | "many" | "first" | "last"; c: Wire } | { is: "odd" } | { is: "even" } | { is: "twins" };
 /** A place counted from 0 (-1 is the last one), or the first or last of a colour. */
 type Cut = number | { of: "first" | "last"; c: Wire };
 export interface Rule { when: Test | null; cut: Cut }
@@ -40,14 +40,15 @@ export function rightWire(m: WireManual, wires: readonly Wire[], serial: string)
   const { cut } = m[wires.length][ruleFor(m[wires.length], wires, serial)];
   return typeof cut === "number" ? (cut < 0 ? wires.length - 1 : cut) : cut.of === "first" ? wires.indexOf(cut.c) : wires.lastIndexOf(cut.c);
 }
-export type WireManual = Record<number, Rule[]>;
+/** `say` is what the experts read. */
+export type WireManual = Record<number, (Rule & { say: [string, string] })[]>;
 function wireRules(d: Dice, lines: number): WireManual {
   return Object.fromEntries([3, 4, 5].map((n) => {
     const c = d.shuffle(WIRES), places = d.shuffle([...Array(n - 1).keys(), -1]);
     const tests = d.shuffle<Test>([{ is: "none", c: c[0] }, { is: n > 3 ? "two" : "many", c: c[1] }, { is: "last", c: c[2] }, { is: "first", c: c[3] }, { is: d.random() < 0.5 ? "odd" : "even" }, { is: "twins" }]);
     const rules: Rule[] = tests.slice(0, lines).map((when, i) =>
       ({ when, cut: (when.is === "two" || when.is === "many") && d.random() < 0.7 ? { of: d.random() < 0.5 ? "first" : "last", c: when.c } : places[i % n] }));
-    return [n, [...rules, { when: null, cut: places[lines % n] }]];
+    return [n, [...rules, { when: null, cut: places[lines % n] }].map((r) => ({ ...r, say: sayRule(r) }))];
   }));
 }
 
