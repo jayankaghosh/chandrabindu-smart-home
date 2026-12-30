@@ -1,11 +1,27 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import type { ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { scrollerOf } from "../More";
 import type { PhoneGame, TvGame } from "./types";
 
-// eslint-disable-next-line @next/next/no-img-element
-const Art = ({ src }: { src: string }) => <img src={`/games/${src}.webp`} alt="" width={128} height={128} style={{ position: "absolute", left: 14, bottom: 6 }} />;
+/** A box's picture, there only while the box is on screen or within one screen of it: a TV can't hold every game's at once. */
+function Art({ src }: { src: string }) {
+  const at = useRef<HTMLSpanElement>(null);
+  const [near, setNear] = useState(false);
+  useEffect(() => {
+    const e = at.current!;
+    const eye = new IntersectionObserver((l) => setNear(l[l.length - 1].isIntersecting), { root: scrollerOf(e), rootMargin: "100%" });
+    eye.observe(e);
+    return () => eye.disconnect();
+  }, []);
+  return (
+    <span ref={at} style={{ position: "absolute", left: 14, bottom: 6, width: 128, height: 128 }}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      {near && <img src={`/games/${src}.webp`} alt="" width={128} height={128} />}
+    </span>
+  );
+}
 
 /** Something of the game's, standing on the right of its scene. */
 const Prop = ({ src, w, h = w, right = 90, top = 70 }: { src: string; w: number; h?: number; right?: number; top?: number }) => (
