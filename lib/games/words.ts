@@ -1,5 +1,6 @@
 // Whether what someone typed on a phone is the answer. Forgiving: a, an, the, plurals, spaces and a slip of the thumb don't matter.
-const bare = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[^a-z0-9 ]/g, "").replace(/\b(a|an|the|its|it is|is it)\b/g, " ").replace(/\s+/g, "").replace(/(?<=[a-z]{3})(es|s)$/, "");
+const bare = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[^a-z0-9 ]/g, "").replace(/\b(a|an|the|its|it is|is it)\b/g, " ").replace(/\s+/g, "");
+const one = (s: string) => s.replace(/(?<=[a-z]{3})(es|s)$/, "");
 
 /** How many letters have to change to get from one to the other, counted no further than 3. */
 export function apart(a: string, b: string): number {
@@ -25,9 +26,9 @@ export function judge(guess: string, answers: readonly string[]): "yes" | "close
   if (!g) return "no";
   let best: "close" | "no" = "no";
   for (const a of answers.map(bare)) {
-    const d = apart(g, a);
-    if (d === 0 || (d === 1 && a.length >= 5) || (d === 2 && a.length >= 9)) return "yes";
-    if ((d <= 2 && a.length >= 5) || (a.length >= 4 && g.includes(a)) || (g.length >= 4 && a.includes(g))) best = "close";
+    const d = Math.min(apart(g, a), apart(one(g), one(a)));
+    if (d === 0 || (d === 1 && one(a).length >= 4 && a.length >= 5) || (d === 2 && one(a).length >= 9)) return "yes";
+    if ((d <= 2 && a.length >= 5) || (one(a).length >= 4 && g.includes(one(a))) || (one(g).length >= 4 && a.includes(one(g)))) best = "close";
   }
   return best;
 }

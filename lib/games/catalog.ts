@@ -22,6 +22,7 @@ export const GAMES: GameInfo[] = [
   { id: "photo", name: "Photo hunt", min: 3, max: 10, place: "feet", minutes: 15, photos: true, line: "Run, find it, photograph it, defend it." },
   { id: "bomb", name: "Defuse the bomb", min: 2, max: 6, place: "couch", minutes: 10, line: "One of you sees the bomb. The others have the manual." },
   { id: "draw", name: "Draw and guess", min: 2, max: 8, place: "couch", minutes: 15, line: "Terrible art, proudly hung." },
+  { id: "close", name: "Too close", min: 2, max: 10, place: "couch", minutes: 10, line: "See a tiny piece, name the whole thing." },
   { id: "ludo", name: "Ludo", min: 2, max: 4, place: "couch", minutes: 30, line: "The board on the TV, the dice in your hand." },
   { id: "tower", name: "Stack the tower", min: 1, max: null, place: "couch", minutes: 10, late: true, line: "One block, one tap, one chance." },
 ];

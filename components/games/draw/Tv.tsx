@@ -88,7 +88,7 @@ const Play: TvGame["Play"] = ({ room, view: v, who, act, onAgain, onMore, onOthe
             {!v.guesses.length && <div className="gg-card" style={{ padding: 20, fontSize: 24, lineHeight: 1.35 }}>Type on your phone. As many as you like, wrong ones are free.</div>}
             {v.guesses.map((g: { id: string; text: string | null; at: number }) => (
               <div key={g.id + g.at} style={{ display: "flex", alignItems: "center", gap: 14 }}><Face p={who(g.id)} size={62} style={{ boxShadow: "0 0 0 4px #c99a3c" }} />
-                <div className={`gg-line ${g.text === null ? "on" : ""}`} style={{ flex: 1, minWidth: 0, display: "block", padding: "10px 16px" }}><div style={{ fontSize: 25, lineHeight: 1.2, overflowWrap: "anywhere" }}>{g.text ?? `${who(g.id).name} got it!`}</div><div style={{ fontSize: 19 }}>{g.text === null ? `Shh, ${Math.round(g.at / 1000)} seconds in` : who(g.id).name}</div></div></div>
+                <div className={`gg-line ${g.text === null ? "on" : ""}`} style={{ flex: 1, minWidth: 0, display: "block", padding: "10px 16px" }}><div style={{ fontSize: 25, lineHeight: 1.2, overflowWrap: "anywhere" }}>{g.text ?? `${who(g.id).name} got it!`}</div><div style={{ fontSize: 19 }}>{g.text === null ? `Shh, ${Math.max(2, Math.round(g.at / 1000))} seconds in` : who(g.id).name}</div></div></div>
             ))}
             {got.length > 0 && <div style={{ fontSize: 22, marginTop: 4 }}>{got.length} of {board.length - 1} got it</div>}
           </div>

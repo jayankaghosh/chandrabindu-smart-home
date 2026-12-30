@@ -16,6 +16,8 @@ test("guesses forgive small slips, and say when they were close", () => {
   assert.equal(judge("umbrlela", ["Umbrella"]), "yes");
   assert.equal(judge("cat", ["Bat"]), "no");
   assert.equal(judge("bats", ["Bat"]), "yes");
+  assert.equal(judge("ches", ["Chess"]), "yes");
+  assert.equal(judge("tomato", ["Tomatoes"]), "yes");
   assert.equal(judge("water", ["Watermelon"]), "close");
   assert.equal(judge("a bus", ["Auto rickshaw"]), "no");
   assert.equal(judge("🙂", ["Bat"]), "no");

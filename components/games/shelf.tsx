@@ -17,6 +17,7 @@ export const COVERS: Record<string, { bg: string; ink: string; art: ReactNode }>
   photo: { bg: "#ffd84d", ink: "#08263a", art: <Art src="photo/camera" /> },
   bomb: { bg: "#e4581b", ink: "#191b16", art: <Art src="bomb/clock" /> },
   draw: { bg: "#f7f1e3", ink: "#7d2e46", art: <Art src="draw/cover" /> },
+  close: { bg: "#c4ebe0", ink: "#14181a", art: <Art src="close/cover" /> },
   ludo: { bg: "#d32f2f", ink: "#fff", art: <Art src="ludo/cover" /> },
   tower: { bg: "#0d2a86", ink: "#fff", art: <Art src="tower/cover" /> },
 };
@@ -30,6 +31,7 @@ export const TV: Record<string, () => Promise<{ default: TvGame }>> = {
   photo: () => import("./photo/Tv"),
   bomb: () => import("./bomb/Tv"),
   draw: () => import("./draw/Tv"),
+  close: () => import("./close/Tv"),
   ludo: () => import("./ludo/Tv"),
   tower: () => import("./tower/Tv"),
 };
@@ -39,6 +41,7 @@ export const PHONE: Record<string, PhoneGame> = {
   photo: dynamic(() => import("./photo/Phone"), { ssr: false, loading: Wait }) as PhoneGame,
   bomb: dynamic(() => import("./bomb/Phone"), { ssr: false, loading: Wait }) as PhoneGame,
   draw: dynamic(() => import("./draw/Phone"), { ssr: false, loading: Wait }) as PhoneGame,
+  close: dynamic(() => import("./close/Phone"), { ssr: false, loading: Wait }) as PhoneGame,
   ludo: dynamic(() => import("./ludo/Phone"), { ssr: false, loading: Wait }) as PhoneGame,
   tower: dynamic(() => import("./tower/Phone"), { ssr: false, loading: Wait }) as PhoneGame,
 };

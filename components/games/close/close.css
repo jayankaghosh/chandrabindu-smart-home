@@ -1,0 +1,14 @@
+@font-face { font-family: "Archivo Black"; src: url("/games/fonts/archivo-black.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: Archivo; font-weight: 600 700; src: url("/games/fonts/archivo.woff2") format("woff2"); font-display: swap; }
+.cl { --show: "Archivo Black"; --body: Archivo; --ink: #14181a; --ring: #fff; --card: #fff; --card-ink: #14181a; --go: #14181a; --go-ink: #fff; --soft: #fff; --soft-ink: #14181a; --line: #fff; --line-ink: #14181a; --on: #14181a; --on-ink: #fff; --round: 40px; font-weight: 700; background: var(--dots), #57d9b4; }
+.cl.red { --ink: #fff; --go: #fff; --go-ink: #14181a; --soft: #14181a; --soft-ink: #fff; --line: #14181a; --line-ink: #fff; --on: #fff; --on-ink: #14181a; background: var(--rays), #f23b4f; }
+.gn-tv .cl:not(.red) :focus { outline-color: #f23b4f; }
+.cl-lens { position: relative; flex: none; border-radius: 50%; background: #14181a; }
+.cl-lens .in { position: absolute; inset: 6%; width: 88%; height: 88%; border-radius: 50%; object-fit: cover; }
+.cl-lens .rim { position: absolute; inset: 0; width: 100%; height: 100%; }
+.cl-hint { display: flex; align-items: center; gap: 16px; padding: 13px 20px; background: #fff; border-radius: 14px; font-size: 25px; line-height: 1.2; }
+.cl-hint b { display: flex; align-items: center; justify-content: center; flex: none; width: 40px; height: 40px; border-radius: 50%; background: #f23b4f; color: #fff; }
+.cl-hint.shut { background: #ffffff70; }
+.cl-hint.shut b { background: #14181a80; }
+.clp { --focus: #14181a; --round: 32px; --go: #f23b4f; --go-ink: #14181a; --soft: #14181a; --soft-ink: #fff; }
+.clp input { border: 3px solid #14181a !important; border-radius: 14px !important; }
