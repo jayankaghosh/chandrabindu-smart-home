@@ -11,6 +11,7 @@ export function useRemote(root: RefObject<HTMLElement>, onBack: () => void, page
     const all = () => [...(area()?.querySelectorAll<HTMLElement>(CAN) ?? [])];
     const first = () => (area()?.querySelector<HTMLElement>("[data-first]:not(:disabled)") ?? all()[0])?.focus();
 
+    let moved = false;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape" || e.key === "GoBack" || e.key === "BrowserBack") {
         e.preventDefault();
@@ -19,6 +20,7 @@ export function useRemote(root: RefObject<HTMLElement>, onBack: () => void, page
       const dir = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
       if (!dir) return;
       e.preventDefault();
+      moved = true;
       const now = document.activeElement as HTMLElement | null;
       if (!now || !area()?.contains(now) || !now.matches(CAN)) return first();
       const a = now.getBoundingClientRect();
@@ -40,7 +42,11 @@ export function useRemote(root: RefObject<HTMLElement>, onBack: () => void, page
     // A new page, or the button in focus went away: the focus must be somewhere, or a remote has nothing to press.
     const settle = () => {
       const a = area();
-      if (a && (!a.contains(document.activeElement) || document.activeElement === a)) first();
+      if (!a) return;
+      if (!a.contains(document.activeElement) || document.activeElement === a) return first();
+      // Start opens up only once enough people are in. Until someone uses the arrows, it is what OK should press.
+      const start = a.querySelector<HTMLElement>("[data-first]:not(:disabled)");
+      if (!moved && start && start !== document.activeElement) start.focus();
     };
     first();
     const seen = new MutationObserver(settle);

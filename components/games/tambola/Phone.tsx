@@ -42,8 +42,8 @@ const Phone: PhoneGame = ({ view: v, me, act }) => {
       </div>
       {!v.how && (
         <>
-          <p style={{ margin: "16px auto 10px" }}>{v.barred ? `Too soon! You can claim again after ${v.barred === 1 ? "the next number" : "two more numbers"}.` : "Got one? Claim it before someone else does."}</p>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+          <p className={v.barred ? "" : "tb-hint"} style={{ margin: "14px auto 10px" }}>{v.barred ? `Too soon! You can claim again after ${v.barred === 1 ? "the next number" : "two more numbers"}.` : "Got one? Claim it before someone else does."}</p>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginTop: 10 }}>
             {PRIZES.map((p) => {
               const l = left(p), ready = Array.isArray(l) ? !l.length : !l;
               return <button key={p} className={`gg-act ${ready && !v.won[p] ? "" : "soft"}`} disabled={!!v.won[p] || !!v.barred} onClick={() => act("claim", p)} style={{ minHeight: 56, fontSize: 22, ...(p === "full" && { gridColumn: "1 / -1" }) }}>{PRIZE[p]}{v.won[p] ? " is gone" : ""}</button>;

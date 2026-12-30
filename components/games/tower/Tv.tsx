@@ -39,7 +39,7 @@ const How: TvGame["How"] = ({ onStart }) => (
 const Lobby: TvGame["Lobby"] = ({ people, qr, min, max, onStart, onTap }) => {
   const [turns, setTurns] = useState<1 | 3>(1);
   const s = seats(people, min, max);
-  const z = people.length > 21 ? 56 : people.length > 10 ? 68 : people.length > 4 ? 88 : 126;
+  const z = people.length > 21 ? 56 : people.length > 10 ? 68 : people.length > 5 ? 88 : people.length > 3 ? 104 : 126;
   return (
     <div className="gg tw dark">
       <div style={{ position: "absolute", left: 56, top: 44 }}><h1 style={{ fontSize: 54 }}>Who is building?</h1><div role="status" style={{ fontSize: 25, marginTop: 12 }}>{s.n ? `${s.n} ${s.n === 1 ? "is" : "are"} in. ` : ""}One is enough, and there is no limit.</div></div>

@@ -50,7 +50,7 @@ const How: TvGame["How"] = ({ onStart }) => (
 
 const Lobby: TvGame["Lobby"] = ({ people, qr, min, max, onStart, onTap }) => {
   const s = seats(people, min, max);
-  const z = people.length > 9 ? 88 : people.length > 7 ? 106 : 136;
+  const z = people.length > 9 ? 88 : people.length > 7 ? 106 : 120;
   return (
     <div className="gg tb">
       <Flowers />
@@ -100,17 +100,17 @@ const Play: TvGame["Play"] = ({ view: v, who, act, onAgain, onMore, onOther }) =
         {Array.from({ length: 90 }, (_, i) => i + 1).map((n) => <div key={n} style={{ display: "flex", alignItems: "center", justifyContent: "center", borderRadius: 7, fontSize: 27, lineHeight: 1, paddingTop: 4, ...(n === now ? { background: "#c2185b", color: "#fff", fontWeight: 800, boxShadow: "0 0 0 4px #ffc107" } : out.has(n) ? { background: "#ffc107", color: "#4a0a28", fontWeight: 800 } : { background: "#fff6d6", color: "#7a5a63" }) }}>{n}</div>)}
       </div>
       <div style={{ position: "absolute", left: 786, right: 44, top: 84 }}>
-        <div style={{ height: 190, display: "flex", alignItems: "center", gap: 22 }}>
-          {now ? <Ball key={now} n={now} z={190} /> : <Pic src="tambola/elephant" z={180} />}
+        <div style={{ height: 170, display: "flex", alignItems: "center", gap: 22 }}>
+          {now ? <Ball key={now} n={now} z={170} /> : <Pic src="tambola/elephant" z={165} />}
           <h2 style={{ fontSize: 35, lineHeight: 1.05 }}>{now ? said(now) : "Eyes on your ticket. First number coming."}</h2>
         </div>
-        <div style={{ height: 50, marginTop: 14, display: "flex", alignItems: "center", gap: 9, fontSize: 22 }}>{v.called.length > 1 && <>Before that {v.called.slice(-6, -1).reverse().map((n: number) => <span key={n} style={{ width: 46, height: 46, borderRadius: "50%", background: "#fff", color: "#4a0a28", display: "flex", alignItems: "center", justifyContent: "center", paddingTop: 4, fontWeight: 800 }}>{n}</span>)}</>}</div>
-        <div style={{ display: "grid", gap: 7, marginTop: 14 }}>
-          {PRIZES.map((p) => <div key={p} className="gg-line" style={{ fontSize: 23, height: 46, padding: "4px 18px" }}><span style={{ flex: 1 }}>{PRIZE[p]}</span>{won[p] ? <><Face p={who(won[p]!)} size={34} /><b className="gold">{who(won[p]!).name}</b></> : "Open"}</div>)}
+        <div style={{ height: 48, marginTop: 10, display: "flex", alignItems: "center", gap: 9, fontSize: 22 }}>{v.called.length > 1 && <>Before that {v.called.slice(-6, -1).reverse().map((n: number) => <span key={n} style={{ width: 46, height: 46, borderRadius: "50%", background: "#fff", color: "#4a0a28", display: "flex", alignItems: "center", justifyContent: "center", paddingTop: 4, fontWeight: 800 }}>{n}</span>)}</>}</div>
+        <div style={{ display: "grid", gap: 6, marginTop: 10 }}>
+          {PRIZES.map((p) => <div key={p} className="gg-line" style={{ fontSize: 23, height: 44, padding: "3px 18px" }}><span style={{ flex: 1 }}>{PRIZE[p]}</span>{won[p] ? <><Face p={who(won[p]!)} size={34} /><b className="gold">{who(won[p]!).name}</b></> : "Open"}</div>)}
         </div>
-        <div role="status" style={{ marginTop: 14, minHeight: 32, fontSize: 23, fontWeight: 700 }}>{claim && (claim.ok ? `${who(claim.id).name} got the ${PRIZE[claim.what].toLowerCase()}!` : `${who(claim.id).name} claimed too soon. Sit out the next one.`)}</div>
+        <div role="status" style={{ marginTop: 8, fontSize: 21, fontWeight: 700 }}>{claim && (claim.ok ? `${who(claim.id).name} got the ${PRIZE[claim.what].toLowerCase()}!` : `${who(claim.id).name} claimed too soon. Sit out the next one.`)}</div>
       </div>
-      <button className="gg-btn" data-first onClick={() => act("next")} style={{ position: "absolute", right: 44, bottom: 40 }}>Next number</button>
+      <button className="gg-btn" data-first onClick={() => act("next")} style={{ position: "absolute", right: 44, bottom: 28, minHeight: 56, fontSize: 26 }}>Next number</button>
     </div>
   );
 };
