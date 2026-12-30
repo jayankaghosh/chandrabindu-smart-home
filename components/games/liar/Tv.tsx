@@ -144,7 +144,6 @@ const Play: TvGame["Play"] = ({ room, view: v, who, act, onAgain, onMore, onOthe
       guessed: [`${p.name} lied, and won!`, "Caught, but named the word:"],
       away: [`${p.name} got away with it!`, "Nobody was sure enough. The secret word was"],
       ran: ["The liar has run away!", "Suspicious. The secret word was"],
-      short: ["Too few suspects left", "The secret word was"],
     }[v.how as string] ?? ["", ""];
     return (
       <div className="lr dark" style={{ background: "#b3261e", color: "#fff6dd" }}>

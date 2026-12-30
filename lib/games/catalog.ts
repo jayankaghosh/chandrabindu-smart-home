@@ -4,6 +4,8 @@ export interface GameInfo {
   id: string;
   name: string;
   min: number;
+  /** The fewest it can go on with when someone leaves, if that isn't `min`. Below it the room ends the game for everyone. */
+  keep?: number;
   /** null = as many as like to play. */
   max: number | null;
   place: "couch" | "feet";
@@ -17,4 +19,5 @@ export const GAMES: GameInfo[] = [
 ];
 
 export const gameInfo = (id: unknown): GameInfo | undefined => GAMES.find((g) => g.id === id);
+export const keepOf = (g: GameInfo) => g.keep ?? g.min;
 export const playersText = (g: GameInfo) => (g.max === null ? `${g.min} or more` : `${g.min} to ${g.max} players`);

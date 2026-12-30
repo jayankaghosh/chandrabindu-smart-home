@@ -200,20 +200,74 @@ test("the TV goes off: the game waits for it, and lets everyone out if it stays 
   await room.host({ do: "resume" });
   off();
   await go(10_000);
-  await go(5 * 60_000);
+  await go(20_000);
   assert.equal(last("Riya").me, null);
   assert.equal(room.photo(ids[0]), undefined);
   assert.equal(room.code, null);
 });
 
+test("a TV that vanishes without closing its page: everyone is let out within a minute", async (t) => {
+  const { room, last, go } = await rig(t);
+  await room.host({ do: "here" });
+  await go(20_000);
+  await room.host({ do: "here" });
+  await go(20_000);
+  assert.equal(last("Riya").away, false, "it answers, so the game is on");
+  await go(5_000);
+  await go();
+  assert.equal(last("Riya").away, true);
+  await go(20_000);
+  assert.equal(last("Riya").me, null);
+  assert.equal(room.code, null);
+});
+
+test("a TV that answers again in time keeps its game", async (t) => {
+  const { room, last, go } = await rig(t);
+  await room.host({ do: "here" });
+  await go(25_000);
+  await go();
+  assert.equal(last("Riya").away, true);
+  await room.host({ do: "here" });
+  await go(20_000);
+  assert.equal(last("Riya").away, false);
+  assert.notEqual(last("Riya").me, null);
+});
+
 test("leaving mid-game tells the game, and the phone is out", async (t) => {
-  const { room, last, ids, tokens, go } = await rig(t);
+  const { room, last, ids, tokens, go } = await rig(t, { names: ["Riya", "Arjun", "Dida", "Kabir"] });
+  assert.equal(last("Riya").endsIt, false);
   room.leave(ids[2]);
   await go();
   assert.equal(last("tv").view.gone, 1);
-  assert.deepEqual(last("tv").view.names, ["Riya", "Arjun"]);
+  assert.deepEqual(last("tv").view.names, ["Riya", "Arjun", "Kabir"]);
+  assert.equal(last("tv").short, null);
+  assert.equal(last("Riya").endsIt, true);
   assert.equal(last("Dida").me, null);
   assert.equal(room.idOf(tokens[2]), undefined);
+});
+
+test("leaving with too few left ends the game for everyone, who can go again once someone joins", async (t) => {
+  const { room, code, last, ids, go } = await rig(t);
+  await room.host({ do: "pause" });
+  room.leave(ids[2]);
+  await go();
+  for (const k of ["tv", "Riya", "Arjun"]) {
+    assert.equal(last(k).short, "Dida");
+    assert.equal(last(k).finished, true);
+    assert.equal(last(k).paused, false);
+    assert.equal(last(k).view, null);
+  }
+  assert.notEqual(last("Riya").me, null);
+  await go(10_000);
+  assert.equal(last("tv").short, "Dida", "the game's clock is stopped");
+  await room.host({ do: "lobby" });
+  await go();
+  assert.equal(last("Riya").short, null);
+  assert.ok(room.join({ name: "Kabir", code }).token);
+  assert.equal(await room.host({ do: "start" }), null);
+  await go();
+  assert.equal(last("tv").short, null);
+  assert.equal(last("tv").view.names.length, 3);
 });
 
 test("a round that breaks goes back to the lobby with everyone still in", async (t) => {

@@ -18,8 +18,8 @@ export interface LiarState {
   votes: Record<string, string>;
   choices: string[];
   guess: string | null;
-  /** caught: found, and guessed wrong. guessed: found, but named the word. away: nobody was sure enough. ran: left the game. short: too few left. */
-  how: "caught" | "guessed" | "away" | "ran" | "short" | null;
+  /** caught: found, and guessed wrong. guessed: found, but named the word. away: nobody was sure enough. ran: left the game. */
+  how: "caught" | "guessed" | "away" | "ran" | null;
   got: Record<string, number>;
   scores: Record<string, number>;
   used: string[];
@@ -89,7 +89,6 @@ const liar: Game<LiarState> = {
       delete s.votes[a.id];
       for (const [who, whom] of Object.entries(s.votes)) if (whom === a.id) delete s.votes[who];
       if (a.id === s.liar) return end(s, ctx, "ran");
-      if (s.order.length < 3) return end(s, ctx, "short");
       if (s.step === "clue") {
         // The same place in the same round, for whoever sits there now.
         const round = Math.floor(s.turn / before), seat = s.turn % before;

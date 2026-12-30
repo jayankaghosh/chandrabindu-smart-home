@@ -902,6 +902,18 @@ object Lucide {
         )
     }
 
+    val Dices: ImageVector by lazy {
+        icon(
+            "dices",
+            "M4 10h8a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2v-8a2 2 0 0 1 2 -2z",
+            "m17.92 14 3.5-3.5a2.24 2.24 0 0 0 0-3l-5-4.92a2.24 2.24 0 0 0-3 0L10 6",
+            "M6 18h.01",
+            "M10 14h.01",
+            "M15 6h.01",
+            "M18 9h.01",
+        )
+    }
+
     val HardDrive: ImageVector by lazy {
         icon(
             "hard-drive",

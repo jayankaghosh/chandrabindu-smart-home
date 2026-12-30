@@ -5,8 +5,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 /** The hub is heard from every 10 seconds, even when nothing changes. */
 const SILENT_MS = 22_000;
 
-/** This screen's picture of the room, sent by the hub each time it changes. `again` asks for a new stream (after joining). */
-export function useRoom<T extends { endsAt: number | null }>(query: string): { room: T | null; lost: boolean; again: () => void } {
+/** This screen's picture of the room, sent by the hub each time it changes. `onBeat` must stay the same function. `again` asks for a new stream (after joining). */
+export function useRoom<T extends { endsAt: number | null }>(query: string, onBeat?: () => void): { room: T | null; lost: boolean; again: () => void } {
   const [room, setRoom] = useState<T | null>(null);
   const [lost, setLost] = useState(false);
   const [turn, setTurn] = useState(0);
@@ -21,7 +21,7 @@ export function useRoom<T extends { endsAt: number | null }>(query: string): { r
     };
     const es = new EventSource(`/api/games/events?${query}`);
     heard();
-    es.addEventListener("beat", heard);
+    es.addEventListener("beat", () => { heard(); onBeat?.(); });
     es.onmessage = (e) => {
       heard();
       const m = JSON.parse(e.data) as T & { now: number };
@@ -49,7 +49,7 @@ export function useRoom<T extends { endsAt: number | null }>(query: string): { r
       document.removeEventListener("visibilitychange", onShow);
       window.removeEventListener("online", again);
     };
-  }, [query, turn, again]);
+  }, [query, turn, again, onBeat]);
 
   return { room, lost, again };
 }

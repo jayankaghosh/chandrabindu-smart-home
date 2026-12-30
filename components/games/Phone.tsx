@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Camera } from "lucide-react";
-import { gameInfo } from "@/lib/games/catalog";
+import { gameInfo, keepOf } from "@/lib/games/catalog";
 import { Face } from "./Parts";
 import { PHONE } from "./shelf";
 import type { Person, PhoneRoom } from "./types";
@@ -53,6 +53,7 @@ function Joined({ code, onCode }: { code: string; onCode: (c: string) => void })
   const { room, lost, again } = useRoom<PhoneRoom>(`c=${encodeURIComponent(code)}`);
   const [editing, setEditing] = useState(false);
   const [left, setLeft] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   /** The game this phone was in when it last heard from the hub, to say what became of it. */
   const [was, setWas] = useState<{ name: string; finished: boolean; begun: boolean } | null>(null);
   useEffect(() => {
@@ -63,7 +64,7 @@ function Joined({ code, onCode }: { code: string; onCode: (c: string) => void })
   useEffect(() => {
     setLongLost(false);
     if (!lost) return;
-    const t = setTimeout(() => setLongLost(true), 20_000);
+    const t = setTimeout(() => setLongLost(true), 8_000);
     return () => clearTimeout(t);
   }, [lost]);
 
@@ -76,18 +77,19 @@ function Joined({ code, onCode }: { code: string; onCode: (c: string) => void })
     loaded.current = game;
   }, [game]);
 
+  const needs = (() => { const g = gameInfo(room?.game), n = g ? keepOf(g) : 0; return `${g?.name} needs ${n} ${n === 1 ? "player" : "players"}`; })();
   const act = (type: string, data?: unknown) => void ask("act", { type, data });
   const shell = (body: React.ReactNode) => <main className="gn gn-room"><div className="gn-phone">{body}</div></main>;
   const say = (title: string, text: string, more?: React.ReactNode) => shell(<><div className="gn-grow" /><h1 className="gn-title" role="status">{title}</h1><p style={{ marginTop: 14 }}>{text}</p><div className="gn-grow" />{more}</>);
-  const gone = longLost ? "The hub may have been switched off. If it comes back, this page will know." : "Is this phone on the home Wi-Fi? We'll keep trying.";
+  const gone = longLost ? "The hub may have been switched off, and the game with it. Once it's back, scan the new code on the TV to carry on." : "Is this phone on the home Wi-Fi? We'll keep trying.";
 
+  const leave = async () => { if (!(await ask("act", { type: "leave" }))) setLeft(true); setLeaving(false); };
   if (left) return say("Thanks for playing", "See you in the next one.", <button className="gn-go" onClick={() => { setLeft(false); setWas(null); again(); }}>Join again</button>);
   if (!room) return lost ? say("Can't find the hub", gone) : say("One moment", "Finding the game");
   if (!room.me && !room.codeOk) {
     const entry = <CodeEntry wrong={!was && !!code} onCode={onCode} />;
     if (was?.finished) return say("That's a wrap", `${was.name} is over. Thanks for playing! For the next game, scan the new code on the TV.`, entry);
-    if (was?.begun) return say("The game was stopped", `${was.name} was stopped, so this round doesn't count. For the next game, scan the new code on the TV.`, entry);
-    if (was) return say("Change of plan", `${was.name} was closed on the TV before it started. For the next game, scan the new code on the TV.`, entry);
+    if (was) return say("Oops, the game has closed", `${was.name} was closed on the TV${was.begun ? ", so this round doesn't count" : ""}. To carry on, scan the new code there.`, entry);
     return say(code ? "That game is over" : "Join a game", room.game ? "Scan the code on the TV with your camera, or type it here." : "Pick a game on the TV first. Then scan the code it shows, or type it here.", entry);
   }
   if (!room.me && was) return say("You're out of the game", "The TV took you off the list. If that was a mistake, just join again.", <button className="gn-go" onClick={() => setWas(null)}>Join again</button>);
@@ -96,11 +98,22 @@ function Joined({ code, onCode }: { code: string; onCode: (c: string) => void })
   const me = room.me;
   const who = (id: string) => room.players.find((p) => p.id === id) ?? NOBODY;
   const Game = game ? PHONE[game] : null;
-  const hold = lost ? ["Reconnecting", gone] : room.away ? ["The TV has gone quiet", "The game waits for it a few minutes. Your place is kept."] : room.paused ? ["Paused", "The TV has the remote. Breathe."] : null;
+  const hold = lost ? [longLost ? "Oops, the hub is gone" : "Reconnecting", gone] : room.away ? ["The TV has gone quiet", "If it isn't back in a few seconds, the game closes."] : room.paused ? ["Paused", "The TV has the remote. Breathe."] : null;
   if (Game && room.view) {
     return (
       <>
         <Game room={room} view={room.view} me={me} who={who} act={act} />
+        <div className="gn"><button className="gn-leave" onClick={() => setLeaving(true)}><span>Leave</span></button></div>
+        {leaving && (
+          <div className="gn gn-veil" role="dialog" aria-label="Leave the game?" style={{ position: "fixed" }}>
+            <div className="gn-phone" style={{ minHeight: 0, flex: 1, textAlign: "center" }}>
+              <h2 className="gn-title" style={{ fontSize: 34 }}>Leave the game?</h2>
+              <p style={{ margin: "12px 0 26px" }}>{room.endsIt ? `${needs}, so this ends it for everyone.` : "The others play on without you."}</p>
+              <button className="gn-go" onClick={() => setLeaving(false)}>Keep playing</button>
+              <button className="gn-soft" style={{ marginTop: 14 }} onClick={() => void leave()}>Leave</button>
+            </div>
+          </div>
+        )}
         {hold && (
           <div className="gn gn-veil" role="status" style={{ position: "fixed" }}><div style={{ padding: 30, textAlign: "center" }}><h2 className="gn-title" style={{ fontSize: 38 }}>{hold[0]}</h2><p style={{ fontSize: 19, marginTop: 12 }}>{hold[1]}</p></div></div>
         )}
@@ -108,6 +121,7 @@ function Joined({ code, onCode }: { code: string; onCode: (c: string) => void })
     );
   }
   if (hold) return say(hold[0], hold[1]);
+  if (room.short) return say(`${room.short} has left`, `${needs}, so this game is over. Stay here if you're up for another: it starts from the TV.`, <button className="gn-soft" onClick={() => void leave()}>Leave</button>);
 
   const name = gameInfo(room.game)?.name;
   const [title, text] =
@@ -133,7 +147,7 @@ function Joined({ code, onCode }: { code: string; onCode: (c: string) => void })
       </div>
       <div style={{ display: "flex", gap: 12, marginTop: 20 }}>
         <button className="gn-soft" style={{ flex: 1 }} onClick={() => setEditing(true)}>Edit me</button>
-        <button className="gn-soft" style={{ flex: 1 }} onClick={async () => { if (!(await ask("act", { type: "leave" }))) setLeft(true); }}>Leave</button>
+        <button className="gn-soft" style={{ flex: 1 }} onClick={() => void leave()}>Leave</button>
       </div>
     </>,
   );
