@@ -5,10 +5,10 @@ import { kit, seeded } from "./gameKit.mjs";
 
 /** Bowls this ball instead of the one that came up. */
 const set = (k, b) => Object.assign(k.state.ball, { kind: "fast", from: 0, line: 0, wide: false, gold: false, field: [-1], ...b });
-/** Taps `off` ms from when the ball meets the bat. */
+/** Taps `off` ms from when the ball is seen to meet the bat. */
 function tap(k, off, dir = 0, id = k.state.now.id) {
   const b = k.state.ball;
-  k.wait(b.t0 + b.ms + off - k.ctx.now());
+  k.wait(b.t0 + b.ms + k.state.lag + off - k.ctx.now());
   k.tap(id, "swing", { at: k.ctx.now(), dir });
 }
 const bat = (k, balls) => { k.ring(); for (const [off, dir, b] of balls) { set(k, b); off === null ? k.ring() : tap(k, off, dir); k.ring(); } };
@@ -29,6 +29,36 @@ test("how well it goes is when you tap, and a fielder in the way matters", () =>
   assert.deepEqual(go(10, 0, { gold: true }), ["six", 12, null]);
   // Across the line there is less room.
   assert.deepEqual(go(45, 1, { line: -1 }), ["four", 4, null]);
+});
+
+test("a TV that shows its picture late stops counting against the batter", () => {
+  for (const late of [30, 150, 220]) {
+    const k = kit(six, ["a"], { random: seeded(3) }), got = [];
+    k.state.lag = 80;
+    k.ring();
+    for (let i = 0; i < 6; i++) {
+      Object.assign(k.state.now, { outs: 0, bowled: 0 });
+      set(k);
+      const b = k.state.ball;
+      // Steady hands: a little either side of when the ball is seen to arrive.
+      k.wait(b.t0 + b.ms + late + [12, -15, 8, -10, 14, -6][i] - k.ctx.now());
+      k.tap("a", "swing", { at: k.ctx.now(), dir: 0 });
+      got.push(k.state.hit.how);
+      k.ring();
+    }
+    assert.deepEqual(got.slice(3), ["six", "six", "six"], `${late} ms: ${got}`);
+  }
+});
+
+test("a wild swing teaches nothing, and a new game remembers the TV", () => {
+  const k = kit(six, ["a"], { random: seeded(3) });
+  k.ring();
+  const was = k.state.lag = 80;
+  set(k); tap(k, -400); k.ring();
+  assert.equal(k.state.lag, was);
+  set(k); tap(k, 60);
+  assert.ok(k.state.lag > was);
+  assert.equal(kit(six, ["b"]).state.lag, k.state.lag);
 });
 
 test("a wide is a free run if it is left alone, and is bowled again", () => {
