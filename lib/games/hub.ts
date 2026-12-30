@@ -15,6 +15,7 @@ import { Room } from "./room";
 const LOAD: Record<string, () => Promise<{ default: Game }>> = {
   liar: () => import("./liar"),
   tambola: () => import("./tambola"),
+  bomb: () => import("./bomb"),
   draw: () => import("./draw"),
   ludo: () => import("./ludo"),
   tower: () => import("./tower"),
