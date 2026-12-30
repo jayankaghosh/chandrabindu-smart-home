@@ -1,0 +1,3 @@
+@font-face { font-family: "Alfa Slab One"; src: url("/games/fonts/alfa-slab-one.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "Karla"; font-weight: 500 800; src: url("/games/fonts/karla.woff2") format("woff2"); font-display: swap; }
+.mm { --show: "Alfa Slab One"; --body: "Karla"; --ink: #fff; --ring: #fff; --card: #fffdf4; --card-ink: #4d0416; --go: #ffd21f; --go-ink: #4d0416; --soft: #fff; --soft-ink: #4d0416; --line: #fffdf4; --line-ink: #4d0416; --on: #ffd21f; --on-ink: #4d0416; --round: 8px; --deep: #4d0416; --hot: #123fd8; background: radial-gradient(ellipse at 50% 34%, #ffd06a66, #0000 60%), repeating-linear-gradient(90deg, #a80a24 0 34px, #d8142f 60px, #f0384a 84px, #d8142f 108px, #a80a24 134px); }

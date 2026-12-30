@@ -1,0 +1,4 @@
+@font-face { font-family: "Bungee"; src: url("/games/fonts/bungee.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "Figtree"; font-weight: 500 800; src: url("/games/fonts/figtree.woff2") format("woff2"); font-display: swap; }
+.lt { --show: "Bungee"; --body: "Figtree"; --ink: #fff; --ring: #fff; --card: #fffdf4; --card-ink: #3a0a4a; --go: #c8ff2f; --go-ink: #3a0a4a; --soft: #fff; --soft-ink: #3a0a4a; --line: #fffdf4; --line-ink: #3a0a4a; --on: #c8ff2f; --on-ink: #3a0a4a; --round: 26px; --deep: #5a0a5c; --hot: #e8123f; background: var(--rays), #f23a8c; }
+.gn-tv .lt-say::before { content: ""; position: absolute; left: -26px; top: 54%; border: 18px solid #0000; border-right: 28px solid var(--card); border-left: 0; }

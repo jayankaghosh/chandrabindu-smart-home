@@ -45,6 +45,14 @@ export const COVERS: Record<string, { bg: string; ink: string; scene: string; pi
   six: { bg: "#1fa8ff", ink: "#fff", scene: 'linear-gradient(#0a3a8a40, #0a3a8a40), #4cb648 url("/games/six/stadium.webp") 50% 40% / cover', pic: <Prop src="six/front" w={410} top={56} /> },
   half: { bg: "#ff5b4a", ink: "#fff", scene: "radial-gradient(circle at 74% 34%, #ffc2a8, #0000 55%), var(--dots), #ee3f33", pic: <Prop src="half/front" w={430} top={50} /> },
   number: { bg: "#2d4bff", ink: "#ffe14a", scene: "radial-gradient(circle at 74% 34%, #7fb0ff, #0000 55%), var(--rays), #1f38e0", pic: <Prop src="number/front" w={410} top={56} /> },
+  say: { bg: "#00b3c0", ink: "#fff", scene: "var(--dots), #00a3b4", pic: <Prop src="say/front" w={420} top={54} /> },
+  mime: { bg: "#d8142f", ink: "#ffe14a", scene: "repeating-linear-gradient(90deg, #a80a24 0 34px, #d8142f 60px, #f0384a 84px, #d8142f 108px, #a80a24 134px)", pic: <Prop src="mime/front" w={420} top={54} /> },
+  lost: { bg: "#f23a8c", ink: "#fff", scene: "var(--rays), #f23a8c", pic: <Prop src="lost/front" w={420} top={54} /> },
+  alibi: { bg: "#1a45e0", ink: "#ffd21f", scene: "radial-gradient(circle at 74% 34%, #6f9cff, #0000 55%), var(--dots), #1a45e0", pic: <Prop src="alibi/front" w={420} top={54} /> },
+  plead: { bg: "#00a35c", ink: "#fff", scene: "radial-gradient(circle at 74% 34%, #5fe8a8, #0000 55%), var(--rays), #00a35c", pic: <Prop src="plead/front" w={420} top={54} /> },
+  who: { bg: "#ffc400", ink: "#3a1070", scene: "radial-gradient(circle at 74% 34%, #ffe980, #0000 55%), var(--rays), #f5a800", pic: <Prop src="who/front" w={420} top={54} /> },
+  fib: { bg: "#6a22e8", ink: "#fff", scene: "radial-gradient(circle at 74% 34%, #b795ff, #0000 55%), var(--dots), #6a22e8", pic: <Prop src="fib/front" w={420} top={54} /> },
+  dare: { bg: "#b30a8a", ink: "#fff", scene: "radial-gradient(circle at 74% 34%, #ff5fae, #0000 55%), var(--rays), #7a0a86", pic: <Prop src="dare/front" w={420} top={54} /> },
 };
 
 const Wait = () => <div style={{ position: "absolute", inset: 0 }} aria-busy />;
@@ -64,6 +72,14 @@ export const TV: Record<string, () => Promise<{ default: TvGame }>> = {
   six: () => import("./six/Tv"),
   half: () => import("./half/Tv"),
   number: () => import("./number/Tv"),
+  say: () => import("./say/Tv"),
+  mime: () => import("./mime/Tv"),
+  lost: () => import("./lost/Tv"),
+  alibi: () => import("./alibi/Tv"),
+  plead: () => import("./plead/Tv"),
+  who: () => import("./who/Tv"),
+  fib: () => import("./fib/Tv"),
+  dare: () => import("./dare/Tv"),
 };
 export const PHONE: Record<string, PhoneGame> = {
   liar: dynamic(() => import("./liar/Phone"), { ssr: false, loading: Wait }) as PhoneGame,
@@ -79,4 +95,12 @@ export const PHONE: Record<string, PhoneGame> = {
   six: dynamic(() => import("./six/Phone"), { ssr: false, loading: Wait }) as PhoneGame,
   half: dynamic(() => import("./half/Phone"), { ssr: false, loading: Wait }) as PhoneGame,
   number: dynamic(() => import("./number/Phone"), { ssr: false, loading: Wait }) as PhoneGame,
+  say: dynamic(() => import("./say/Phone"), { ssr: false, loading: Wait }) as PhoneGame,
+  mime: dynamic(() => import("./mime/Phone"), { ssr: false, loading: Wait }) as PhoneGame,
+  lost: dynamic(() => import("./lost/Phone"), { ssr: false, loading: Wait }) as PhoneGame,
+  alibi: dynamic(() => import("./alibi/Phone"), { ssr: false, loading: Wait }) as PhoneGame,
+  plead: dynamic(() => import("./plead/Phone"), { ssr: false, loading: Wait }) as PhoneGame,
+  who: dynamic(() => import("./who/Phone"), { ssr: false, loading: Wait }) as PhoneGame,
+  fib: dynamic(() => import("./fib/Phone"), { ssr: false, loading: Wait }) as PhoneGame,
+  dare: dynamic(() => import("./dare/Phone"), { ssr: false, loading: Wait }) as PhoneGame,
 };

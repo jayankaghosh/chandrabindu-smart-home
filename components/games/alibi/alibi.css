@@ -1,0 +1,5 @@
+@font-face { font-family: "Special Elite"; src: url("/games/fonts/special-elite.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "Archivo"; font-weight: 500 800; src: url("/games/fonts/archivo.woff2") format("woff2"); font-display: swap; }
+.ab { --show: "Special Elite"; --body: "Archivo"; --ink: #fff; --ring: #fff; --card: #fff6d8; --card-ink: #1a1a2e; --go: #ffd21f; --go-ink: #241036; --soft: #fff; --soft-ink: #0a1a5c; --line: #fffdf4; --line-ink: #0a1a5c; --on: #ffd21f; --on-ink: #241036; --round: 6px; --deep: #0a1a5c; --hot: #e8123f; background: repeating-linear-gradient(135deg, #ffd21f 0 34px, #16161f 34px 68px) 0 100% / 100% 14px no-repeat, radial-gradient(circle at 74% 30%, #5b8cff, #1a45e0 60%); }
+.gn-tv .ab-file { box-shadow: 10px 10px 0 #0a1a5c; }
+.ab-left, .ab-used { width: 22px; height: 22px; border-radius: 50%; background: #ff2438; box-shadow: 0 0 0 3px #fff; } .ab-used { background: #0a1a5c; opacity: 0.5; }
