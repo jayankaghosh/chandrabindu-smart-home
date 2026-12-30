@@ -1,0 +1,3 @@
+@font-face { font-family: "Paytone One"; src: url("/games/fonts/paytone-one.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "Nunito"; font-weight: 500 800; src: url("/games/fonts/nunito.woff2") format("woff2"); font-display: swap; }
+.wi { --show: "Paytone One"; --body: "Nunito"; --ink: #3a1070; --ring: #3a1070; --card: #fffdf4; --card-ink: #3a1070; --go: #ff2f6e; --go-ink: #fff; --soft: #fff; --soft-ink: #3a1070; --line: #fffdf4; --line-ink: #3a1070; --on: #ff2f6e; --on-ink: #fff; --round: 24px; --deep: #3a1070; --hot: #7a35ff; --focus: #3a1070; background: var(--rays), #ffc400; }

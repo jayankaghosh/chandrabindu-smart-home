@@ -1,0 +1,23 @@
+/* What the party games share. Colours, letters and the scene behind come from each game's own css (.gg's variables, and --deep, --hot). */
+.gn-tv .pp .gg-btn { box-shadow: 0 7px 0 #0004; } .gn-tv .pp .gg-btn.pick { min-height: 54px; padding: 0 20px; font-size: 22px; box-shadow: none; background: var(--deep); color: #fff; }
+.gn-tv .pp .gg-btn.pick[aria-pressed="true"] { background: var(--go); color: var(--go-ink); }
+.gn-tv .pp-end .gg-btn { font-size: 21px; padding: 0 20px; }
+.gn-tv .pp-next { position: absolute; right: 48px; bottom: 34px; }
+.gn-tv .pp p { text-wrap: pretty; }
+.pp-panel { background: var(--deep); color: #fff; border-radius: var(--round); }
+.pp-tag { display: inline-flex; align-items: center; gap: 9px; padding: 6px 18px; border-radius: 30px; background: var(--deep); color: #fff; font-size: 24px; line-height: 1.35; white-space: nowrap; }
+.pp-mid { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+.pp-pop { animation: pp-pop 0.45s both; }
+@keyframes pp-pop { from { transform: scale(0.3); opacity: 0; } 65% { transform: scale(1.06); opacity: 1; } }
+.pp-bottle { transition: transform 4.6s cubic-bezier(0.12, 0.75, 0.16, 1); }
+.ggp.pp .gg-act { box-shadow: 0 5px 0 #0004; } .ggp.pp .gg-act:active { transform: translateY(3px); box-shadow: 0 2px 0 #0004; } .ggp.pp .gg-act.hot { background: var(--hot); color: #fff; }
+.ggp.pp .gg-act:disabled { opacity: 0.5; } .ggp.pp .gg-act[aria-pressed="true"] { background: var(--go); color: var(--go-ink); }
+.ggp .pp-card { padding: 18px 18px; border-radius: var(--round); background: var(--card); color: var(--card-ink); text-align: center; }
+.ggp .pp-card .big { font-size: 34px; overflow-wrap: anywhere; }
+.ggp .pp-list { display: grid; gap: 11px; } .ggp .pp-two { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; }
+.gn .ggp .pp-who, .gn.ggp .pp-who { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 62px; padding: 6px 12px 6px 7px; border-radius: 34px; background: var(--go); color: var(--go-ink); font-size: 20px; text-align: left; box-shadow: 0 4px 0 #0004; }
+.gn.ggp .pp-buzz { display: block; width: min(68vw, 260px, 40vh); height: min(68vw, 260px, 40vh); margin: 0 auto; border-radius: 50%; background: radial-gradient(circle at 36% 28%, #ff8f8f, #ff2438 42%, #b8001c); color: #fff; font: 400 34px/1.1 var(--show); box-shadow: 0 12px 0 #7d0013, 0 12px 0 10px #ffc51c; }
+.gn.ggp .pp-buzz:active { transform: translateY(8px); box-shadow: 0 4px 0 #7d0013, 0 4px 0 10px #ffc51c; }
+@media (max-height: 640px) { .ggp .pp-card { padding: 13px 14px; } .ggp .pp-card .big { font-size: 27px; } .ggp.pp .gg-act { min-height: 54px; font-size: 21px; } .gn.ggp .pp-who { min-height: 52px; } .ggp .pp-list, .ggp .pp-two { gap: 8px; } }
+@media (max-height: 600px) { .gn.ggp.pp .gg-act { min-height: 46px !important; padding-top: 4px; padding-bottom: 4px; font-size: 19px !important; } .gn.ggp .pp-who { min-height: 44px; padding: 3px 8px 3px 4px; font-size: 17px; } .ggp .pp-who .gn-face, .ggp .gg-line .gn-face { zoom: 0.8; } .ggp.pp .gg-line { font-size: 16px !important; } .ggp .pp-card .big { font-size: 24px; } .ggp .pp-list, .ggp .pp-two { gap: 7px; } }
+@media (prefers-reduced-motion: reduce) { .pp-pop { animation: none; } .pp-bottle { transition: none; } }

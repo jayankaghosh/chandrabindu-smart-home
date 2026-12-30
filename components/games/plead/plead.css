@@ -1,0 +1,4 @@
+@font-face { font-family: "Luckiest Guy"; src: url("/games/fonts/luckiest-guy.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "Outfit"; font-weight: 500 800; src: url("/games/fonts/outfit.woff2") format("woff2"); font-display: swap; }
+.pd { --show: "Luckiest Guy"; --body: "Outfit"; --ink: #fff; --ring: #fff; --card: #fffdf4; --card-ink: #063d3a; --go: #ffd21f; --go-ink: #063d3a; --soft: #fff; --soft-ink: #063d3a; --line: #fffdf4; --line-ink: #063d3a; --on: #ffd21f; --on-ink: #063d3a; --round: 14px; --deep: #063d3a; --hot: #7a35ff; background: var(--rays), #00a35c; }
+.pd h1, .pd h2, .pd .big { letter-spacing: 0.02em; padding-top: 0.1em; }

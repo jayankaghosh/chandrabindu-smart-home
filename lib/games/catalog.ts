@@ -36,6 +36,14 @@ export const GAMES: GameInfo[] = [
   { id: "six", name: "Six hitter", min: 1, max: null, place: "couch", minutes: 10, mood: ["quick"], late: true, line: "Cricket with one tap: when, and which way." },
   { id: "half", name: "Cut in half", min: 1, max: 12, place: "couch", minutes: 5, mood: ["quick", "laugh"], late: true, line: "One straight cut. How fair can you be?" },
   { id: "number", name: "Make the number", min: 1, max: 12, place: "couch", minutes: 10, mood: ["think"], late: true, line: "Six numbers, one target, a ticking clock." },
+  { id: "say", name: "Don't say it", min: 2, max: 10, place: "couch", minutes: 15, mood: ["party", "laugh", "talk", "think"], line: "Make them guess it without the obvious words." },
+  { id: "mime", name: "Act it out", min: 2, max: 10, place: "feet", minutes: 15, mood: ["party", "laugh"], line: "One minute, no words, no dignity." },
+  { id: "lost", name: "Bad translator", min: 2, max: 12, place: "couch", minutes: 10, mood: ["party", "laugh", "think"], line: "Famous things, explained very badly." },
+  { id: "alibi", name: "Alibi", min: 2, max: 8, place: "couch", minutes: 15, mood: ["party", "laugh", "talk", "think"], line: "Explain yourself, and hide the odd words." },
+  { id: "plead", name: "Defend the impossible", min: 2, max: 8, place: "feet", minutes: 15, mood: ["party", "laugh", "talk", "think"], line: "Argue for something nobody could believe." },
+  { id: "who", name: "Who am I?", min: 2, max: 8, place: "couch", minutes: 15, mood: ["party", "laugh", "talk", "think"], line: "Everyone knows who you are, except you." },
+  { id: "fib", name: "Fake it", min: 3, max: 8, place: "couch", minutes: 10, mood: ["party", "laugh", "talk", "think"], line: "Hide the truth among your best lies." },
+  { id: "dare", name: "Truth or dare", min: 2, max: 10, place: "couch", minutes: 20, mood: ["party", "laugh", "talk"], line: "The bottle picks. The room decides." },
 ];
 
 export const gameInfo = (id: unknown): GameInfo | undefined => GAMES.find((g) => g.id === id);

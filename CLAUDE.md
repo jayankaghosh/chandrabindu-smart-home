@@ -1300,6 +1300,15 @@ HTTPS). Built to grow: the room is shared, each game adds only its rules and scr
 - **Make the number** (`number`): a target and up to six numbers, each used once at most, whole numbers only. The target is worked out
   from the numbers (`makePuzzle`), so there is always an answer, shown at the end. Phones send steps, never a result; the hub works them out (`numberMath.ts`).
   Tricky adds a rule per round (`TWISTS`).
+- **The party games** (tag Party night; words, wit and acting, hardly any typing): *Don't say it* (`say`), *Act it out* (`mime`), *Bad translator* (`lost`), *Alibi* (`alibi`),
+  *Defend the impossible* (`plead`), *Who am I?* (`who`), *Fake it* (`fib`, three or more), *Truth or dare* (`dare`). `lib/games/party.ts` holds what they share: scores and the
+  forfeit whoever comes last pays, chosen in the lobby (nothing, a sip, water, a silly dare; nobody pays when all are level). `components/games/party.tsx` + `party.css` are their
+  first page, lobby, end page and phone pieces, so a new one is its rules, its cards and a `Stage`. `lib/games/cards.ts` + `Cards.tsx` are the rules and screens Don't say it and Act it out share.
+  - Every step has a clock and a button on the TV, so a game goes on when someone puts their phone down.
+  - What is secret stays out of the views: a card is only in its holder's (and the listener's) `phone` view, your own name in Who am I? never reaches your phone, and the TV
+    doesn't say when an Alibi word was used.
+  - The cards are `lib/games/<id>Cards.ts`; `tests/gameParty.test.mjs` checks them. Bad translator's films only say how they begin (no spoilers); Fake it only has facts that are certain;
+    a truth or a dare never asks for touching, undressing, drinking, or ringing or messaging someone outside the room.
 
 ## 12. Environment variables
 

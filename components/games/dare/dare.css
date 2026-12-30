@@ -1,0 +1,4 @@
+@font-face { font-family: "Rakkas"; src: url("/games/fonts/rakkas.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "Baloo 2"; font-weight: 500 800; src: url("/games/fonts/baloo-2.woff2") format("woff2"); font-display: swap; }
+.dr { --show: "Rakkas"; --body: "Baloo 2"; --ink: #fff; --ring: #fff; --card: #fffdf4; --card-ink: #3a0450; --go: #2fe0ff; --go-ink: #2a0436; --soft: #fff; --soft-ink: #3a0450; --line: #fffdf4; --line-ink: #3a0450; --on: #2fe0ff; --on-ink: #2a0436; --round: 32px; --deep: #3a0450; --hot: #e8123f; background: radial-gradient(circle at 50% 44%, #ff3f9a, #0000 58%), var(--rays), #7a0a86; }
+.dr-table { position: absolute; left: 10px; top: 30px; width: 580px; height: 580px; border-radius: 50%; background: radial-gradient(circle, #ff9a3d, #f0561f 62%, #c23a10 63% 66%, #ffc51c 67%); }
