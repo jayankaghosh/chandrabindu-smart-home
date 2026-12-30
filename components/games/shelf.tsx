@@ -16,9 +16,9 @@ function Art({ src }: { src: string }) {
     return () => eye.disconnect();
   }, []);
   return (
-    <span ref={at} style={{ position: "absolute", left: "50%", bottom: 5, width: 72, height: 72, marginLeft: -36 }}>
+    <span ref={at} style={{ position: "absolute", left: "50%", bottom: 5, width: 88, height: 88, marginLeft: -44 }}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      {near && <img src={`/games/${src}.webp`} alt="" width={72} height={72} />}
+      {near && <img src={`/games/${src}.webp`} alt="" width={88} height={88} />}
     </span>
   );
 }
