@@ -1,0 +1,38 @@
+/* Lilita One and Nunito are already loaded by the shell. */
+.un { --show: "Lilita One"; --body: Nunito; --ink: #2b1048; --ring: #fff8e4; --card: #fff8e4; --card-ink: #2b1048; --go: #d91430; --go-ink: #fff; --soft: #2b1048; --soft-ink: #fff8e4; --line: #fff8e4; --line-ink: #2b1048; --on: #2b1048; --on-ink: #fff8e4; --round: 18px; --focus: #2b1048; font-weight: 700; background: radial-gradient(circle at 30% 42%, #efff9a, #0000 62%), repeating-conic-gradient(from 0deg at 30% 42%, #ffffff3d 0 9deg, #0000 0 18deg), #a6e22e; }
+.gn-tv .un .gg-btn { box-shadow: 0 7px 0 #12042a, inset 0 3px 0 #ffffff40; } .gn-tv .un .gg-btn.go { box-shadow: 0 7px 0 #7d0719, inset 0 3px 0 #ff8a98; }
+.un-r { --c: #ea2239; } .un-y { --c: #ffc400; } .un-g { --c: #12a14a; } .un-b { --c: #1c6cf2; } .un-w { --c: #2b1048; }
+.un-card { display: block; flex: none; height: auto; border-radius: 14%/10%; }
+.un-card text { font-family: "Lilita One"; fill: #2b1048; text-anchor: middle; }
+.un-card .corner { fill: #fff8e4; } .un-card.un-y .corner { fill: #2b1048; }
+.un-mark { color: var(--c); }
+.un-pill { display: inline-flex; align-items: center; gap: 10px; padding: 7px 20px 7px 12px; border-radius: 40px; background: #fff8e4; color: #2b1048; font: 400 30px "Lilita One"; box-shadow: 0 0 0 5px var(--c); }
+.un-mat { position: absolute; left: 92px; top: 58px; width: 492px; height: 492px; border-radius: 50%; background: radial-gradient(circle at 40% 30%, #54308a, #2b1048 70%); border: 18px solid var(--c); box-shadow: 0 0 0 8px #fff8e4, 0 16px 0 8px #2b104833; }
+.un-way { position: absolute; left: 50px; top: 16px; width: 576px; height: 576px; color: #2b1048; }
+.un-drop { animation: un-drop 0.35s cubic-bezier(0.3, 1.4, 0.5, 1) both; }
+@keyframes un-drop { from { transform: translateY(-120px) rotate(-22deg) scale(1.25); } }
+.un-row { display: flex; align-items: center; gap: 14px; padding: 0 18px 0 10px; border-radius: 18px; background: #fff8e4; min-width: 0; }
+.un-row.on { background: #2b1048; color: #fff8e4; box-shadow: 0 0 0 5px #ffc400; }
+.un-n { display: flex; align-items: center; justify-content: center; flex: none; border-radius: 7px; background: #2b1048; border: 3px solid #fff8e4; outline: 3px solid #2b1048; color: #fff8e4; font-family: "Lilita One"; font-weight: 400; }
+.un-row.on .un-n { background: #fff8e4; color: #2b1048; border-color: #2b1048; outline-color: #fff8e4; }
+.un-uno { padding: 3px 12px; border-radius: 20px; background: #d91430; color: #fff; font: 400 24px "Lilita One"; white-space: nowrap; }
+
+/* The page never scrolls: only the hand does, so the top card and the buttons are always there. */
+.un.ggp { height: 100vh; height: 100dvh; min-height: 0; padding: 16px 14px max(14px, env(safe-area-inset-bottom)); background: linear-gradient(#efff9a, #a6e22e 45%); }
+.un-seats { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; flex: none; }
+.un-seats > span { flex: none; display: flex; align-items: center; gap: 6px; max-width: 150px; padding: 4px 6px 4px 11px; border-radius: 14px; background: #fff8e4; font-size: 15px; }
+.un-seats > span.on { background: #2b1048; color: #fff8e4; }
+.un-seats b { padding: 0 7px; border-radius: 9px; background: #2b1048; color: #fff8e4; } .un-seats .on b { background: #fff8e4; color: #2b1048; } .un-seats b.uno { background: #d91430; color: #fff; }
+.un-hand { flex: 1; min-height: 0; overflow-y: auto; display: grid; align-content: start; gap: 9px 6px; padding: 8px 5px; border-radius: 18px; background: #2b104821; }
+.gn .un-hand button { position: relative; display: block; padding: 0; background: none; border-radius: 9px; }
+.gn .un-hand button:disabled { opacity: 1; } .un-hand.mine button:disabled .un-card { opacity: 0.45; }
+.un-hand .un-card { width: 100%; }
+.un-hand .can { box-shadow: 0 0 0 3px #2b1048, 0 5px 0 3px #2b1048; }
+.un-hand .can::after { content: ""; position: absolute; right: -4px; top: -5px; width: 17px; height: 17px; border-radius: 50%; border: 3px solid #2b1048; background: #fff; }
+.un-pick { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.gn .un-pick button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; border-radius: 20px; background: var(--c); color: #fff8e4; font: 400 25px "Lilita One"; border: 5px solid #fff8e4; }
+.gn .un-pick .un-y { color: #2b1048; }
+.un-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; flex: none; }
+.ggp.un .gg-act:disabled { opacity: 1; background: #2b104824; color: #2b1048a8; }
+.ggp.un .gg-act { min-height: 60px; font-size: 22px; line-height: 1.05; overflow: hidden; text-overflow: ellipsis; }
+@media (prefers-reduced-motion: reduce) { .un-drop { animation: none; } }

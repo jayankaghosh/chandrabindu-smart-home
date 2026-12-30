@@ -1225,11 +1225,16 @@ HTTPS). Built to grow: the room is shared, each game adds only its rules and scr
 - **What a game may ask for** in its catalogue entry: `late` (join while it is played: Stack the tower), `photos`
   (players send photos, kept in memory for that game only: Photo hunt), `keep` (Tambola goes on with 2).
 - **House record** (Stack the tower): `data/gameRecords.json`, the only thing Game Nights saves.
-- Games so far: Find the liar, Tambola, Ludo, Stack the tower, Draw and guess, Defuse the bomb, Photo hunt, Mind range.
+- Games so far: Find the liar, Tambola, Ludo, Stack the tower, Draw and guess, Defuse the bomb, Photo hunt, Mind range, Uno.
 - **Mind range** (`mind`): exactly two. Each hides a number (1 to 100, 1,000 or 10,000, chosen on the TV) and they guess
   each other's in turns, told only higher or lower; the first to find it wins at once. A guess already ruled out is refused.
   Nobody at the phone: 90 s to hide (then the hub picks), 60 s a guess (then the turn passes). Who starts goes back and forth,
   rounds won add up while the room lasts, and `numbers` is in a view only at the end.
+- **Uno** (`uno`): 2 to 10, 108 cards, a card is two letters (`g7`, `rs`, `w`, `wf`: see `DECK`). Standard rules, no stacking; a Wild
+  draw four only when nothing of the colour is held (checked on the hub, so no challenge). 30 s a turn, then one is drawn and the turn
+  passes. "Uno" is pressed with two cards left on your turn, or late until someone presses Catch or the next player acts (`open`). Who
+  leaves puts their cards back in the pile. Only counts are public; `hand` and `can` are in that player's own `phone` view. The cards are
+  SVG (`uno/Cards.tsx`), each colour with its own mark. The phone page never scrolls, only the hand in it.
 
 ## 12. Environment variables
 
