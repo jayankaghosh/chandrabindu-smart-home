@@ -1200,7 +1200,7 @@ HTTPS). Built to grow: the room is shared, each game adds only its rules and scr
   Never import a game from the shared files (`tests/gameRoutes.test.mjs` checks). Opening a
   second game reloads the page so the first one's code goes.
 - **Adding a game:** a `catalog.ts` entry, rules implementing `Game` (`lib/games/engine.ts`)
-  with a test, the two screens in the game's own look, a cover in `shelf.tsx`, a line in both
+  with a test, the two screens in the game's own look, a cover and a scene in `shelf.tsx` (the scene fills the choosing page while the game is highlighted), a line in both
   loaders, and pictures as small WebP in `public/games/<id>/` (credits in `CREDITS.txt`).
 - **Lights guardrail** (`lib/games/lights.ts`): a game can only call `ctx.blink()`. Whatever
   it asks, one switch changes at most once a second and at most half as often as loop

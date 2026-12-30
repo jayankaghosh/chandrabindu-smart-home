@@ -16,16 +16,18 @@
 .gn-face { display: inline-flex; flex: none; align-items: center; justify-content: center; border-radius: 50%; background: #35565a center / cover; color: #fff; font-weight: 800; overflow: hidden; }
 
 .gn-shelf { background: #0d6e74 url("/games/wall.webp"); }
-.gn-row { position: relative; height: 258px; }
-.gn-row + .gn-row { margin-top: 7px; }
-.gn-plank { position: absolute; left: 0; right: 0; bottom: 0; height: 52px; background: url("/games/shelf.webp"); box-shadow: inset 0 6px 4px -2px #ffd9a055, 0 10px 14px #0006; }
-.gn-boxes { position: absolute; left: 64px; right: 70px; bottom: 9px; display: flex; gap: 12px; align-items: flex-end; }
-.gn-tv .gn-box { display: block; width: 155px; padding: 0; background: none; text-align: left; }
+/* Choosing a game: the highlighted one's scene fills the screen, and only its opacity ever moves. */
+.gn-scene { position: absolute; inset: 0; animation: gn-in 0.35s both; }
+@keyframes gn-in { from { opacity: 0; } }
+.gn-shade { position: absolute; inset: 0; background: linear-gradient(90deg, #000b, #0007 45%, #0000 72%), linear-gradient(0deg, #000a, #0000 48%); }
+.gn-facts { display: flex; gap: 28px; font-size: 24px; font-weight: 800; }
+.gn-facts span { display: flex; align-items: center; gap: 9px; }
+.gn-boxes { position: absolute; left: 0; right: 0; bottom: 14px; padding: 20px 64px; display: flex; gap: 11px; overflow-x: auto; scrollbar-width: none; }
+.gn-boxes::-webkit-scrollbar { display: none; }
+.gn-tv .gn-box { display: block; flex: none; scroll-margin: 0 64px; width: 155px; padding: 0; background: none; text-align: left; }
 .gn-tv .gn-box:focus { outline: none; }
 .gn-cover { display: block; position: relative; height: 210px; border-radius: 5px 5px 2px 2px; overflow: hidden; box-shadow: inset 7px 0 8px -3px #0005, inset 0 4px 2px #fff5; transition: transform 0.12s; }
 .gn-tv .gn-box:focus .gn-cover { transform: translateY(-6px) scale(1.04); outline: 5px solid #fff; }
-.gn-label { display: flex; justify-content: space-between; align-items: center; height: 33px; margin-top: 14px; padding: 0 11px; border-radius: 4px; background: #fff8e6; color: #2b1a0b; font-weight: 800; font-size: 20px; }
-.gn-label span { display: flex; align-items: center; gap: 6px; }
 
 .gn-veil { position: absolute; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; background: #041c1ed9; }
 .gn-card { width: 620px; padding: 40px 44px; border-radius: 22px; background: #fff8e6; color: #10292b; text-align: center; }
@@ -52,7 +54,7 @@
 .gn-phone input[type="text"] { width: 100%; height: 60px; border: 0; border-radius: 16px; padding: 0 18px; font: 700 20px Nunito, sans-serif; color: #10292b; background: #fff; }
 .gn-phone :focus-visible { outline: 4px solid #fff; outline-offset: 3px; }
 .gn-grow { flex: 1; min-height: 20px; }
-@media (prefers-reduced-motion: reduce) { .gn-wave { animation-duration: 0.01s; animation-delay: 2.5s; } .gn-cover { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .gn-wave { animation-duration: 0.01s; animation-delay: 2.5s; } .gn-cover { transition: none; } .gn-scene { animation: none; } }
 
 /* The base of a game's own pages. A game sets the variables on its .gg (TV) and .ggp (phone) and adds what is only its own.
    --show and --body: its letters. --ring: round a face. --card, --go, --soft: fills, each with its -ink. */
