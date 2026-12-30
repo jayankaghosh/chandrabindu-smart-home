@@ -1,2 +1,52 @@
-Fonts: Alfa Slab One, Lilita One and Nunito (SIL Open Font License 1.1), Special Elite (Apache License 2.0), from Google Fonts.
-Pictures: made for these games.
+Fonts, from Google Fonts: Abril Fatface, Alfa Slab One, Archivo, Archivo Black, Baloo 2, Barlow Condensed, Black Ops One, Bowlby One, Bungee, Figtree, Karla, Lilita One, Nunito, Rakkas, Rubik and Share Tech Mono (SIL Open Font License 1.1); Permanent Marker and Special Elite (Apache License 2.0).
+Pictures: made for these games, except the photographs in Too close, which are the puzzle:
+- a pineapple: Pineapple Fruit, by Patrycja Tomaszczyk, CC0, https://stocksnap.io/photo/pineapple-fruit-X0EC2UF71G
+- a cat: Cat with clipped ear (cropped).jpg, by Yu Tae-wook, CC0, https://commons.wikimedia.org/wiki/File:Cat_with_clipped_ear_(cropped).jpg
+- a coconut: Coconut-60395 - Hans Braxmeier.jpg, by Hans Braxmeier, CC0, https://commons.wikimedia.org/wiki/File:Coconut-60395_-_Hans_Braxmeier.jpg
+- a dandelion: Dandelion Seeds (Unsplash).jpg, by Danielle MacInnes dsmacinnes, CC0, https://commons.wikimedia.org/wiki/File:Dandelion_Seeds_(Unsplash).jpg
+- a dragonfly: Dragonfly on green (Unsplash).jpg, by Andre Mouton andremouton, CC0, https://commons.wikimedia.org/wiki/File:Dragonfly_on_green_(Unsplash).jpg
+- an elephant: Elephant in Africa (37478786891).jpg, by laurentmarx (Pixabay), CC0, https://commons.wikimedia.org/wiki/File:Elephant_in_Africa_(37478786891).jpg
+- a football: Soccer-490669 960 720.jpg, by Andy03, CC0, https://commons.wikimedia.org/wiki/File:Soccer-490669_960_720.jpg
+- a giraffe: Giraffe-958243 960 720.jpg, by 27707, CC0, https://commons.wikimedia.org/wiki/File:Giraffe-958243_960_720.jpg
+- a golf ball: Golf ball in grass.jpg, by Halodesigner, CC0, https://commons.wikimedia.org/wiki/File:Golf_ball_in_grass.jpg
+- an owl: Eurasian Eagle Owl Bubo Bubo Bird Up Close.jpg, by DomenicBlair, CC0, https://commons.wikimedia.org/wiki/File:Eurasian_Eagle_Owl_Bubo_Bubo_Bird_Up_Close.jpg
+- a parrot: Macaw-1416386.jpg, by Jake William Heckey, CC0, https://commons.wikimedia.org/wiki/File:Macaw-1416386.jpg
+- a peacock: Peacock feathers (Unsplash).jpg, by Andre Mouton andremouton, CC0, https://commons.wikimedia.org/wiki/File:Peacock_feathers_(Unsplash).jpg
+- a pine cone: Pine cone in winter (Unsplash).jpg, by Jeremiah Brashaw bradshawjg, CC0, https://commons.wikimedia.org/wiki/File:Pine_cone_in_winter_(Unsplash).jpg
+- a snail: Snail 2012a.jpg, by https://pixabay.com/en/users/Kathy2408-5562794/, CC0, https://commons.wikimedia.org/wiki/File:Snail_2012a.jpg
+- a bicycle: Bicycle (Unsplash).jpg, by Adrian Flores princecycling, CC0, https://commons.wikimedia.org/wiki/File:Bicycle_(Unsplash).jpg
+- blueberries: Blueberries10.jpg, by Stephanie Albert, CC0, https://commons.wikimedia.org/wiki/File:Blueberries10.jpg
+- a light bulb: Dream Bulb (Unsplash).jpg, by Hans Vivek rickyzden, CC0, https://commons.wikimedia.org/wiki/File:Dream_Bulb_(Unsplash).jpg
+- a burger: Close-up burger and fries.jpg, by slsmpl, CC0, https://commons.wikimedia.org/wiki/File:Close-up_burger_and_fries.jpg
+- a chess set: Chess-g4b3d3543b 1920.jpg, by Felix Mittermeier, CC0, https://commons.wikimedia.org/wiki/File:Chess-g4b3d3543b_1920.jpg
+- coins: Stacks of Coins.jpg, by Kevin Schneider, CC0, https://commons.wikimedia.org/wiki/File:Stacks_of_Coins.jpg
+- a doughnut: Bite of a Doughnut (Unsplash).jpg, by Thomas Kelley thkelley, CC0, https://commons.wikimedia.org/wiki/File:Bite_of_a_Doughnut_(Unsplash).jpg
+- eggs: Chicken eggs 2.jpg, by 이동원 lee, CC0, https://commons.wikimedia.org/wiki/File:Chicken_eggs_2.jpg
+- the Eiffel Tower: Eiffel-tower-356113.jpg, by mikebrice, CC0, https://commons.wikimedia.org/wiki/File:Eiffel-tower-356113.jpg
+- a flamingo: Flamingo closeup (Unsplash).jpg, by Carlota Vidal charlottephoto, CC0, https://commons.wikimedia.org/wiki/File:Flamingo_closeup_(Unsplash).jpg
+- garlic: Garlic-618400.jpg, by Adriano Gadini, CC0, https://commons.wikimedia.org/wiki/File:Garlic-618400.jpg
+- grapes: Grape bunch (Unsplash).jpg, by Rohit Tandon rohittandon, CC0, https://commons.wikimedia.org/wiki/File:Grape_bunch_(Unsplash).jpg
+- a guitar: Guitar on patterned blankets (Unsplash).jpg, by Junior Pereira juniorpereira, CC0, https://commons.wikimedia.org/wiki/File:Guitar_on_patterned_blankets_(Unsplash).jpg
+- a hedgehog: Hedgehog on grass in the morning.jpg, by byapryl, CC0, https://commons.wikimedia.org/wiki/File:Hedgehog_on_grass_in_the_morning.jpg
+- a keyboard: Keyboard-597007.jpg, by geralt, CC0, https://commons.wikimedia.org/wiki/File:Keyboard-597007.jpg
+- lemons: Lemons (Unsplash).jpg, by Clem Onojeghuo clemono2, CC0, https://commons.wikimedia.org/wiki/File:Lemons_(Unsplash).jpg
+- the Moon: Full moon by Labarbo.jpg, by Luiz Augusto Barbosa, CC0, https://commons.wikimedia.org/wiki/File:Full_moon_by_Labarbo.jpg
+- coloured pencils: Pencils-933224 640.jpg, by tookapic, CC0, https://commons.wikimedia.org/wiki/File:Pencils-933224_640.jpg
+- a piano: Piano keys by Hans Braxmeier.jpg, by Hans Braxmeier, CC0, https://commons.wikimedia.org/wiki/File:Piano_keys_by_Hans_Braxmeier.jpg
+- a horse: Lipizzaner-2891896.jpg, by strecosa, CC0, https://commons.wikimedia.org/wiki/File:Lipizzaner-2891896.jpg
+- popcorn: Bowl of Popcorn (Unsplash).jpg, by Alex Munsell alexmunsell, CC0, https://commons.wikimedia.org/wiki/File:Bowl_of_Popcorn_(Unsplash).jpg
+- raspberries: Close-up of raspberries on bush.jpg, by ulleo on Pixabay, CC0, https://commons.wikimedia.org/wiki/File:Close-up_of_raspberries_on_bush.jpg
+- a rope: Double rope up close (Unsplash).jpg, by Gwen Weustink aboeka, CC0, https://commons.wikimedia.org/wiki/File:Double_rope_up_close_(Unsplash).jpg
+- a sponge: Sponge-for-washing-1212612.jpg, by Robert Fotograf, CC0, https://commons.wikimedia.org/wiki/File:Sponge-for-washing-1212612.jpg
+- strawberries: Strawberries-1239306.jpg, by Robert Owen-Wahl (Meditations), CC0, https://commons.wikimedia.org/wiki/File:Strawberries-1239306.jpg
+- a sunflower: Elegant sunflower (Unsplash).jpg, by Olia Gozha olia, CC0, https://commons.wikimedia.org/wiki/File:Elegant_sunflower_(Unsplash).jpg
+- the Taj Mahal: Taj Mahal. Pixabay 3578009.jpg, by Makalu from Pixabay, CC0, https://commons.wikimedia.org/wiki/File:Taj_Mahal._Pixabay_3578009.jpg
+- a tiger: Tiger fangs (Unsplash).jpg, by Jessica Weiller jweiller, CC0, https://commons.wikimedia.org/wiki/File:Tiger_fangs_(Unsplash).jpg
+- a toucan: Toucan (Unsplash fr1MCFV4eSk).jpg, by Nick Karvounis nickkarvounis, CC0, https://commons.wikimedia.org/wiki/File:Toucan_(Unsplash_fr1MCFV4eSk).jpg
+- a tortoise: Tortoise-1687664.jpg, by Aytan, CC0, https://commons.wikimedia.org/wiki/File:Tortoise-1687664.jpg
+- a typewriter: Red typewriter on black (Unsplash).jpg, by Luca Bravo lucabravo, CC0, https://commons.wikimedia.org/wiki/File:Red_typewriter_on_black_(Unsplash).jpg
+- an umbrella: Umbrella-65485.jpg, by stux, CC0, https://commons.wikimedia.org/wiki/File:Umbrella-65485.jpg
+- a waffle: Fruit waffles and coffee (Unsplash).jpg, by Joseph Gonzalez miracletwentyone, CC0, https://commons.wikimedia.org/wiki/File:Fruit_waffles_and_coffee_(Unsplash).jpg
+- walnuts: Pile of walnuts.jpg, by helee54 on Pixabay, CC0, https://commons.wikimedia.org/wiki/File:Pile_of_walnuts.jpg
+- watermelon: Pieces of Watermelon (Unsplash).jpg, by Neha Deshmukh nehadeshmukh, CC0, https://commons.wikimedia.org/wiki/File:Pieces_of_Watermelon_(Unsplash).jpg
+- a zebra: Zebra-stripes-black-and-white-zoo-39245.jpg, by igorowitsch, CC0, https://commons.wikimedia.org/wiki/File:Zebra-stripes-black-and-white-zoo-39245.jpg
