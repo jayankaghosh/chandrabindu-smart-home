@@ -1205,6 +1205,8 @@ HTTPS). Built to grow: the room is shared, each game adds only its rules and scr
 - **Look:** shiny vinyl toys, between childhood cartoon and real, on bright saturated
   backdrops (`--rays` and `--dots` in `games.css`, or a toy scene). No photographs,
   no brown wood, no grey. Each game keeps its own colours and fonts.
+- **Choosing page with many games:** a box draws its picture only while it is on screen or within
+  one screen of it (`Art` in `shelf.tsx`), so the number of games doesn't add to a TV's memory.
 - **Any screen shape:** pages are drawn on 1280x720 but must fill every window. `--bx`/`--by`
   (`games.css`) are the room left at the sides and above/below; a page's background runs into it by
   itself, `gn-bleed` is for full-screen layers and `gn-low` for bottom strips. Never write a bare
