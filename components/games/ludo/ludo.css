@@ -1,0 +1,23 @@
+@font-face { font-family: Bungee; src: url("/games/fonts/bungee.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: Rubik; font-weight: 500 700; src: url("/games/fonts/rubik.woff2") format("woff2"); font-display: swap; }
+.ld { --show: Bungee; --body: Rubik; --ink: #fff; --ring: #fffaf0; --card: #fffaf0; --card-ink: #2b1a0b; --go: #d32f2f; --go-ink: #fff; --soft: #fffaf0; --soft-ink: #2b1a0b; --line: #1c0f07; --on: #fffaf0; --on-ink: #2b1a0b; --round: 12px; background: #3a2413 url("/games/wood.webp"); }
+.gg.ld { background: linear-gradient(90deg, #0000, #0006), #3a2413 url("/games/wood.webp"); }
+.ld .red, .ld.red { --c: #d32f2f; --d: #7f1414; --i: #fff; } .ld .green, .ld.green { --c: #1e9e54; --d: #0b5a2c; --i: #fff; } .ld .yellow, .ld.yellow { --c: #f0b400; --d: #946c00; --i: #241a00; } .ld .blue, .ld.blue { --c: #1c6dd0; --d: #0b3d80; --i: #fff; }
+.gn-tv .ld-seat { width: 100%; height: 168px; display: flex; align-items: center; gap: 18px; padding: 16px; border-radius: 14px; background: var(--c); color: var(--i); text-align: left; }
+.ld-die { display: grid; grid-template-columns: repeat(3, 1fr); place-items: center; flex: none; background: linear-gradient(140deg, #fff, #efe6d2 60%, #cdbf9f); }
+.ld-die span { width: 62%; aspect-ratio: 1; border-radius: 50%; }
+.ld-die .dot { background: #141414; }
+.ld-die.rolling { animation: ld-roll 0.15s linear infinite; }
+@keyframes ld-roll { 50% { transform: rotate(14deg) translateY(-6%); } }
+.ld-token { position: absolute; left: 0; top: 0; width: 44px; height: 52px; transition: transform 0.13s linear; will-change: transform; }
+.ld-token.far { transition-duration: 0.45s; }
+.ld-token img { display: block; width: 100%; height: 100%; }
+.ld-token b { position: absolute; right: -9px; top: -7px; width: 25px; height: 25px; display: flex; align-items: center; justify-content: center; border-radius: 50%; border: 2px solid #111; background: #fff; color: #111; font: 400 15px Bungee; }
+.ld-token.can::before { content: ""; position: absolute; left: -5px; top: 3px; width: 46px; height: 46px; border: 4px solid #111; border-radius: 50%; background: #fff; }
+.ld-token.can img { position: relative; }
+.gn .ldp-pick { width: 100%; min-height: 78px; padding: 8px 16px; display: flex; align-items: center; gap: 16px; border-radius: 14px; background: #fffaf0; color: #2b1a0b; text-align: left; }
+.ldp-pick i { width: 46px; height: 46px; flex: none; display: flex; align-items: center; justify-content: center; border-radius: 50%; border: 3px solid #111; background: #fff; color: #111; font: 400 21px Bungee; }
+.ldp-pick b { display: block; font-size: 20px; } .ldp-pick small { font-size: 17px; font-weight: 500; }
+.gn .ldp-pick.on { background: var(--c); color: var(--i); outline: 4px solid #fff; }
+.gn .ldp-pick:disabled { background: #1c0f07; color: #fff; } .ldp-pick:disabled i { background: none; border-color: #fff; color: #fff; }
+@media (prefers-reduced-motion: reduce) { .ld-die.rolling { animation: none; } .ld-token { transition: none; } }

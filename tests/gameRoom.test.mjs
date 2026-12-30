@@ -289,3 +289,98 @@ test("names and selfies are checked", async (t) => {
   assert.equal(room.photo(ids[0]).type, "image/jpeg");
   assert.equal(room.join({ name: "x".repeat(80), code }).token.length, 32);
 });
+
+/** A game that takes latecomers and photos, tells the time it lost to a pause, and feeds a growing list. */
+async function late(t, how) {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: 1_000_000 });
+  const lights = { use() {}, blink() {} };
+  const game = {
+    start: (ctx, last, how) => ({ how: how ?? last?.how, log: [], list: [], turn: 1, photos: [] }),
+    act: (s, a, ctx) => {
+      if (a.by === "come") s.log.push(`come ${ctx.name(a.id)}`);
+      if (a.by === "back") s.log.push(`back ${a.ms}`);
+      if (a.by !== "player") return;
+      if (a.type === "add") s.list.push(...a.data);
+      if (a.type === "new") { s.turn++; s.list = []; }
+      if (a.type === "snap") s.photos.push(a.data.photo);
+      if (a.type === "bin") ctx.drop(s.photos[0]);
+      if (a.type === "end") ctx.finish();
+    },
+    tv: (s) => ({ how: s.how, log: s.log, photos: s.photos }),
+    phone: () => ({}),
+    feed: (s, id) => (id === null ? { id: `t${s.turn}`, items: s.list } : null),
+  };
+  const room = new Room({ load: async () => game, lights });
+  const seen = [];
+  room.attach({ host: true }, (json) => seen.push(JSON.parse(json)));
+  const go = async () => { t.mock.timers.tick(40); await new Promise((r) => setImmediate(r)); t.mock.timers.tick(40); };
+  const join = (name) => room.idOf(room.join({ name, photo: PHOTO, code: room.code }).token);
+  return { room, seen, go, join, last: () => seen.at(-1) };
+}
+
+test("a game that takes latecomers hears of them, others keep them for the next game", async (t) => {
+  const { room, go, join, last } = await late(t);
+  await room.host({ do: "pick", game: "tower" });
+  join("Riya");
+  await room.host({ do: "start", how: { turns: 3 } });
+  join("Arjun");
+  await go();
+  assert.deepEqual(last().view.log, ["come Arjun"]);
+  assert.deepEqual(last().view.how, { turns: 3 });
+});
+
+test("a pause tells the game how long it was", async (t) => {
+  const { room, go, join, last } = await late(t);
+  await room.host({ do: "pick", game: "tower" });
+  join("Riya");
+  await room.host({ do: "start" });
+  await room.host({ do: "pause" });
+  t.mock.timers.tick(5000);
+  await room.host({ do: "resume" });
+  await go();
+  assert.deepEqual(last().view.log, ["back 5000"]);
+});
+
+test("a photo in a tap is kept by the room, named to the game, and gone with it", async (t) => {
+  const { room, go, join, last } = await late(t);
+  await room.host({ do: "pick", game: "photo" });
+  const ids = ["Riya", "Arjun", "Dida"].map(join);
+  await room.host({ do: "start" });
+  room.act(ids[0], { type: "snap", data: { photo: PHOTO } });
+  room.act(ids[1], { type: "snap", data: { photo: "data:text/html;base64,PGI+" } });
+  room.act(ids[1], { type: "snap", data: { photo: PHOTO } });
+  await go();
+  const [a, b] = last().view.photos;
+  assert.equal(last().view.photos.length, 2);
+  assert.ok(room.photo(a).bytes.length && !JSON.stringify(last()).includes("base64"));
+  room.act(ids[0], { type: "bin" });
+  assert.equal(room.photo(a), undefined);
+  await room.host({ do: "quit" });
+  assert.equal(room.photo(b), undefined);
+});
+
+test("a growing list is sent in pieces, whole to a screen that comes back, and starts again with a new name", async (t) => {
+  const { room, seen, go, join, last } = await late(t);
+  await room.host({ do: "pick", game: "draw" });
+  const [riya] = ["Riya", "Arjun"].map(join);
+  await room.host({ do: "start" });
+  await go();
+  room.act(riya, { type: "add", data: [1, 2] });
+  await go();
+  assert.deepEqual(last().feed, { id: "t1", from: 0, items: [1, 2] });
+  room.act(riya, { type: "add", data: [3] });
+  await go();
+  assert.deepEqual(last().feed, { id: "t1", from: 2, items: [3] });
+  const n = seen.length;
+  room.act(riya, { type: "add", data: [] });
+  await go();
+  assert.equal(seen.length, n);
+  const other = [];
+  room.attach({ host: true }, (json) => other.push(JSON.parse(json)));
+  await go();
+  assert.deepEqual(other.at(-1).feed.items, [1, 2, 3]);
+  room.act(riya, { type: "new" });
+  room.act(riya, { type: "add", data: [9] });
+  await go();
+  assert.deepEqual(last().feed, { id: "t2", from: 0, items: [9] });
+});

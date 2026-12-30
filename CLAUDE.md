@@ -1213,7 +1213,10 @@ HTTPS). Built to grow: the room is shared, each game adds only its rules and scr
 - **Light on old devices:** no blur, no framer-motion, no house background (`data-ui="games"`
   is stamped in `app/layout.tsx`), textures pre-made. The TV page is one 1280x720 drawing
   scaled to the screen; `useRemote.ts` moves the focus with the arrow keys.
-- Games so far: Find the liar.
+- **What a game may ask for** in its catalogue entry: `late` (join while it is played: Stack the tower), `photos`
+  (players send photos, kept in memory for that game only: Photo hunt), `keep` (Tambola goes on with 2).
+- **House record** (Stack the tower): `data/gameRecords.json`, the only thing Game Nights saves.
+- Games so far: Find the liar, Tambola, Ludo, Stack the tower, Draw and guess, Defuse the bomb, Photo hunt.
 
 ## 12. Environment variables
 

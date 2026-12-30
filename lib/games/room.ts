@@ -1,22 +1,25 @@
-// The one room of a game night: who is here, which game is on, and what each screen may see. All in memory, nothing on
-// disk. People belong to one game: each game picked has its own code to scan, and when it is stopped everyone is let
+// The one room of a game night: who is here, which game is on, and what each screen may see. All in memory: only a
+// house record goes to disk. People belong to one game: each game picked has its own code to scan, and when it is stopped everyone is let
 // out and their selfies are gone. Screens only draw what they are sent and send back taps; the rules, clocks
 // and secrets stay here.
 import crypto from "node:crypto";
 import { gameInfo, keepOf } from "./catalog.ts";
-import type { Act, Ctx, Game } from "./engine.ts";
+import type { Act, Ctx, Game, GameRecord } from "./engine.ts";
 
-interface Player { id: string; token: string; name: string; photo?: { type: string; bytes: Buffer }; rev: number; wave?: { what: string; n: number } }
+interface Photo { type: string; bytes: Buffer }
+interface Player { id: string; token: string; name: string; photo?: Photo; rev: number; wave?: { what: string; n: number } }
 type Who = { host: true } | { player: string | null; code?: string };
-type Screen = { who: Who; send: (json: string) => void; last: string };
-interface Playing { id: string; game: Game; state: unknown; ids: string[]; finished: boolean; paused: boolean; lobby?: boolean; short?: string; clock?: Clock }
+type Screen = { who: Who; send: (json: string) => void; last: string; fed?: { id: string; n: number } };
+interface Playing { id: string; game: Game; state: unknown; ids: string[]; finished: boolean; paused: boolean; pausedAt: number; lobby?: boolean; short?: string; photos: Map<string, Photo>; clock?: Clock }
 interface Clock { type: string; endsAt: number; left: number; timer?: ReturnType<typeof setTimeout> }
-interface Deps { load(id: string): Promise<Game>; lights: { use(roomId: string | null): unknown; blink(): void } }
-export type HostAsk = { do: string; game?: unknown; id?: unknown; type?: unknown; data?: unknown; room?: unknown };
+interface Deps { load(id: string): Promise<Game>; lights: { use(roomId: string | null): unknown; blink(): void }; records?: { get(game: string): GameRecord | null; set(game: string, r: GameRecord): void } }
+export type HostAsk = { do: string; game?: unknown; id?: unknown; type?: unknown; data?: unknown; room?: unknown; how?: unknown };
 
 const MAX_PEOPLE = 40;
 const MAX_SCREENS = 100;
 const MAX_PHOTO = 300_000;
+/** Photos kept in one game, at about 100 KB each. */
+const MAX_PHOTOS = 60;
 const NAME_MAX = 16;
 const FLUSH_MS = 20;
 /** A TV page that reloads is back well within this. */
@@ -29,7 +32,7 @@ export const WAVES = ["laugh", "clap", "heart", "party"];
 const cleanName = (n: unknown) => (typeof n === "string" ? [...n.normalize("NFKC").replace(/[\s\p{C}]+/gu, " ").trim()].slice(0, NAME_MAX).join("").trim() : "");
 
 /** A small JPEG, which is what the phone makes of the selfie. Nothing else is kept or served. */
-function readPhoto(v: unknown): { type: string; bytes: Buffer } | null {
+function readPhoto(v: unknown): Photo | null {
   const m = typeof v === "string" && v.length <= MAX_PHOTO ? /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(v) : null;
   const bytes = m && Buffer.from(m[1], "base64");
   return bytes && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff ? { type: "image/jpeg", bytes } : null;
@@ -80,6 +83,11 @@ export class Room {
     const max = gameInfo(this.picked)?.max;
     if (max && this.inNext().length >= max) this.out.add(p.id);
     this.people.set(p.id, p);
+    const g = this.playing;
+    if (g && !g.finished && gameInfo(g.id)?.late) {
+      g.ids = [...g.ids, p.id];
+      this.run({ by: "come", id: p.id });
+    }
     this.changed();
     return { token: p.token };
   }
@@ -99,7 +107,12 @@ export class Room {
   }
 
   photo(id: string) {
-    return this.people.get(id)?.photo;
+    return this.people.get(id)?.photo ?? this.playing?.photos.get(id);
+  }
+
+  /** The game being played asks for photos, so a tap may carry one. */
+  get takesPhotos(): boolean {
+    return !!gameInfo(this.playing?.id)?.photos;
   }
 
   /** Without this many the game is over, so a game's own rules never see fewer. */
@@ -135,7 +148,17 @@ export class Room {
     }
     const g = this.playing;
     if (!g || g.paused || g.finished || !g.ids.includes(id)) return;
-    this.run({ by: "player", id, type: a.type, data: a.data });
+    let data = a.data;
+    const sent = (data as { photo?: unknown } | null | undefined)?.photo;
+    if (sent !== undefined) {
+      // The game only ever sees the name the photo is kept under.
+      const photo = this.takesPhotos && g.photos.size < MAX_PHOTOS ? readPhoto(sent) : null;
+      if (!photo) return;
+      const key = crypto.randomBytes(9).toString("base64url");
+      g.photos.set(key, photo);
+      data = { ...(data as object), photo: key };
+    }
+    this.run({ by: "player", id, type: a.type, data });
   }
 
   // ---- the host's remote. Returns what is wrong in plain words, or null.
@@ -159,7 +182,7 @@ export class Room {
         break;
       }
       case "start":
-        return this.start();
+        return this.start(a.how);
       case "sit":
         if (!this.people.has(id)) break;
         if (!this.out.delete(id)) this.out.add(id);
@@ -177,6 +200,7 @@ export class Room {
       case "resume":
         if (g?.paused) {
           g.paused = false;
+          this.run({ by: "back", ms: Date.now() - g.pausedAt });
           if (g.clock) this.after(g, Math.max(500, g.clock.left), g.clock.type);
         }
         break;
@@ -201,6 +225,7 @@ export class Room {
     const g = this.playing;
     if (!g || g.finished || g.paused) return;
     g.paused = true;
+    g.pausedAt = Date.now();
     if (g.clock) { clearTimeout(g.clock.timer); g.clock.left = g.clock.endsAt - Date.now(); }
   }
 
@@ -208,7 +233,7 @@ export class Room {
     return [...this.people.keys()].filter((id) => !this.out.has(id));
   }
 
-  private async start(): Promise<string | null> {
+  private async start(how?: unknown): Promise<string | null> {
     const info = gameInfo(this.picked);
     const last = this.playing;
     if (!info || this.starting || (last && !last.finished)) return "That game can't be started now.";
@@ -219,11 +244,11 @@ export class Room {
       const ids = this.inNext();
       if (ids.length < info.min) return `${info.name} needs ${info.min} ${info.min === 1 ? "player" : "players"}.`;
       if (info.max && ids.length > info.max) return `Only ${info.max} can play ${info.name}. Tap someone to let them sit this one out.`;
-      const g: Playing = { id: info.id, game, state: undefined, ids, finished: false, paused: false };
+      const g: Playing = { id: info.id, game, state: undefined, ids, finished: false, paused: false, pausedAt: 0, photos: new Map() };
       this.playing = g;
       this.oops = false;
       void this.deps.lights.use(this.lightsRoom);
-      this.guard(() => { g.state = game.start(this.ctx(g), last?.state as never); });
+      this.guard(() => { g.state = game.start(this.ctx(g), last?.state as never, how); });
     } catch (e) {
       console.error("[games]", e);
       return "That game didn't open. Try again.";
@@ -262,6 +287,10 @@ export class Room {
       after: (ms, type) => this.after(g, ms, type),
       stop: () => this.stop(g),
       finish: () => { this.stop(g); g.finished = true; },
+      now: Date.now,
+      drop: (photo) => void g.photos.delete(photo),
+      record: () => this.deps.records?.get(g.id) ?? null,
+      keep: (r) => this.deps.records?.set(g.id, r),
       random: Math.random,
       shuffle: (list) => {
         const l = [...list];
@@ -352,12 +381,22 @@ export class Room {
   }
 
   private show(s: Screen): void {
-    let json = "";
-    this.guard(() => { json = JSON.stringify("host" in s.who ? this.tv() : this.phone(s.who.player, s.who.code)); });
-    if (!json || json === s.last) return;
+    let json = "", feed = "";
+    this.guard(() => {
+      json = JSON.stringify("host" in s.who ? this.tv() : this.phone(s.who.player, s.who.code));
+      const g = this.playing, id = "host" in s.who ? null : s.who.player;
+      if (!g || g.lobby || g.short || !("host" in s.who || g.ids.includes(id!))) return;
+      const f = g.game.feed?.(g.state, id);
+      if (!f) return;
+      const same = s.fed?.id === f.id, from = same ? s.fed!.n : 0;
+      if (same && from === f.items.length) return;
+      feed = `"feed":${JSON.stringify({ id: f.id, from, items: f.items.slice(from) })},`;
+      s.fed = { id: f.id, n: f.items.length };
+    });
+    if (!json || (json === s.last && !feed)) return;
     s.last = json;
     // Each screen works out the clock from the difference between `now` and its own time.
-    s.send(`{"now":${Date.now()},${json.slice(1)}`);
+    s.send(`{"now":${Date.now()},${feed}${json.slice(1)}`);
   }
 
   private shared() {

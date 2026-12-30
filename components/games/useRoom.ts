@@ -19,14 +19,22 @@ export function useRoom<T extends { endsAt: number | null }>(query: string, onBe
       clearTimeout(silent);
       silent = setTimeout(() => { setLost(true); again(); }, SILENT_MS);
     };
+    let skew = Infinity;
+    let feed: { id: string; items: unknown[] } | null = null;
     const es = new EventSource(`/api/games/events?${query}`);
     heard();
     es.addEventListener("beat", () => { heard(); onBeat?.(); });
     es.onmessage = (e) => {
       heard();
-      const m = JSON.parse(e.data) as T & { now: number };
+      const { now, feed: more, ...m } = JSON.parse(e.data) as T & { now: number; feed?: { id: string; from: number; items: unknown[] } };
+      if (more) {
+        if (!more.from || !feed) feed = { id: more.id, items: more.items };
+        else feed.items.push(...more.items);
+      }
+      // The message that travelled fastest tells the time best.
+      skew = Math.min(skew, Date.now() - now);
       // A phone's own time can be minutes off, so the clock is moved into it.
-      setRoom({ ...m, endsAt: m.endsAt === null ? null : m.endsAt + Date.now() - m.now });
+      setRoom({ ...(m as unknown as T), skew, feed, endsAt: m.endsAt === null ? null : (m.endsAt as number) + skew });
       setLost(false);
     };
     es.onerror = () => {
