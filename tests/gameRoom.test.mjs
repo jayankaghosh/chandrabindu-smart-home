@@ -1,6 +1,7 @@
 // The room every game is played in: joining, coming back, secrets, clocks, pausing, leaving.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { fresh, levelOf } from "../lib/games/engine.ts";
 import { Room } from "../lib/games/room.ts";
 
 const PHOTO = `data:image/jpeg;base64,${Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]).toString("base64")}`;
@@ -383,4 +384,38 @@ test("a growing list is sent in pieces, whole to a screen that comes back, and s
   room.act(riya, { type: "add", data: [9] });
   await go();
   assert.deepEqual(last().feed, { id: "t2", from: 0, items: [9] });
+});
+
+test("what the house has had doesn't come back until everything has been seen, longest ago first", () => {
+  const all = ["a", "b", "c", "d", "e"];
+  let used = [];
+  const ctx = { used: () => used, use: (l) => { used = l; }, shuffle: (l) => [...l].reverse() };
+  const first = fresh(ctx, all, 3, (x) => x), second = fresh(ctx, all, 2, (x) => x);
+  assert.deepEqual([...first, ...second].sort(), all);
+  assert.deepEqual(fresh(ctx, all, 2, (x) => x), first.slice(0, 2));
+  assert.equal(new Set(used).size, 5);
+  assert.equal(used.length, 5);
+});
+
+test("what the house has had is still known on another evening", async () => {
+  const disk = {}, got = [];
+  const used = { get: (id) => disk[id] ?? null, set: (id, l) => { disk[id] = l; } };
+  const game = { ...toy, start: (ctx) => { got.push(ctx.used()); ctx.use(["word"]); return { taps: {}, rounds: 1, gone: [], over: false }; } };
+  for (let night = 0; night < 2; night++) {
+    const room = new Room({ load: async () => game, lights: { use() {}, blink() {} }, used });
+    const off = room.attach({ host: true }, () => {});
+    await room.host({ do: "pick", game: "tower" });
+    assert.ok(room.join({ name: "Riya", code: room.code }).token);
+    assert.equal(await room.host({ do: "start" }), null);
+    await room.host({ do: "quit" });
+    off();
+  }
+  assert.deepEqual(got, [[], ["word"]]);
+});
+
+test("how hard a game is stays as it was when played again, and is tricky unless asked", () => {
+  assert.equal(levelOf(undefined), "hard");
+  assert.equal(levelOf({ level: "easy" }), "easy");
+  assert.equal(levelOf(undefined, { level: "easy" }), "easy");
+  assert.equal(levelOf({ level: "silly" }, { level: "easy" }), "easy");
 });

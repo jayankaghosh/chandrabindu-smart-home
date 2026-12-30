@@ -11,7 +11,7 @@ export type Act =
   | { by: "come"; id: string }
   | { by: "back"; ms: number };
 
-/** The best anyone in this house ever did in a game. The only thing a game leaves behind. */
+/** The best anyone in this house ever did in a game. */
 export interface GameRecord { score: number; name: string; at: number }
 
 export interface Ctx {
@@ -28,6 +28,9 @@ export interface Ctx {
   drop(photo: string): void;
   record(): GameRecord | null;
   keep(record: GameRecord): void;
+  /** Words, pictures and the like this house has already had in this game, on other evenings too, and how to add to them: the whole list each time. */
+  used(): string[];
+  use(list: string[]): void;
   random(): number;
   shuffle<T>(list: readonly T[]): T[];
   /** The house lights the host lent the game. Does nothing when there are none. See lights.ts for the limit. */
@@ -47,4 +50,20 @@ export interface Game<S = any> {
    * starts it again. `null` asks for the TV's.
    */
   feed?(s: S, player: string | null): { id: string; items: readonly unknown[] } | null;
+}
+
+/** How hard the host wants it: relaxed for a table with children, tricky for grown-ups. Playing again keeps it. */
+export type Level = "easy" | "hard";
+export const levelOf = (how: unknown, last?: { level?: Level }): Level => {
+  const asked = (how as { level?: unknown } | undefined)?.level;
+  return asked === "easy" || asked === "hard" ? asked : last?.level ?? "hard";
+};
+/** `n` things the house hasn't had yet. When they run out it starts over, with the longest ago first. */
+export function fresh<T>(ctx: Pick<Ctx, "used" | "use" | "shuffle">, all: readonly T[], n: number, name: (x: T) => string): T[] {
+  const used = ctx.used(), at = new Map(used.map((u, i) => [u, i]));
+  const unseen = ctx.shuffle(all.filter((x) => !at.has(name(x))));
+  const again = all.filter((x) => at.has(name(x))).sort((a, b) => at.get(name(a))! - at.get(name(b))!);
+  const got = [...unseen, ...again].slice(0, n), names = got.map(name);
+  ctx.use([...used.filter((u) => !names.includes(u)), ...names]);
+  return got;
 }

@@ -7,6 +7,7 @@ import { getStatusLocal, setCommandLocal } from "../local";
 import { logAction } from "../logger";
 import { isChildLock } from "../panelLock";
 import { getCatalogDevice, getDeviceRoomId, getModel } from "../store";
+import { writeSafe } from "../writeSafe";
 import type { Game, GameRecord } from "./engine";
 import { GameLights, type Bulb } from "./lights";
 import { Room } from "./room";
@@ -42,17 +43,19 @@ export async function lightRooms(): Promise<{ id: string; name: string; bulbs: B
     .filter((r) => r.bulbs.length);
 }
 
-/** The house records, one a game. */
-const RECORDS = path.join(process.cwd(), "data", "gameRecords.json");
-const records = {
-  all(): Record<string, GameRecord> {
-    try { return JSON.parse(fs.readFileSync(RECORDS, "utf8")); } catch { return {}; }
-  },
-  get: (id: string): GameRecord | null => records.all()[id] ?? null,
-  set(id: string, r: GameRecord): void {
-    try { fs.writeFileSync(RECORDS, JSON.stringify({ ...records.all(), [id]: r })); } catch (e) { console.error("[games]", e); }
-  },
-};
+/** One thing kept for each game, in a file of its own. */
+function shelf<T>(name: string) {
+  const file = path.join(process.cwd(), "data", name);
+  const all = (): Record<string, T> => {
+    try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return {}; }
+  };
+  return {
+    get: (id: string): T | null => all()[id] ?? null,
+    set(id: string, v: T): void {
+      try { writeSafe(file, JSON.stringify({ ...all(), [id]: v })); } catch (e) { console.error("[games]", e); }
+    },
+  };
+}
 
 function makeRoom(): Room {
   const lights = new GameLights({
@@ -71,7 +74,8 @@ function makeRoom(): Room {
   });
   return new Room({
     load: async (id) => (await LOAD[id]()).default,
-    records,
+    records: shelf<GameRecord>("gameRecords.json"),
+    used: shelf<string[]>("gameUsed.json"),
     lights: {
       blink: () => lights.blink(),
       async use(roomId) {
