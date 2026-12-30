@@ -26,8 +26,9 @@ export const GAMES: GameInfo[] = [
   { id: "draw", name: "Draw and guess", min: 2, max: 8, place: "couch", minutes: 15, line: "Terrible art, proudly hung." },
   { id: "ludo", name: "Ludo", min: 2, max: 4, place: "couch", minutes: 30, line: "The board on the TV, the dice in your hand." },
   { id: "tower", name: "Stack the tower", min: 1, max: null, place: "couch", minutes: 10, late: true, line: "One block, one tap, one chance." },
+  { id: "mind", name: "Mind range", min: 2, max: 2, place: "couch", minutes: 5, line: "Hide a number. Find theirs first." },
 ];
 
 export const gameInfo = (id: unknown): GameInfo | undefined => GAMES.find((g) => g.id === id);
 export const keepOf = (g: GameInfo) => g.keep ?? g.min;
-export const playersText = (g: GameInfo) => (g.max === null ? `${g.min} or more` : `${g.min} to ${g.max} players`);
+export const playersText = (g: GameInfo) => (g.max === null ? `${g.min} or more` : g.min === g.max ? `${g.min} players` : `${g.min} to ${g.max} players`);

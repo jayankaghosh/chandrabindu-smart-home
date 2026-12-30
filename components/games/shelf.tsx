@@ -39,6 +39,7 @@ export const COVERS: Record<string, { bg: string; ink: string; art: ReactNode; s
   draw: { bg: "#7a35e8", ink: "#fff", art: <Art src="draw/cover" />, scene: "radial-gradient(circle at 74% 34%, #c59bff, #0000 55%), var(--dots), #6a2bd9", pic: <Prop src="draw/cover" w={400} /> },
   ludo: { bg: "#0a86a8", ink: "#fff", art: <Art src="ludo/cover" />, scene: "radial-gradient(circle at 74% 34%, #5fe0ee, #0000 55%), var(--rays), #0a86a8", pic: <Prop src="ludo/front" w={560} h={514} right={30} top={10} /> },
   tower: { bg: "#c2308f", ink: "#fff", art: <Art src="tower/cover" />, scene: '#3a1494 url("/games/tower/sky.webp") 50% 100% / cover', pic: <Prop src="tower/front" w={400} h={443} top={40} /> },
+  mind: { bg: "#ff2d95", ink: "#fff", art: <Art src="mind/front" />, scene: '#5a17b8 url("/games/mind/stage.webp") center / cover', pic: <Prop src="mind/front" w={410} top={56} /> },
 };
 
 const Wait = () => <div style={{ position: "absolute", inset: 0 }} aria-busy />;
@@ -52,6 +53,7 @@ export const TV: Record<string, () => Promise<{ default: TvGame }>> = {
   draw: () => import("./draw/Tv"),
   ludo: () => import("./ludo/Tv"),
   tower: () => import("./tower/Tv"),
+  mind: () => import("./mind/Tv"),
 };
 export const PHONE: Record<string, PhoneGame> = {
   liar: dynamic(() => import("./liar/Phone"), { ssr: false, loading: Wait }) as PhoneGame,
@@ -61,4 +63,5 @@ export const PHONE: Record<string, PhoneGame> = {
   draw: dynamic(() => import("./draw/Phone"), { ssr: false, loading: Wait }) as PhoneGame,
   ludo: dynamic(() => import("./ludo/Phone"), { ssr: false, loading: Wait }) as PhoneGame,
   tower: dynamic(() => import("./tower/Phone"), { ssr: false, loading: Wait }) as PhoneGame,
+  mind: dynamic(() => import("./mind/Phone"), { ssr: false, loading: Wait }) as PhoneGame,
 };

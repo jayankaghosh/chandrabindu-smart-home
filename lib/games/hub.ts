@@ -20,6 +20,7 @@ const LOAD: Record<string, () => Promise<{ default: Game }>> = {
   draw: () => import("./draw"),
   ludo: () => import("./ludo"),
   tower: () => import("./tower"),
+  mind: () => import("./mind"),
 };
 
 const untouchable = (deviceId: string, code: string) =>
