@@ -3,7 +3,7 @@
 @font-face { font-family: "Barlow Condensed"; font-weight: 600; src: url("/games/fonts/barlow-condensed.woff2") format("woff2"); font-display: swap; }
 .bb { --show: "Black Ops One"; --body: "Barlow Condensed"; --ink: #191b16; --ring: #ffd23f; --card: #fff; --card-ink: #191b16; --go: #191b16; --go-ink: #ffd23f; --soft: #fff; --soft-ink: #191b16; --line: #191b16; --line-ink: #fff; --on: #ffd23f; --on-ink: #191b16; --round: 10px; background: #e8702f url("/games/bomb/wall.webp"); }
 .bb.night { --ink: #fff; --go: #ffd23f; --go-ink: #191b16; --soft: #3f4537; --soft-ink: #fff; background: radial-gradient(#0000, #000b), #2a1a0e url("/games/wood.webp"); }
-.bb-tape { position: absolute; left: 0; right: 0; height: 36px; background: repeating-linear-gradient(-45deg, #191b16 0 26px, #ffd23f 26px 52px); }
+.bb-tape { position: absolute; left: calc(0px - var(--bx)); right: calc(0px - var(--bx)); height: 36px; background: repeating-linear-gradient(-45deg, #191b16 0 26px, #ffd23f 26px 52px); }
 .bb-blue { background: repeating-linear-gradient(0deg, #ffffff1f 0 1px, #0000 1px 24px), repeating-linear-gradient(90deg, #ffffff1f 0 1px, #0000 1px 24px), #1f5fa8; color: #fff; }
 .bb-mono { font-family: "Share Tech Mono", monospace; font-weight: 400; }
 .bb-case { position: absolute; left: 60px; right: 60px; top: 104px; height: 500px; border-radius: 26px; background: linear-gradient(#7d866b, #5b6350); box-shadow: inset 0 5px 0 #a4ad91, inset 0 -9px 0 #3f4537, 0 24px 34px #0008; }

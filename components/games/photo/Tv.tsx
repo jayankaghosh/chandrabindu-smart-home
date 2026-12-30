@@ -8,7 +8,7 @@ import "./photo.css";
 
 const TILT = [-3, 2, -2, 2.5, -1.5, 3, -2.5, 1.5, -3, 2];
 const Peg = () => <div className="ph-peg" />;
-const Washing = () => <svg className="ph-line" width="1280" height="720" aria-hidden><path d="M0 128Q640 222 1280 104" fill="none" stroke="#fff" strokeWidth="5" /></svg>;
+const Washing = () => <svg className="ph-line" width="1280" height="720" aria-hidden><path d="M-900-4L0 128Q640 222 1280 104L2180-62" fill="none" stroke="#fff" strokeWidth="5" /></svg>;
 const Tag = ({ children, size }: { children: React.ReactNode; size: number }) => <div className="ph-tag"><h1 style={{ fontSize: size, lineHeight: 1 }}>{children}</h1></div>;
 
 const STEPS = [["Read the prompt", "watch", "#ffe08a"], ["Run and find it", "boots", "#ffb3c7"], ["Photograph it", "camera", "#c4f0d2"], ["Vote for the best", "goblets", "#bfe3ff"]] as const;
@@ -19,7 +19,7 @@ const Details: TvGame["Details"] = ({ onStart, onHow }) => (
     <div style={{ position: "absolute", left: 40, right: 40, top: 160, display: "flex", justifyContent: "space-between" }}>
       {STEPS.map(([t, pic, c], i) => <div key={t} style={{ marginTop: [16, 28, 24, 2][i] }}><Peg /><div className="ph-pol" style={{ width: 268, transform: `rotate(${TILT[i]}deg)` }}><div className="im" style={{ height: 206, backgroundColor: c }}><Pic src={`photo/${pic}`} z={176} /></div><div className="big">{t}</div></div></div>)}
     </div>
-    <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, padding: "18px 50px", background: "#08263a", color: "#fff", display: "flex", justifyContent: "space-between", alignItems: "center" }}><StartButtons onStart={onStart} onHow={onHow} style={{ "--soft": "#fff", "--soft-ink": "#08263a" } as React.CSSProperties} /><Facts id="photo" /></div>
+    <div className="gn-low" style={{ padding: "18px 50px", background: "#08263a", color: "#fff", display: "flex", justifyContent: "space-between", alignItems: "center" }}><StartButtons onStart={onStart} onHow={onHow} style={{ "--soft": "#fff", "--soft-ink": "#08263a" } as React.CSSProperties} /><Facts id="photo" /></div>
   </div>
 );
 
@@ -87,14 +87,14 @@ const Play: TvGame["Play"] = ({ room, view: v, who, act, onAgain, onMore, onOthe
     const small = ids.length > 5;
     return (
       <div className="gg ph note">
-        <svg className="ph-line" width="1280" height="720" aria-hidden><path d="M-20 560C180 420 300 640 520 500S820 390 940 470s220 60 360-80" fill="none" stroke="#e63946" strokeWidth="10" strokeDasharray="4 30" strokeLinecap="round" /></svg>
+        <svg className="ph-line" width="1280" height="720" aria-hidden><path d="M-920 1190L-20 560C180 420 300 640 520 500S820 390 940 470s220 60 360-80l900-900" fill="none" stroke="#e63946" strokeWidth="10" strokeDasharray="4 30" strokeLinecap="round" /></svg>
         <div style={{ position: "absolute", left: 60, top: 46, fontSize: 28 }}>Round {v.round} of {v.rounds}. Find and photograph</div>
         <h1 style={{ position: "absolute", left: 60, top: 94, width: 830, fontSize: v.prompt.length > 30 ? 78 : 94, lineHeight: 1 }}>{v.prompt}</h1>
         <Pic src="photo/boots" z={200} style={{ position: "absolute", left: 300, top: 366, transform: "rotate(-14deg)" }} />
         <Pic src="photo/watch" z={300} style={{ position: "absolute", right: 60, top: 40 }} />
         <div className="big" style={{ position: "absolute", right: 50, top: 350, width: 320, textAlign: "center", fontSize: 78 }}><Clock endsAt={room.endsAt} /></div>
         <button className="gg-btn" data-first onClick={() => act("next")} style={{ position: "absolute", right: 60, bottom: 150 }}>Time&rsquo;s up</button>
-        <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: 128, background: "#08263a", color: "#fff", display: "flex", alignItems: "center", justifyContent: small ? "space-between" : "flex-start", padding: "0 44px", gap: small ? 8 : 30, fontSize: small ? 18 : 23 }}>
+        <div className="gn-low" style={{ height: 128, background: "#08263a", color: "#fff", display: "flex", alignItems: "center", justifyContent: small ? "space-between" : "flex-start", padding: "0 44px", gap: small ? 8 : 30, fontSize: small ? 18 : 23 }}>
           {ids.map((id) => { const ok = v.sent.includes(id); return <div key={id} style={{ display: "flex", flexDirection: small ? "column" : "row", alignItems: "center", gap: small ? 3 : 12, minWidth: 0 }}><Face p={who(id)} size={small ? 58 : 72} style={{ boxShadow: `0 0 0 4px ${ok ? "#ffd84d" : "#fff"}` }} /><span style={{ lineHeight: 1.2, minWidth: 0 }}>{!small && <span className="gg-cut">{who(id).name}</span>}<span style={{ color: ok ? "#ffd84d" : "#c7d9e4", whiteSpace: "nowrap" }}>{ok ? "Photo in" : "Running"}</span></span></div>; })}
         </div>
       </div>

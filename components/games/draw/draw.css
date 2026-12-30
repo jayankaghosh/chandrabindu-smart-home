@@ -1,7 +1,7 @@
 @font-face { font-family: "Abril Fatface"; src: url("/games/fonts/abril-fatface.woff2") format("woff2"); font-display: swap; }
 @font-face { font-family: Karla; font-weight: 500 700; src: url("/games/fonts/karla.woff2") format("woff2"); font-display: swap; }
 .dg { --show: "Abril Fatface"; --body: Karla; --ink: #fff; --ring: #c99a3c; --card: #f7f1e3; --card-ink: #2a1420; --go: #f0bf57; --go-ink: #2a1420; --soft: #33111f; --soft-ink: #fff; --line: #f7f1e3; --line-ink: #2a1420; --on: #f0bf57; --on-ink: #2a1420; --round: 4px; background: #8c4459 url("/games/draw/wall.webp"); }
-.dg-floor { position: absolute; left: 0; right: 0; bottom: 0; height: 92px; background: #2a1209 url("/games/dark.webp"); border-top: 9px solid #6b2a3e; }
+.dg-floor { height: 83px; background: #2a1209 url("/games/dark.webp"); box-shadow: 0 -9px #6b2a3e; }
 .dg-frame { background: linear-gradient(135deg, #f3d27a, #a9782a 35%, #f0cf78 60%, #8e6120); padding: 18px; }
 .dg-frame > * { display: block; background: #fffdf6; box-shadow: inset 0 0 0 2px #7a5418; }
 .dg-round { border-radius: 50%; padding: 10px; display: inline-flex; background: linear-gradient(135deg, #f3d27a, #a9782a 35%, #f0cf78 60%, #8e6120); }

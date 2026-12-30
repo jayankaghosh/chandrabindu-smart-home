@@ -10,7 +10,12 @@ export function useRemote(root: RefObject<HTMLElement>, onBack: () => void, page
   useEffect(() => {
     const area = () => root.current?.querySelector<HTMLElement>("[data-modal]") ?? root.current;
     const all = () => [...(area()?.querySelectorAll<HTMLElement>(CAN) ?? [])];
-    const first = () => (area()?.querySelector<HTMLElement>("[data-first]:not(:disabled)") ?? all().find((el) => !el.matches("[data-last]")))?.focus();
+    /** The button the focus was last put on from here. On any other, a person chose it: by mouse, touch or arrows. */
+    let put: HTMLElement | null = null;
+    const first = () => {
+      put = area()?.querySelector<HTMLElement>("[data-first]:not(:disabled)") ?? all().find((el) => !el.matches("[data-last]")) ?? null;
+      put?.focus();
+    };
 
     let moved = false;
     const onKey = (e: KeyboardEvent) => {
@@ -50,9 +55,9 @@ export function useRemote(root: RefObject<HTMLElement>, onBack: () => void, page
       const a = area();
       if (!a) return;
       if (!a.contains(document.activeElement) || document.activeElement === a) return first();
-      // Start opens up only once enough people are in. Until someone uses the arrows, it is what OK should press.
+      // Start opens up only once enough people are in. Until someone chooses for themselves, it is what OK should press.
       const start = a.querySelector<HTMLElement>("[data-first]:not(:disabled)");
-      if (!moved && start && start !== document.activeElement) start.focus();
+      if (!moved && document.activeElement === put && start && start !== put) first();
     };
     first();
     const seen = new MutationObserver(settle);

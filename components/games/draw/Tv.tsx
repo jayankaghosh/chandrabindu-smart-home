@@ -13,7 +13,7 @@ const Rick = ({ w }: { w: number }) => (
 
 const Details: TvGame["Details"] = ({ onStart, onHow }) => (
   <div className="gg dg">
-    <div className="dg-floor" />
+    <div className="gn-low dg-floor" />
     <div style={{ position: "absolute", left: 56, top: 44, width: 560 }}><h1 style={{ fontSize: 96, lineHeight: 0.98 }}>Draw and guess</h1><p style={{ fontSize: 27, lineHeight: 1.35, margin: "20px 0 0" }}>Terrible art, proudly hung. One draws on a phone, the rest guess before the paint dries.</p></div>
     <div style={{ position: "absolute", right: 56, top: 44 }}><Rick w={520} /></div>
     <div style={{ position: "absolute", left: 56, right: 56, top: 462, display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 18 }}>
@@ -37,7 +37,7 @@ const Lobby: TvGame["Lobby"] = ({ people, qr, min, max, onStart, onTap }) => {
   const z = s.full ? 150 : people.length > 5 ? 104 : 132;
   return (
     <div className="gg dg">
-      <div className="dg-floor" />
+      <div className="gn-low dg-floor" />
       <div style={{ position: "absolute", left: 56, top: 40 }}><h1 style={{ fontSize: 58 }}>{s.full ? "The gallery is full" : "Artists wanted"}</h1><div role="status" style={{ fontSize: 25, marginTop: 10 }}>{s.note}</div></div>
       <Crowd people={people} onTap={onTap} size={z} room={!s.full} style={{ position: "absolute", left: 60, top: 166, width: s.full ? 1160 : 740, gap: s.full ? "22px 110px" : "24px 34px" }}
         card={(p, face) => <><span className="dg-round">{face}</span><span className="dg-plate gg-cut">{p?.name ?? "Free wall"}</span></>} />
@@ -54,7 +54,7 @@ const Play: TvGame["Play"] = ({ room, view: v, who, act, onAgain, onMore, onOthe
     const win = board.filter((b) => b.n === board[0]?.n);
     return (
       <div className="gg dg">
-        <div className="dg-floor" />
+        <div className="gn-low dg-floor" />
         <div style={{ position: "absolute", left: 60, top: 60, width: 540 }}>
           <div className="gg-row">{win.slice(0, 3).map((b) => <span key={b.id} className="dg-round" style={{ padding: 14 }}><Face p={b.p} size={win.length > 2 ? 120 : 190} /></span>)}</div>
           <h1 style={{ fontSize: 64, marginTop: 24 }}>{board.length < 2 ? "Everyone else left" : !board[0].n ? "Nobody wins" : `${listNames(win.map((b) => b.p.name))} ${win.length > 1 ? "win" : "wins"}!`}</h1>
@@ -68,7 +68,7 @@ const Play: TvGame["Play"] = ({ room, view: v, who, act, onAgain, onMore, onOthe
   const shown = v.step === "shown", got: string[] = v.got;
   return (
     <div className="gg dg">
-      <div className="dg-floor" />
+      <div className="gn-low dg-floor" />
       <div className="dg-frame" style={{ position: "absolute", left: 56, top: 34 }}>
         {v.step === "pick" ? (
           <div style={{ width: 600, height: 540, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 24, color: "#2a1420" }}><span className="dg-round"><Face p={artist} size={170} /></span><h2 style={{ fontSize: 44, textAlign: "center" }}>{artist.name} is choosing a word</h2></div>

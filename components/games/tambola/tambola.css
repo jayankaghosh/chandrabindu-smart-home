@@ -6,7 +6,7 @@
 .tb .gg-card h2, .tb .gg-join h2 { color: #8d1246; }
 .gn-tv .tb .gg-btn { border-radius: 40px; font-size: 32px; padding: 4px 34px 0; }
 /* Marigolds along the top: two rows of painted circles. */
-.tb-flowers { position: absolute; left: 0; right: 0; top: 0; height: 66px; pointer-events: none;
+.tb-flowers { position: absolute; left: calc(0px - var(--bx)); right: calc(0px - var(--bx)); top: calc(0px - var(--by)); height: 66px; pointer-events: none;
   background: radial-gradient(circle at 23px 14px, #ff6f00 0 9px, #ffa000 9px 20px, #0000 21px) 0 0 / 46px 46px repeat-x,
     radial-gradient(circle at 23px 12px, #fff3c4 0 6px, #ffd54a 6px 14px, #0000 15px) 23px 28px / 46px 40px repeat-x; }
 .tb-ball { display: flex; align-items: center; justify-content: center; flex: none; border-radius: 50%; background: radial-gradient(circle at 35% 25%, #ff9fc4, #e91e63 45%, #8d0f3c); color: #4a0a28; font-weight: 800; }

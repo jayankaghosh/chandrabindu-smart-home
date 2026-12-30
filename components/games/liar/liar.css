@@ -3,7 +3,8 @@
 .lr { position: absolute; inset: 0; font-family: "Special Elite", monospace; font-weight: 400; color: #22150a; }
 .lr h1, .lr h2, .lr .big { margin: 0; font-family: "Alfa Slab One", serif; font-weight: 400; line-height: 1.02; }
 .lr-wall { background: #e9ad2b url("/games/liar/wall.webp"); }
-.lr-lines { position: absolute; inset: 0; background: repeating-linear-gradient(#0000 0 88px, #22150a40 88px 92px); }
+.lr-lines { position: absolute; inset: calc(0px - var(--by)) calc(0px - var(--bx)); background: linear-gradient(#0000 88px, #22150a40 88px) 0 var(--by) / 100% 92px; }
+.gn-bleed > .lr-lines { inset: 0; }
 .gn-tv .lr-btn { padding: 0 32px; min-height: 62px; border-radius: 4px; font-family: "Alfa Slab One"; font-size: 25px; background: #22150a; color: #fffaf0; }
 .gn-tv .lr-btn.go { background: #b3261e; color: #fff; }
 .gn-tv .lr :focus { outline: 5px solid #22150a; outline-offset: 5px; }

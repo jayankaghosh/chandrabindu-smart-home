@@ -80,7 +80,7 @@ const Details: TvGame["Details"] = ({ onStart, onHow }) => (
   <div className="gg ld">
     {/* eslint-disable-next-line @next/next/no-img-element */}
     <img src="/games/ludo/front.webp" alt="" width={700} height={680} style={{ position: "absolute", left: 8, top: 20 }} />
-    <div style={{ position: "absolute", left: 730, right: 48, top: 62 }}>
+    <div style={{ position: "absolute", left: 730, right: 48, top: 40 }}>
       <h1 style={{ fontSize: 108 }}>Ludo</h1>
       <p style={{ fontSize: 27, fontWeight: 500, lineHeight: 1.4, margin: "14px 0 0" }}>The one that ends friendships. The board is on the TV, the dice are in your hand.</p>
       <div className="gg-card" style={{ margin: "28px 0 34px", padding: "20px 26px", fontSize: 23, lineHeight: 1.5 }}>Roll a six to leave your yard.<br />Six, capture or home: roll again.<br />Land on someone to send them back.<br />Stars are safe. Three sixes, turn lost.</div>

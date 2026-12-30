@@ -1202,6 +1202,10 @@ HTTPS). Built to grow: the room is shared, each game adds only its rules and scr
 - **Adding a game:** a `catalog.ts` entry, rules implementing `Game` (`lib/games/engine.ts`)
   with a test, the two screens in the game's own look, a cover and a scene in `shelf.tsx` (the scene fills the choosing page while the game is highlighted), a line in both
   loaders, and pictures as small WebP in `public/games/<id>/` (credits in `CREDITS.txt`).
+- **Any screen shape:** pages are drawn on 1280x720 but must fill every window. `--bx`/`--by`
+  (`games.css`) are the room left at the sides and above/below; a page's background runs into it by
+  itself, `gn-bleed` is for full-screen layers and `gn-low` for bottom strips. Never write a bare
+  `inset: 0` or `left: 0; right: 0` for something painted. Check laptop, 4:3, ultrawide and phone.
 - **Lights guardrail** (`lib/games/lights.ts`): a game can only call `ctx.blink()`. Whatever
   it asks, one switch changes at most once a second and at most half as often as loop
   protection allows, across games. Only plain light switches in the one room the host lent

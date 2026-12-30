@@ -90,7 +90,7 @@ const Lobby: TvGame["Lobby"] = ({ people, qr, min, max, onStart, onTap }) => {
           <div style={{ fontSize: 20, lineHeight: 1.3, marginTop: 12 }}>Scan with your camera, or open<br />{typed(qr)}<br />and type <b className="big">{qr?.code}</b></div>
         </div>
       )}
-      <div className="dark" style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: 96, padding: "0 52px 0 96px", display: "flex", justifyContent: "space-between", alignItems: "center", background: "#3a2411", color: "#fff3dc", fontSize: 23 }}>
+      <div className="dark gn-low" style={{ height: 96, padding: "0 52px 0 96px", display: "flex", justifyContent: "space-between", alignItems: "center", background: "#3a2411", color: "#fff3dc", fontSize: 23 }}>
         Phones must be on the home Wi-Fi
         <button className="lr-btn go" data-first disabled={more > 0 || (!!max && inNow.length > max)} onClick={() => onStart()}>Start Game</button>
       </div>
@@ -111,7 +111,7 @@ const Play: TvGame["Play"] = ({ room, view: v, who, act, onAgain, onMore, onOthe
     return (
       <div className="lr dark" style={{ background: "#4a2f08", color: "#fff6dd" }}>
         <Lines ink="#d8a94a" />
-        <div style={{ position: "absolute", inset: 0, background: "#e9ad2b", clipPath: "polygon(56% 0, 66% 0, 85% 100%, 43% 100%)" }}><div className="lr-lines" /></div>
+        <div className="gn-bleed" style={{ background: "#e9ad2b", clipPath: "polygon(calc(717px + var(--bx)) 0, calc(845px + var(--bx)) 0, calc(1088px + var(--bx)) 100%, calc(550px + var(--bx)) 100%)" }}><div className="lr-lines" /></div>
         <div style={{ position: "absolute", left: 96, top: 46, width: 560 }}><h1 style={{ fontSize: 56 }}>{now.name}, one clue please</h1><div style={{ fontSize: 25, marginTop: 16 }}>{v.about}. One sentence, out loud.</div></div>
         {clock}
         <div style={{ ...row, width: 520, ...(small < 90 && { gap: "16px 8px" }) }}>{rest.map((p) => <Suspect key={p.id} p={p} z={small} dim />)}</div>
@@ -147,7 +147,7 @@ const Play: TvGame["Play"] = ({ room, view: v, who, act, onAgain, onMore, onOthe
     }[v.how as string] ?? ["", ""];
     return (
       <div className="lr dark" style={{ background: "#b3261e", color: "#fff6dd" }}>
-        <div style={{ position: "absolute", inset: 0, background: "repeating-conic-gradient(at 290px 330px, #c5362d 0 10deg, #b3261e 10deg 20deg)" }} />
+        <div className="gn-bleed" style={{ background: "repeating-conic-gradient(at calc(290px + var(--bx)) calc(330px + var(--by)), #c5362d 0 10deg, #b3261e 10deg 20deg)" }} />
         <div style={{ position: "absolute", left: 90, top: 110, transform: "rotate(-3deg)", background: "#fffdf4", padding: "20px 20px 26px", color: "#22150a", textAlign: "center" }}>
           <div style={{ width: 360, height: 360, background: "#e9ad2b", display: "flex", alignItems: "center", justifyContent: "center" }}>{p.id ? <Face p={p} size={330} /> : <Pic n="hat" z={260} />}</div>
           <div className="big" style={{ fontSize: 40, marginTop: 20 }}>{p.id ? p.name : "Gone"}</div>

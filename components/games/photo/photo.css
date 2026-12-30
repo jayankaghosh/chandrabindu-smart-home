@@ -1,10 +1,11 @@
 @font-face { font-family: "Permanent Marker"; src: url("/games/fonts/permanent-marker.woff2") format("woff2"); font-display: swap; }
 .ph { --show: "Permanent Marker"; --body: Nunito; --ink: #08263a; --ring: #fff; --card: #fff; --card-ink: #08263a; --go: #e63946; --go-ink: #fff; --soft: #08263a; --soft-ink: #fff; --line: #fff; --line-ink: #08263a; --on: #ffd84d; --on-ink: #08263a; --round: 4px; font-weight: 800; }
 .ph.out { background: #8ccbe8 url("/games/photo/garden.webp") center / cover; }
-.ph.wall { background: #c98d52 url("/games/photo/board.webp"); box-shadow: inset 0 0 0 22px #4a2a12; }
+.ph.wall { background: #c98d52 url("/games/photo/board.webp"); }
+.gg.ph.wall { outline: 22px solid #4a2a12; outline-offset: -22px; }
 .ph.note { background: #ffd84d; }
 .gn-tv .ph.note :focus { outline-color: #08263a; }
-.ph-line { position: absolute; inset: 0; pointer-events: none; }
+.ph-line { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
 .ph-tag { display: inline-block; background: #ffd84d; color: #08263a; padding: 16px 30px; transform: rotate(-1.5deg); clip-path: polygon(1% 0, 99% 4%, 100% 28%, 98.6% 55%, 100% 100%, 0 96%, 1.2% 62%, 0 30%); }
 .ph-pol { display: flex; flex-direction: column; background: #fff; color: #08263a; padding: 14px 14px 10px; box-shadow: 0 10px 18px #0005; text-align: center; min-width: 0; }
 .ph-pol .im { display: flex; align-items: center; justify-content: center; background: #cfe3d4 center / cover; }
@@ -13,7 +14,6 @@
 .ph .gg-seat { width: auto; }
 .ph .gg-free { color: #08263a; border-color: #08263a; }
 .php { --round: 4px; --focus: #08263a; background: #ffd84d; }
-.php.wall { box-shadow: none; }
 .gn.php .gg-act { box-shadow: 0 4px 0 #0003; }
 .gn .php-vote { display: flex; justify-content: flex-start; width: 100%; padding: 14px 12px 10px; }
 .gn .php-vote[aria-pressed="true"] { outline: 6px solid #e63946; }
