@@ -1286,7 +1286,8 @@ HTTPS). Built to grow: the room is shared, each game adds only its rules and scr
   played, and keep a house record, so someone alone has something to beat.
 - **Six hitter** (`six`): six balls each, one batter at a time, any number of people. The phone has three pads (left, straight, right); when it is
   tapped decides how well it is hit (`WINDOWS`), which pad decides where it goes, and a shot at a fielder earns little or is caught. The hub picks the
-  ball and its times (`Ball.t0`), so it judges the tap by its own clock. `BOWLERS` each have their own mix of `KINDS`. `six/Ground.tsx`
+  ball and its times (`Ball.t0`), so it judges the tap by its own clock,
+  less `lag`: how late the TV shows the ball, learnt from the taps (80 ms after a restart, then kept from game to game). `BOWLERS` each have their own mix of `KINDS`. `six/Ground.tsx`
   places the ball with the same camera the stadium picture was made with: a new picture needs the same camera.
 - **Cut in half** (`half`): one straight cut across a piece of food, weighed by area on the hub (`halfShapes.ts`: shapes are made up
   each round, some with holes). Tricky adds thirds, quarters, two at once and one from memory.

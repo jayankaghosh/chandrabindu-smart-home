@@ -14,8 +14,9 @@ function at(x: number, y: number, z: number): [number, number, number] {
 /** A picture standing on the grass: how wide and high it is in metres, and how far below the grass it starts. */
 function put(e: HTMLElement | null, x: number, z: number, w: number, y = 0, dip = 0.05) {
   if (!e) return;
-  const [px, py, s] = at(x, y - dip, z), k = (s * w) / e.offsetWidth;
-  e.style.transform = `translate3d(${px - e.offsetWidth / 2}px, ${py - e.offsetHeight}px, 0) scale(${k})`;
+  // Its size from the style it was given: asking the page for it makes a TV lay everything out again, every frame.
+  const wide = parseFloat(e.style.width), [px, py, s] = at(x, y - dip, z);
+  e.style.transform = `translate3d(${px - wide / 2}px, ${py - parseFloat(e.style.height)}px, 0) scale(${(s * w) / wide})`;
 }
 const BAT = { x: -0.95, z: 2 }, HAND = { x: 0.45, y: 2.35, z: -8.6 }, BOWLER = { x: 0.95, z: -9 }, RUN = 1_300;
 const FIELD: Record<string, [number, number]> = { "-1": [-10.5, -21], "0": [5.2, -25], "1": [10.5, -21] };
@@ -45,7 +46,7 @@ function going(h: Hit, b: Ball, s: number): [number, number, number] | null {
   return h.how === "edge" ? far(b.line <= 0 ? -6 : 6, 7, 0.7, 1.4) : null;
 }
 
-const show = (e: HTMLElement | null, on: boolean) => { if (e) e.style.visibility = on ? "visible" : "hidden"; };
+const show = (e: HTMLElement | null, on: boolean) => { const v = on ? "visible" : "hidden"; if (e && e.style.visibility !== v) e.style.visibility = v; };
 
 /** `ball` and `hit` say everything: where each thing is follows from the hub's clock, which `skew` turns this screen's into. */
 export function Ground({ ball, hit, look, moving, skew }: { ball: Ball | null; hit: Hit | null; look: "fast" | "spin"; moving: boolean; skew: number }) {
@@ -55,23 +56,26 @@ export function Ground({ ball, hit, look, moving, skew }: { ball: Ball | null; h
     const [run, bowl, stumps, out, red, dark] = ["run", "bowl", "stumps", "out", "ball", "dark"].map(get), bats = ["stance", "left", "mid", "right"].map(get);
     const men = [-1, 0, 1].map((d) => [get(`field${d}`), get(`up${d}`)]);
     let id = 0;
+    // These stay where they are.
+    put(bowl, BOWLER.x, BOWLER.z, 2.03); put(stumps, 0, 2.3, 1.48, 0, 0.23); put(out, 0, 2.3, 1.48, 0, 0.23);
+    bats.forEach((e) => put(e, BAT.x, BAT.z, 4.2, 0, 0.1));
+    men.forEach(([stand], i) => put(stand, ...FIELD[i - 1], 2.03));
     const draw = () => {
       const now = Date.now() - skew, before = ball ? ball.t0 - now : RUN * 2, p = ball ? (now - ball.t0) / ball.ms : -1, after = hit ? now - hit.at : -1;
       const hitIt = !!hit && hit.swung && hit.how !== "missed" && after >= 0, bowled = hit?.out === "bowled" && after > 60;
       // Up to the crease in small steps, over with the arm, and there to watch.
       const step = Math.max(0, Math.min(1, before / RUN));
       show(run, before > 130); show(bowl, before <= 130);
-      put(run, mix(BOWLER.x, 2.2, step), mix(BOWLER.z, -17, step), 2.03, before < RUN && before > 0 ? Math.abs(Math.sin(now / 75)) * 0.16 : 0);
-      if (run && before < RUN && Math.sin(now / 75) < 0) run.style.transform += " scaleX(-1)";
-      put(bowl, BOWLER.x, BOWLER.z, 2.03);
-      const swung = hit?.swung && after > -60 && after < 1_500;
-      bats.forEach((e, i) => { show(e, i === (swung ? hit!.dir + 2 : 0)); put(e, BAT.x, BAT.z, 4.2, 0, 0.1); });
+      if (before > 130) put(run, mix(BOWLER.x, 2.2, step), mix(BOWLER.z, -17, step), 2.03, before < RUN && before > 0 ? Math.abs(Math.sin(now / 75)) * 0.16 : 0);
+      if (run && before > 130 && before < RUN && Math.sin(now / 75) < 0) run.style.transform += " scaleX(-1)";
+      // The bat answers the tap at once, even one that is early.
+      const swung = hit?.swung && after < 1_500;
+      bats.forEach((e, i) => { show(e, i === (swung ? hit!.dir + 2 : 0)); });
       show(stumps, !bowled); show(out, bowled);
-      put(stumps, 0, 2.3, 1.48, 0, 0.23); put(out, 0, 2.3, 1.48, 0, 0.23);
       men.forEach(([stand, up], i) => {
         const d = (i - 1) as Dir, there = !!ball?.field.includes(d), joy = there && hit?.out === "caught" && hit.dir === d && after > 1_300;
         show(stand, there && !joy); show(up, joy);
-        put(stand, ...FIELD[d], 2.03); put(up, ...FIELD[d], 2.03, joy ? Math.abs(Math.sin(now / 130)) * 0.5 : 0);
+        if (joy) put(up, ...FIELD[d], 2.03, Math.abs(Math.sin(now / 130)) * 0.5);
       });
       const pos = !ball || p < 0 ? null : hitIt ? going(hit!, ball, after / 1000) : bowled ? null : p < 1.5 ? coming(ball, p) : null;
       show(red, !!pos); show(dark, !!pos);

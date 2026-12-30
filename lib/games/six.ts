@@ -36,9 +36,13 @@ export interface SixState {
   queue: string[]; now: Now | null; bowlers: number[]; bowler: number; ball: Ball | null; hit: Hit | null; gold: number;
   best: Record<string, number>; ended: { id: string; runs: number; out: boolean; sixes: number } | null; tie: Record<string, number> | null;
   record: GameRecord | null; broke: boolean;
+  /** How long after the hub's clock the ball is seen and tapped, in ms: a TV shows its picture late. Learnt from the taps. */
+  lag: number;
 }
 
-const NEXT = 7_000, LATE = 400, AFTER = 480;
+const NEXT = 7_000, LATE = 400, AFTER = 480, MOST_LAG = 260;
+/** The last `lag` learnt, for the next game: it is mostly the same TV. */
+let lastLag = 80;
 /** How far off a tap may be, in ms: middled, well hit, mistimed, a nick. */
 export const WINDOWS = [48, 100, 160, 215];
 const WIDER: Record<Level, number> = { easy: 1.45, hard: 1 };
@@ -75,7 +79,7 @@ function bowl(s: SixState, ctx: Ctx): void {
   s.ball = { n: (s.ball?.n ?? 0) + 1, kind, t0, ms, from, line, wide: hard && line !== 0 && ctx.random() < 0.22 && s.now!.marks.filter((m) => m === "wd").length < 2, gold: s.now!.bowled === s.gold, field: guarded };
   s.hit = null;
   s.step = "ball";
-  ctx.after(t0 + ms + AFTER - ctx.now(), "past");
+  ctx.after(t0 + ms + AFTER + s.lag - ctx.now(), "past");
 }
 
 function settle(s: SixState, h: Omit<Hit, "runs"> & { runs?: number }, ctx: Ctx): void {
@@ -96,10 +100,12 @@ function swing(s: SixState, at: number, dir: Dir, ctx: Ctx): void {
   const b = s.ball!, t = Math.min(ctx.now(), Math.max(ctx.now() - LATE, at)), meets = b.t0 + b.ms;
   // A finger resting on the phone during the run-up isn't a swing.
   if (t < b.t0 + b.ms * 0.3) return;
-  const off = Math.round(t - meets), away = Math.abs(dir - b.line);
+  const off = Math.round(t - meets - s.lag), away = Math.abs(dir - b.line);
   // Hitting across the line leaves less room for a mistake.
   const w = WIDER[s.level] * [1, 0.9, 0.72][away], [mid, well, poor, nick] = WINDOWS.map((x) => x * w), q = Math.abs(off);
-  const seen = { swung: true, dir, off, at: Math.max(t, meets) }, guarded = b.field.includes(dir), hard = s.level === "hard";
+  const seen = { swung: true, dir, off, at: Math.max(Math.round(t - s.lag), meets) }, guarded = b.field.includes(dir), hard = s.level === "hard";
+  // An honest try says how late this TV is; a wild one doesn't.
+  if (!b.wide && q < 300) s.lag = lastLag = Math.max(0, Math.min(MOST_LAG, Math.round(s.lag + off * 0.35)));
   if (b.wide || q > nick) return settle(s, { ...seen, how: "missed", out: !b.wide && b.line === 0 ? "bowled" : null }, ctx);
   if (q <= mid) return settle(s, { ...seen, how: "six", runs: 6, out: null }, ctx);
   if (q <= well) return settle(s, guarded ? { ...seen, how: "one", runs: 1, out: null } : { ...seen, how: "four", runs: 4, out: null }, ctx);
@@ -139,7 +145,7 @@ const six: Game<SixState> = {
     const turns = asked === 3 || (asked === undefined && last?.turns === 3) ? 3 : 1;
     const s: SixState = {
       level: levelOf(how, last), turns, step: "next", queue: Array(turns).fill(ctx.shuffle(ctx.players)).flat(), now: null, bowlers: [], bowler: -1, ball: null, hit: null, gold: 0,
-      best: {}, ended: null, tie: null, record: ctx.record(), broke: false,
+      best: {}, ended: null, tie: null, record: ctx.record(), broke: false, lag: lastLag,
     };
     next(s, ctx);
     return s;
