@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { scrollerOf } from "../More";
+import type { Sounds } from "./notes";
 import type { PhoneGame, TvGame } from "./types";
 
 /** A box's picture, there only while the box is on screen or within one screen of it: a TV can't hold every game's at once. */
@@ -88,6 +89,34 @@ export const TV: Record<string, () => Promise<{ default: TvGame }>> = {
   dare: () => import("./dare/Tv"),
   blank: () => import("./blank/Tv"),
   advice: () => import("./advice/Tv"),
+};
+/** What each game sounds like (notes.ts), fetched with its screens. */
+export const SOUNDS: Record<string, () => Promise<{ default: Sounds }>> = {
+  liar: () => import("./liar/sounds"),
+  tambola: () => import("./tambola/sounds"),
+  photo: () => import("./photo/sounds"),
+  bomb: () => import("./bomb/sounds"),
+  draw: () => import("./draw/sounds"),
+  close: () => import("./close/sounds"),
+  ludo: () => import("./ludo/sounds"),
+  tower: () => import("./tower/sounds"),
+  mind: () => import("./mind/sounds"),
+  uno: () => import("./uno/sounds"),
+  six: () => import("./six/sounds"),
+  half: () => import("./half/sounds"),
+  number: () => import("./number/sounds"),
+  missing: () => import("./missing/sounds"),
+  antakshari: () => import("./antakshari/sounds"),
+  say: () => import("./say/sounds"),
+  mime: () => import("./mime/sounds"),
+  lost: () => import("./lost/sounds"),
+  alibi: () => import("./alibi/sounds"),
+  plead: () => import("./plead/sounds"),
+  who: () => import("./who/sounds"),
+  fib: () => import("./fib/sounds"),
+  dare: () => import("./dare/sounds"),
+  blank: () => import("./blank/sounds"),
+  advice: () => import("./advice/sounds"),
 };
 export const PHONE: Record<string, PhoneGame> = {
   liar: dynamic(() => import("./liar/Phone"), { ssr: false, loading: Wait }) as PhoneGame,

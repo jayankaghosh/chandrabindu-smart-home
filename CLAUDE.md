@@ -1210,6 +1210,14 @@ HTTPS). Built to grow: the room is shared, each game adds only its rules and scr
   screens (`components/games/<id>/Tv.tsx`, `Phone.tsx`) through `components/games/shelf.tsx`.
   Never import a game from the shared files (`tests/gameRoutes.test.mjs` checks). Opening a
   second game reloads the page so the first one's code goes.
+- **Sound:** every game has sounds of its own, played on the TV or desktop page only (phones stay quiet). No sound is
+  a file: `components/games/<id>/sounds.ts` lists the notes (`Sounds` in `notes.ts`: join, start, win, a `kit` of
+  named sounds, and `tick` for how many of the last seconds are heard), and `on(view, was, now)` says what is heard
+  when the TV's picture changes. `sound.ts` plays them (`useGameSounds` in `Host.tsx`), and gives the memory back when
+  the game is held, left or muted. "Sound" on the shelf and "Turn sound off" in the quit sheet are remembered per device
+  (`localStorage["games-sound"]`) and also stop Tambola's voice. A new game needs a `sounds.ts` and a line in `SOUNDS`
+  in `shelf.tsx`; `tests/sounds.test.mjs` plays every game and fails for one without sounds, or one that listens for
+  something the TV is never sent.
 - **Adding a game:** a `catalog.ts` entry, rules implementing `Game` (`lib/games/engine.ts`)
   with a test, the two screens in the game's own look, its `mood`s for the filters, a small picture in `public/games/covers/`, colours and a scene in `shelf.tsx` (the scene fills the choosing page while the game is highlighted), a line in both
   loaders, and pictures as small WebP in `public/games/<id>/` (credits in `CREDITS.txt`).

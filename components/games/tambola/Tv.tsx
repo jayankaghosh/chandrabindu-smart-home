@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { Face } from "../Parts";
 import { Crowd, EndButtons, Facts, HowTo, JoinCard, LevelPick, Pic, seats, StartButtons, useLevel } from "../Front";
+import { soundOn } from "../sound";
 import type { TvGame } from "../types";
 import { PRIZE, type Prize } from "@/lib/games/tambolaPrizes";
 import "./tambola.css";
@@ -66,7 +67,7 @@ const Lobby: TvGame["Lobby"] = ({ people, qr, min, max, onStart, onTap }) => {
 const Play: TvGame["Play"] = ({ view: v, who, act, onAgain, onMore, onOther }) => {
   const now: number | undefined = v.called.at(-1);
   useEffect(() => {
-    if (!now || v.how || !("speechSynthesis" in window)) return;
+    if (!now || v.how || !soundOn() || !("speechSynthesis" in window)) return;
     speechSynthesis.cancel();
     speechSynthesis.speak(Object.assign(new SpeechSynthesisUtterance(said(now)), { lang: "en-IN", rate: 0.9 }));
   }, [now, v.how]);
