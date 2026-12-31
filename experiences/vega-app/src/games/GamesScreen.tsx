@@ -84,10 +84,14 @@ function Night({address, token, onExit, phase, setPhase}: Props & {phase: Phase;
   latest.current = {onExit, setPhase};
 
   const sending = useRef<Promise<unknown>>(Promise.resolve());
+  const reopen = useRef(() => {});
   const send = useCallback(
     (what: object) => {
       // One after the other, so the hub hears presses in the order they were made.
-      sending.current = sending.current.then(() => request(address, PATH, {token, method: 'POST', body: {sid, ...what}}).catch(() => {}));
+      sending.current = sending.current
+        .then(() => request(address, PATH, {token, method: 'POST', body: {sid, ...what}}))
+        // The hub started again meanwhile: the line that is open leads nowhere.
+        .catch(e => e?.status === 404 && !('bye' in what) && reopen.current());
     },
     [address, token, sid],
   );
@@ -175,6 +179,12 @@ function Night({address, token, onExit, phase, setPhase}: Props & {phase: Phase;
       );
     };
     void connect();
+    reopen.current = () => {
+      if (over) return;
+      stop();
+      if (retry) clearTimeout(retry);
+      void connect();
+    };
     return () => {
       over = true;
       stop();
