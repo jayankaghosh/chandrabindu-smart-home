@@ -1318,6 +1318,10 @@ HTTPS). Built to grow: the room is shared, each game adds only its rules and scr
 - **Antakshari** (`antakshari`): two teams, five rounds (the chain, a word, a theme, humming, a race to the buzzer). Nothing listens and no song is
   stored: the other team votes on its phones whether a song counts. Cards (`antaCards.ts`) are single dictionary words and themes, never a line of a song.
   Both use the pages of the party games below, without 18+ cards.
+- **Something in the woods** (`woods`): five nights, one secret ghost. Everybody taps a place (campers hide, ghosts look), then the fire goes out and the TV walks
+  through the looks with footsteps, by `t0` and `pace`, which the sounds use too. A camper found runs once, then is a ghost; half the camp caught ends it (all of it
+  made the camp win three times in four). `SIZES` (places at the start and at the end) and `LOOKS` keep it near even from 4 to 12 people, and `tests/woods.test.mjs` plays
+  500 games at each size: change one, run that. Who the ghost is stays in its own `phone` view until the end.
 - **The party games** (tag Party night; words, wit and acting, hardly any typing): *Don't say it* (`say`), *Act it out* (`mime`), *Bad translator* (`lost`), *Alibi* (`alibi`),
   *Defend the impossible* (`plead`), *Who am I?* (`who`), *Fake it* (`fib`, three or more), *Truth or dare* (`dare`),
   *Fill in the blank* (`blank`), *Worst advice* (`advice`). `lib/games/party.ts` holds what they share: scores and the

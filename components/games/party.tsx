@@ -87,7 +87,7 @@ export function partyGame({ id, cls, about, lobby, level: say, adult, pick, step
           {v.pay && <div className="gg-card pp-pop" style={{ padding: "22px 26px", marginTop: 26, display: "flex", alignItems: "center", gap: 20 }}><Pic src="party/glass" z={92} /><div><div style={{ fontSize: 23 }}>{listNames(v.pay.who.map((x: string) => who(x).name))} {v.pay.who.length > 1 ? "pay" : "pays"} up</div><h2 style={{ fontSize: 30, lineHeight: 1.2, marginTop: 5 }}>{v.pay.text}</h2></div></div>}
           <div className="pp-end"><EndButtons onAgain={onAgain} onMore={onMore} onOther={onOther} style={{ marginTop: 36, gap: 12 }} /></div>
         </div>
-        <div style={{ position: "absolute", left: 790, right: 60, top: 52, bottom: 30, display: "flex", flexDirection: "column", justifyContent: "center" }}><Lines size={size} rows={rows.map((r) => ({ p: who(r.id), n: r.n, on: r.n === top }))} /></div>
+        <div className={rows.length > 10 ? "pp-tight" : ""} style={{ position: "absolute", left: 790, right: 60, top: 52, bottom: 30, display: "flex", flexDirection: "column", justifyContent: "center" }}><Lines size={rows.length > 10 ? 43 : size} style={rows.length > 10 ? { gap: 4 } : undefined} rows={rows.map((r) => ({ p: who(r.id), n: r.n, on: r.n === top }))} /></div>
       </div>
     );
   };
@@ -98,7 +98,7 @@ export function partyGame({ id, cls, about, lobby, level: say, adult, pick, step
 export const Star = ({ p, size = 170, children }: { p: Person; size?: number; children?: ReactNode }) => <><Face p={p} size={size} style={{ boxShadow: "0 0 0 8px var(--ring)" }} /><h1 className="gg-cut" style={{ fontSize: p.name.length > 12 ? 48 : 64, lineHeight: 1.25, maxWidth: 1000, marginTop: 20 }}>{p.name}</h1>{children}</>;
 export const Time = ({ room, size = 30 }: { room: { endsAt: number | null }; size?: number }) => <span className="pp-tag" style={{ fontSize: size }}><Clock endsAt={room.endsAt} idle="…" /></span>;
 /** A row of small faces, bright once they have done their bit. */
-export const Done = ({ ids, done, who }: { ids: string[]; done: string[]; who: (id: string) => Person }) => <div style={{ display: "flex", gap: 14, justifyContent: "center", flexWrap: "wrap" }}>{ids.map((id) => <Face key={id} p={who(id)} size={60} style={{ opacity: done.includes(id) ? 1 : 0.35, boxShadow: `0 0 0 5px ${done.includes(id) ? "var(--go)" : "#fff"}` }} />)}</div>;
+export const Done = ({ ids, done, who }: { ids: string[]; done: string[]; who: (id: string) => Person }) => <div style={{ display: "flex", gap: ids.length > 10 ? 8 : 14, justifyContent: "center", flexWrap: "wrap" }}>{ids.map((id) => <Face key={id} p={who(id)} size={60} style={{ opacity: done.includes(id) ? 1 : 0.35, boxShadow: `0 0 0 5px ${done.includes(id) ? "var(--go)" : "#fff"}` }} />)}</div>;
 
 /* Phones */
 export const Sheet = ({ cls, children }: { cls: string; children: ReactNode }) => <div className={`gn ggp pp ${cls}`}>{children}</div>;

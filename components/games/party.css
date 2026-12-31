@@ -6,6 +6,8 @@
 .gn-tv .pp p { text-wrap: pretty; }
 .pp-panel { background: var(--deep); color: #fff; border-radius: var(--round); }
 .pp-tag { display: inline-flex; align-items: center; gap: 9px; padding: 6px 18px; border-radius: 30px; background: var(--deep); color: #fff; font-size: 24px; line-height: 1.35; white-space: nowrap; }
+/* Eleven or twelve on the score list. */
+.gn-tv .pp-tight .gg-line { padding-top: 3px; padding-bottom: 3px; font-size: 24px !important; }
 .pp-mid { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
 .pp-pop { animation: pp-pop 0.45s both; }
 @keyframes pp-pop { from { transform: scale(0.3); opacity: 0; } 65% { transform: scale(1.06); opacity: 1; } }

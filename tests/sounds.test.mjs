@@ -70,6 +70,7 @@ const PLAY = {
     else { const v = k.phone(me); if (s.hands[me].length === 2 && r() < 0.5) k.tap(me, "uno"); else if (v.can.length) k.tap(me, "play", { card: any(v.can, r), colour: any(["r", "y", "g", "b"], r), turns: s.turns }); else k.tap(me, s.step === "drawn" ? "keep" : "draw"); }
   },
   six: () => (k, r) => { const s = k.state; if (s.step !== "ball") return k.ring(); if (r() < 0.15) return k.ring(); k.wait(Math.max(0, s.ball.t0 + s.ball.ms - k.ctx.now() + Math.round((r() - 0.5) * 520))); k.tap(s.now.id, "swing", { at: k.ctx.now(), dir: any([-1, 0, 1], r) }); if (s.step === "ball") k.ring(); },
+  woods: () => (k, r) => { const s = k.state; if (s.step !== "hide" || r() < 0.2) return k.ring(); const id = any(k.players, r), v = k.phone(id); k.tap(id, "tap", any(v.open, r)); },
   antakshari: () => (k, r) => { const s = k.state; if (s.step === "sing") return k.tap(any(k.players, r), "sing"); if (s.step === "judge") return k.tap(any(k.players, r), "vote", r() < 0.6 ? "yes" : "no"); k.ring(); },
   mime: () => (k, r) => { const v = k.tv(); if (v.step !== "play") return k.ring(); for (const id of k.players) { const p = k.phone(id); if (r() < 0.1) return k.ring(); k.tap(id, any(["got", "skip", "slip"], r), { n: p.n, who: any(k.players.filter((x) => x !== id), r) }); } },
   plead: () => (k, r) => { const s = k.state, up = s.order[s.turn]; if (s.step === "vote" && r() < 0.9) { return k.tap(k.players.find((x) => x !== up && !(x in s.votes)), "vote", [1, 3, 5][k.seed % 3]); } k.ring(); },
