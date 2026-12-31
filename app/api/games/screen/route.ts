@@ -29,7 +29,12 @@ export async function GET(req: Request) {
     start(controller) {
       const enc = new TextEncoder();
       let open = true, hide = () => {};
-      const write = (s: string) => { if (open) try { controller.enqueue(enc.encode(s)); } catch { close(); } };
+      const write = (s: string) => {
+        if (!open) return;
+        // A TV that stopped reading: it opens a new line, and gets the page whole.
+        if ((controller.desiredSize ?? 0) < -200) return close();
+        try { controller.enqueue(enc.encode(s)); } catch { close(); }
+      };
       const ka = setInterval(() => (stillSignedIn() ? write("event: beat\ndata: 1\n\n") : close()), 10_000);
       close = () => {
         if (!open) return;
@@ -40,7 +45,7 @@ export async function GET(req: Request) {
         try { controller.close(); } catch {}
       };
       req.signal.addEventListener("abort", close);
-      hide = screen.show((m) => write(`data: ${JSON.stringify(m)}\n\n`));
+      hide = screen.show((m) => write(`data: ${JSON.stringify(m)}\n\n`), () => close());
       if (req.signal.aborted) close();
     },
     cancel() { close(); },
@@ -48,12 +53,14 @@ export async function GET(req: Request) {
   return new NextResponse(stream, { headers: { "content-type": "text/event-stream; charset=utf-8", "cache-control": "no-cache, no-transform", connection: "keep-alive", "x-accel-buffering": "no" } });
 }
 
-// What the remote does there: {sid, press: id} | {sid, focus: id} | {sid, back: 1} | {sid, bye: 1}.
+// What the remote does there: {sid, press: id} | {sid, focus: id} | {sid, back: 1} | {sid, here: 1} (to every beat) | {sid, bye: 1}.
 export async function POST(req: Request) {
   const denied = homeOnly(req) ?? guard();
   if (denied) return denied;
   const m = await req.json().catch(() => null), screen = typeof m?.sid === "string" ? tvScreens().find(m.sid) : undefined;
   if (!screen) return NextResponse.json({ error: "That screen is gone." }, { status: 404 });
+  screen.here();
+  if (m.here) return NextResponse.json({ ok: true });
   if (Number.isInteger(m.press)) screen.tell({ press: m.press });
   else if (Number.isInteger(m.focus)) screen.tell({ focus: m.focus });
   else if (m.back) screen.tell({ back: 1 });

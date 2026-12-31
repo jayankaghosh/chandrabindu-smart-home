@@ -20,7 +20,8 @@ for the web, run `scripts/tv-screens/fonts.py` if it has a new font, and look at
 Everything needs the app's `Authorization: Bearer` header, as elsewhere. The page is 1280 x 720; scale it to the TV.
 
 `GET /api/games/screen?sid=<8 to 64 letters, new each time Game Nights opens>&keep=<json>`: server-sent events. `data:` is one
-`FromTv` (`talk.ts`); `event: beat` comes every 10 s. Nothing for 25 s means the line is dead: open it again with the same
+`FromTv` (`talk.ts`); `event: beat` comes every 10 s. Answer each with `{sid, here: 1}`: a TV
+that doesn't for 25 s counts as gone, and its game is held. Nothing for 25 s means the line is dead: open it again with the same
 `sid`, and the page is where it was. 404: the hub is older than the app. 429: too many TVs.
 
 An app that can't load fonts while it runs adds `&fonts=<name>,<name>`: letters in any other font then come as pictures.

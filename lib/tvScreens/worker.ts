@@ -50,11 +50,11 @@ g.fetch = (url: string, init?: { body?: string }) => new Promise((done) => {
 
 // ---- drawing
 
-let said: Say = {}, timer: ReturnType<typeof setTimeout> | null = null;
+let said: Say = {}, tune: Say["music"], timer: ReturnType<typeof setTimeout> | null = null;
 function say(s: Say): void {
   if (s.play && said.play) said.play.push(...s.play); else if (s.quiet) { delete said.play; said.quiet = 1; } else Object.assign(said, s);
   if (s.play && !said.play) said.play = s.play;
-  if (s.music !== undefined) said.music = s.music;
+  if (s.music !== undefined) said.music = tune = s.music;
   soon();
 }
 const done = new Set<string>(), fonts = workerData.fonts ? new Set<string>(workerData.fonts) : null;
@@ -63,8 +63,9 @@ const { tree, draw: render } = mount({ onChange: () => soon(), onFocus: (id) => 
 screen.root = tree.root;
 screen.say = say;
 screen.changed = () => soon();
+screen.has = (name) => done.has(name);
 screen.made = (name, body, type) => { const b = new Uint8Array(body); done.add(name); send({ made: name, body: b, type }, [b.buffer as ArrayBuffer]); };
-function soon(): void { timer ??= setTimeout(() => { timer = null; try { update(); } catch (e) { console.error("[tv screens]", e); } }, 8); }
+function soon(): void { timer ??= setTimeout(() => { timer = null; try { update(); } catch (e) { console.error("[tv screens]", e); process.exit(1); } }, 8); } // ends this thread: screens.ts starts it afresh, or tells the TV
 
 /** Every button the arrows can reach, by where it is on the page. Only those of a sheet, while one is open. */
 function spots(): Spot[] {
@@ -93,7 +94,7 @@ function update(): void {
   for (const id in nodes) { const s = JSON.stringify(nodes[id]); next[id] = s; if (fresh || sent[id] !== s) set[id] = nodes[id]; }
   if (!fresh) for (const id in sent) if (!(id in next)) del.push(id);
   const focus = { page: screen.page, spots: spots(), ...(screen.focusTo ? { to: screen.focusTo } : {}) }, f = JSON.stringify(focus);
-  const out: FromTv = { ...(fresh ? { all: 1 as const } : {}), ...(Object.keys(set).length ? { set } : {}), ...(del.length ? { del } : {}), ...(fresh || f !== shown ? { focus } : {}), ...said };
+  const out: FromTv = { ...(fresh ? { all: 1 as const } : {}), ...(Object.keys(set).length ? { set } : {}), ...(del.length ? { del } : {}), ...(fresh || f !== shown ? { focus } : {}), ...(fresh && tune !== undefined ? { music: tune } : {}), ...said };
   sent = next; shown = JSON.stringify({ ...focus, to: undefined }); fresh = false; said = {}; screen.focusTo = null;
   const todo = [...made].filter(([name]) => !done.has(name));
   todo.forEach(([name]) => done.add(name));

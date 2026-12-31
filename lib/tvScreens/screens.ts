@@ -6,7 +6,7 @@ import { gameRoom, joinQr, lightRooms } from "../games/hub";
 import type { FromTv, FromWorker, ToWorker } from "./talk";
 
 /** A TV that lost its Wi-Fi for a moment finds its page as it was. */
-const HOLD_MS = 25_000, MOST = 4, ROOM_FOR = 96 * 1024 * 1024;
+const HOLD_MS = 25_000, QUIET_MS = 25_000, GONE_MS = 60_000, MOST = 4, ROOM_FOR = 96 * 1024 * 1024;
 
 interface Made { body: Uint8Array; type: string }
 class Shelf {
@@ -36,6 +36,8 @@ class Screen {
   private leaving: ReturnType<typeof setTimeout> | null = null;
   private born = 0;
   private over = false;
+  private heardAt = 0;
+  private cut = () => {};
   constructor(readonly id: string, private keep: Record<string, string>, private fonts: string[] | null, private houseName: string, private all: Screens) { this.start(); }
 
   private start(): void {
@@ -58,9 +60,16 @@ class Screen {
     this.detach = this.beat = null;
     if (!on) return;
     this.detach = gameRoom().attach({ host: true }, (json) => this.tell({ event: json }));
-    this.beat = setInterval(() => this.tell({ beat: 1 }), 10_000);
+    // The page answers a beat by saying the TV is there. Without power it isn't, however open the line looks.
+    this.beat = setInterval(() => {
+      const quiet = Date.now() - this.heardAt;
+      if (quiet < QUIET_MS) this.tell({ beat: 1 }); else if (quiet > GONE_MS) this.cut();
+    }, 10_000);
   }
+  /** The TV said something. */
+  here(): void { this.heardAt = Date.now(); }
   private async heard(m: FromWorker): Promise<void> {
+    if (this.over) return;
     if ("scene" in m) { if (m.scene.keep) this.keep = m.scene.keep; return this.out?.({ ...m.scene, now: Date.now() }); }
     if ("made" in m) return this.all.keepMade(m.made, { body: m.body, type: m.type });
     if ("listen" in m) return this.listen(m.listen);
@@ -70,11 +79,13 @@ class Screen {
     this.tell({ answer: m.ask, ok, body });
   }
 
-  /** A TV looks at this screen until what is returned is called. */
-  show(out: Screen["out"]): () => void {
+  /** A TV looks at this screen until what is returned is called. `cut` ends the line of one that is gone. */
+  show(out: Screen["out"], cut: () => void): () => void {
     if (this.leaving) clearTimeout(this.leaving);
     this.leaving = null;
     this.out = out;
+    this.cut = cut;
+    this.here();
     this.tell({ again: 1 });
     return () => {
       if (this.out !== out) return;

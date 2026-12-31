@@ -34,7 +34,14 @@ export function createSounds(address: string, silent = false) {
     if (b) beeps.delete(src);
     else {
       const player = new AudioPlayer(AudioContentType.CONTENT_TYPE_SONIFICATION, AudioUsageType.USAGE_GAME);
-      b = {player, ready: open(player, address + src).catch(() => {})};
+      b = {
+        player,
+        ready: open(player, address + src).catch(() => {
+          // Asked for again the next time.
+          if (beeps.get(src)?.player === player) beeps.delete(src);
+          drop(player);
+        }),
+      };
     }
     beeps.set(src, b);
     for (const [old, x] of beeps) {
@@ -75,7 +82,7 @@ export function createSounds(address: string, silent = false) {
     const t = (tune = {src: m.src, player, loud: 0, want: m.loud, fade: null});
     open(player, address + m.src)
       .then(() => {
-        if (tune !== t || over) return;
+        if (tune !== t || over) return drop(player);
         player.loop = true;
         player.volume = 0;
         if (t.want) void player.play();

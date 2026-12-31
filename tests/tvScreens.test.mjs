@@ -61,8 +61,8 @@ test("every game comes out as a scene, in its lobby and once it has started", { 
   const letters = new Set(Object.values(JSON.parse(fs.readFileSync(path.join(root, "public/games/fonts/tv/tv.json"), "utf8"))).flatMap(Object.values));
   const one = (g) => t.test(g.id, async () => {
     const room = new Room({ load: async (id) => (await import(`../lib/games/${id}.ts`)).default, lights: { use() {}, blink() {} }, plays: { get: () => ({ people: 0, games: {} }), add() {} } });
-    const w = new Worker(path.join(out, "all/worker.mjs"), { workerData: { keep: {}, fonts: null, houseName: "Home" }, stderr: true, env: { ...process.env, GAMES_SILENT: "1" } });
-    let wrong = "", nodes = {}, spots = [], off;
+    const w = new Worker(path.join(out, "all/worker.mjs"), { workerData: { keep: {}, fonts: null, houseName: "Home" }, stderr: true });
+    let wrong = "", nodes = {}, spots = [], off, tune;
     const made = new Set();
     w.stderr.on("data", (d) => (wrong += d));
     w.on("error", (e) => (wrong += e.stack));
@@ -71,7 +71,8 @@ test("every game comes out as a scene, in its lobby and once it has started", { 
       else if ("listen" in m) { off?.(); off = m.listen ? room.attach({ host: true }, (json) => w.postMessage({ event: json })) : null; }
       else if ("ask" in m) { const bad = m.path === "host" ? await room.host(m.body) : null; w.postMessage({ answer: m.ask, ok: !bad && m.path !== "qr", body: bad ? { error: bad } : { rooms: [] } }); }
       else if ("scene" in m) {
-        if (m.scene.all) nodes = {};
+        if (m.scene.all) { nodes = {}; tune = undefined; }
+        if (m.scene.music !== undefined) tune = m.scene.music;
         Object.assign(nodes, m.scene.set);
         for (const id of m.scene.del ?? []) delete nodes[id];
         if (m.scene.focus) spots = m.scene.focus.spots;
@@ -82,7 +83,7 @@ test("every game comes out as a scene, in its lobby and once it has started", { 
     const look = async (where) => {
       // Until something new was drawn, and then nothing more for a moment.
       const from = scenes;
-      for (let i = 0; i < 200 && scenes === from && !wrong; i++) await rest(50);
+      for (let i = 0; i < 200 && !wrong && (scenes === from || !spots.length || !Object.values(nodes).some((n) => n.k === "text")); i++) await rest(50);
       for (let seen = -1, i = 0; i < 6 && seen !== scenes; i++) { seen = scenes; await rest(150); }
       assert.equal(wrong, "", `${g.id}, ${where}`);
       const all = Object.values(nodes);
@@ -103,6 +104,11 @@ test("every game comes out as a scene, in its lobby and once it has started", { 
       await look("lobby");
       assert.equal(await room.host({ do: "start" }), null);
       await look("play");
+      const was = tune;
+      w.postMessage({ again: 1 });
+      await look("back after the line dropped");
+      assert.ok(was, `${g.id}: no tune`);
+      assert.deepEqual(tune, was);
     } finally { off?.(); await w.terminate(); await room.host({ do: "leave" }); }
   });
   await Promise.all(GAMES.map(one));

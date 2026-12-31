@@ -10,6 +10,8 @@ export const screen = {
   /** Where a page itself wants the focus. */
   focusTo: null as number | null,
   say: (_: Say) => {},
+  /** Made before, and the hub still has it. */
+  has: (_name: string) => false as boolean,
   made: (_name: string, _body: Uint8Array, _type: string) => {},
   /** Something changed that isn't drawn by React. */
   changed: () => {},

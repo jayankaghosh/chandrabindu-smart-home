@@ -21,7 +21,7 @@ function useKept(kept: () => boolean): boolean {
 const SILENT = process.env.GAMES_SILENT === "1";
 export function quiet(): void { screen.say({ quiet: 1 }); }
 
-const RATE = 32_000, done = new Set<string>();
+const RATE = 32_000;
 /** The same sound sound.ts makes in a browser, as a file. */
 export function wav(sound: Note[], up: number): Buffer {
   const lift = 2 ** (up / 12), long = Math.max(...sound.map(([, , , length, , at = 0]) => at + length)) + 0.05, n = Math.ceil(long * RATE), mix = new Float32Array(n);
@@ -55,7 +55,7 @@ export function wav(sound: Note[], up: number): Buffer {
 export function play(sound: Note[], wait = 0, up = 0): void {
   if (SILENT || !soundOn()) return;
   const name = createHash("sha1").update(JSON.stringify([sound, up])).digest("base64url").slice(0, 16) + ".wav";
-  if (!done.has(name)) { done.add(name); screen.made(name, wav(sound, up), "audio/wav"); }
+  if (!screen.has(name)) screen.made(name, wav(sound, up), "audio/wav");
   screen.say({ play: [{ src: MADE + name, in: Math.max(0, Math.round(wait * 1000)) }] });
 }
 

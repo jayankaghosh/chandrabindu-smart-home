@@ -85,13 +85,23 @@ function Night({address, token, onExit, phase, setPhase}: Props & {phase: Phase;
 
   const sending = useRef<Promise<unknown>>(Promise.resolve());
   const reopen = useRef(() => {});
+  const up = useRef(false);
+  const lot = useRef(0);
   const send = useCallback(
     (what: object) => {
+      const bye = 'bye' in what;
+      if (!up.current && !bye) return;
+      const mine = lot.current;
       // One after the other, so the hub hears presses in the order they were made.
       sending.current = sending.current
-        .then(() => request(address, PATH, {token, method: 'POST', body: {sid, ...what}}))
-        // The hub started again meanwhile: the line that is open leads nowhere.
-        .catch(e => e?.status === 404 && !('bye' in what) && reopen.current());
+        .then(() => (bye || mine === lot.current ? request(address, PATH, {token, method: 'POST', body: {sid, ...what}, timeoutMs: 6000}) : null))
+        .catch(e => {
+          // What was pressed while nobody listened must not all happen later.
+          lot.current++;
+          if (!e?.status) up.current = false;
+          // The hub started again meanwhile: the line that is open leads nowhere.
+          if (e?.status === 404 && !bye) reopen.current();
+        });
     },
     [address, token, sid],
   );
@@ -125,8 +135,11 @@ function Night({address, token, onExit, phase, setPhase}: Props & {phase: Phase;
       // The pictures first, out of sight, so that a page is there all at once.
       busy = true;
       let left = src.length;
+      let gone = false;
       const go = () => {
-        if (!busy || over) return;
+        // A picture that comes after its time must not end the wait of the next message.
+        if (gone || over) return;
+        gone = true;
         busy = false;
         clearTimeout(timer);
         setSoon(null);
@@ -141,6 +154,7 @@ function Night({address, token, onExit, phase, setPhase}: Props & {phase: Phase;
       const keep = (await get(KEEP).catch(() => null)) ?? '{}';
       if (over) return;
       const again = () => {
+        up.current = false;
         if (over) return;
         if (!opened && Date.now() - born > OPEN_MS) return latest.current.setPhase('failed');
         late ??= setTimeout(() => setLost(true), OPEN_MS);
@@ -152,9 +166,11 @@ function Night({address, token, onExit, phase, setPhase}: Props & {phase: Phase;
         {
           onEvent: (name, data) => {
             tries = 0;
+            up.current = true;
             if (late) clearTimeout(late);
             late = null;
             setLost(false);
+            if (name === 'beat') send({here: 1});
             if (name !== 'message') return;
             const m = JSON.parse(data) as FromTv & {failed?: 1};
             if (m.failed) return latest.current.setPhase('failed');
@@ -215,7 +231,9 @@ function Night({address, token, onExit, phase, setPhase}: Props & {phase: Phase;
     }
   }, phase === 'open');
   useBack(() => {
-    send({back: 1});
+    // Without a hub to ask, Back still leads out.
+    if (up.current) send({back: 1});
+    else onExit();
     return true;
   }, phase === 'open');
 
