@@ -1200,15 +1200,20 @@ HTTPS). Built to grow: the room is shared, each game adds only its rules and scr
   needs, on every screen (`short`), with "Let more people join". A phone asked to confirm Leave says so first (`endsIt`).
 - **Way out:** the shell draws Quit / Back in the TV's top right corner (`gn-quit`, above y 40,
   right of x 1170: games keep it free) and Leave on a player's phone (top right, above y 30).
-- **TV apps:** the launcher of both has Game Nights beside Home Control and Drive: a web view on
-  the hub's `/games` (`experiences/vega-app/src/games/`, `ui/tv/TvGames.kt`), signed in with the
-  person's token as the `shc_session` cookie while it is open. Back sends the page an Escape;
-  the page going anywhere outside `/games` closes the view. New games need no new app.
-  A press the page doesn't answer for 6 s, or hears but doesn't draw for 3 s (seen on the real Fire TV: the page runs on, the
-  picture stands still), means it is stuck: the app opens it again (Vega asks the page, `ALIVE_JS`; Android 10+ is told by `onRenderProcessUnresponsive`). Vega can't recover from a script that never ends.
-  On Vega the new page opens before the stuck one closes (`pages` in `GamesScreen.tsx`): closing the last one ends the web view's
-  process, and it then sometimes never starts again until the app does. Opening is watched too (`openMs`), and if even that
-  fails the screen says to press Home and open the app again.
+- **TV apps draw it themselves** (no web view, which froze on the Fire TV): the hub runs the very same pages without a browser, one
+  thread per TV (`lib/tvScreens/worker.ts`), works out where everything goes and streams a list of boxes, pictures and lines of
+  letters (`/api/games/screen`, `?sid=`; pictures and sounds it made: `/api/games/made/<name>`). Each app has one small drawer for
+  all games (`experiences/vega-app/src/games/`, `ui/tv/games/`), moves the focus itself and plays the sounds. **So a new game's web
+  pages are also its TV app pages, with no app update.** Read `lib/tvScreens/README.md` before touching it.
+  - `lib/tvScreens` knows the css the games use today, not all css. `tests/tvScreens.test.mjs` opens every game's lobby and first
+    page the way a TV gets them; still look at a new game on a TV app. A new font needs `scripts/tv-screens/fonts.py` **and** new
+    builds of the Fire TV app, which can't load fonts while it runs (until then the hub sends those letters as pictures).
+  - What moves every frame, or needs a browser, has a second file for the TV apps: `X.tv.tsx` beside `X.tsx`.
+  - `npm run build` also builds `.next/tv-screens` (`postbuild`); under `next dev` run `node scripts/tv-screens/build.mjs` by hand.
+    `GAMES_SILENT=1` on the hub keeps every TV app quiet, for trying things out at night.
+- **Phones may use the app:** the join page has "Open in the app" (`lib/games/appLink.ts`, `chandrabindu://play?hub=&c=`; Android gets an
+  `intent:` link that comes back to the page when the app isn't there). The apps show the same page in a web view of its own, without
+  the app's sign-in, and only for a hub on the home network.
 - **One game loaded at a time.** `lib/games/catalog.ts` is the only thing the shelf knows
   about a game. Rules (`lib/games/<id>.ts`) load through `LOAD` in `lib/games/hub.ts`,
   screens (`components/games/<id>/Tv.tsx`, `Phone.tsx`) through `components/games/shelf.tsx`.
