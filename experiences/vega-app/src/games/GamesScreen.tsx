@@ -94,13 +94,18 @@ function Night({address, token, onExit, phase, setPhase}: Props & {phase: Phase;
       const mine = lot.current;
       // One after the other, so the hub hears presses in the order they were made.
       sending.current = sending.current
-        .then(() => (bye || mine === lot.current ? request(address, PATH, {token, method: 'POST', body: {sid, ...what}, timeoutMs: 6000}) : null))
+        .then(() => (bye || mine === lot.current ? request(address, PATH, {token, method: 'POST', body: {sid, ...what}, timeoutMs: 6000}) : Promise.reject(new Error('dropped'))))
         .catch(e => {
-          // What was pressed while nobody listened must not all happen later.
-          lot.current++;
-          if (!e?.status) up.current = false;
-          // The hub started again meanwhile: the line that is open leads nowhere.
-          if (e?.status === 404 && !bye) reopen.current();
+          if (bye) return;
+          // No hub there, whether it is silent or what stands before it answers in its place.
+          const gone = !e?.status || e.status >= 500;
+          if (mine === lot.current && (gone || e.status === 404)) {
+            // What was pressed while nobody listened must not all happen later.
+            lot.current++;
+            // The line that is open leads nowhere. After a 404 the hub is there again, with another page.
+            reopen.current();
+          }
+          if (gone && 'back' in what) latest.current.onExit();
         });
     },
     [address, token, sid],
@@ -198,8 +203,10 @@ function Night({address, token, onExit, phase, setPhase}: Props & {phase: Phase;
     reopen.current = () => {
       if (over) return;
       stop();
+      up.current = false;
+      late ??= setTimeout(() => setLost(true), OPEN_MS);
       if (retry) clearTimeout(retry);
-      void connect();
+      retry = setTimeout(connect, 0);
     };
     return () => {
       over = true;

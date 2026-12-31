@@ -37,6 +37,7 @@ class GamesSession(context: Context, base: String, token: String, private val on
         override fun coming(m: Message) = ask(m)
         override fun open(yes: Boolean) = lineIs(yes)
         override fun refused(code: Int) { if (phase == Phase.LOADING) end(when (code) { 404 -> Phase.OLD_HUB; 403 -> Phase.AWAY; else -> Phase.FULL }) }
+        override fun backAlone() = onLeave()
     })
     val view: SceneView = SceneView(context, files, clocks, object : SceneView.Said {
         override fun press(id: Int) = link.press(id)

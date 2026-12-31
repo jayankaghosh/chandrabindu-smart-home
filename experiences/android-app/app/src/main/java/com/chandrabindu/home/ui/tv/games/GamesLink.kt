@@ -50,6 +50,8 @@ class GamesLink(private val files: GamesFiles, private val sid: String, private 
         fun open(yes: Boolean)
         /** The hub says no: [code] 403 is away from home, 404 a hub older than this app, 429 one with too many TVs. */
         fun refused(code: Int)
+        /** Back was pressed, and there was no hub to say what it does. */
+        fun backAlone()
     }
 
     val messages = Channel<Heard>(Channel.UNLIMITED)
@@ -68,10 +70,14 @@ class GamesLink(private val files: GamesFiles, private val sid: String, private 
         scope.launch {
             for (o in todo) {
                 val code = withContext(Dispatchers.IO) { runCatching { quick.newCall(post(o)).execute().use { it.code } }.getOrNull() }
-                // That page is gone: the stream brings the one there is now.
-                if (code == 404) source?.cancel()
+                // No hub there, whether it is silent or what stands before it answers in its place.
+                val gone = code == null || code >= 500
+                // The line that is open leads nowhere. After a 404 the hub is there again, with another page.
+                if (gone || code == 404) source?.cancel()
+                if (!gone) continue
                 // What was pressed while nobody listened must not all happen later.
-                if (code == null) do { val more = todo.tryReceive().isSuccess } while (more)
+                val dropped = generateSequence(o) { todo.tryReceive().getOrNull() }.toList()
+                if (dropped.any { it.has("back") }) on.backAlone()
             }
         }
     }
