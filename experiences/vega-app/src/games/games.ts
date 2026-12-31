@@ -25,16 +25,26 @@ export function stayMs(
 /** Presses the page must hear too. */
 export const ASKED = ['up', 'down', 'left', 'right', 'select'];
 /** Every second for this long the page is asked; a page being changed for another answers late. */
-export const STUCK_MS = 6000;
+const STUCK_MS = 6000;
+/** One that runs but shows nothing new won't start again by itself: the TV has stopped drawing it. */
+const FROZEN_MS = 3000;
 
-/** The page answers once it has drawn again, with when it last heard a key. One that never listened before starts as if it just had. */
+/** How long after a press the page is given up on. */
+export const giveUpMs = (runs: boolean) => (runs ? FROZEN_MS : STUCK_MS);
+/** How long a page may take to open. Now and then one never starts running, and only opening it again helps. One that runs
+    is just slow. */
+export const openMs = (runs: boolean) => (runs ? 20000 : STUCK_MS);
+
+/** The page says when it last heard a key: at once, and again when it has drawn. One that never listened before starts as if it just had. */
 export const ALIVE_JS = `(() => {
   if (!window.gnHeard) { window.gnHeard = Date.now(); addEventListener('keydown', () => { window.gnHeard = Date.now(); }, true); }
-  requestAnimationFrame(() => requestAnimationFrame(() => window.ReactNativeWebView.postMessage('heard ' + window.gnHeard)));
+  const say = (what) => window.ReactNativeWebView.postMessage(what + ' ' + window.gnHeard);
+  say('heard');
+  requestAnimationFrame(() => requestAnimationFrame(() => say('drew')));
 })(); true;`;
 
-/** True when the page drew and heard the press made at `pressedAt`: it isn't stuck. */
-export function alive(message: string, pressedAt: number): boolean {
-  const at = /^heard (\d+)$/.exec(message);
-  return at !== null && Number(at[1]) >= pressedAt - 500;
+/** What the page's answer says about the press made at `pressedAt`: it was drawn, it was only heard, or neither. */
+export function answer(message: string, pressedAt: number): 'drew' | 'heard' | null {
+  const said = /^(drew|heard) (\d+)$/.exec(message);
+  return said && Number(said[2]) >= pressedAt - 500 ? (said[1] as 'drew' | 'heard') : null;
 }
