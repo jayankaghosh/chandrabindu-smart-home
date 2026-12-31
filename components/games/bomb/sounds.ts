@@ -12,6 +12,7 @@ const sounds: Sounds = {
     boom: [["s", 120, 28, 1.6, 0.6], ["n", 900, 60, 1.5, 0.55], ["n", 3000, 200, 0.5, 0.3], ["w", 70, 30, 1.1, 0.2]],
   },
   tick: (v) => (v.step === "live" ? 999 : 0),
+  music: () => 0.5,
   on(v, was) {
     if (v.step !== was.step) return v.step === "live" ? ["arm"] : v.step === "safe" ? ["safe"] : v.step === "boom" ? ["boom"] : [];
     return v.hurt > was.hurt ? ["zap"] : more(v.solved, was.solved) ? ["solved"] : differs([v.cut, v.pressed, v.lit, v.at], [was.cut, was.pressed, was.lit, was.at]) ? ["press"] : [];

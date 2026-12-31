@@ -5,7 +5,7 @@ import { Clock } from "../Parts";
 import { buzz, Pic } from "../Front";
 import { EndPhone, Head, Mid, Sheet } from "../party";
 import type { PhoneGame } from "../types";
-import { ASKS, toy } from "./words";
+import { ASKS, HELPS, toy } from "./words";
 import "./missing.css";
 
 const Phone: PhoneGame = ({ room, view: v, me, who, act }) => {
@@ -24,6 +24,7 @@ const Phone: PhoneGame = ({ room, view: v, me, who, act }) => {
     return (
       <Sheet cls="ms">
         <Head p={me} t={ASKS[v.trick as keyof typeof ASKS]} s={<><Clock endsAt={room.endsAt} />{v.need > 1 && ` · pick ${v.need}`}</>} />
+        <p style={{ margin: "0 0 12px", fontSize: 19, lineHeight: 1.3 }}>{HELPS[v.trick as keyof typeof HELPS]}</p>
         <div className="ms-pick">{v.options.map((id: string) => <button key={id} aria-pressed={on.includes(id)} onClick={() => tap(id)}><Pic src={`missing/${id}`} z={96} />{toy(id)}</button>)}</div>
       </Sheet>
     );

@@ -1,11 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
-import { Delete, Footprints, Dices, Lightbulb, Search, Sofa, Timer, Users, Volume2, VolumeX, X } from "lucide-react";
-import { GAMES, findGames, gameInfo, keepOf, offers, playersText, suits, surprise, tags, type GameInfo, type Plays } from "@/lib/games/catalog";
+import { ChevronDown, Delete, Footprints, Dices, Lightbulb, Music, Search, Sofa, Timer, Users, Volume2, VolumeX, X } from "lucide-react";
+import { GAMES, HEADS, findGames, gameInfo, keepOf, offers, playersText, suits, surprise, tags, type GameInfo, type Plays } from "@/lib/games/catalog";
 import type { Sounds } from "./notes";
 import { Art, COVERS, SOUNDS, TV } from "./shelf";
-import { setSound, useGameSounds, useSoundOn } from "./sound";
+import { MUSIC } from "./music";
+import { setMusic, setSound, useGameMusic, useGameSounds, useMusicOn, useSoundOn } from "./sound";
 import type { HostRoom, Person, Qr, TvGame } from "./types";
 import { useRemote } from "./useRemote";
 import { ask, useLatest, useRoom } from "./useRoom";
@@ -29,7 +30,7 @@ export default function Host({ houseName }: { houseName: string }) {
   const root = useRef<HTMLDivElement>(null);
   const [front, setFront] = useState<Front>(null);
   const [scale, setScale] = useState<{ k: number; x: number; y: number } | null>(null);
-  const [sheet, setSheet] = useState<"quit" | "lights" | { person: string } | null>(null);
+  const [sheet, setSheet] = useState<"quit" | "lights" | "heads" | { person: string } | null>(null);
   const [note, setNote] = useState<string | null>(null);
   /** What is looked for on the shelf. null: not searching. */
   const [search, setSearch] = useState<string | null>(null);
@@ -37,9 +38,11 @@ export default function Host({ houseName }: { houseName: string }) {
   const [on, setOn] = useState<string[]>([]);
   const [qr, setQr] = useState<Qr | null>(null);
   const [ui, setUi] = useState<{ id: string; game: TvGame; sounds: Sounds } | null>(null);
-  const sound = useSoundOn();
+  const sound = useSoundOn(), music = useMusicOn();
 
-  useGameSounds(room, ui && ui.id === room?.game ? ui.sounds : null);
+  const sounds = ui && ui.id === room?.game ? ui.sounds : null;
+  useGameSounds(room, sounds);
+  useGameMusic(room, sounds);
 
   const phase = room?.phase ?? null;
   const onNow = phase === "lobby" || phase === "playing" ? room!.game : null;
@@ -155,7 +158,7 @@ export default function Host({ houseName }: { houseName: string }) {
     } else if (front?.how) page = <G.How onStart={() => void pick(info.id)} />;
     else page = <G.Details onStart={() => void pick(info.id)} onHow={() => open({ game: info.id, how: true })} />;
   } else if (search !== null) page = <Find search={search} onSearch={setSearch} onOpen={(id) => { setSearch(null); open({ game: id, how: false }); }} onClose={back} />;
-  else page = <Shelf room={room} houseName={houseName} on={on} onOn={setOn} onSearch={setSearch} onOpen={(id) => open({ game: id, how: false })} onLights={() => setSheet("lights")} onClose={() => location.assign("/")} />;
+  else page = <Shelf room={room} houseName={houseName} on={on} onOn={setOn} onSearch={setSearch} onOpen={(id) => open({ game: id, how: false })} onLights={() => setSheet("lights")} onHeads={() => setSheet("heads")} onClose={() => location.assign("/")} />;
 
   const person = sheet && typeof sheet === "object" ? room?.players.find((p) => p.id === sheet.person) : undefined;
   return (
@@ -169,9 +172,12 @@ export default function Host({ houseName }: { houseName: string }) {
             <button className="gn-btn hot" data-first onClick={back}>{phase === "playing" ? "Keep playing" : "Stay"}</button>
             <button className="gn-btn" onClick={() => { setSheet(null); toShelf(); void tell({ do: "quit" }); }}>Quit game</button>
             <button className="gn-btn" onClick={() => setSound(!sound)}>{sound ? "Turn sound off" : "Turn sound on"}</button>
+            {sound && <button className="gn-btn" onClick={() => setMusic(!music)}>{music ? "Turn music off" : "Turn music on"}</button>}
+            {sound && music && <p style={{ flexBasis: "100%", margin: 0, fontSize: 18, opacity: 0.75 }}>Music: {MUSIC[info?.id ?? ""]}, Kevin MacLeod (incompetech.com), CC BY 4.0</p>}
           </Sheet>
         )}
         {sheet === "lights" && room && <Lights now={room.lights} onPick={(id) => { setSheet(null); void tell({ do: "lights", room: id }); }} />}
+        {sheet === "heads" && room && <Heads on={on} plays={room.plays ?? NO_PLAYS} onPick={(ids) => { setSheet(null); setOn(ids); }} onClose={back} />}
         {person && (
           <Sheet title={person.name} text={person.on ? "" : "Their phone isn't connected right now."}>
             {phase === "lobby" && <button className="gn-btn hot" data-first onClick={() => { setSheet(null); void tell({ do: "sit", id: person.id }); }}>{person.out ? "Let them play" : "Sit this one out"}</button>}
@@ -209,6 +215,26 @@ function Lights({ now, onPick }: { now: string | null; onPick: (id: string | nul
       <button className={`gn-btn ${now === null ? "hot" : ""}`} data-first onClick={() => onPick(null)}>None</button>
       {rooms?.slice(0, 11).map((r) => <button key={r.id} className={`gn-btn ${now === r.id ? "hot" : ""}`} onClick={() => onPick(r.id)}>{r.name}</button>)}
     </Sheet>
+  );
+}
+
+const isHead = (id: string) => HEADS.some((h) => h.id === id);
+const picked = (on: string[], plays: Plays) => { const all = [...HEADS, ...tags(plays, new Date().getHours())]; return on.flatMap((id) => all.filter((t) => t.id === id)); };
+
+/** How many of us, as a menu that drops down from its button on the shelf. */
+function Heads({ on, plays, onPick, onClose }: { on: string[]; plays: Plays; onPick: (on: string[]) => void; onClose: () => void }) {
+  const rest = on.filter((id) => !isHead(id)), others = picked(rest, plays);
+  const row = (id: string | null, name: string, n: number) => {
+    const is = id ? on.includes(id) : rest.length === on.length;
+    return <button key={name} data-first={is ? "" : undefined} aria-pressed={is} disabled={!n} onClick={() => onPick(id ? [...rest, id] : rest)}><span>{name}</span><span>{count(n)}</span></button>;
+  };
+  return (
+    <div className="gn-drop" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div role="dialog" aria-label="How many players" data-modal>
+        {row(null, "Any number", suits(others).length)}
+        {HEADS.map((h) => row(h.id, h.name, suits([...others, h]).length))}
+      </div>
+    </div>
   );
 }
 
@@ -283,13 +309,12 @@ const NO_PLAYS: Plays = { games: {} };
 /** Roughly how wide a chip is: the row holds only what fits, as arrows would also reach what doesn't. */
 const wide = (t: string) => t.length * 10.5 + 56;
 
-function Shelf({ room, houseName, on, onOn, onSearch, onOpen, onLights, onClose }: { room: HostRoom; houseName: string; on: string[]; onOn: (ids: string[]) => void; onSearch: (s: string | null) => void; onOpen: (id: string) => void; onLights: () => void; onClose: () => void }) {
-  const sound = useSoundOn();
+function Shelf({ room, houseName, on, onOn, onSearch, onOpen, onLights, onHeads, onClose }: { room: HostRoom; houseName: string; onHeads: () => void; on: string[]; onOn: (ids: string[]) => void; onSearch: (s: string | null) => void; onOpen: (id: string) => void; onLights: () => void; onClose: () => void }) {
+  const sound = useSoundOn(), music = useMusicOn();
   useTyping(null, onSearch);
-  const plays = room.plays ?? NO_PLAYS, all = tags(plays, new Date().getHours());
-  const chosen = on.flatMap((id) => all.filter((t) => t.id === id)), games = suits(chosen);
-  let space = 850 - chosen.reduce((n, t) => n + wide(t.name) + 27, 0);
-  const next = offers(all, chosen).filter((t) => (space -= wide(t.name) + 10) >= 0);
+  const plays = room.plays ?? NO_PLAYS, both = picked(on, plays), games = suits(both), heads = both.find((t) => isHead(t.id)), chosen = both.filter((t) => t !== heads);
+  let space = 690 - chosen.reduce((n, t) => n + wide(t.name) + 27, 0);
+  const next = offers(tags(plays, new Date().getHours()), both).filter((t) => (space -= wide(t.name) + 10) >= 0);
   const [at, setAt] = useState(games[0]?.id);
   const info = games.find((g) => g.id === at) ?? games[0] ?? GAMES[0];
   const boxes = useRef<HTMLDivElement>(null);
@@ -303,11 +328,13 @@ function Shelf({ room, houseName, on, onOn, onSearch, onOpen, onLights, onClose 
       <div style={{ position: "absolute", left: 64, right: 64, top: 20, display: "flex", alignItems: "center", gap: 10 }}>
         <h1 className="gn-title" style={{ fontSize: 45, marginRight: "auto", whiteSpace: "nowrap" }}>Game Nights</h1>
         <button onClick={() => setSound(!sound)} aria-label={sound ? "Turn the games' sound off" : "Turn the games' sound on"} style={chip}>{sound ? <Volume2 size={22} aria-hidden /> : <VolumeX size={22} aria-hidden />} {sound ? "Sound" : "No sound"}</button>
+        {sound && <button onClick={() => setMusic(!music)} aria-label={music ? "Turn the games' music off" : "Turn the games' music on"} style={{ ...chip, opacity: music ? 1 : 0.65 }}><Music size={22} aria-hidden /> {music ? "Music" : "No music"}</button>}
         <button onClick={onLights} style={chip}><Lightbulb size={22} aria-hidden /> {room.lights ? "Lights join in" : "Lights"}</button>
         <button onClick={onClose} style={chip}><X size={22} aria-hidden /> Close</button>
       </div>
       <div style={{ position: "absolute", left: 64, right: 64, top: 86, display: "flex", gap: 10 }}>
         <button onClick={() => onSearch("")} style={chip}><Search size={20} strokeWidth={3} aria-hidden /> Search</button>
+        <button onClick={onHeads} aria-haspopup="dialog" style={{ ...chip, ...(heads ? { background: "#fff", color: "#111" } : {}) }}><Users size={20} strokeWidth={3} aria-hidden /> {heads?.name ?? "Players"} <ChevronDown size={20} strokeWidth={3} aria-hidden /></button>
         <button onClick={suggest} style={chip}><Dices size={21} aria-hidden /> Surprise us</button>
         {[...chosen, ...next].map((t, i) => {
           const is = i < chosen.length;

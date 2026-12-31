@@ -11,7 +11,7 @@ export const maxDuration = 3600;
 // What one screen shows, sent whole each time it changes: ?as=host for a TV or desktop (signed in), else a player's phone.
 export async function GET(req: Request) {
   const host = new URL(req.url).searchParams.get("as") === "host";
-  const denied = host ? guard() : homeOnly(req);
+  const denied = homeOnly(req) ?? (host ? guard() : null);
   if (denied) return denied;
   const stillSignedIn = host ? sessionWatch() : null;
   const room = gameRoom();

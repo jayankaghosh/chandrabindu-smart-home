@@ -20,6 +20,8 @@ export function apart(a: string, b: string): number {
   return Math.min(3, row[b.length]);
 }
 
+/** The very word, give or take capitals, spaces and an s. */
+export const exactly = (guess: string, answers: readonly string[]): boolean => answers.some((a) => one(bare(a)) === one(bare(guess)));
 /** `answers`: everything that counts. "close" is worth telling the player, and nobody else. */
 export function judge(guess: string, answers: readonly string[]): "yes" | "close" | "no" {
   const g = bare(guess);

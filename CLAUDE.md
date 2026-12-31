@@ -1177,7 +1177,8 @@ other; most files here name the Kotlin file they were ported from.
 
 ## 11f. Game Nights (`/games`, `/play`)
 
-Games the household plays together: a TV or desktop is the screen (`/games`, signed in),
+Games the household plays together, on the home Wi-Fi only, like the Drive (`homeOnly` first in every games route, `LanOnly` on `/games`
+away from home): a TV or desktop is the screen (`/games`, signed in),
 phones on the home Wi-Fi join by QR in a plain browser (`/play`, no account, no app, no
 HTTPS). Built to grow: the room is shared, each game adds only its rules and screens.
 - **The hub does the work.** `lib/games/room.ts` (`Room`, one for the house, in memory
@@ -1218,6 +1219,11 @@ HTTPS). Built to grow: the room is shared, each game adds only its rules and scr
   (`localStorage["games-sound"]`) and also stop Tambola's voice. A new game needs a `sounds.ts` and a line in `SOUNDS`
   in `shelf.tsx`; `tests/sounds.test.mjs` plays every game and fails for one without sounds, or one that listens for
   something the TV is never sent.
+- **Music:** every game has a light-hearted tune of its own (`public/games/music/<id>.m4a`, titles in `components/games/music.ts`), by
+  Kevin MacLeod, CC BY 4.0: his name must stay in the quit sheet and `CREDITS.txt`. `useGameMusic` streams it on the TV only,
+  fuller in the lobby, soft in the game, silent while held. `music(v)` in a game's `sounds.ts` lowers it while people talk, or
+  silences it (singing in Antakshari, the hunt in the woods). "Music" beside "Sound" turns off the tune alone (`localStorage["games-music"]`).
+  A new game needs a tune and a credit; the test checks.
 - **Adding a game:** a `catalog.ts` entry, rules implementing `Game` (`lib/games/engine.ts`)
   with a test, the two screens in the game's own look, its `mood`s for the filters, a small picture in `public/games/covers/`, colours and a scene in `shelf.tsx` (the scene fills the choosing page while the game is highlighted), a line in both
   loaders, and pictures as small WebP in `public/games/<id>/` (credits in `CREDITS.txt`).
@@ -1229,9 +1235,10 @@ HTTPS). Built to grow: the room is shared, each game adds only its rules and scr
   (200 px). The scene behind changes only once the arrows have rested (0.6 s; at once under a mouse, which means a computer), and the focused box gets a ring, never a size change: drawing is what a TV is slow at.
 - **Search** is a page of its own (`Find` in `Host.tsx`): the shelf isn't drawn meanwhile. It also finds a game by what it is good for ("party").
 - **Filters** are one row of chips on the shelf, never a form. `offers()` (`catalog.ts`) picks what to show next: only tags that leave some games and take some
-  away, no two that come to the same, the most telling first, changed after every pick. It knows the hour (Party night comes first after 19:00), how many played last time
-  ("The 4 of us") and what was never played, from `data/gamePlays.json` (`room.ts` adds a line at each start; sent to the TV only on the shelf). "Surprise us" goes to a
-  game not played yet, then to the longest ago. A new game only needs its `mood`s; loud games for adults get `party`.
+  away, no two that come to the same, the most telling first, changed after every pick. It knows the hour (Party night comes first after 19:00)
+  and what was never played, from `data/gamePlays.json` (`room.ts` adds a line at each start; sent to the TV only on the shelf). "Surprise us" goes to a
+  game not played yet, then to the longest ago. How many are playing is not a chip but a menu beside Search (`HEADS`, sheet `heads` in `Host.tsx`): "3+ players" shows
+  the games three can play, and each line says how many games that leaves. A new game only needs its `mood`s; loud games for adults get `party`.
 - **Any screen shape:** pages are drawn on 1280x720 but must fill every window. `--bx`/`--by`
   (`games.css`) are the room left at the sides and above/below; a page's background runs into it by
   itself, `gn-bleed` is for full-screen layers and `gn-low` for bottom strips. Never write a bare
@@ -1285,11 +1292,13 @@ HTTPS). Built to grow: the room is shared, each game adds only its rules and scr
     *Draw and guess* (`draw`), *Defuse the bomb* (`bomb`, one has the bomb and the cutters, the others
     the manual), *Photo hunt* (`photo`, photos shrunk on the phone and voted on),
     *Too close* (`close`; its pictures are the only photographs in Game Nights, since they are the puzzle; its category is said for 4 s before
-    each picture and stays up, apart from the hints), *Mind range* (`mind`), *Uno* (`uno`), *Six hitter* (`six`), *Cut in half* (`half`), *Make the number* (`number`).
+    each picture and stays up, apart from the hints; the ten pictures of a game are of ten different categories; the first right answer gets one
+    point extra), *Mind range* (`mind`), *Uno* (`uno`), *Six hitter* (`six`), *Cut in half* (`half`), *Make the number* (`number`).
   - Too close's pictures: `lib/games/closePhotos.ts` + `public/games/close/p/<n>-<0..3>.webp`
     (the pieces) and `<n>.webp` (the whole). Numbers on purpose, so an address never gives
     the answer away. Add new ones at the end of the list, with a `cat`, only pictures that are free to use,
-    with a line in `CREDITS.txt`; `tests/close.test.mjs` checks files, hints and clashes.
+    with a line in `CREDITS.txt`; `tests/close.test.mjs` checks files, hints and clashes. A slip in the typing counts, but never a word that
+    is another picture's answer ("monkey" for "money": `verdict()`).
 - **Mind range** (`mind`): exactly two. Each hides a number (1 to 100, 1,000 or 10,000, chosen on the TV) and they guess
   each other's in turns, told only higher or lower; the first to find it wins at once. A guess already ruled out is refused.
   Nobody at the phone: 90 s to hide (then the hub picks), 60 s a guess (then the turn passes). Who starts goes back and forth,
@@ -1315,6 +1324,7 @@ HTTPS). Built to grow: the room is shared, each game adds only its rules and scr
   The kind of change and the answer stay on the hub until their step, and scores are added only when the answer shows. The toys are
   `missingToys.ts` + `public/games/missing/`; a new one needs both. A toy that hardly changes with its colour is `mono`. The TV fetches every toy on
   its first page, or a late picture would give the new toy away.
+  The question names the toy, never the trick alone, and says it again in plain words below (`ASKS`, `HELPS` in `components/games/missing/words.ts`).
 - **Antakshari** (`antakshari`): two teams, five rounds (the chain, a word, a theme, humming, a race to the buzzer). Nothing listens and no song is
   stored: the other team votes on its phones whether a song counts. Cards (`antaCards.ts`) are single dictionary words and themes, never a line of a song.
   Both use the pages of the party games below, without 18+ cards.

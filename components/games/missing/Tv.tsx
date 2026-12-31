@@ -6,7 +6,7 @@ import type { Spot, Trick } from "@/lib/games/missing";
 import { Face } from "../Parts";
 import { Pic } from "../Front";
 import { Done, partyGame, Time, type StageProps } from "../party";
-import { ASKS, TOLD, toy } from "./words";
+import { ASKS, HELPS, TOLD, toy } from "./words";
 import "./missing.css";
 
 /** A toy that arrives later than the others would give itself away: all are fetched while the first page is up. */
@@ -22,8 +22,8 @@ function Stage({ room, view: v, who, next }: StageProps) {
   const title = v.step === "look" ? "Remember this" : v.step === "cover" ? "No peeking..." : shown ? `${answer.map(toy).join(" and ")}!` : ASKS[trick];
   return (
     <>
-      <div style={{ position: "absolute", left: 60, right: 190, top: 34, height: 84, display: "flex", flexDirection: "column", justifyContent: "center" }}>
-        <div style={{ fontSize: 24 }}>{shown ? TOLD[trick] : `Tray ${v.n} of ${v.of}${v.double ? ", worth double" : ""}`}</div>
+      <div style={{ position: "absolute", left: 60, right: 190, top: 34, height: 84, display: "flex", flexDirection: v.step === "ask" ? "column-reverse" : "column", justifyContent: "center" }}>
+        <div style={{ fontSize: 24 }}>{shown ? TOLD[trick] : v.step === "ask" ? HELPS[trick] : `Tray ${v.n} of ${v.of}${v.double ? ", worth double" : ""}`}</div>
         <h1 role="status" style={{ fontSize: title.length > 36 ? 38 : 46, lineHeight: 1.15, whiteSpace: "nowrap" }}>{title}</h1>
       </div>
       {!shown && v.step !== "cover" && <div style={{ position: "absolute", right: 60, top: 60 }}><Time room={room} /></div>}
@@ -52,7 +52,7 @@ export default partyGame({
   steps: [
     { t: "Look", d: "Every toy, its colour and where it lies. You don't know yet what you'll be asked.", pic: "party/eyes" },
     { t: "Wait", d: "The cloth goes over the tray, and somebody meddles with it.", pic: "missing/front" },
-    { t: "Pick", d: "Something is gone, new, swapped or another colour. Tap it on your phone.", pic: "party/phone" },
+    { t: "Pick", d: "One toy is gone, new, replaced or another colour. The TV says which, you tap the toy on your phone.", pic: "party/phone" },
     { t: "Be quick", d: "5 points for the right answer, and up to 5 more for speed.", pic: "party/glass" },
   ],
   foot: "Eight trays. The last one counts double. You can play it alone too.",

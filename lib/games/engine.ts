@@ -59,11 +59,14 @@ export const levelOf = (how: unknown, last?: { level?: Level }): Level => {
   return asked === "easy" || asked === "hard" ? asked : last?.level ?? "hard";
 };
 /** `n` things the house hasn't had yet. When they run out it starts over, with the longest ago first. */
-export function fresh<T>(ctx: Pick<Ctx, "used" | "use" | "shuffle">, all: readonly T[], n: number, name: (x: T) => string): T[] {
+export function fresh<T>(ctx: Pick<Ctx, "used" | "use" | "shuffle">, all: readonly T[], n: number, name: (x: T) => string, kind?: (x: T) => string): T[] {
   const used = ctx.used(), at = new Map(used.map((u, i) => [u, i]));
   const unseen = ctx.shuffle(all.filter((x) => !at.has(name(x))));
   const again = all.filter((x) => at.has(name(x))).sort((a, b) => at.get(name(a))! - at.get(name(b))!);
-  const got = [...unseen, ...again].slice(0, n), names = got.map(name);
+  const list = [...unseen, ...again], kinds = new Set<string>();
+  // One of every kind before a second of any.
+  const firsts = kind ? list.filter((x) => !kinds.has(kind(x)) && kinds.add(kind(x))) : list;
+  const got = [...firsts, ...list.filter((x) => !firsts.includes(x))].slice(0, n), names = got.map(name);
   ctx.use([...used.filter((u) => !names.includes(u)), ...names]);
   return got;
 }

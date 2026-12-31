@@ -60,21 +60,17 @@ export const playersText = (g: GameInfo) => (g.max === null ? `${g.min} or more`
 /** What this house has played: how often and when each game was last started, and how many were in the last one. */
 export interface Plays { people?: number; games: Record<string, { n: number; at: number }> }
 
-/** A way to narrow the shelf down. Only one of the same `group` at a time. */
-export interface Tag { id: string; name: string; group?: "size"; like: number; fits: (g: GameInfo) => boolean }
-const size = (id: string, name: string, from: number, to = from, like = 0): Tag => ({ id, name, group: "size", like, fits: (g) => g.min <= from && (g.max ?? Infinity) >= to });
+/** A way to narrow the shelf down. */
+export interface Tag { id: string; name: string; like: number; fits: (g: GameInfo) => boolean }
+/** How many of us there are, chosen from its own menu: the games that many can play. */
+export const HEADS: Tag[] = [1, 2, 3, 4, 5, 6, 7, 8, 10, 12].map((n) => ({ id: `n${n}`, name: `${n}+ players`, like: 0, fits: (g) => g.min <= n && (g.max ?? Infinity) >= n }));
 const mood = (id: Mood, name: string, like = 0): Tag => ({ id, name, like, fits: (g) => g.mood.includes(id) });
 /** Every way there is, for this house at this hour. `like`: how early to offer it. */
 export function tags(plays: Plays, hour: number): Tag[] {
-  const n = plays.people ?? 0, late = hour >= 19 || hour < 4, tried = Object.keys(plays.games).length;
+  const late = hour >= 19 || hour < 4, tried = Object.keys(plays.games).length;
   return [
-    ...(n > 2 ? [size("us", `The ${n} of us`, n, n, 1.5)] : []),
     mood("party", "Party night", late ? 1.4 : 0.5),
     { id: "adult", name: "18+", like: late ? 0.5 : 0.2, fits: (g) => !!g.adult },
-    size("2", "Just us two", 2, 2, n === 2 ? 1.5 : 0.6),
-    ...(n === 3 || n === 4 ? [] : [size("3", "3 or 4 of us", 3, 4, 0.5)]),
-    size("5", "5 or more", 5, 8, 0.4),
-    size("1", "Playing alone", 1, 1, n === 1 ? 1.5 : 0.1),
     mood("laugh", "A good laugh", 0.3), mood("talk", "Talk and bluff", 0.3), mood("think", "Brain work", 0.3), mood("quick", "Quick hands"), mood("luck", "Pure luck"),
     { id: "short", name: "10 minutes or less", like: 0.1, fits: (g) => g.minutes <= 10 },
     { id: "feet", name: "On your feet", like: 0, fits: (g) => g.place === "feet" },
@@ -86,7 +82,7 @@ export const suits = (on: Tag[]): GameInfo[] => GAMES.filter((g) => on.every((t)
 export function offers(all: Tag[], on: Tag[]): Tag[] {
   const now = suits(on), seen = new Set<string>();
   return all
-    .filter((t) => !on.some((o) => o.id === t.id || (o.group && o.group === t.group)))
+    .filter((t) => !on.includes(t))
     .map((t) => ({ t, left: now.filter(t.fits) }))
     .filter(({ left }) => left.length > 0 && left.length < now.length)
     .map(({ t, left }) => ({ t, key: left.map((g) => g.id).join(), rank: t.like + (2 * Math.min(left.length, now.length - left.length)) / now.length }))

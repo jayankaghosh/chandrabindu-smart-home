@@ -19,6 +19,7 @@ const sounds: Sounds = {
     camp: [...tune("t", 60, "0 4 7 12 . 7 12 16", 0.13, 0.2), ...later(claps(34, 1.8), 0.6)], woods: [...tune("w", 41, "0+3 1+4 0+6", 0.45, 0.14), ...later(whoosh(300, 1400, 1.2, 0.2), 0.9)],
   },
   tick: (v) => (v.step === "hide" ? 5 : 0),
+  music: (v) => (v.step === "hunt" ? 0 : 1),
   on(v, was, now) {
     const step = reached(v, was, "night");
     if (step === "hunt") {

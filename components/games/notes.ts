@@ -15,6 +15,8 @@ export interface Sounds {
   kit: Record<string, Note[]>;
   /** For how many of the last seconds the clock is heard, if at all. */
   tick?(v: any): number;
+  /** How much of the tune behind the game is left: 1 as usual, less while people talk, 0 while it must be quiet. */
+  music?(v: any): number;
   /** What is heard when the TV's picture goes from `was` to `v`. `now` is the hub's time. */
   on(v: any, was: any, now: number): Cue[];
 }
