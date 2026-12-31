@@ -20,8 +20,8 @@ interface Setup {
   about: string;
   /** The lobby's title. */
   lobby: string;
-  /** What its 18+ cards are like. */
-  adult: string;
+  /** What its 18+ cards are like, if it has any. */
+  adult?: string;
   level?: Record<Level, string>;
   /** Another choice in the lobby instead of the level: its name in `how`, and what each means. */
   pick?: { key: string; first: string; of: Record<string, [string, string]> };
@@ -70,7 +70,7 @@ export function partyGame({ id, cls, about, lobby, level: say, adult, pick, step
         </div>
         <div style={{ position: "absolute", left: 60, top: 556 }}>
           {/* 18+ is never remembered: it is asked for again every time. */}
-          <Choices of={{ ...(pick ? pick.of : say ? levels(say) : { all: ["For everyone", "Nothing here to blush about."] }), adult: ["18+", adult] }} on={is18 ? "adult" : pick ? extra : say ? level : "all"} onPick={(k) => { onAdult(k === "adult"); if (k !== "adult") { if (pick) setExtra(k); else if (say) setLevel(k as Level); } }} />
+          <Choices of={{ ...(pick ? pick.of : say ? levels(say) : { all: ["For everyone", "Nothing here to blush about."] }), ...(adult && { adult: ["18+", adult] as [string, string] }) }} on={is18 ? "adult" : pick ? extra : say ? level : "all"} onPick={(k) => { onAdult(k === "adult"); if (k !== "adult") { if (pick) setExtra(k); else if (say) setLevel(k as Level); } }} />
         </div>
         <button className="gg-btn go" data-first disabled={!s.ready} onClick={() => onStart({ forfeit, level, ...(pick && { [pick.key]: extra }) })} style={{ position: "absolute", right: 56, width: 380, bottom: 40 }}>Start Game</button>
         <JoinCard qr={qr} size={270} style={{ position: "absolute", right: 56, top: 72, width: 380 }} />

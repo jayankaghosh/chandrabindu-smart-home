@@ -207,10 +207,10 @@ function Lights({ now, onPick }: { now: string | null; onPick: (id: string | nul
 }
 
 /** The highlighted game's own place, behind everything. Drawing it is the slowest thing a TV does here, so it waits until
-    the arrows have rested on a game. */
+    the arrows have rested on a game. A mouse is on a computer, which needs no such wait. */
 function Scenes({ id }: { id: string }) {
   const [now, setNow] = useState(id);
-  useEffect(() => { const t = setTimeout(() => setNow(id), 600); return () => clearTimeout(t); }, [id]);
+  useEffect(() => { const t = setTimeout(() => setNow(id), document.querySelector(".gn-box:hover") ? 60 : 600); return () => clearTimeout(t); }, [id]);
   return <div className="gn-scene"><div style={{ position: "absolute", inset: 0, background: COVERS[now].scene }}>{COVERS[now].pic}</div><div className="gn-shade" /></div>;
 }
 

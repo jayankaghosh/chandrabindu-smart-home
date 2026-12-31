@@ -1,0 +1,17 @@
+@font-face { font-family: "Titan One"; src: url("/games/fonts/titan-one.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "Nunito"; font-weight: 600 900; src: url("/games/fonts/nunito.woff2") format("woff2"); font-display: swap; }
+.ms { --show: "Titan One"; --body: "Nunito"; --ink: #3a0a5c; --ring: #fff; --card: #fff; --card-ink: #3a0a5c; --go: #ffe03a; --go-ink: #3a0a5c; --soft: #fff; --soft-ink: #3a0a5c; --line: #fff; --line-ink: #3a0a5c; --on: #ffe03a; --on-ink: #3a0a5c; --round: 24px; --deep: #4a1080; --hot: #7a22e0; font-weight: 800; background: repeating-linear-gradient(90deg, #ff4fa6 0 70px, #ff6db8 70px 140px); }
+.ms-tray { position: absolute; left: 60px; right: 60px; top: 132px; height: 460px; border-radius: 60px; border: 14px solid #ffc21f; background: #fff3d6; box-shadow: 0 12px 0 #c98a00; overflow: hidden; overflow: clip; }
+.ms-toys { position: absolute; inset: 0; display: grid; justify-content: center; align-content: center; gap: 12px 0; }
+.ms-toy { display: flex; align-items: center; justify-content: center; border-radius: 30px; }
+.ms-toy.not { opacity: 0.4; }
+.ms-toy.it { background: #ffe03a; box-shadow: 0 0 0 6px #7a22e0; animation: pp-pop 0.45s both; }
+/* Purple cloth with gold spots and a fringe. It slides: nothing under it is drawn again meanwhile. */
+.ms-cloth { position: absolute; left: 0; right: 0; top: 0; height: 100%; transform: translateY(-103%); transition: transform 0.8s ease-in-out; background: radial-gradient(circle, #ffd21f 13px, #0000 14px) 0 0 / 90px 90px, radial-gradient(circle, #ffd21f 13px, #0000 14px) 45px 45px / 90px 90px, #7a22e0; border-bottom: 18px dashed #ffd21f; }
+.ms-cloth[data-down] { transform: none; }
+.gn.ggp .ms-pick { flex: 1; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 1fr; gap: 12px; }
+.gn.ggp .ms-pick button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 104px; padding: 8px; border-radius: 24px; background: #fff; color: #3a0a5c; font: 400 19px var(--show); box-shadow: 0 5px 0 #0003; }
+.gn.ggp .ms-pick button[aria-pressed="true"] { background: #ffe03a; }
+@media (max-height: 640px) { .gn.ggp .ms-pick { gap: 8px; } .gn.ggp .ms-pick button { min-height: 0; font-size: 16px; padding: 4px; } .gn.ggp .ms-pick img { width: 68px; height: 68px; } }
+@media (orientation: landscape) and (max-height: 480px) { .gn.ggp .ms-pick { grid-template-columns: repeat(3, 1fr); } }
+@media (prefers-reduced-motion: reduce) { .ms-cloth { transition: none; } .ms-toy.it { animation: none; } }

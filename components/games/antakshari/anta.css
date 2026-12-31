@@ -1,0 +1,17 @@
+@font-face { font-family: "Rakkas"; src: url("/games/fonts/rakkas.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "Quicksand"; font-weight: 500 700; src: url("/games/fonts/quicksand.woff2") format("woff2"); font-display: swap; }
+.an { --show: "Rakkas"; --body: "Quicksand"; --ink: #fff; --ring: #fff; --card: #fffaf0; --card-ink: #3d0626; --go: #ffc21a; --go-ink: #3d0626; --soft: #fffaf0; --soft-ink: #3d0626; --line: #fffaf0; --line-ink: #3d0626; --on: #ffc21a; --on-ink: #3d0626; --round: 34px; --deep: #3d0626; --hot: #ffc21a; font-weight: 700; background: var(--dots), linear-gradient(97deg, #00857a 50%, #e0007a 50.15%); }
+.ggp.an.peacock { background: var(--dots), #00857a; }
+.ggp.an.rani { background: var(--dots), #e0007a; }
+.an-side { position: absolute; top: 44px; display: flex; flex-direction: column; align-items: center; min-width: 200px; padding: 14px 22px 10px; border-radius: 30px; border: 5px solid #ffffff80; }
+.an-side[data-up] { background: #ffc21a; color: #3d0626; border-color: #fff; }
+.an-card { position: absolute; left: 50%; top: 116px; width: 700px; margin-left: -350px; height: 360px; padding: 20px 46px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; background: #fffaf0; color: #3d0626; border: 12px solid #ffc21a; border-radius: 60px; box-shadow: 0 12px 0 #3d062659; }
+.an-card h1 { line-height: 1.12; text-wrap: balance; }
+.an-card.letter { width: 360px; margin-left: -180px; border-radius: 50%; }
+.an-card.letter h1 { line-height: 0.95; }
+.gn-tv .an-card p { margin: 8px 0 0; font-size: 30px; }
+.an-names { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 18px; margin-top: 30px; font-size: 25px; }
+.an-names span { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.gn.ggp .an-keys { flex: 1; display: grid; grid-template-columns: repeat(4, 1fr); gap: 9px; }
+.gn.ggp .an-keys button { min-height: 44px; border-radius: 16px; background: #fffaf0; color: #3d0626; font: 400 28px var(--show); }
+@media (orientation: landscape) and (max-height: 480px) { .gn.ggp .an-keys { grid-template-columns: repeat(8, 1fr); } }
