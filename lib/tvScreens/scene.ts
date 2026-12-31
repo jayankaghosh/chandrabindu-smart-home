@@ -34,7 +34,7 @@ export function draw(root: El, now: number, madeAt: string, fonts: Set<string> |
     const s = e.style, { w, h } = e.box!;
     if (s.visibility === "hidden" || w <= 0 || h <= 0) return;
     const bg = rgba(s["background-color"], s.color), img = s["background-image"] ?? "none", all = shadows(s).filter((d) => d.c[3]), r = radii(s, w, h);
-    const bw = ["top", "right", "bottom", "left"].map((d) => (s[`border-${d}-style`] === "none" ? 0 : len(s[`border-${d}-width`], 0, null) ?? 0)), bc = ["top", "right", "bottom", "left"].map((d) => hex(rgba(s[`border-${d}-color`], s.color)));
+    const bw = ["top", "right", "bottom", "left"].map((d) => (s[`border-${d}-style`] === "none" ? 0 : len(s[`border-${d}-width`], parseFloat(s["font-size"]), null) ?? 0)), bc = ["top", "right", "bottom", "left"].map((d) => hex(rgba(s[`border-${d}-color`], s.color)));
     const edge = bw.some((n, i) => n && !/00$/.test(bc[i].length > 7 ? bc[i] : "")), face1 = /^url\(\s*["']?(\/api\/[^"')]+)/.exec(img)?.[1];
     const even = r.every((x) => Math.abs(x - r[0]) < 0.01), easy = even && !s["clip-path"] && (img === "none" || face1) && all.every((d) => !d.inset && !d.blur && (bg[3] >= 0.999 || face1 || (!d.x && !d.y && d.spread > 0))) && (!edge || (bw.every((n) => n === bw[0]) && bc.every((c) => c === bc[0]) && s["border-top-style"] === "solid"));
     if (easy) {
@@ -49,8 +49,8 @@ export function draw(root: El, now: number, madeAt: string, fonts: Set<string> |
       const a = decor(s, w, h);
       if (a) { const p = art(a); add(l, `${id}b`, { k: "img", ...p, x: x + p.x, y: y + p.y }); }
     }
-    const ow = len(s["outline-width"], 0, null) ?? 0;
-    if (ow) { const o = (len(s["outline-offset"], 0, null) ?? 0) + ow; add(l, `${id}o`, { k: "box", x: x - o, y: y - o, w: w + 2 * o, h: h + 2 * o, r: r[0] ? n1(r[0] + o) : 0, b: [ow, hex(rgba(s["outline-color"], s.color))] }); }
+    const ow = len(s["outline-width"], parseFloat(s["font-size"]), null) ?? 0;
+    if (ow) { const o = (len(s["outline-offset"], parseFloat(s["font-size"]), null) ?? 0) + ow; add(l, `${id}o`, { k: "box", x: x - o, y: y - o, w: w + 2 * o, h: h + 2 * o, r: r[0] ? n1(r[0] + o) : 0, b: [ow, hex(rgba(s["outline-color"], s.color))] }); }
   };
   const text = (e: El, id: string, l: Layer, x: number, y: number) => {
     for (const p of e.box!.parts) {

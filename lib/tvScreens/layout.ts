@@ -552,6 +552,8 @@ export function baseline(e: El): number {
   const b = e.box!;
   if (replaced(e)) return b.h;
   if (b.parts.length) return Math.min(...b.parts.map((p) => p.y));
+  // The first thing in a row says where, also when there are no letters in it.
+  if (/flex|grid/.test(kind(e))) { const k = inside(e).find((x): x is El => isEl(x) && !isAbs(x) && !!x.box); if (k) return k.box!.y + baseline(k); }
   for (const k of inside(e)) if (isEl(k) && !isAbs(k) && k.box && !replaced(k)) { const n = baseline(k); if (n !== k.box.h || inside(k).length) return k.box.y + n; }
   return b.h;
 }
