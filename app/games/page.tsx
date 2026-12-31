@@ -14,7 +14,8 @@ export default function Page() {
   if (!isOnboarded()) redirect("/onboarding");
   if (!isHomeRequest({ headers: headers() })) {
     const lan = hubLanUrl();
-    return <main className="mx-auto flex min-h-screen max-w-xl flex-col justify-center p-4"><LanOnly lanUrl={lan} href={lan ? `${lan.replace(/\/$/, "")}/games` : undefined} /></main>;
+    // Its own dark page: this look has no background, and a device set to dark writes in white.
+    return <main className="dark flex min-h-screen flex-col items-center justify-center bg-[#2b1a78] p-4 [&>*]:w-full [&>*]:max-w-xl"><LanOnly lanUrl={lan} href={lan ? `${lan.replace(/\/$/, "")}/games` : undefined} /></main>;
   }
   if (!getSession()) redirect(signInUrl("/games"));
   return <Host houseName={getHouseName()} />;
