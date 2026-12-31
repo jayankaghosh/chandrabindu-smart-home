@@ -11,6 +11,8 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <!-- Game Nights on a phone buzzes when it's your turn -->
+    <uses-permission android:name="android.permission.VIBRATE" />
     <!-- Alerts while the app is live: a protected switch went off, the app got locked -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- "Watch for power cuts": a foreground service holds the live stream with the app closed -->
@@ -18,6 +20,13 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <!-- Home Drive uploads and Nearby Share transfers keep going with the app in the background -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+
+    <queries>
+        <!-- Game Nights on a TV reads some things aloud -->
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+    </queries>
 
     <application
         android:name=".App"
@@ -52,6 +61,31 @@
                 <data android:scheme="chandrabindu" android:host="link" />
             </intent-filter>
         </activity>
+
+        <!-- "Open in the app" on the page a Game Nights QR opens -->
+        <activity
+            android:name=".ui.PlayActivity"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode"
+            android:theme="@style/Theme.Chandrabindu"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="chandrabindu" android:host="play" />
+            </intent-filter>
+        </activity>
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.photos"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/game_photos" />
+        </provider>
 
         <!-- Android's built-in Device Controls (power menu / Quick Settings), API 30+ -->
         <service
