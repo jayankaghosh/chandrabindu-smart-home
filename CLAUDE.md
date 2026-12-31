@@ -1218,7 +1218,7 @@ HTTPS). Built to grow: the room is shared, each game adds only its rules and scr
   no brown wood, no grey. Each game keeps its own colours and fonts.
 - **Choosing page with many games:** the boxes are a grid that scrolls down: six in a row on a TV, more on a wide screen, fewer in a small window. A box draws its picture only while it is on screen or within
   one screen of it (`Art` in `shelf.tsx`), so the number of games doesn't add to a TV's memory. That picture is `public/games/covers/<id>.webp`
-  (200 px). The scene behind changes only once the arrows have rested, and the focused box gets a ring, never a size change: drawing is what a TV is slow at.
+  (200 px). The scene behind changes only once the arrows have rested (0.6 s; at once under a mouse, which means a computer), and the focused box gets a ring, never a size change: drawing is what a TV is slow at.
 - **Search** is a page of its own (`Find` in `Host.tsx`): the shelf isn't drawn meanwhile. It also finds a game by what it is good for ("party").
 - **Filters** are one row of chips on the shelf, never a form. `offers()` (`catalog.ts`) picks what to show next: only tags that leave some games and take some
   away, no two that come to the same, the most telling first, changed after every pick. It knows the hour (Party night comes first after 19:00), how many played last time
@@ -1303,6 +1303,13 @@ HTTPS). Built to grow: the room is shared, each game adds only its rules and scr
 - **Make the number** (`number`): a target and up to six numbers, each used once at most, whole numbers only. The target is worked out
   from the numbers (`makePuzzle`), so there is always an answer, shown at the end. Phones send steps, never a result; the hub works them out (`numberMath.ts`).
   Tricky adds a rule per round (`TWISTS`).
+- **What's missing?** (`missing`): eight trays of toys, a cloth, and one change (gone, new, swapped, another colour, two moved, two gone).
+  The kind of change and the answer stay on the hub until their step, and scores are added only when the answer shows. The toys are
+  `missingToys.ts` + `public/games/missing/`; a new one needs both. A toy that hardly changes with its colour is `mono`. The TV fetches every toy on
+  its first page, or a late picture would give the new toy away.
+- **Antakshari** (`antakshari`): two teams, five rounds (the chain, a word, a theme, humming, a race to the buzzer). Nothing listens and no song is
+  stored: the other team votes on its phones whether a song counts. Cards (`antaCards.ts`) are single dictionary words and themes, never a line of a song.
+  Both use the pages of the party games below, without 18+ cards.
 - **The party games** (tag Party night; words, wit and acting, hardly any typing): *Don't say it* (`say`), *Act it out* (`mime`), *Bad translator* (`lost`), *Alibi* (`alibi`),
   *Defend the impossible* (`plead`), *Who am I?* (`who`), *Fake it* (`fib`, three or more), *Truth or dare* (`dare`),
   *Fill in the blank* (`blank`), *Worst advice* (`advice`). `lib/games/party.ts` holds what they share: scores and the

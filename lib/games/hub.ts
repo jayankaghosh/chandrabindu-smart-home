@@ -28,6 +28,8 @@ const LOAD: Record<string, () => Promise<{ default: Game }>> = {
   six: () => import("./six"),
   half: () => import("./half"),
   number: () => import("./number"),
+  missing: () => import("./missing"),
+  antakshari: () => import("./antakshari"),
   say: () => import("./say"),
   mime: () => import("./mime"),
   lost: () => import("./lost"),

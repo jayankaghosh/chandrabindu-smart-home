@@ -38,6 +38,8 @@ export const GAMES: GameInfo[] = [
   { id: "six", name: "Six hitter", min: 1, max: null, place: "couch", minutes: 10, mood: ["quick"], late: true, line: "Cricket with one tap: when, and which way." },
   { id: "half", name: "Cut in half", min: 1, max: 12, place: "couch", minutes: 5, mood: ["quick", "laugh"], late: true, line: "One straight cut. How fair can you be?" },
   { id: "number", name: "Make the number", min: 1, max: 12, place: "couch", minutes: 10, mood: ["think"], late: true, line: "Six numbers, one target, a ticking clock." },
+  { id: "missing", name: "What's missing?", min: 1, max: 12, place: "couch", minutes: 5, mood: ["quick", "think"], late: true, line: "Look at the tray. Look again. What changed?" },
+  { id: "antakshari", name: "Antakshari", min: 2, max: 14, place: "couch", minutes: 20, mood: ["party", "laugh", "talk"], late: true, line: "Two teams, one letter, and songs you half remember." },
   { id: "say", name: "Don't say it", min: 2, max: 10, place: "couch", minutes: 15, mood: ["party", "laugh", "talk", "think"], adult: true, line: "Make them guess it without the obvious words." },
   { id: "mime", name: "Act it out", min: 2, max: 10, place: "feet", minutes: 15, mood: ["party", "laugh"], adult: true, line: "One minute, no words, no dignity." },
   { id: "lost", name: "Bad translator", min: 2, max: 12, place: "couch", minutes: 10, mood: ["party", "laugh", "think"], adult: true, line: "Famous things, explained very badly." },
