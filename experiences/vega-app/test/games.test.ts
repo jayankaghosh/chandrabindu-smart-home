@@ -1,4 +1,4 @@
-import {alive, inGames, stayMs} from '../src/games/games';
+import {answer, giveUpMs, inGames, openMs, stayMs} from '../src/games/games';
 
 const hub = 'http://192.168.68.68';
 
@@ -26,9 +26,17 @@ test('the web view stays until it has loaded, or has had time to start', () => {
   expect(stayMs(1000, true, 1200)).toBe(0);
 });
 
-test('a page is alive only when it answers and heard the press', () => {
-  expect(alive('heard 10000', 10200)).toBe(true);
-  expect(alive('heard 12000', 10200)).toBe(true);
-  expect(alive('heard 9000', 10200)).toBe(false);
-  expect(alive('something else', 10200)).toBe(false);
+test('a press is followed up until the page has drawn it', () => {
+  expect(answer('drew 10000', 10200)).toBe('drew');
+  expect(answer('heard 12000', 10200)).toBe('heard');
+  expect(answer('drew 9000', 10200)).toBe(null);
+  expect(answer('something else', 10200)).toBe(null);
+});
+
+test('a page that runs but does not draw is given up on sooner than a silent one', () => {
+  expect(giveUpMs(true)).toBeLessThan(giveUpMs(false));
+});
+
+test('a page that never starts running is opened again sooner than a slow one', () => {
+  expect(openMs(false)).toBeLessThan(openMs(true));
 });

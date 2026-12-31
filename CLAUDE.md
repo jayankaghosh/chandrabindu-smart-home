@@ -1204,8 +1204,11 @@ HTTPS). Built to grow: the room is shared, each game adds only its rules and scr
   the hub's `/games` (`experiences/vega-app/src/games/`, `ui/tv/TvGames.kt`), signed in with the
   person's token as the `shc_session` cookie while it is open. Back sends the page an Escape;
   the page going anywhere outside `/games` closes the view. New games need no new app.
-  A press the page doesn't hear, or doesn't draw after, for 6 s means it is stuck: the app opens it again (Vega asks the page,
-  `ALIVE_JS`; Android 10+ is told by `onRenderProcessUnresponsive`). Vega can't recover from a script that never ends.
+  A press the page doesn't answer for 6 s, or hears but doesn't draw for 3 s (seen on the real Fire TV: the page runs on, the
+  picture stands still), means it is stuck: the app opens it again (Vega asks the page, `ALIVE_JS`; Android 10+ is told by `onRenderProcessUnresponsive`). Vega can't recover from a script that never ends.
+  On Vega the new page opens before the stuck one closes (`pages` in `GamesScreen.tsx`): closing the last one ends the web view's
+  process, and it then sometimes never starts again until the app does. Opening is watched too (`openMs`), and if even that
+  fails the screen says to press Home and open the app again.
 - **One game loaded at a time.** `lib/games/catalog.ts` is the only thing the shelf knows
   about a game. Rules (`lib/games/<id>.ts`) load through `LOAD` in `lib/games/hub.ts`,
   screens (`components/games/<id>/Tv.tsx`, `Phone.tsx`) through `components/games/shelf.tsx`.
