@@ -12,6 +12,7 @@ const ID = /^[\w-]{8,64}$/;
 
 // Game Nights as the TV apps draw it themselves: every page as plain things with a place (lib/tvScreens). ?sid= is the
 // app's own name for its screen, so a dropped stream finds the same page again. ?keep= is what the app kept for the pages.
+// ?fonts= names the ones an app that can't load any was built with.
 export async function GET(req: Request) {
   const denied = homeOnly(req) ?? guard();
   if (denied) return denied;
@@ -19,7 +20,7 @@ export async function GET(req: Request) {
   if (!ID.test(sid)) return NextResponse.json({ error: "Unknown request" }, { status: 400 });
   const keep: Record<string, string> = {};
   try { for (const [k, v] of Object.entries(JSON.parse(q.get("keep") || "{}")).slice(0, 20)) if (/^games-[\w-]{1,20}$/.test(k) && typeof v === "string" && v.length < 200) keep[k] = v; } catch { /* starts with nothing kept */ }
-  const screen = tvScreens().get(sid, keep, getHouseName());
+  const fonts = q.get("fonts")?.split(",").slice(0, 300) ?? null, screen = tvScreens().get(sid, keep, fonts, getHouseName());
   if (!screen) return NextResponse.json({ error: "Game Nights is open on too many TVs." }, { status: 429 });
   const stillSignedIn = sessionWatch();
 

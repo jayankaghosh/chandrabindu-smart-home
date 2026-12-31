@@ -6,21 +6,9 @@ import { baseline, inside } from "./layout";
 import { animate, pose, reached, slide, STILL, type Pose, type Track } from "./motion";
 import { face, wide } from "./text";
 import { El, type Txt } from "./tree";
+import type { GroupNode, Look, Node, TextNode } from "./nodes";
 
-interface At { x: number; y: number; w: number; h: number }
-/** A plain box: `c` its colour, `r` how round, `b` an edge [width, colour] inside it. */
-export interface BoxNode extends At { k: "box"; c?: string; r?: number; b?: [number, string] }
-/** A picture: `src` is a path on the hub. */
-export interface ImgNode extends At { k: "img"; src: string; r?: number }
-/** One line of letters. x, y: the corner of the font's own box. `a`: c or r when it sits in the middle or at the end of `w`. `e`: room between letters. */
-export interface TextNode extends At { k: "text"; s: string; f: string; z: number; c: string; a?: "c" | "r"; e?: number }
-/** Pen strokes over `src`, the older ones: [colour, width, x, y, x, y, ...]. */
-export interface InkNode extends At { k: "ink"; src?: string; l: (string | number)[][] }
-export interface Look { /** The ring: from the button's corner, how round, how thick, its colour. */ ring?: [number, number, number, number, number, number, string]; bg?: string; ink?: string }
-/** Things that belong together. `m`: where it is moved to; `t`: how it moves. `clip`: what hangs over its edge isn't shown.
-    `scroll`: how far it reaches when the arrows can scroll it. `go`: it can be pressed. */
-export interface GroupNode extends At { k: "g"; kids: string[]; m?: Pose; t?: Track; clip?: 1; r?: number; scroll?: number; go?: Look }
-export type Node = BoxNode | ImgNode | TextNode | InkNode | GroupNode;
+export type * from "./nodes";
 export interface Scene { nodes: Record<string, Node>; made: Map<string, Art> }
 
 const n1 = (n: number) => Math.round(n * 100) / 100;
@@ -28,8 +16,8 @@ export const CAN = (e: El) => (e.tag === "button" && !e.props.disabled) || (e.ta
 const isEl = (k: El | Txt): k is El => k instanceof El;
 const positioned = (e: El) => (e.style.position ?? "static") !== "static";
 
-/** `madeAt`: where the hub hands out the pictures it makes. */
-export function draw(root: El, now: number, madeAt: string): Scene {
+/** `madeAt`: where the hub hands out the pictures it makes. `fonts`: the only ones the app has; other letters go as pictures. */
+export function draw(root: El, now: number, madeAt: string, fonts: Set<string> | null = null): Scene {
   const nodes: Record<string, Node> = {}, made = new Map<string, Art>();
   const art = (a: Art): { src: string } & Rect => { const s = snap(a), name = nameOf(s); made.set(name, s); return { src: madeAt + name, x: s.x, y: s.y, w: s.w, h: s.h }; };
 
@@ -68,7 +56,7 @@ export function draw(root: El, now: number, madeAt: string): Scene {
     for (const p of e.box!.parts) {
       const s = p.style, t = p.t.replace(/\s+$/, ""), c = rgba(s.color);
       if (!t.trim() || s.visibility === "hidden") continue;
-      if ((len(s["-webkit-text-stroke"]?.split(" ")[0], 0, null) ?? 0) > 0) { const a = art(letters(t, s, 0, 0, p.w)); add(l, `${p.id}p`, { k: "img", ...a, x: x + p.x + a.x, y: y + p.y + a.y }); continue; }
+      if ((len(s["-webkit-text-stroke"]?.split(" ")[0], 0, null) ?? 0) > 0 || (fonts && !fonts.has(face(s).file))) { const a = art(letters(t, s, 0, 0, p.w)); add(l, `${p.id}p`, { k: "img", ...a, x: x + p.x + a.x, y: y + p.y + a.y }); continue; }
       const f = face(s), z = parseFloat(s["font-size"]), al = p.align === "center" ? "c" : p.align === "right" || p.align === "end" ? "r" : undefined, gap = len(s["letter-spacing"], z, null) ?? 0;
       const node: TextNode = { k: "text", x: x + (al ? p.from : p.x), y: y + p.y - f.up * z, w: al ? p.room : p.w, h: (f.up + f.down) * z, s: t, f: f.file, z: n1(z), c: hex(c), ...(al ? { a: al } : {}), ...(gap ? { e: n1(gap) } : {}) };
       const sh = /^(\S+) (\S+) (?:0\S* )?(#\S+|rgb.*)$/.exec(s["text-shadow"] ?? "");
@@ -109,12 +97,13 @@ export function draw(root: El, now: number, madeAt: string): Scene {
     const skinned = cut && !press ? l : inner;
     // A box's own shadow isn't cut off by it, so it goes outside.
     if (cut && !press && (t || !still)) skin(e, id, inner, 0, 0); else skin(e, id, skinned, X - skinned.x, Y - skinned.y);
-    const from = inner.ids.length;
+    const from = inner.ids.length, ringed = cut && inner !== l && inner.over;
+    if (ringed) inner.over = false;
     if (e.props["data-ink"]) ink(e, id, inner, X, Y);
     else if (e.tag === "img") {
       const src = String(e.props.src), [pt, pr, pb, pl] = e.box!.pad, iw = w - pl - pr, ih = h - pt - pb, r = pt ? 0 : radii(s, w, h)[0], x = X - inner.x + pl, y = Y - inner.y + pt;
       if (src.startsWith("/api/") || src.startsWith("data:")) add(inner, `${id}i`, { k: "img", x, y, w: iw, h: ih, src, ...(r ? { r: n1(r) } : {}) });
-      else if (iw > 0 && ih > 0 && s.visibility !== "hidden") { const a = art(picture(src, iw, ih, r, s["object-fit"])); add(inner, `${id}i`, { k: "img", ...a, x: x + a.x, y: y + a.y }); }
+      else if (iw > 0 && ih > 0 && s.visibility !== "hidden") { const a = art(picture(src, iw, ih, r, s["object-fit"], parseFloat(/hue-rotate\(([-\d.]+)deg/.exec(s.filter ?? "")?.[1] ?? "0"))); add(inner, `${id}i`, { k: "img", ...a, x: x + a.x, y: y + a.y }); }
     } else if (e.tag === "svg") {
       const [pt, pr, pb, pl] = e.box!.pad, [bt, br, bb, bl] = e.box!.bor;
       if (e.kids.length && w > 0 && h > 0 && s.visibility !== "hidden") { const a = art(w <= 1 ? loose(e) : drawing(e, w - pl - pr - bl - br, h - pt - pb - bt - bb)); add(inner, `${id}i`, { k: "img", ...a, x: X - inner.x + a.x + pl + bl, y: Y - inner.y + a.y + pt + bt }); }
@@ -136,7 +125,14 @@ export function draw(root: El, now: number, madeAt: string): Scene {
       later.sort((a, b) => a.z - b.z).forEach((x) => go(x.k, inner, x.x, x.y));
     }
     if (!needs) return;
-    const r = radii(s, w, h), round = r[0], out = cut && (inner.over || scroll || (round > 3 && inner.ids.slice(from).some((i) => corner(nodes[i], w, h, round))));
+    const r = radii(s, w, h), round = r[0];
+    let out = cut && (inner.over || scroll || (round > 3 && inner.ids.slice(from).some((i) => corner(nodes[i], w, h, round))));
+    if (out && ringed) {
+      // Its ring is outside it, and what is in it is cut off: a group for each.
+      add(inner, `${id}c`, { k: "g", x: 0, y: 0, w, h, kids: inner.ids.splice(from), clip: 1, ...(round ? { r: n1(round) } : {}) });
+      out = false;
+    }
+    if (ringed) inner.over = true;
     if (still && !t && !press && !out && !s["will-change"]) {
       // Nothing special after all: straight into the layer it is in.
       for (const i of inner.ids) { const n = nodes[i]; n.x = n1(n.x + X - l.x); n.y = n1(n.y + Y - l.y); l.ids.push(i); if (n.x < -0.6 || n.y < -0.6 || n.x + n.w > l.w + 0.6 || n.y + n.h > l.h + 0.6) l.over = true; }
@@ -177,7 +173,7 @@ export function draw(root: El, now: number, madeAt: string): Scene {
   return { nodes, made };
 }
 
-const picture = (src: string, w: number, h: number, r: number, fit?: string): Art => (fit === "contain" || fit === "cover" ? { ...decor({ "font-size": "16px", "background-image": `url("${src}")`, "background-size": fit, "background-position": "50% 50%", "background-repeat": "no-repeat", "border-radius": `${r}px` }, w, h)! } : photo(src, w, h, r));
+const picture = (src: string, w: number, h: number, r: number, fit?: string, hue = 0): Art => (fit === "contain" || fit === "cover" ? { ...decor({ "font-size": "16px", "background-image": `url("${src}")`, "background-size": fit, "background-position": "50% 50%", "background-repeat": "no-repeat", "border-radius": `${r}px` }, w, h)! } : photo(src, w, h, r, hue));
 
 /** Something that is only to be looked at, as one picture, however much is in it. */
 function bake(root: El): Art {

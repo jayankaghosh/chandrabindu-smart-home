@@ -20,7 +20,7 @@ const BASE: Sheet = {
     ["button", [["display", "inline-block"], ["text-align", "center"]]],
     ["b, strong", [["font-weight", "bolder"]]],
     ["small", [["font-size", "80%"]]],
-    [".sr-only", [["display", "none"]]],
+    [".sr-only, link, script, style", [["display", "none"]]],
   ],
 };
 const INHERITED = ["color", "font-family", "font-size", "font-weight", "line-height", "letter-spacing", "text-align", "text-transform", "text-wrap", "text-shadow", "white-space", "overflow-wrap", "visibility", "fill", "stroke", "stroke-width", "stroke-linecap", "stroke-linejoin", "stroke-opacity", "stroke-dasharray", "text-anchor", "-webkit-text-stroke", "paint-order"];

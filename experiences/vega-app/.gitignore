@@ -13,3 +13,5 @@ npm-debug.log
 buildinfo.json
 src/devSession.ts
 generated
+# The Game Nights letters, copied from the web app by npm run fonts
+assets/fonts

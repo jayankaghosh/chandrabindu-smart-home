@@ -1,11 +1,9 @@
 // Everything that moves is one thing to a TV: places at times, straight lines in between. Worked out here, so a TV needs to
 // know nothing about css or about a game.
 import { framesOf, len, splitTop, type Decl, type Style } from "./css";
+import type { Pose, Track } from "./nodes";
 
-/** Across, down, wider, taller, turned (degrees), how solid. Round the middle of the thing. */
-export type Pose = [number, number, number, number, number, number];
-/** `t0` is on the hub's clock. `loop`: starts again at the end. */
-export interface Track { t0: number; t: number[]; f: Pose[]; loop?: 1 }
+export type { Pose, Track };
 export const STILL: Pose = [0, 0, 1, 1, 0, 1];
 
 export function pose(transform: string | undefined, opacity: string | undefined, w: number, h: number, origin: string | undefined, em: number): Pose {

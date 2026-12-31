@@ -6,8 +6,8 @@ import { El, act, mount } from "./tree";
 import { page } from "./layout";
 import { make } from "./paint";
 import { CAN, draw, type Node } from "./scene";
-import { MADE, screen, type Say } from "./screen";
-import type { FromTv, FromWorker, Spot, ToWorker } from "./talk";
+import { MADE, screen } from "./screen";
+import type { FromTv, FromWorker, Say, Spot, ToWorker } from "./talk";
 
 const W = 1280, H = 720;
 const send = (m: FromWorker, move: ArrayBuffer[] = []) => parentPort!.postMessage(m, move);
@@ -57,7 +57,7 @@ function say(s: Say): void {
   if (s.music !== undefined) said.music = s.music;
   soon();
 }
-const done = new Set<string>();
+const done = new Set<string>(), fonts = workerData.fonts ? new Set<string>(workerData.fonts) : null;
 let sent: Record<string, string> = {}, shown = "", works: Promise<unknown> = Promise.resolve(), fresh = true;
 const { tree, draw: render } = mount({ onChange: () => soon(), onFocus: (id) => { screen.focusTo = id; soon(); } });
 screen.root = tree.root;
@@ -89,7 +89,7 @@ function spots(): Spot[] {
 function update(): void {
   const now = Date.now();
   page(tree.root, W, H);
-  const { nodes, made } = draw(tree.root, now, MADE), set: Record<string, Node> = {}, del: string[] = [], next: Record<string, string> = {};
+  const { nodes, made } = draw(tree.root, now, MADE, fonts), set: Record<string, Node> = {}, del: string[] = [], next: Record<string, string> = {};
   for (const id in nodes) { const s = JSON.stringify(nodes[id]); next[id] = s; if (fresh || sent[id] !== s) set[id] = nodes[id]; }
   if (!fresh) for (const id in sent) if (!(id in next)) del.push(id);
   const focus = { page: screen.page, spots: spots(), ...(screen.focusTo ? { to: screen.focusTo } : {}) }, f = JSON.stringify(focus);

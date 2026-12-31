@@ -30,7 +30,9 @@ const isAbs = (e: El) => e.style.position === "absolute" || e.style.position ===
 const isEl = (k: El | Txt): k is El => k instanceof El;
 /** In a line of text: words, and boxes that sit among them. */
 const inlineLevel = (k: El | Txt) => !isEl(k) || kind(k).startsWith("inline");
-const boxed = (e: El) => kind(e) !== "inline" || e.tag === "img" || e.tag === "svg" || e.tag === "canvas";
+/** Words with a colour behind them are a box in the line, one that doesn't make the line higher. */
+const marked = (e: El) => kind(e) === "inline" && e.tag !== "img" && e.tag !== "svg" && ((e.style["background-color"] ?? "transparent") !== "transparent" || (e.style["background-image"] ?? "none") !== "none");
+const boxed = (e: El) => kind(e) !== "inline" || marked(e) || e.tag === "img" || e.tag === "svg" || e.tag === "canvas";
 export const holds = (e: El) => !e.parent || (e.style.position ?? "static") !== "static" || (e.style.transform ?? "none") !== "none" || !!e.style["will-change"];
 
 const MADE = -1;
@@ -156,7 +158,7 @@ function own(e: El, cw: number, ch: number | null): [number, number] {
   return [w, h];
 }
 /** The size it is to have in a space `cw` wide. The height is null when what is in it decides. */
-function used(e: El, cw: number, ch: number | null, fills: boolean): [number, number | null] {
+function used(e: El, cw: number, ch: number | null, fills: boolean, space = cw): [number, number | null] {
   if (replaced(e)) return own(e, cw, ch);
   const edge = e.style["box-sizing"] === "content-box", [pt, pr, pb, pl] = pads(e, cw), [bt, br, bb, bl] = bords(e), addW = edge ? pr + pl + br + bl : 0, addH = edge ? pt + pb + bt + bb : 0;
   let w = px(e, "width", cw), h = px(e, "height", ch);
@@ -165,8 +167,8 @@ function used(e: El, cw: number, ch: number | null, fills: boolean): [number, nu
   const ratio = parseFloat(e.style["aspect-ratio"] ?? "");
   if (w === null && h !== null && ratio) w = h * ratio;
   if (w === null) {
-    const room = cw - (margin(e, "left", cw) ?? 0) - (margin(e, "right", cw) ?? 0);
-    if (fills) w = room; else { const a = asks(e); w = Math.min(Math.max(a.min, room), a.max); }
+    const room = space - (margin(e, "left", cw) ?? 0) - (margin(e, "right", cw) ?? 0);
+    if (e.style.width === "max-content") w = asks(e).max; else if (fills) w = room; else { const a = asks(e); w = Math.min(Math.max(a.min, room), a.max); }
   }
   w = Math.max(px(e, "min-width", cw) ?? 0, Math.min(px(e, "max-width", cw) ?? Infinity, w), pr + pl + br + bl);
   if (h === null && ratio) h = w / ratio;
@@ -203,12 +205,13 @@ const put = (k: El, x: number, y: number) => {
 };
 
 /** Margins that touch become one. A box with nothing between its edge and its first child gives that child's margin away. */
+const join = (a: number, b: number) => Math.max(a, b, 0) + Math.min(a, b, 0);
 const meets = (e: El) => e.parent && kind(e) === "block" && !isAbs(e) && !/hidden|auto|clip/.test(e.style["overflow-y"] ?? "") && !/flex|grid/.test(kind(e.parent));
 function edgeMargin(e: El, side: "top" | "bottom", cw: number): number {
   const m = margin(e, side, cw) ?? 0;
   if (!meets(e) || replaced(e) || px(e, `padding-${side}`, cw) || px(e, `border-${side}-width`, null) || (side === "bottom" && px(e, "height", null) !== null)) return m;
   const l = inside(e).filter((k) => (isEl(k) ? !isAbs(k) : k.text.trim())), k = side === "top" ? l[0] : l.at(-1);
-  return k && isEl(k) && !inlineLevel(k) ? Math.max(m, edgeMargin(k, side, cw)) : m;
+  return k && isEl(k) && !inlineLevel(k) ? join(m, edgeMargin(k, side, cw)) : m;
 }
 function block(e: El, kids: (El | Txt)[], r: Room): number {
   let y = 0, last = 0, first = true, run: (El | Txt)[] = [];
@@ -221,7 +224,7 @@ function block(e: El, kids: (El | Txt)[], r: Room): number {
     if (inlineLevel(k)) { run.push(k); continue; }
     flush();
     const c = k as El, m = edgeMargin(c, "top", r.w);
-    y += first && open ? 0 : Math.max(last, m);
+    y += first && open ? 0 : join(last, m);
     const [w, h] = used(c, r.w, r.h, true), ml = margin(c, "left", r.w), mr = margin(c, "right", r.w);
     const tall = lay(c, w, h), free = r.w - w;
     put(c, r.left + (ml === null && c.style["margin-left"] === "auto" ? (c.style["margin-right"] === "auto" ? free / 2 : free - (mr ?? 0)) : ml ?? 0), r.top + y);
@@ -302,7 +305,7 @@ function flex(e: El, kids: El[], r: Room): number {
     let cross = 0, up = 0, down = 0;
     for (const i of row) {
       if (col) { lay(i.k, i.cross, i.size); cross = Math.max(cross, i.cross + i.mc); continue; }
-      const h = replaced(i.k) ? (px(i.k, "height", r.h) ?? own(i.k, i.size, r.h)[1]) : used(i.k, i.size, r.h, true)[1];
+      const h = replaced(i.k) ? own(i.k, i.size, r.h)[1] : used(i.k, i.size, r.h, true)[1];
       i.cross = lay(i.k, i.size, h);
       if (how(i.k) === "baseline") { const b = baseline(i.k) + (margin(i.k, "top", r.w) ?? 0); up = Math.max(up, b); down = Math.max(down, i.cross + i.mc - b); } else cross = Math.max(cross, i.cross + i.mc);
     }
@@ -522,6 +525,7 @@ function lines(e: El, run: (El | Txt)[], r: Room, y0: number): number {
       const k = w.atom, h = k.box!.h, mt = margin(k, "top", r.w) ?? 0, mb = margin(k, "bottom", r.w) ?? 0, v = k.style["vertical-align"], z = parseFloat(w.style["font-size"]);
       let above = v === "middle" ? h / 2 + mt + z * 0.25 : baseline(k) + mt;
       if (v && v !== "middle" && v !== "baseline") above += len(v, size(k), 0) ?? 0;
+      if (marked(k)) { const [u, d] = reach(k.style); up = Math.max(up, u); down = Math.max(down, d); return above - mt; }
       up = Math.max(up, above); down = Math.max(down, h + mt + mb - above);
       return above - mt;
     });
@@ -565,7 +569,7 @@ function putAbs(k: El, holder: El): void {
   k.kept.holder = holder;
   let w: number, h: number | null;
   const free = bw - (l ?? 0) - (rr ?? 0);
-  if (px(k, "width", bw) === null && l !== null && rr !== null && !replaced(k)) { [w, h] = used(k, free, bh, true); } else [w, h] = used(k, free, bh, false);
+  if (px(k, "width", bw) === null && l !== null && rr !== null && !replaced(k)) { [w, h] = used(k, bw, bh, true, free); } else [w, h] = used(k, bw, bh, false, free);
   if (h === null && t !== null && bo !== null) h = Math.max(0, bh - t - bo - mt - mb);
   lay(k, w, h);
   const tall = k.box!.h;

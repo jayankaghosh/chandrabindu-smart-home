@@ -44,23 +44,6 @@ id = "com.amazon.mediatransform.service"
 [[wants.service]]
 id = "com.amazon.inputmethod.service"
 
-# The web view Game Nights is shown in: its renderer, and how the two processes find each other.
-[[wants.service]]
-id = "com.amazon.webview.renderer_service"
-
-[[wants.service]]
-id = "com.amazon.media.server"
-
-[[wants.service]]
-id = "com.amazon.kepler.ucc.publisher"
-
-[[wants.service]]
-id = "com.amazon.gipc.uuid.*"
-
-[offers]
-[[offers.service]]
-id = "com.amazon.gipc.uuid.*"
-
 [components]
 [[components.interactive]]
 id = "com.chandrabindu.tv.main"

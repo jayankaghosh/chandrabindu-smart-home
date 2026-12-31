@@ -7,7 +7,8 @@ export const dynamic = "force-dynamic";
 
 // A picture or a sound the hub made for a TV app. Its name says what is in it, so it never changes.
 export async function GET(req: Request, { params }: { params: { name: string } }) {
-  const denied = homeOnly(req) ?? guard();
+  // A TV's sound player can't say who it is. A beep is no secret.
+  const denied = homeOnly(req) ?? (params.name.endsWith(".wav") ? null : guard());
   if (denied) return denied;
   const m = tvScreens().made(params.name);
   if (!m) return new NextResponse(null, { status: 404 });

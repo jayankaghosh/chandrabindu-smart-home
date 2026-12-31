@@ -23,8 +23,10 @@ Everything needs the app's `Authorization: Bearer` header, as elsewhere. The pag
 `FromTv` (`talk.ts`); `event: beat` comes every 10 s. Nothing for 25 s means the line is dead: open it again with the same
 `sid`, and the page is where it was. 404: the hub is older than the app. 429: too many TVs.
 
+An app that can't load fonts while it runs adds `&fonts=<name>,<name>`: letters in any other font then come as pictures.
+
 - `all`: forget every node. `set`: nodes that are new or changed, by id, each whole. `del`: ids that are gone.
-  Draw from the node `top` down (`scene.ts` has the kinds). A group's `kids` are in drawing order, the lowest first; their
+  Draw from the node `top` down (`nodes.ts` has the kinds). A group's `kids` are in drawing order, the lowest first; their
   x and y are from the group's corner. Nodes that no group names yet or any more are not drawn.
 - `now`: the hub's clock when it was sent. The least `local clock - now` seen so far turns hub times into the app's.
 - Load a message's new pictures before showing it, at most half a second, and apply messages in order.

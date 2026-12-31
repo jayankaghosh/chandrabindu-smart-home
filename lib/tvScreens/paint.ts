@@ -139,7 +139,7 @@ function gradient(v: string, r: Rect, z: number, ink: string, defs: Defs): strin
 }
 
 /** The layers of a background, the lowest first. */
-function backdrop(s: Style, area: Rect, all: Rect, defs: Defs): string {
+function backdrop(s: Style, pad: Rect, box: Rect, defs: Defs): string {
   const layers = splitTop(s["background-image"] ?? "none", ","), z = parseFloat(s["font-size"]);
   const sizes = splitTop(s["background-size"] || "auto", ","), spots = splitTop(s["background-position"] || "0% 0%", ","), repeats = splitTop(s["background-repeat"] || "repeat", ",");
   const out: string[] = [];
@@ -148,7 +148,9 @@ function backdrop(s: Style, area: Rect, all: Rect, defs: Defs): string {
     // "image position / size repeat": what is left after the image itself.
     const t = splitTop(layer, " ").flatMap((x) => (/\(/.test(x) ? [x] : x.split(/(\/)/).filter(Boolean))), img = t.find((x) => /(gradient|url)\(/.test(x));
     if (!img) return;
-    const rest = t.filter((x) => x !== img), cut = rest.indexOf("/"), rep = rest.find((x) => /repeat/.test(x)) ?? repeats[i % repeats.length];
+    let area = pad, all = box;
+    if (t.includes("content-box")) { const [pt, pr, pb, pl] = ["top", "right", "bottom", "left"].map((d) => len(s[`padding-${d}`], z, box.w) ?? 0); area = all = { x: pad.x + pl, y: pad.y + pt, w: pad.w - pl - pr, h: pad.h - pt - pb }; }
+    const rest = t.filter((x) => x !== img && x !== "content-box"), cut = rest.indexOf("/"), rep = rest.find((x) => /repeat/.test(x)) ?? repeats[i % repeats.length];
     const words = (l: string[]) => l.filter((x) => !/repeat|^\/$/.test(x)), pos = words(cut < 0 ? rest : rest.slice(0, cut)), siz = cut < 0 ? [] : words(rest.slice(cut + 1));
     const size = siz.length ? siz : splitTop(sizes[i % sizes.length], " "), at = pos.length ? pos : splitTop(spots[i % spots.length], " ");
     const url = /url\(\s*["']?([^"')]+)/.exec(img)?.[1], own = url ? natural(url) : null, ratio = own ? own[0] / own[1] : 0;
@@ -268,8 +270,8 @@ export function loose(e: El): Art {
   return { x: x0 - 1, y: y0 - 1, w: x1 - x0 + 2, h: y1 - y0 + 2, svg: e.children.map(shape).join("") };
 }
 /** One of the pages' own pictures, made as small as it is shown: a TV has little room to keep big ones. */
-export const photo = (src: string, w: number, h: number, r = 0): Art => {
-  const img = `<image href="tv:${src}" x="0" y="0" width="${n2(w)}" height="${n2(h)}" preserveAspectRatio="none"/>`;
+export const photo = (src: string, w: number, h: number, r = 0, hue = 0): Art => {
+  const img = `${hue ? `<filter id="hue" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB"><feColorMatrix type="hueRotate" values="${hue}"/></filter>` : ""}<image${hue ? ' filter="url(#hue)"' : ""} href="tv:${src}" x="0" y="0" width="${n2(w)}" height="${n2(h)}" preserveAspectRatio="none"/>`;
   return { x: 0, y: 0, w, h, svg: r ? `<defs><clipPath id="r"><path d="${round({ x: 0, y: 0, w, h }, [r, r, r, r])}"/></clipPath></defs><g clip-path="url(#r)">${img}</g>` : img };
 };
 /** A plain box, and a stroke of a pen, for a picture made of several things. */

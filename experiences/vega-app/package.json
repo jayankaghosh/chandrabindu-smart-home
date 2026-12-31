@@ -12,7 +12,10 @@
     "test:snapshot": "jest --colors --updateSnapshot",
     "lint": "eslint src test package.json --ext .ts,.tsx",
     "lint:fix": "eslint src test package.json --ext .ts,.tsx --fix",
+    "fonts": "mkdir -p assets/fonts && cp ../../public/games/fonts/tv/*.ttf assets/fonts/",
+    "prebuild:release": "npm run fonts",
     "build:release": "react-native build-vega --build-type Release",
+    "prebuild:debug": "npm run fonts",
     "build:debug": "react-native build-vega --build-type Debug",
     "build:app": "npm-run-all build:release",
     "build": "npm-run-all build:release",
@@ -22,7 +25,6 @@
     "@amazon-devices/react-native-async-storage__async-storage": "2.1.9000000000-rn-83",
     "@amazon-devices/react-native-kepler": "~4.0.0",
     "@amazon-devices/react-native-w3cmedia": "2.3.4-rn-83",
-    "@amazon-devices/webview": "4.0.4-rn-83",
     "react": "19.2.0",
     "react-native": "0.83.0"
   },
