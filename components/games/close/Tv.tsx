@@ -23,7 +23,7 @@ const Details: TvGame["Details"] = ({ onStart, onHow }) => (
 const How: TvGame["How"] = ({ onStart }) => (
   <HowTo className="cl red" onStart={onStart} foot="Ten pictures. Spelling is forgiven, and wrong guesses cost nothing but dignity." steps={[
     { t: "Look", d: "The TV says what kind of thing it is, then shows a tiny piece of it.", pic: <Pic src="close/front" z={190} /> },
-    { t: "Guess", d: "Type it on your phone. Right away is worth 4 points.", pic: <span className="big" style={{ fontSize: 110 }}>4</span> },
+    { t: "Guess", d: "Type it on your phone. Right away is worth 4 points, and whoever is first gets 1 more.", pic: <span className="big" style={{ fontSize: 110 }}>4</span> },
     { t: "Give up", d: "When everyone skips, it zooms out and gives a hint. Then it's worth 3, 2 and 1.", pic: <span className="big" style={{ fontSize: 70 }}>3 2 1</span> },
     { t: "Groan", d: "The whole picture. It was obvious all along, wasn't it?", pic: <Pic src="close/p/0" z={215} /> },
   ]} />
@@ -57,7 +57,7 @@ const Play: TvGame["Play"] = ({ room, view: v, who, act, onAgain, onMore, onOthe
       </div>
     );
   }
-  const got: { id: string; level: number }[] = v.got;
+  const got: { id: string; level: number; points: number }[] = v.got;
   if (v.step === "shown") {
     const [x, y, r] = v.at as number[], first = got[0];
     return (
@@ -69,7 +69,7 @@ const Play: TvGame["Play"] = ({ room, view: v, who, act, onAgain, onMore, onOthe
           <div style={{ fontSize: 28 }}>It was</div><h1 style={{ fontSize: v.name.length > 13 ? 46 : 60 }}>{v.name}!</h1>
           {first ? <div style={{ display: "flex", alignItems: "center", gap: 18, marginTop: 18, fontSize: 25, lineHeight: 1.3 }}><Face p={who(first.id)} size={86} style={{ boxShadow: "0 0 0 4px #fff" }} /><span>{who(first.id).name} got it first,<br />with {HINTS[first.level]}</span></div> : <div style={{ fontSize: 25, marginTop: 16 }}>Nobody got it. It was right there.</div>}
           {v.unused && <div style={{ fontSize: 21, lineHeight: 1.3, marginTop: 16 }}>Hint {v.unused.n} was going to be &ldquo;{v.unused.text}&rdquo;</div>}
-          <Lines rows={board.slice(0, 6).map((b) => { const g = got.find((x) => x.id === b.id); return { p: b.p, n: b.n, on: b.id === first?.id, sub: g && `+${4 - g.level}` }; })} size={board.length > 4 ? 42 : 46} style={{ marginTop: 18, gridTemplateColumns: board.length > 4 ? "minmax(0, 1fr) minmax(0, 1fr)" : undefined }} />
+          <Lines rows={board.slice(0, 6).map((b) => { const g = got.find((x) => x.id === b.id); return { p: b.p, n: b.n, on: b.id === first?.id, sub: g && `+${g.points}` }; })} size={board.length > 4 ? 42 : 46} style={{ marginTop: 18, gridTemplateColumns: board.length > 4 ? "minmax(0, 1fr) minmax(0, 1fr)" : undefined }} />
         </div>
         <button className="gg-btn go" data-first onClick={() => act("next")} style={{ position: "absolute", left: 734, bottom: 40 }}>{v.n < v.of ? "Next picture" : "The scores"}</button>
       </div>
@@ -95,7 +95,7 @@ const Play: TvGame["Play"] = ({ room, view: v, who, act, onAgain, onMore, onOthe
           {ids.map((id) => { const ok = got.some((g) => g.id === id), out = v.skipped.includes(id); return <div key={id} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 5, minWidth: 0, fontSize: 17 }}><Face p={who(id)} size={58} style={{ boxShadow: `0 0 0 5px ${ok ? "#1f8a4c" : out ? "#14181a66" : "#fff"}`, opacity: out ? 0.6 : 1 }} /><span className="gg-cut" style={{ maxWidth: "100%" }}>{ok ? "Got it!" : out ? "Gives up" : v.said[id] ? `${v.said[id]}` : who(id).name}</span></div>; })}
         </div>
       </div>
-      <div style={{ position: "absolute", left: 726, right: 50, bottom: 40, display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 23 }}><span>Worth {v.points} {v.points === 1 ? "point" : "points"} now</span><button className="gg-btn" data-first onClick={() => act("next")}>{v.level < 3 ? "Zoom out" : "Show it"}</button></div>
+      <div style={{ position: "absolute", left: 726, right: 50, bottom: 40, display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 23 }}><span>Worth {v.points} {v.points === 1 ? "point" : "points"} now{v.bonus > 0 && `, ${v.points + 1} for the first`}</span><button className="gg-btn" data-first onClick={() => act("next")}>{v.level < 3 ? "Zoom out" : "Show it"}</button></div>
     </div>
   );
 };

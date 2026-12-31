@@ -21,7 +21,7 @@ const Phone: PhoneGame = ({ room, view: v, me, act }) => {
     <div className="gn ggp cl clp">
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 14 }}><h1>{v.cat}</h1><span className="big" style={{ fontSize: 30 }}><Clock endsAt={room.endsAt} /></span></div>
       <div style={{ display: "flex", justifyContent: "center", marginTop: 14 }}><Lens photo={v.photo} level={v.level} z={190} /></div>
-      <p style={{ textAlign: "center", marginTop: 12, minHeight: 26 }}>{v.hint ? <>Hint {v.level}: <b>{v.hint}</b></> : "No hint yet. That's 4 points."}</p>
+      <p style={{ textAlign: "center", marginTop: 12, minHeight: 26 }}>{v.hint ? <>Hint {v.level}: <b>{v.hint}</b></> : `No hint yet. ${v.bonus ? "4 points, 5 if you're first." : "Still 4 points."}`}</p>
       <form onSubmit={(e) => { e.preventDefault(); send(); }} style={{ marginTop: 12 }}>
         <input type="text" aria-label="Your guess" placeholder="It looks like..." value={text} maxLength={40} autoComplete="off" enterKeyHint="send" onChange={(e) => setText(e.target.value)} />
         <button className="gg-act" style={{ marginTop: 12 }} disabled={!text.trim()}>Guess</button>

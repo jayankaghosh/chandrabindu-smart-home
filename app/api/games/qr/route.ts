@@ -2,14 +2,14 @@ import QRCode from "qrcode";
 import { NextResponse } from "next/server";
 import { guard } from "@/lib/auth";
 import { gameRoom } from "@/lib/games/hub";
-import { hubLanUrl } from "@/lib/lanGuard";
+import { homeOnly, hubLanUrl } from "@/lib/lanGuard";
 
 export const dynamic = "force-dynamic";
 
 // Where phones go to join the picked game: the hub's address on the home Wi-Fi with the game's code, as a QR code
 // (one SVG path), and as text to type.
-export async function GET() {
-  const denied = guard();
+export async function GET(req: Request) {
+  const denied = homeOnly(req) ?? guard();
   if (denied) return denied;
   const code = gameRoom().code;
   if (!code) return NextResponse.json({ error: "No game is open." }, { status: 409 });

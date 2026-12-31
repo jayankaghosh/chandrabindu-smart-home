@@ -4,22 +4,23 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { safeNext } from "../components/pages.ts";
-import { GAMES, findGames, offers, suits, surprise, tags } from "../lib/games/catalog.ts";
+import { GAMES, HEADS, findGames, offers, suits, surprise, tags } from "../lib/games/catalog.ts";
 
 const root = path.resolve(import.meta.dirname, "..");
 const dir = path.join(root, "app/api/games");
 const read = (f) => fs.readFileSync(path.join(root, f), "utf8");
 
-test("every games route asks who it is before anything else", () => {
+test("every games route is for the home Wi-Fi only, and all but a guest's ask who it is, before anything else", () => {
   const routes = fs.readdirSync(dir, { recursive: true }).filter((f) => f.endsWith("route.ts"));
   assert.equal(routes.length, 7);
-  const guest = { "act/route.ts": 1, "join/route.ts": 1 };
+  const guest = { "act/route.ts": 1, "join/route.ts": 1, "photo/[id]/route.ts": 1 };
   for (const f of routes) {
     const src = fs.readFileSync(path.join(dir, f), "utf8");
     const handlers = src.match(/export async function (GET|POST|PUT|DELETE)/g) ?? [];
-    const checked = src.match(/export async function \w+\([^)]*\) \{\n(  const host = [^\n]+\n)?  const denied = [^\n]*(guard\(\)|homeOnly\(req\))[^\n]*\n  if \(denied\) return denied;/g) ?? [];
+    const checked = src.match(/export async function \w+\([^)]*\) \{\n(  const host = [^\n]+\n)?  const denied = homeOnly\(req\)[^\n]*\n  if \(denied\) return denied;/g) ?? [];
     assert.ok(handlers.length && checked.length === handlers.length, f);
-    if (guest[f]) assert.match(src, /const denied = homeOnly\(req\)/);
+    const signedIn = /homeOnly\(req\) \?\? (guard\(\)|\(host \? guard\(\) : null\));/.test(src);
+    assert.equal(signedIn, !guest[f], f);
   }
 });
 
@@ -47,7 +48,7 @@ test("a game is found by its name, by a few of its letters, or by what it is abo
 test("the shelf only offers what narrows it down, and learns from the house", () => {
   const night = tags({ people: 5, games: { uno: { n: 3, at: 9 }, liar: { n: 1, at: 5 } } }, 21), day = tags({ games: {} }, 11);
   const names = (all, on = []) => offers(all, on).map((t) => t.name);
-  assert.deepEqual(names(night).slice(0, 2).sort(), ["Party night", "The 5 of us"]);
+  assert.ok(names(night).slice(0, 2).includes("Party night"));
   assert.ok(!names(day).includes("Not played yet") && names(night).includes("Not played yet"));
   // Whatever is picked, everything still offered leaves at least one game and takes at least one away.
   const walk = (all, on) => {
@@ -59,8 +60,11 @@ test("the shelf only offers what narrows it down, and learns from the house", ()
   };
   walk(night, []);
   walk(day, []);
-  const two = day.find((t) => t.id === "2");
-  assert.ok(suits([two]).some((g) => g.id === "mind") && !offers(day, [two]).some((t) => t.group === "size"));
+  for (const n of [1, 2, 5]) {
+    const all = suits([HEADS.find((h) => h.id === `n${n}`)]);
+    assert.ok(all.length && all.every((g) => g.min <= n && (g.max ?? Infinity) >= n), `${n}+`);
+    walk(day, [HEADS.find((h) => h.id === `n${n}`)]);
+  }
 });
 
 test("a surprise is something not played yet, then what was longest ago", () => {

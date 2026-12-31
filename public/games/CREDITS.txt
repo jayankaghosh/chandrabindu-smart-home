@@ -50,3 +50,89 @@ Pictures: made for these games, except the photographs in Too close, which are t
 - walnuts: Pile of walnuts.jpg, by helee54 on Pixabay, CC0, https://commons.wikimedia.org/wiki/File:Pile_of_walnuts.jpg
 - watermelon: Pieces of Watermelon (Unsplash).jpg, by Neha Deshmukh nehadeshmukh, CC0, https://commons.wikimedia.org/wiki/File:Pieces_of_Watermelon_(Unsplash).jpg
 - a zebra: Zebra-stripes-black-and-white-zoo-39245.jpg, by igorowitsch, CC0, https://commons.wikimedia.org/wiki/File:Zebra-stripes-black-and-white-zoo-39245.jpg
+- a rooster: Gallus gallus, by Braden J. Judson, CC0, https://www.inaturalist.org/observations/37180539
+- a duck: Anas platyrhynchos, by Claude Lyneis, CC0, https://www.inaturalist.org/observations/247429400
+- a kingfisher: Alcedo atthis, by peatface, CC0, https://www.inaturalist.org/observations/408243779
+- a swan: Cygnus buccinator × olor, by Braden J. Judson, CC0, https://www.inaturalist.org/observations/36779347
+- a woodpecker: Dryocopus pileatus, by Ben, CC0, https://www.inaturalist.org/observations/421430902
+- an ostrich: Struthio camelus massaicus, by Jean-Paul Boerekamps, CC0, https://www.inaturalist.org/observations/68215135
+- a ladybird: Coccinella septempunctata, by Ruebezahl, CC0, https://www.inaturalist.org/observations/326352483
+- a bee: Apis mellifera, by Ben, CC0, https://www.inaturalist.org/observations/385732330
+- a grasshopper: Romalea microptera, by Tony L. Price, CC0, https://www.inaturalist.org/observations/128764667
+- an ant: Camponotus mystaceus, by Philipp Hoenle, CC0, https://www.inaturalist.org/observations/271079198
+- a spider: Argiope bruennichi, by Liubov Ilminska, CC0, https://www.inaturalist.org/observations/117689958
+- a praying mantis: Mantis religiosa, by Jack Andrew, CC0, https://www.inaturalist.org/observations/392591379
+- a scorpion: Euscorpius tergestinus, by Marino Linić, CC0, https://www.inaturalist.org/observations/141153510
+- a caterpillar: Papilio machaon, by Marino Linić, CC0, https://www.inaturalist.org/observations/117549263
+- a starfish: Pisaster ochraceus, by laiet17, CC0, https://www.inaturalist.org/observations/144656380
+- a jellyfish: Chrysaora agulhensis, by bdhimes, CC0, https://www.inaturalist.org/observations/252740321
+- an octopus: Octopus insularis, by Marissa Balfour, CC0, https://www.inaturalist.org/observations/104321562
+- a crab: Guinusia chabrus, by Drew Armstrong, CC0, https://www.inaturalist.org/observations/197196530
+- a clownfish: Amphiprion barberi, by Carey_Knox_Southern_Scales, CC0, https://www.inaturalist.org/observations/241067760
+- a sea turtle: Chelonia mydas, by Zoltán Stekkelpak, CC0, https://www.inaturalist.org/observations/145198160
+- a mushroom: Amanita muscaria flavivolvata, by rescuelady, CC0, https://www.inaturalist.org/observations/140211956
+- a poppy: Papaver rhoeas, by Christine, CC0, https://www.inaturalist.org/observations/360139007
+- a hibiscus: Hibiscus × rosa-sinensis, by Jean-Paul Boerekamps, CC0, https://www.inaturalist.org/observations/68413783
+- a lotus: Nelumbo nucifera, by Светлана Царахова, CC0, https://www.inaturalist.org/observations/265928130
+- a fern: Matteuccia struthiopteris, by Kent P. McFarland, CC0, http://www.inaturalist.org/observations/3519784
+- a lion: Panthera leo melanochaita, by Henggang Cui, CC0, https://www.inaturalist.org/observations/188087257
+- a crocodile: Caiman crocodilus, by Arthur 🕷 Bitar 🐌 Marinho 🦈 Colares 🐛, CC0, https://www.inaturalist.org/observations/340485531
+- a camel: Camelus dromedarius, by bat (Maria Vorontsova), CC0, https://www.inaturalist.org/observations/67720143
+- a frog: Agalychnis callidryas, by kbkash2, CC0, https://www.inaturalist.org/observations/220818418
+- a snake: Simalia amethistina, by Philipp Hoenle, CC0, https://www.inaturalist.org/observations/133065892
+- a cow: Bos taurus, by Jason Leduc, CC0, https://www.inaturalist.org/observations/194750457
+- a monkey: Macaca mulatta, by Martin Predavec, CC0, https://www.inaturalist.org/observations/323931295
+- a rhinoceros: Ceratotherium simum simum, by Jean-Paul Boerekamps, CC0, https://www.inaturalist.org/observations/66830650
+- Saturn: Saturn during Equinox.jpg, by NASA / JPL / Space Science Institute, Public domain, https://commons.wikimedia.org/wiki/File:Saturn_during_Equinox.jpg
+- the Earth: The Earth seen from Apollo 17.jpg, by NASA/Apollo 17 crew; taken by either Harrison Schmitt or Ron Evans, Public domain, https://commons.wikimedia.org/wiki/File:The_Earth_seen_from_Apollo_17.jpg
+- the Sun: The Sun by the Atmospheric Imaging Assembly of NASA's Solar Dynamics Observatory - 20100819.jpg, by NASA/SDO (AIA), Public domain, https://commons.wikimedia.org/wiki/File:The_Sun_by_the_Atmospheric_Imaging_Assembly_of_NASA%27s_Solar_Dynamics_Observatory_-_20100819.jpg
+- an astronaut: Aldrin Apollo 11 original.jpg, by Neil Armstrong, Public domain, https://commons.wikimedia.org/wiki/File:Aldrin_Apollo_11_original.jpg
+- the Mona Lisa: Mona Lisa, by Leonardo da Vinci, from C2RMF retouched.jpg, by Leonardo da Vinci, Public domain, https://commons.wikimedia.org/wiki/File:Mona_Lisa,_by_Leonardo_da_Vinci,_from_C2RMF_retouched.jpg
+- The Starry Night: Van Gogh - Starry Night - Google Art Project.jpg, by Vincent van Gogh, Public domain, https://commons.wikimedia.org/wiki/File:Van_Gogh_-_Starry_Night_-_Google_Art_Project.jpg
+- Girl with a Pearl Earring: 1665 Girl with a Pearl Earring.jpg, by Johannes Vermeer, Public domain, https://commons.wikimedia.org/wiki/File:1665_Girl_with_a_Pearl_Earring.jpg
+- The Scream: Edvard Munch, 1893, The Scream, oil, tempera and pastel on cardboard, 91 x 73 cm, National Gallery of Norway.jpg, by Edvard Munch, Public domain, https://commons.wikimedia.org/wiki/File:Edvard_Munch,_1893,_The_Scream,_oil,_tempera_and_pastel_on_cardboard,_91_x_73_cm,_National_Gallery_of_Norway.jpg
+- American Gothic: Grant Wood - American Gothic - Google Art Project.jpg, by Grant Wood, Public domain, https://commons.wikimedia.org/wiki/File:Grant_Wood_-_American_Gothic_-_Google_Art_Project.jpg
+- The Kiss: The Kiss - Gustav Klimt - Google Cultural Institute.jpg, by Gustav Klimt, Public domain, https://commons.wikimedia.org/wiki/File:The_Kiss_-_Gustav_Klimt_-_Google_Cultural_Institute.jpg
+- Van Gogh's self-portrait: Vincent van Gogh - Self-Portrait - Google Art Project (454045).jpg, by Vincent van Gogh, Public domain, https://commons.wikimedia.org/wiki/File:Vincent_van_Gogh_-_Self-Portrait_-_Google_Art_Project_(454045).jpg
+- an aeroplane: DSC 0932 (29977673427).jpg, by jan hendrik de wit, CC0, https://commons.wikimedia.org/wiki/File:DSC_0932_(29977673427).jpg
+- a helicopter: Aerotech Sikorsky UH-60A VH-UHG.jpg, by Hallo3800, CC0, https://commons.wikimedia.org/wiki/File:Aerotech_Sikorsky_UH-60A_VH-UHG.jpg
+- a hot air balloon: Austin Ban 2014 (Unsplash).jpg, by Austin Ban austinban, CC0, https://commons.wikimedia.org/wiki/File:Austin_Ban_2014_(Unsplash).jpg
+- a sailing ship: Baghlah sailing ship.jpg, by Aliparsa, CC0, https://commons.wikimedia.org/wiki/File:Baghlah_sailing_ship.jpg
+- a tractor: 20250331-USDA-OC-PSD-0184 Agriculture in the United States (United States Department of Agriculture) USDA images.jpg, by USDAgov, Public domain, https://commons.wikimedia.org/wiki/File:20250331-USDA-OC-PSD-0184_Agriculture_in_the_United_States_(United_States_Department_of_Agriculture)_USDA_images.jpg
+- the Statue of Liberty: Liberty Island, New York, United States (Unsplash JSvSIKCd9j4).jpg, by Annie Spratt anniespratt, CC0, https://commons.wikimedia.org/wiki/File:Liberty_Island,_New_York,_United_States_(Unsplash_JSvSIKCd9j4).jpg
+- Big Ben: Big Ben in 2025.13.jpg, by CAPTAIN RAJU, CC0, https://commons.wikimedia.org/wiki/File:Big_Ben_in_2025.13.jpg
+- the Colosseum: Colosseum at dusk with traffic, Rome.jpg, by Wilfredo Rodríguez (Wilfredor), CC0, https://commons.wikimedia.org/wiki/File:Colosseum_at_dusk_with_traffic,_Rome.jpg
+- the Pyramids: BRIGHT STAR 25 Military Freefall Over The Great Pyramids of Giza (9297664).jpg, by Staff Sgt. Christopher Stolze, Public domain, https://commons.wikimedia.org/wiki/File:BRIGHT_STAR_25_Military_Freefall_Over_The_Great_Pyramids_of_Giza_(9297664).jpg
+- the Sydney Opera House: Sydney opera building.jpg, by Andrew McMillan, Public domain, https://commons.wikimedia.org/wiki/File:Sydney_opera_building.jpg
+- the Great Wall of China: Assignment- 48-DPA-N gertel china Keys) Visit of Bureau of Reclamation Commissioner John Keys III to the People's Republic of China (48-DPA-N gertel china Keys 059.jpg - DPLA - 920074ad90a7e98a085df8900741fc02.jpg, by Department of the Interior. National Business Center. Administrative Operations, Public domain, https://commons.wikimedia.org/wiki/File:Assignment-_48-DPA-N_gertel_china_Keys)_Visit_of_Bureau_of_Reclamation_Commissioner_John_Keys_III_to_the_People%27s_Republic_of_China_(48-DPA-N_gertel_china_Keys_059.jpg_-_DPLA_-_920074ad90a7e98a085df8900741fc02.jpg
+- jeans: Levi's 501 '150th Birhday' Red Tab (2025-12-28).jpg, by Olgierd Rudak, CC0, https://commons.wikimedia.org/wiki/File:Levi%27s_501_%27150th_Birhday%27_Red_Tab_(2025-12-28).jpg
+- sunglasses: EmiMa-053.jpg, by Emanuel Jöbstl und Martin Thoma, CC0, https://commons.wikimedia.org/wiki/File:EmiMa-053.jpg
+- a wristwatch: Bradley Ziffer 2017 (Unsplash).jpg, by Bradley Ziffer bradleyziffer, CC0, https://commons.wikimedia.org/wiki/File:Bradley_Ziffer_2017_(Unsplash).jpg
+- a zip: Leather (31649179880).jpg, by franck injapan from Tokyo, Japan, CC0, https://commons.wikimedia.org/wiki/File:Leather_(31649179880).jpg
+- a straw hat: 0822jfSapang Bridge Cemetery Quirino Highway Angat Norzagaray Bulacanfvf 07.JPG, by Judgefloro, Public domain, https://commons.wikimedia.org/wiki/File:0822jfSapang_Bridge_Cemetery_Quirino_Highway_Angat_Norzagaray_Bulacanfvf_07.JPG
+- a ring: Wedding rings (Unsplash).jpg, by Glen McCallum glen_mccallum, CC0, https://commons.wikimedia.org/wiki/File:Wedding_rings_(Unsplash).jpg
+- a violin: Dusty violin (Unsplash).jpg, by Dan Gold danielcgold, CC0, https://commons.wikimedia.org/wiki/File:Dusty_violin_(Unsplash).jpg
+- a drum: Djiembe (17932443986).jpg, by Metamorfa Studio from Wrocław, Poland, Public domain, https://commons.wikimedia.org/wiki/File:Djiembe_(17932443986).jpg
+- a saxophone: Saying goodbye to the 5th Maintenance Operations Squadron 130531-F-RB551-024.jpg, by Senior Airman Brittany Bateman, Public domain, https://commons.wikimedia.org/wiki/File:Saying_goodbye_to_the_5th_Maintenance_Operations_Squadron_130531-F-RB551-024.jpg
+- an accordion: 120 bass buttons of Excelsior accordion 220.jpg, by ウィキ太郎(Wiki Taro), Public domain, https://commons.wikimedia.org/wiki/File:120_bass_buttons_of_Excelsior_accordion_220.jpg
+- a tabla: Tabla in Afghanistan.jpg, by L.A. Shively (U.S. Armed Forces), Public domain, https://commons.wikimedia.org/wiki/File:Tabla_in_Afghanistan.jpg
+- a harmonica: 2013-365-320 Harmonius Stack (10898978793).jpg, by cogdogblog, CC0, https://commons.wikimedia.org/wiki/File:2013-365-320_Harmonius_Stack_(10898978793).jpg
+- a saw: San Juan Islands 03 (6550527747).jpg, by Bureau of Land Management, Public domain, https://commons.wikimedia.org/wiki/File:San_Juan_Islands_03_(6550527747).jpg
+- scissors: Brooke Lark 2016-12-30 (Unsplash).jpg, by Brooke Lark brookelark, CC0, https://commons.wikimedia.org/wiki/File:Brooke_Lark_2016-12-30_(Unsplash).jpg
+- a padlock: Greece padlocked fence (Unsplash).jpg, by Jason Blackeye jeisblack, CC0, https://commons.wikimedia.org/wiki/File:Greece_padlocked_fence_(Unsplash).jpg
+- screws: Screws city.jpg, by Wilfredo Rodríguez (Wilfredor), CC0, https://commons.wikimedia.org/wiki/File:Screws_city.jpg
+- a spanner: MADE IN USSR (Wrench).jpg, by VANOCE2022, CC0, https://commons.wikimedia.org/wiki/File:MADE_IN_USSR_(Wrench).jpg
+- a tape measure: Pexels-photo-461035.jpg, by Myriams-Fotos, CC0, https://commons.wikimedia.org/wiki/File:Pexels-photo-461035.jpg
+- a vinyl record: Record Player 33RPM.jpg, by The People's Internet, CC0, https://commons.wikimedia.org/wiki/File:Record_Player_33RPM.jpg
+- a cassette: Namroud Gorguis 2017 (Unsplash).jpg, by Namroud Gorguis namroud, CC0, https://commons.wikimedia.org/wiki/File:Namroud_Gorguis_2017_(Unsplash).jpg
+- a dial telephone: Macro rotary phone (Unsplash).jpg, by Daria Nepriakhina epicantus, CC0, https://commons.wikimedia.org/wiki/File:Macro_rotary_phone_(Unsplash).jpg
+- an old camera: Angelina Litvin 2015-08-31 (Unsplash RxvLj90CaBQ).jpg, by Angelina Litvin linalitvina, CC0, https://commons.wikimedia.org/wiki/File:Angelina_Litvin_2015-08-31_(Unsplash_RxvLj90CaBQ).jpg
+- an alarm clock: Rosebank, Johannesburg, South Africa (Unsplash).jpg, by Mpho Mojapelo mpho_mojapelo, CC0, https://commons.wikimedia.org/wiki/File:Rosebank,_Johannesburg,_South_Africa_(Unsplash).jpg
+- an old television: Tv Old.jpg, by Besoyo, CC0, https://commons.wikimedia.org/wiki/File:Tv_Old.jpg
+- a tennis ball: Flying through the water! (Unsplash).jpg, by Josh Calabrese jaycalabresephotography, CC0, https://commons.wikimedia.org/wiki/File:Flying_through_the_water!_(Unsplash).jpg
+- a basketball: Peckers2.jpg, by https://www.misawa.af.mil/, Public domain, https://commons.wikimedia.org/wiki/File:Peckers2.jpg
+- dice: Dice (12.4.26).jpg, by WXchaser, CC0, https://commons.wikimedia.org/wiki/File:Dice_(12.4.26).jpg
+- playing cards: Cards -Deck Playing.jpg, by tookapic on Pixabay, CC0, https://commons.wikimedia.org/wiki/File:Cards_-Deck_Playing.jpg
+- a shuttlecock: Badminton-1428046.jpg, by annca, CC0, https://commons.wikimedia.org/wiki/File:Badminton-1428046.jpg
+- bowling pins: ANG Bowling Tournament (2) 3390218.jpg, by Staff Sgt. Shane Hughes, Public domain, https://commons.wikimedia.org/wiki/File:ANG_Bowling_Tournament_(2)_3390218.jpg
+- the countries' flags: drawn from flag-icons 7.10.0, copyright (c) 2013 Panayiotis Lipiridis, MIT licence, https://github.com/lipis/flag-icons
