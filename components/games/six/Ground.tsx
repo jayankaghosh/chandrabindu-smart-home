@@ -11,12 +11,17 @@ function at(x: number, y: number, z: number): [number, number, number] {
   const up = y - 2.4, deep = 12 - z, f = COS * deep - SIN * up;
   return [640 + (ZOOM * x) / f, 360 - (ZOOM * (COS * up + SIN * deep)) / f, ZOOM / f];
 }
-/** A picture standing on the grass: how wide and high it is in metres, and how far below the grass it starts. */
-function put(e: HTMLElement | null, x: number, z: number, w: number, y = 0, dip = 0.05) {
-  if (!e) return;
-  // Its size from the style it was given: asking the page for it makes a TV lay everything out again, every frame.
-  const wide = parseFloat(e.style.width), [px, py, s] = at(x, y - dip, z);
-  e.style.transform = `translate3d(${px - wide / 2}px, ${py - parseFloat(e.style.height)}px, 0) scale(${(s * w) / wide})`;
+/** What is where: from the page's corner, and how much wider, taller and turned round its middle. */
+type Place = [x: number, y: number, sx: number, sy: number, turn: number];
+const PICS = { field0: ["field", 90, 120], up0: ["up", 90, 120], field1: ["field", 90, 120], up1: ["up", 90, 120], field2: ["field", 90, 120], up2: ["up", 90, 120], run: ["run", 180, 240], bowl: ["bowl", 180, 240], dark: ["", 80, 80], stumps: ["stumps", 240, 270], out: ["out", 240, 270], stance: ["bat-stance", 630, 480], left: ["bat-left", 630, 480], mid: ["bat-mid", 630, 480], right: ["bat-right", 630, 480], ball: ["ball", 80, 80] } as const;
+export type Name = keyof typeof PICS;
+export const NAMES = Object.keys(PICS) as Name[];
+/** Its picture and size. */
+export const pic = (n: Name, look: string): { src: string; w: number; h: number } => ({ src: PICS[n][0] && `/games/six/${n === "run" || n === "bowl" ? `${look}-` : ""}${PICS[n][0]}.webp`, w: PICS[n][1], h: PICS[n][2] });
+/** A picture standing on the grass: how wide it is in metres, and how far below the grass it starts. */
+function stand(n: Name, x: number, z: number, w: number, y = 0, dip = 0.05): Place {
+  const [, wide, high] = PICS[n], [px, py, s] = at(x, y - dip, z), k = (s * w) / wide;
+  return [px - wide / 2, py - high + (high / 2) * (1 - k), k, k, 0];
 }
 const BAT = { x: -0.95, z: 2 }, HAND = { x: 0.45, y: 2.35, z: -8.6 }, BOWLER = { x: 0.95, z: -9 }, RUN = 1_300;
 const FIELD: Record<string, [number, number]> = { "-1": [-10.5, -21], "0": [5.2, -25], "1": [10.5, -21] };
@@ -46,58 +51,54 @@ function going(h: Hit, b: Ball, s: number): [number, number, number] | null {
   return h.how === "edge" ? far(b.line <= 0 ? -6 : 6, 7, 0.7, 1.4) : null;
 }
 
-const show = (e: HTMLElement | null, on: boolean) => { const v = on ? "visible" : "hidden"; if (e && e.style.visibility !== v) e.style.visibility = v; };
+/** Where everything is at this moment of the hub's clock. What isn't in it isn't seen. */
+export function where(ball: Ball | null, hit: Hit | null, now: number): Partial<Record<Name, Place>> {
+  const all: Partial<Record<Name, Place>> = {};
+  const before = ball ? ball.t0 - now : RUN * 2, p = ball ? (now - ball.t0) / ball.ms : -1, after = hit ? now - hit.at : -1;
+  const hitIt = !!hit && hit.swung && hit.how !== "missed" && after >= 0, bowled = hit?.out === "bowled" && after > 60;
+  // Up to the crease in small steps, over with the arm, and there to watch.
+  const step = Math.max(0, Math.min(1, before / RUN)), runs = before > 0 && before < RUN;
+  if (before > 130) {
+    const r = stand("run", mix(BOWLER.x, 2.2, step), mix(BOWLER.z, -17, step), 2.03, runs ? Math.abs(Math.sin(now / 75)) * 0.16 : 0);
+    if (runs && Math.sin(now / 75) < 0) r[2] = -r[2];
+    all.run = r;
+  } else all.bowl = stand("bowl", BOWLER.x, BOWLER.z, 2.03);
+  // The bat answers the tap at once, even one that is early.
+  const bat = (["left", "mid", "right"] as const)[hit?.swung && after < 1_500 ? hit.dir + 1 : -1] ?? "stance";
+  all[bat] = stand(bat, BAT.x, BAT.z, 4.2, 0, 0.1);
+  const post = bowled ? "out" : "stumps";
+  all[post] = stand(post, 0, 2.3, 1.48, 0, 0.23);
+  for (const d of [-1, 0, 1] as Dir[]) {
+    if (!ball?.field.includes(d)) continue;
+    const joy = hit?.out === "caught" && hit.dir === d && after > 1_300, n = `${joy ? "up" : "field"}${d + 1}` as Name;
+    all[n] = stand(n, ...FIELD[d], 2.03, joy ? Math.abs(Math.sin(now / 130)) * 0.5 : 0);
+  }
+  const pos = !ball || p < 0 ? null : hitIt ? going(hit!, ball, after / 1000) : bowled ? null : p < 1.5 ? coming(ball, p) : null;
+  if (pos) {
+    const [x, y, s] = at(...pos), r = Math.max(9, s * 0.2), [gx, gy, gs] = at(pos[0], 0.01, pos[2]), w = Math.max(9, gs * 0.24);
+    all.ball = [x - 40, y - 40, r / 80, r / 80, now - ball!.t0];
+    all.dark = [gx - 40, gy - 40, w / 80, w / 260, 0];
+  }
+  return all;
+}
 
 /** `ball` and `hit` say everything: where each thing is follows from the hub's clock, which `skew` turns this screen's into. */
 export function Ground({ ball, hit, look, moving, skew }: { ball: Ball | null; hit: Hit | null; look: "fast" | "spin"; moving: boolean; skew: number }) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const get = (n: string) => box.current!.querySelector<HTMLElement>(`[data-n="${n}"]`);
-    const [run, bowl, stumps, out, red, dark] = ["run", "bowl", "stumps", "out", "ball", "dark"].map(get), bats = ["stance", "left", "mid", "right"].map(get);
-    const men = [-1, 0, 1].map((d) => [get(`field${d}`), get(`up${d}`)]);
+    const all = [...box.current!.children] as HTMLElement[];
     let id = 0;
-    // These stay where they are.
-    put(bowl, BOWLER.x, BOWLER.z, 2.03); put(stumps, 0, 2.3, 1.48, 0, 0.23); put(out, 0, 2.3, 1.48, 0, 0.23);
-    bats.forEach((e) => put(e, BAT.x, BAT.z, 4.2, 0, 0.1));
-    men.forEach(([stand], i) => put(stand, ...FIELD[i - 1], 2.03));
     const draw = () => {
-      const now = Date.now() - skew, before = ball ? ball.t0 - now : RUN * 2, p = ball ? (now - ball.t0) / ball.ms : -1, after = hit ? now - hit.at : -1;
-      const hitIt = !!hit && hit.swung && hit.how !== "missed" && after >= 0, bowled = hit?.out === "bowled" && after > 60;
-      // Up to the crease in small steps, over with the arm, and there to watch.
-      const step = Math.max(0, Math.min(1, before / RUN));
-      show(run, before > 130); show(bowl, before <= 130);
-      if (before > 130) put(run, mix(BOWLER.x, 2.2, step), mix(BOWLER.z, -17, step), 2.03, before < RUN && before > 0 ? Math.abs(Math.sin(now / 75)) * 0.16 : 0);
-      if (run && before > 130 && before < RUN && Math.sin(now / 75) < 0) run.style.transform += " scaleX(-1)";
-      // The bat answers the tap at once, even one that is early.
-      const swung = hit?.swung && after < 1_500;
-      bats.forEach((e, i) => { show(e, i === (swung ? hit!.dir + 2 : 0)); });
-      show(stumps, !bowled); show(out, bowled);
-      men.forEach(([stand, up], i) => {
-        const d = (i - 1) as Dir, there = !!ball?.field.includes(d), joy = there && hit?.out === "caught" && hit.dir === d && after > 1_300;
-        show(stand, there && !joy); show(up, joy);
-        if (joy) put(up, ...FIELD[d], 2.03, Math.abs(Math.sin(now / 130)) * 0.5);
+      const now = where(ball, hit, Date.now() - skew);
+      NAMES.forEach((n, i) => {
+        const p = now[n], e = all[i].style, v = p ? "visible" : "hidden", to = p && `translate3d(${p[0]}px, ${p[1]}px, 0) rotate(${p[4]}deg) scale(${p[2]}, ${p[3]})`;
+        if (e.visibility !== v) e.visibility = v;
+        if (to && e.transform !== to) e.transform = to;
       });
-      const pos = !ball || p < 0 ? null : hitIt ? going(hit!, ball, after / 1000) : bowled ? null : p < 1.5 ? coming(ball, p) : null;
-      show(red, !!pos); show(dark, !!pos);
-      if (pos && red && dark) {
-        const [x, y, s] = at(...pos), r = Math.max(9, s * 0.2), [gx, gy, gs] = at(pos[0], 0.01, pos[2]), w = Math.max(9, gs * 0.24);
-        red.style.transform = `translate3d(${x - 40}px, ${y - 40}px, 0) scale(${r / 80}) rotate(${now % 100_000}deg)`;
-        dark.style.transform = `translate3d(${gx - 40}px, ${gy - 40}px, 0) scale(${w / 80}, ${w / 260})`;
-      }
       if (moving) id = requestAnimationFrame(draw);
     };
     draw();
     return () => cancelAnimationFrame(id);
   }, [ball, hit, moving, skew]);
-  const it = (n: string, src: string, w: number, h: number) => <span key={n} data-n={n} className="sx-it" style={{ width: w, height: h, backgroundImage: `url("/games/six/${src}.webp")` }} />;
-  return (
-    <div ref={box} aria-hidden>
-      {[-1, 0, 1].map((d) => [it(`field${d}`, "field", 90, 120), it(`up${d}`, "up", 90, 120)])}
-      {it("run", `${look}-run`, 180, 240)}{it("bowl", `${look}-bowl`, 180, 240)}
-      <span data-n="dark" className="sx-it sx-dark" />
-      {it("stumps", "stumps", 240, 270)}{it("out", "out", 240, 270)}
-      {it("stance", "bat-stance", 630, 480)}{it("left", "bat-left", 630, 480)}{it("mid", "bat-mid", 630, 480)}{it("right", "bat-right", 630, 480)}
-      {it("ball", "ball", 80, 80)}
-    </div>
-  );
+  return <div ref={box} aria-hidden>{NAMES.map((n) => { const { src, w, h } = pic(n, look); return <span key={n} className={`sx-it${src ? "" : " sx-dark"}`} style={{ width: w, height: h, backgroundImage: src ? `url("${src}")` : undefined }} />; })}</div>;
 }

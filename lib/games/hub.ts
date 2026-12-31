@@ -1,8 +1,10 @@
 // The house's side of a game night: the one room, what loads each game, and which lights a game may be lent.
 import fs from "fs";
 import path from "path";
+import QRCode from "qrcode";
 import { controlKind } from "../icons";
 import { getLoopGuard, isControlProtected, isMainsControl, isRoomLocked, isSuperProtectedControl } from "../config";
+import { hubLanUrl } from "../lanGuard";
 import { getStatusLocal, setCommandLocal } from "../local";
 import { logAction } from "../logger";
 import { isChildLock } from "../panelLock";
@@ -134,3 +136,16 @@ export function gameRoom(): Room {
 
 /** The cookie that says which player a phone is. Worth nothing outside this game's room. */
 export const PLAYER_COOKIE = "gn_player";
+
+/** Where phones go to join the picked game: the hub's address on the home Wi-Fi with the game's code, as a QR code (one SVG path), and as text to type. */
+export function joinQr(): { url: string; code: string; size: number; path: string } | { error: string; status: number } {
+  const code = gameRoom().code;
+  if (!code) return { error: "No game is open.", status: 409 };
+  const lan = hubLanUrl();
+  if (!lan) return { error: "The hub doesn't know its address on the Wi-Fi.", status: 503 };
+  const url = `${lan.replace(/\/$/, "")}/play`;
+  const { modules } = QRCode.create(`${url}?c=${code}`, { errorCorrectionLevel: "M" });
+  let path = "";
+  for (let y = 0; y < modules.size; y++) for (let x = 0; x < modules.size; x++) if (modules.get(y, x)) path += `M${x} ${y}h1v1h-1z`;
+  return { url, code, size: modules.size, path };
+}

@@ -6,9 +6,8 @@
 .sx.side { background: linear-gradient(90deg, #0b2a6600 38%, #0b2a66e6 60%), #46b53f url("/games/six/stadium.webp") 50% 50% / max(2240px, 100%) auto no-repeat; }
 .sx h1, .sx h2, .sx .big, .sx.ggp h1 { line-height: 1; padding-top: 0.12em; }
 .gn-tv .sx .gg-btn { padding-top: 6px; box-shadow: 0 7px 0 #0b2a6666; } .gn-tv .sx .gg-btn.go { box-shadow: 0 7px 0 #a3150b; } .gn-tv .sx .gg-btn.pick { box-shadow: none; background: #0b2a66; color: #fff; padding-top: 0; font: 700 23px Outfit; } .gn-tv .sx .gg-btn.pick[aria-pressed="true"] { background: #ffd21f; color: #0b2a66; }
-.sx-it { position: absolute; left: 0; top: 0; background: center / 100% 100% no-repeat; transform-origin: 50% 100%; visibility: hidden; will-change: transform; }
-.sx-it[data-n="ball"] { transform-origin: 50% 50%; }
-.sx-dark { width: 80px; height: 80px; border-radius: 50%; background: #0c3a0c8c; transform-origin: 50% 50%; }
+.sx-it { position: absolute; left: 0; top: 0; background: center / 100% 100% no-repeat; visibility: hidden; will-change: transform; }
+.sx-dark { width: 80px; height: 80px; border-radius: 50%; background: #0c3a0c8c; }
 /* The score, the way cricket on television shows it. */
 .sx-bar { height: 92px; bottom: calc(18px - var(--by)); display: flex; align-items: stretch; background: linear-gradient(#0b2a66, #0b2a66) content-box; padding: 0 56px; }
 .sx-bar > div { display: flex; align-items: center; gap: 14px; padding: 0 22px; }

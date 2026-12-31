@@ -26,7 +26,7 @@
 .gn-shelf { background: var(--rays), #0a8a86; }
 /* Choosing a game: the highlighted one's scene fills the screen, and only its opacity ever moves. */
 /* A layer of its own, and no fade: else the page on it is drawn again with every scene. */
-.gn-scene { position: absolute; inset: 0; will-change: transform; }
+.gn-scene { position: absolute; inset: 0; will-change: transform; --bake: 1; } /* --bake: one picture for the TV apps */
 .gn-shade { position: absolute; inset: 0; background: linear-gradient(90deg, #12063ab8, #12063a70 42%, #0000 64%), linear-gradient(0deg, #12063a8c, #0000 42%); }
 .gn-facts { display: flex; gap: 28px; font-size: 24px; font-weight: 800; }
 .gn-facts span { display: flex; align-items: center; gap: 9px; }
