@@ -18,7 +18,7 @@
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Saves photos and videos you receive with Nearby Share.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Scans the QR code on a TV that wants to sign in.</string>
+	<string>Scans the QR code on a TV that wants to sign in, and takes your selfie for a game night.</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>

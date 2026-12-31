@@ -280,7 +280,7 @@ final class FilmModel {
     }
 
     /// The screen stays on while a film plays.
-    private func awake() { UIApplication.shared.isIdleTimerDisabled = playing || held != nil }
+    private func awake() { KeepAwake.set(.film, playing || held != nil) }
 
     func seek(to ms: Int) {
         letGo()

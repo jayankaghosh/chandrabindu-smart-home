@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Camera } from "lucide-react";
+import { appLink, appPhone } from "@/lib/games/appLink";
 import { gameInfo, keepOf } from "@/lib/games/catalog";
 import { Face } from "./Parts";
 import { PHONE } from "./shelf";
@@ -41,12 +42,15 @@ async function smaller(file: File): Promise<string> {
   }
 }
 
+/** Android opened this page again because the app isn't on the phone. */
+const noApp = () => new URLSearchParams(location.search).get("web") === "1";
+
 /** Game Nights on a phone: any browser on the home Wi-Fi, no app and no account. Each game has its own code to scan. */
 export default function Phone() {
   const [code, setCode] = useState<string | null>(null);
   useEffect(() => setCode(new URLSearchParams(location.search).get("c") ?? ""), []);
   if (code === null) return null;
-  return <Joined key={code} code={code} onCode={(c) => { history.replaceState(null, "", `/play?c=${c}`); setCode(c); }} />;
+  return <Joined key={code} code={code} onCode={(c) => { history.replaceState(null, "", `/play?c=${c}${noApp() ? "&web=1" : ""}`); setCode(c); }} />;
 }
 
 function Joined({ code, onCode }: { code: string; onCode: (c: string) => void }) {
@@ -222,6 +226,31 @@ function Join({ room, code, onIn }: { room: PhoneRoom; code: string; onIn: () =>
       {wrong && <p role="alert" style={{ marginTop: 14, padding: "12px 14px", borderRadius: 12, background: "#fff", color: "#9b1c06" }}>{wrong}</p>}
       <div className="gn-grow" />
       <button className="gn-go" disabled={busy || !name.trim()}>{known ? `Join as ${known.name}` : room.me ? "Save" : "Join the game"}</button>
+      {!room.me && <OpenInApp code={code} />}
     </form>
+  );
+}
+
+/** The same game in the Chandrabindu app, if this phone has it. Only ever drawn once the hub has answered, so the browser can be asked right away. */
+function OpenInApp({ code }: { code: string }) {
+  const [phone] = useState(() => appPhone(navigator.userAgent, navigator.maxTouchPoints));
+  const [stayed, setStayed] = useState(noApp);
+  const wait = useRef<ReturnType<typeof setTimeout>>();
+  useEffect(() => {
+    // The app did open, even if the phone asked first and that took a while.
+    const went = () => { if (document.hidden) { clearTimeout(wait.current); setStayed(noApp()); } };
+    const goes = () => clearTimeout(wait.current);
+    document.addEventListener("visibilitychange", went);
+    window.addEventListener("pagehide", goes);
+    return () => { goes(); document.removeEventListener("visibilitychange", went); window.removeEventListener("pagehide", goes); };
+  }, []);
+  if (!phone) return null;
+  if (stayed) return <p role="status" className="gn-app">The app didn&apos;t open. Carry on here.</p>;
+  return (
+    <button type="button" className="gn-soft gn-app" onClick={() => {
+      // An iPhone doesn't say when there is no such app: this page is simply still here.
+      if (phone === "iphone") { clearTimeout(wait.current); wait.current = setTimeout(() => setStayed(true), 1600); }
+      location.href = appLink(phone, location.origin, code);
+    }}>Open in the app</button>
   );
 }

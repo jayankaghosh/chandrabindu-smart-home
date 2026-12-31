@@ -1,7 +1,8 @@
 # Chandrabindu for iPhone and iPad
 
 A native SwiftUI client for the Chandrabindu hub (iOS 17+), with the web app's
-Sleek look (light and dark) and every feature of the web app. No WebView. The one
+Sleek look (light and dark) and every feature of the web app. No WebView, except for a
+game night's page (below). The one
 third-party package is the prebuilt WebRTC Swift package
 ([stasel/WebRTC](https://github.com/stasel/WebRTC) 159.0.0, pinned in
 `Package.resolved`) for Nearby Share; Xcode fetches it on the first build (about
@@ -168,6 +169,9 @@ Chandrabindu > Received), even after you leave the screen. Each one also offers 
 to Files, and Save to Photos for photos and videos. iPhone pauses apps in the background, so keep Nearby Share open
 until the files finish: after the short background time iOS allows, unfinished files
 fail and the other device is told the connection closed.
+
+Game Nights: "Open in the app" on the page a game's QR code opens brings that page up here full
+screen, signed in or not. It gets nothing of the app's sign-in, and only a hub on the home network opens.
 
 Not yet: Home Screen and Lock Screen widgets and Control Center, because with a
 free account they would expire every 7 days along with the app.

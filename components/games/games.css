@@ -75,6 +75,9 @@
 .gn-phone p { margin: 0; font-size: 18px; line-height: 1.4; text-align: center; }
 .gn-phone .gn-go { width: 100%; min-height: 64px; border-radius: 18px; background: #ff5a36; color: #2a0a02; font-family: "Lilita One"; font-weight: 400; font-size: 24px; box-shadow: 0 5px 0 #0004; }
 .gn-phone .gn-soft { min-height: 54px; padding: 0 20px; border-radius: 16px; background: #fff; color: #0b4f53; font-weight: 800; font-size: 18px; }
+/* Quieter than joining, and the same height as the line that takes its place. */
+.gn-phone .gn-app { min-height: 54px; margin-top: 14px; display: flex; align-items: center; justify-content: center; background: none; color: #fff; }
+.gn-phone button.gn-app { border: 2px solid #ffffff8c; }
 .gn-phone input[type="text"] { width: 100%; height: 60px; border: 0; border-radius: 16px; padding: 0 18px; font: 700 20px Nunito, sans-serif; color: #10292b; background: #fff; }
 .gn-phone :focus-visible { outline: 4px solid #fff; outline-offset: 3px; }
 .gn-grow { flex: 1; min-height: 20px; }
