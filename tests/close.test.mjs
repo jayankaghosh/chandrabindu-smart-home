@@ -108,9 +108,9 @@ test("someone who leaves is not waited for", () => {
 });
 
 test("the library: every picture is there with three hints that don't say it, and a wrong picture's name is never taken for a slip", () => {
-  assert.ok(CLOSE_PHOTOS.length >= 140);
+  assert.ok(CLOSE_PHOTOS.length >= 200);
   const kinds = Map.groupBy(CLOSE_PHOTOS, (p) => p.cat);
-  assert.ok(kinds.size >= 15);
+  assert.ok(kinds.size >= 20);
   for (const [kind, l] of kinds) assert.ok(l.length >= 3 && l.length <= CLOSE_PHOTOS.length / 8, `${kind}: ${l.length}`);
   CLOSE_PHOTOS.forEach((p, i) => {
     for (const f of [`${i}`, ...[0, 1, 2, 3].map((l) => `${i}-${l}`)]) assert.ok(fs.existsSync(`public/games/close/p/${f}.webp`), f);

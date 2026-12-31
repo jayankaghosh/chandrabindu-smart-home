@@ -4,18 +4,26 @@ import { useEffect, useRef, useState } from "react";
 import type { Cue, Note, Sounds } from "./notes";
 import type { HostRoom } from "./types";
 
-// Plays a game's sounds on the TV or desktop. Phones stay quiet: ten of them at once is a noise, not a sound.
+// Plays a game's sounds, and its tune, on the TV or desktop. Phones stay quiet: ten of them at once is a noise, not a sound.
 
-const KEY = "games-sound", CHANGED = "games-sound";
+const KEY = "games-sound", TUNES = "games-music", CHANGED = "games-sound";
 export function soundOn(): boolean { try { return localStorage.getItem(KEY) !== "off"; } catch { return true; } }
+function tunesOn(): boolean { try { return localStorage.getItem(TUNES) !== "off"; } catch { return true; } }
+/** The tune alone. Without sound there is no tune either. */
+export function setMusic(on: boolean): void {
+  try { localStorage.setItem(TUNES, on ? "on" : "off"); } catch { /* only until the page is left */ }
+  dispatchEvent(new Event(CHANGED));
+}
 export function setSound(on: boolean): void {
   try { localStorage.setItem(KEY, on ? "on" : "off"); } catch { /* only until the page is left */ }
   if (!on) quiet();
   dispatchEvent(new Event(CHANGED));
 }
-export function useSoundOn(): boolean {
+export const useSoundOn = () => useKept(soundOn);
+export const useMusicOn = () => useKept(tunesOn);
+function useKept(kept: () => boolean): boolean {
   const [on, set] = useState(true);
-  useEffect(() => { const read = () => set(soundOn()); read(); addEventListener(CHANGED, read); return () => removeEventListener(CHANGED, read); }, []);
+  useEffect(() => { const read = () => set(kept()); read(); addEventListener(CHANGED, read); return () => removeEventListener(CHANGED, read); }, [kept]);
   return on;
 }
 
@@ -118,4 +126,28 @@ export function useGameSounds(room: HostRoom | null, sounds: Sounds | null): voi
     }, 100);
     return () => clearInterval(t);
   }, [last, endsAt]);
+}
+
+/** The game's tune, round and round: fuller while people join, soft under the game, and gone while it is held. */
+export function useGameMusic(room: HostRoom | null, sounds: Sounds | null): void {
+  const on = useSoundOn(), tunes = useMusicOn();
+  const playing = room?.phase === "playing", id = on && tunes && sounds && (playing || room?.phase === "lobby") ? room!.game : null;
+  const loud = !room || !sounds || room.paused || room.short ? 0 : !playing || room.finished ? 0.5 : 0.3 * (room.view && sounds.music ? sounds.music(room.view) : 1);
+  const level = useRef(loud);
+  level.current = loud;
+  useEffect(() => {
+    if (!id) return;
+    const a = new Audio(`/games/music/${id}.m4a`);
+    a.loop = true; a.volume = 0;
+    // Before the first press a browser refuses to play, and a TV put on another app must not go on playing.
+    const go = () => { if (level.current && !document.hidden) void a.play().catch(() => {}); else if (document.hidden) a.pause(); };
+    const fade = setInterval(() => {
+      const to = level.current, by = to - a.volume;
+      if (by) a.volume = Math.abs(by) < 0.03 ? to : a.volume + Math.sign(by) * 0.03;
+      if (!to && !a.volume && !a.paused) a.pause();
+      else if (to && a.paused && !a.error) go();
+    }, 100);
+    document.addEventListener("visibilitychange", go);
+    return () => { clearInterval(fade); document.removeEventListener("visibilitychange", go); a.pause(); a.removeAttribute("src"); a.load(); };
+  }, [id]);
 }

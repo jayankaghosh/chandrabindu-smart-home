@@ -1,11 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
-import { ChevronDown, Delete, Footprints, Dices, Lightbulb, Search, Sofa, Timer, Users, Volume2, VolumeX, X } from "lucide-react";
+import { ChevronDown, Delete, Footprints, Dices, Lightbulb, Music, Search, Sofa, Timer, Users, Volume2, VolumeX, X } from "lucide-react";
 import { GAMES, HEADS, findGames, gameInfo, keepOf, offers, playersText, suits, surprise, tags, type GameInfo, type Plays } from "@/lib/games/catalog";
 import type { Sounds } from "./notes";
 import { Art, COVERS, SOUNDS, TV } from "./shelf";
-import { setSound, useGameSounds, useSoundOn } from "./sound";
+import { MUSIC } from "./music";
+import { setMusic, setSound, useGameMusic, useGameSounds, useMusicOn, useSoundOn } from "./sound";
 import type { HostRoom, Person, Qr, TvGame } from "./types";
 import { useRemote } from "./useRemote";
 import { ask, useLatest, useRoom } from "./useRoom";
@@ -37,9 +38,11 @@ export default function Host({ houseName }: { houseName: string }) {
   const [on, setOn] = useState<string[]>([]);
   const [qr, setQr] = useState<Qr | null>(null);
   const [ui, setUi] = useState<{ id: string; game: TvGame; sounds: Sounds } | null>(null);
-  const sound = useSoundOn();
+  const sound = useSoundOn(), music = useMusicOn();
 
-  useGameSounds(room, ui && ui.id === room?.game ? ui.sounds : null);
+  const sounds = ui && ui.id === room?.game ? ui.sounds : null;
+  useGameSounds(room, sounds);
+  useGameMusic(room, sounds);
 
   const phase = room?.phase ?? null;
   const onNow = phase === "lobby" || phase === "playing" ? room!.game : null;
@@ -169,6 +172,8 @@ export default function Host({ houseName }: { houseName: string }) {
             <button className="gn-btn hot" data-first onClick={back}>{phase === "playing" ? "Keep playing" : "Stay"}</button>
             <button className="gn-btn" onClick={() => { setSheet(null); toShelf(); void tell({ do: "quit" }); }}>Quit game</button>
             <button className="gn-btn" onClick={() => setSound(!sound)}>{sound ? "Turn sound off" : "Turn sound on"}</button>
+            {sound && <button className="gn-btn" onClick={() => setMusic(!music)}>{music ? "Turn music off" : "Turn music on"}</button>}
+            {sound && music && <p style={{ flexBasis: "100%", margin: 0, fontSize: 18, opacity: 0.75 }}>Music: {MUSIC[info?.id ?? ""]}, Kevin MacLeod (incompetech.com), CC BY 4.0</p>}
           </Sheet>
         )}
         {sheet === "lights" && room && <Lights now={room.lights} onPick={(id) => { setSheet(null); void tell({ do: "lights", room: id }); }} />}
@@ -305,7 +310,7 @@ const NO_PLAYS: Plays = { games: {} };
 const wide = (t: string) => t.length * 10.5 + 56;
 
 function Shelf({ room, houseName, on, onOn, onSearch, onOpen, onLights, onHeads, onClose }: { room: HostRoom; houseName: string; onHeads: () => void; on: string[]; onOn: (ids: string[]) => void; onSearch: (s: string | null) => void; onOpen: (id: string) => void; onLights: () => void; onClose: () => void }) {
-  const sound = useSoundOn();
+  const sound = useSoundOn(), music = useMusicOn();
   useTyping(null, onSearch);
   const plays = room.plays ?? NO_PLAYS, both = picked(on, plays), games = suits(both), heads = both.find((t) => isHead(t.id)), chosen = both.filter((t) => t !== heads);
   let space = 690 - chosen.reduce((n, t) => n + wide(t.name) + 27, 0);
@@ -323,6 +328,7 @@ function Shelf({ room, houseName, on, onOn, onSearch, onOpen, onLights, onHeads,
       <div style={{ position: "absolute", left: 64, right: 64, top: 20, display: "flex", alignItems: "center", gap: 10 }}>
         <h1 className="gn-title" style={{ fontSize: 45, marginRight: "auto", whiteSpace: "nowrap" }}>Game Nights</h1>
         <button onClick={() => setSound(!sound)} aria-label={sound ? "Turn the games' sound off" : "Turn the games' sound on"} style={chip}>{sound ? <Volume2 size={22} aria-hidden /> : <VolumeX size={22} aria-hidden />} {sound ? "Sound" : "No sound"}</button>
+        {sound && <button onClick={() => setMusic(!music)} aria-label={music ? "Turn the games' music off" : "Turn the games' music on"} style={{ ...chip, opacity: music ? 1 : 0.65 }}><Music size={22} aria-hidden /> {music ? "Music" : "No music"}</button>}
         <button onClick={onLights} style={chip}><Lightbulb size={22} aria-hidden /> {room.lights ? "Lights join in" : "Lights"}</button>
         <button onClick={onClose} style={chip}><X size={22} aria-hidden /> Close</button>
       </div>

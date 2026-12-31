@@ -8,6 +8,7 @@ const sounds: Sounds = {
   win: [...tune("q", 67, "0 5 4 7 12", 0.1, 0.06), ...later(squawk, 0.6), ...later(claps(), 0.5)],
   kit: { read: squawk, flip: tune("q", 67, "0 2 4 5", 0.06, 0.05), tap: click(1400), right: tune("q", 72, "0 4 7 12", 0.07, 0.06), wrong: [["w", 1200, 300, 0.6, 0.08]] },
   tick: (v) => (v.step === "pick" ? 5 : 0),
+  music: () => 0.5,
   on(v, was) {
     const step = reached(v, was);
     if (step) return step === "read" ? ["read"] : step === "pick" ? ["flip"] : step === "show" ? [Object.values(v.got).some((n: any) => n > 0) ? "right" : "wrong"] : [];

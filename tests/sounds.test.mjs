@@ -1,4 +1,5 @@
 // Every game can be heard, and nothing it plays is wrong or too loud.
+import fs from "node:fs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { kit, seeded } from "./gameKit.mjs";
@@ -6,6 +7,7 @@ import { GAMES } from "../lib/games/catalog.ts";
 import { order, rightColour, rightDial, rightDigit, rightWire, rightWord, steps, toward, WAYS } from "../lib/games/bombManual.ts";
 import { CLOSE_PHOTOS } from "../lib/games/closePhotos.ts";
 import { more, reached, tune } from "../components/games/notes.ts";
+import { MUSIC } from "../components/games/music.ts";
 
 const load = async (id) => [(await import(`../lib/games/${id}.ts`)).default, (await import(`../components/games/${id}/sounds.ts`)).default];
 const names = (cues) => cues.map((c) => (typeof c === "string" ? c : c[0]));
@@ -86,4 +88,15 @@ for (const id of Object.keys(PLAY)) test(`${id}: every sound it has is heard in 
     for (let i = 0; i < 400 && !k.done; i++) { play(k, r); const v = k.tv(); for (const n of names(s.on(v, was, k.ctx.now()))) missing.delete(n); was = v; }
   }
   assert.deepEqual([...missing], []);
+});
+
+test("every game has a tune of its own, small and credited", () => {
+  const credits = fs.readFileSync("public/games/CREDITS.txt", "utf8");
+  assert.deepEqual(Object.keys(MUSIC).sort(), GAMES.map((g) => g.id).sort());
+  assert.equal(new Set(Object.values(MUSIC)).size, GAMES.length);
+  for (const [id, title] of Object.entries(MUSIC)) {
+    const { size } = fs.statSync(`public/games/music/${id}.m4a`);
+    assert.ok(size > 100_000 && size < 2_200_000, `${id}: ${size}`);
+    assert.ok(credits.includes(`"${title}"`), title);
+  }
 });

@@ -1219,6 +1219,11 @@ HTTPS). Built to grow: the room is shared, each game adds only its rules and scr
   (`localStorage["games-sound"]`) and also stop Tambola's voice. A new game needs a `sounds.ts` and a line in `SOUNDS`
   in `shelf.tsx`; `tests/sounds.test.mjs` plays every game and fails for one without sounds, or one that listens for
   something the TV is never sent.
+- **Music:** every game has a light-hearted tune of its own (`public/games/music/<id>.m4a`, titles in `components/games/music.ts`), by
+  Kevin MacLeod, CC BY 4.0: his name must stay in the quit sheet and `CREDITS.txt`. `useGameMusic` streams it on the TV only,
+  fuller in the lobby, soft in the game, silent while held. `music(v)` in a game's `sounds.ts` lowers it while people talk, or
+  silences it (singing in Antakshari, the hunt in the woods). "Music" beside "Sound" turns off the tune alone (`localStorage["games-music"]`).
+  A new game needs a tune and a credit; the test checks.
 - **Adding a game:** a `catalog.ts` entry, rules implementing `Game` (`lib/games/engine.ts`)
   with a test, the two screens in the game's own look, its `mood`s for the filters, a small picture in `public/games/covers/`, colours and a scene in `shelf.tsx` (the scene fills the choosing page while the game is highlighted), a line in both
   loaders, and pictures as small WebP in `public/games/<id>/` (credits in `CREDITS.txt`).
