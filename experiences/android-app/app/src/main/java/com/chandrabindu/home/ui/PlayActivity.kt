@@ -32,6 +32,8 @@ import okhttp3.HttpUrl
 import java.io.File
 
 /** A phone's side of Game Nights, opened from the page a TV's QR leads to. For guests too: the page never gets this app's sign-in. */
+// There are no fragments here, so how old that library is doesn't matter.
+@SuppressLint("InvalidFragmentVersionForActivityResult")
 class PlayActivity : ComponentActivity() {
     private lateinit var web: WebView
     private lateinit var page: HttpUrl
