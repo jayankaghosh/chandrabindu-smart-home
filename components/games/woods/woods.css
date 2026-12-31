@@ -1,0 +1,28 @@
+@font-face { font-family: "Chango"; src: url("/games/fonts/chango.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "Baloo 2"; font-weight: 400 800; src: url("/games/fonts/baloo-2.woff2") format("woff2"); font-display: swap; }
+.wd { --show: "Chango"; --body: "Baloo 2"; --ink: #fff; --ring: #ffe14a; --card: #fff; --card-ink: #22106e; --go: #ff7a1a; --go-ink: #22106e; --soft: #fff; --soft-ink: #22106e; --line: #fff; --line-ink: #22106e; --on: #ffe14a; --on-ink: #22106e; --round: 22px; --deep: #1c0b66; --hot: #ff7a1a; font-weight: 700; background: radial-gradient(circle at 3% 30%, #ffe98a 0 3px, #0000 4px), radial-gradient(circle at 8% 5%, #ffe98a 0 2px, #0000 3px), radial-gradient(circle at 27% 3%, #ffe98a 0 3px, #0000 4px), radial-gradient(circle at 46% 8%, #ffe98a 0 2px, #0000 3px), radial-gradient(circle at 63% 3%, #ffe98a 0 3px, #0000 4px), radial-gradient(circle at 74% 12%, #ffe98a 0 2px, #0000 3px), radial-gradient(circle at 97% 22%, #ffe98a 0 3px, #0000 4px), radial-gradient(circle at 99% 47%, #ffe98a 0 2px, #0000 3px), radial-gradient(circle at 2% 62%, #ffe98a 0 2px, #0000 3px), radial-gradient(circle at 80% 4%, #ffe98a 0 2px, #0000 3px), radial-gradient(120% 46% at 50% 112%, #0a9a7a, #0000 72%), linear-gradient(#2a14a0, #5a2be0); }
+.gn.ggp.wd { background: radial-gradient(120% 30% at 50% 106%, #0a9a7a, #0000 72%), linear-gradient(#2a14a0, #5a2be0); }
+.wd-map { position: absolute; left: 48px; right: 48px; top: 112px; height: 484px; display: grid; grid-template: 1fr 1fr / 1fr 1fr; gap: 16px; }
+.wd-area { position: relative; border-radius: 34px; padding: 32px 18px 6px; display: grid; justify-items: center; align-items: center; transition: background-color 0.9s; }
+.wd-area > b { position: absolute; left: 22px; top: 8px; font-size: 24px; line-height: 1.2; }
+.wd-water { background-color: #0f8fe8; } .wd-camp { background-color: #f0642a; } .wd-village { background-color: #c92fa6; } .wd-deep { background-color: #0c9c62; }
+.wd-dark .wd-area { background-color: #1a0c70; }
+.wd-place { position: relative; display: flex; align-items: center; justify-content: center; border-radius: 26px; transition: opacity 0.6s; }
+/* The fog took it. */
+.wd-place.gone { opacity: 0.18; }
+.wd-dark .wd-place { opacity: 0.34; }
+.wd-dark .wd-place.gone { opacity: 0.1; }
+.wd-dark .wd-place.lit, .wd-dark .wd-place.found { opacity: 1; }
+.wd-place.lit { background: radial-gradient(circle, #ffe14a, #ff7a1a 58%, #0000 72%); }
+.wd-ghost { position: absolute; right: -34px; top: -34px; z-index: 2; animation: wd-in 0.7s both; }
+@keyframes wd-in { from { opacity: 0; transform: translateX(60px); } }
+.wd-who { position: absolute; left: 0; right: 0; bottom: -6px; z-index: 3; display: flex; justify-content: center; animation: pp-pop 0.4s both; }
+.wd-fire { transition: opacity 0.6s; }
+.wd-dark .wd-fire { opacity: 0; }
+.gn.ggp .wd-spots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; margin: 3px 0 9px; }
+.gn.ggp .wd-spots button { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 80px; padding: 4px 3px; border-radius: 18px; color: #fff; font: 700 15px/1.1 var(--body); border: 4px solid #0000; }
+.gn.ggp .wd-spots button[aria-pressed="true"] { border-color: #ffe14a; background-color: #1c0b66; }
+.gn.ggp .wd-spots button:disabled { opacity: 0.35; }
+.gn.ggp .wd-peek { width: 100%; flex: 1; min-height: 260px; border-radius: 30px; background: #1c0b66; color: #fff; font: 700 22px/1.3 var(--body); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 20px; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+@media (orientation: landscape) and (max-height: 480px) { .gn.ggp .wd-spots { grid-template-columns: repeat(6, 1fr); } }
+@media (prefers-reduced-motion: reduce) { .wd-ghost, .wd-who { animation: none; } .wd-area, .wd-place, .wd-fire { transition: none; } }

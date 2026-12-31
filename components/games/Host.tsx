@@ -1,9 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
-import { Delete, Footprints, Dices, Lightbulb, Search, Sofa, Timer, Users, X } from "lucide-react";
+import { Delete, Footprints, Dices, Lightbulb, Search, Sofa, Timer, Users, Volume2, VolumeX, X } from "lucide-react";
 import { GAMES, findGames, gameInfo, keepOf, offers, playersText, suits, surprise, tags, type GameInfo, type Plays } from "@/lib/games/catalog";
-import { Art, COVERS, TV } from "./shelf";
+import type { Sounds } from "./notes";
+import { Art, COVERS, SOUNDS, TV } from "./shelf";
+import { setSound, useGameSounds, useSoundOn } from "./sound";
 import type { HostRoom, Person, Qr, TvGame } from "./types";
 import { useRemote } from "./useRemote";
 import { ask, useLatest, useRoom } from "./useRoom";
@@ -34,7 +36,10 @@ export default function Host({ houseName }: { houseName: string }) {
   /** What the shelf is narrowed down to: ids of tags, in the order they were picked. */
   const [on, setOn] = useState<string[]>([]);
   const [qr, setQr] = useState<Qr | null>(null);
-  const [ui, setUi] = useState<{ id: string; game: TvGame } | null>(null);
+  const [ui, setUi] = useState<{ id: string; game: TvGame; sounds: Sounds } | null>(null);
+  const sound = useSoundOn();
+
+  useGameSounds(room, ui && ui.id === room?.game ? ui.sounds : null);
 
   const phase = room?.phase ?? null;
   const onNow = phase === "lobby" || phase === "playing" ? room!.game : null;
@@ -75,7 +80,7 @@ export default function Host({ houseName }: { houseName: string }) {
     if (loaded.current && loaded.current !== showing) return location.replace(frontUrl({ game: showing, how: false }));
     loaded.current = showing;
     let live = true;
-    TV[showing]().then((m) => live && setUi({ id: showing, game: m.default }), () => live && setNote("The game didn't load. Is the hub still on?"));
+    Promise.all([TV[showing](), SOUNDS[showing]()]).then(([m, s]) => live && setUi({ id: showing, game: m.default, sounds: s.default }), () => live && setNote("The game didn't load. Is the hub still on?"));
     return () => { live = false; };
   }, [showing]);
 
@@ -163,6 +168,7 @@ export default function Host({ houseName }: { houseName: string }) {
           <Sheet title={`Quit ${info?.name ?? "the game"}?`} text={`${phase === "playing" ? "The game is paused. If you quit, it ends for everyone." : "Everyone who joined is let out."} They scan a new code for the next game.`}>
             <button className="gn-btn hot" data-first onClick={back}>{phase === "playing" ? "Keep playing" : "Stay"}</button>
             <button className="gn-btn" onClick={() => { setSheet(null); toShelf(); void tell({ do: "quit" }); }}>Quit game</button>
+            <button className="gn-btn" onClick={() => setSound(!sound)}>{sound ? "Turn sound off" : "Turn sound on"}</button>
           </Sheet>
         )}
         {sheet === "lights" && room && <Lights now={room.lights} onPick={(id) => { setSheet(null); void tell({ do: "lights", room: id }); }} />}
@@ -278,6 +284,7 @@ const NO_PLAYS: Plays = { games: {} };
 const wide = (t: string) => t.length * 10.5 + 56;
 
 function Shelf({ room, houseName, on, onOn, onSearch, onOpen, onLights, onClose }: { room: HostRoom; houseName: string; on: string[]; onOn: (ids: string[]) => void; onSearch: (s: string | null) => void; onOpen: (id: string) => void; onLights: () => void; onClose: () => void }) {
+  const sound = useSoundOn();
   useTyping(null, onSearch);
   const plays = room.plays ?? NO_PLAYS, all = tags(plays, new Date().getHours());
   const chosen = on.flatMap((id) => all.filter((t) => t.id === id)), games = suits(chosen);
@@ -295,6 +302,7 @@ function Shelf({ room, houseName, on, onOn, onSearch, onOpen, onLights, onClose 
       <Scenes id={info.id} />
       <div style={{ position: "absolute", left: 64, right: 64, top: 20, display: "flex", alignItems: "center", gap: 10 }}>
         <h1 className="gn-title" style={{ fontSize: 45, marginRight: "auto", whiteSpace: "nowrap" }}>Game Nights</h1>
+        <button onClick={() => setSound(!sound)} aria-label={sound ? "Turn the games' sound off" : "Turn the games' sound on"} style={chip}>{sound ? <Volume2 size={22} aria-hidden /> : <VolumeX size={22} aria-hidden />} {sound ? "Sound" : "No sound"}</button>
         <button onClick={onLights} style={chip}><Lightbulb size={22} aria-hidden /> {room.lights ? "Lights join in" : "Lights"}</button>
         <button onClick={onClose} style={chip}><X size={22} aria-hidden /> Close</button>
       </div>

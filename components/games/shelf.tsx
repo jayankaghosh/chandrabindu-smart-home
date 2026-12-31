@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { scrollerOf } from "../More";
+import type { Sounds } from "./notes";
 import type { PhoneGame, TvGame } from "./types";
 
 /** A box's picture, there only while the box is on screen or within one screen of it: a TV can't hold every game's at once. */
@@ -47,6 +48,7 @@ export const COVERS: Record<string, { bg: string; ink: string; scene: string; pi
   number: { bg: "#2d4bff", ink: "#ffe14a", scene: "radial-gradient(circle at 74% 34%, #7fb0ff, #0000 55%), var(--rays), #1f38e0", pic: <Prop src="number/front" w={410} top={56} /> },
   missing: { bg: "#ff6fb5", ink: "#3a0a5c", scene: "radial-gradient(circle at 74% 34%, #ffc4e2, #0000 55%), repeating-linear-gradient(90deg, #ff4fa6 0 70px, #ff6db8 70px 140px)", pic: <Prop src="missing/front" w={420} top={54} /> },
   antakshari: { bg: "#00857a", ink: "#ffd21f", scene: "var(--dots), linear-gradient(100deg, #00857a 58%, #e0007a 58.2%)", pic: <Prop src="antakshari/front" w={420} top={54} /> },
+  woods: { bg: "#3a1fc4", ink: "#ffe14a", scene: "radial-gradient(circle at 74% 34%, #ff8a3a, #0000 42%), radial-gradient(120% 60% at 50% 110%, #0a9a7a, #0000 70%), linear-gradient(#2a14a0, #5a2be0)", pic: <Prop src="woods/front" w={440} top={44} /> },
   say: { bg: "#00b3c0", ink: "#fff", scene: "var(--dots), #00a3b4", pic: <Prop src="say/front" w={420} top={54} /> },
   mime: { bg: "#d8142f", ink: "#ffe14a", scene: "repeating-linear-gradient(90deg, #a80a24 0 34px, #d8142f 60px, #f0384a 84px, #d8142f 108px, #a80a24 134px)", pic: <Prop src="mime/front" w={420} top={54} /> },
   lost: { bg: "#f23a8c", ink: "#fff", scene: "var(--rays), #f23a8c", pic: <Prop src="lost/front" w={420} top={54} /> },
@@ -78,6 +80,7 @@ export const TV: Record<string, () => Promise<{ default: TvGame }>> = {
   number: () => import("./number/Tv"),
   missing: () => import("./missing/Tv"),
   antakshari: () => import("./antakshari/Tv"),
+  woods: () => import("./woods/Tv"),
   say: () => import("./say/Tv"),
   mime: () => import("./mime/Tv"),
   lost: () => import("./lost/Tv"),
@@ -88,6 +91,35 @@ export const TV: Record<string, () => Promise<{ default: TvGame }>> = {
   dare: () => import("./dare/Tv"),
   blank: () => import("./blank/Tv"),
   advice: () => import("./advice/Tv"),
+};
+/** What each game sounds like (notes.ts), fetched with its screens. */
+export const SOUNDS: Record<string, () => Promise<{ default: Sounds }>> = {
+  liar: () => import("./liar/sounds"),
+  tambola: () => import("./tambola/sounds"),
+  photo: () => import("./photo/sounds"),
+  bomb: () => import("./bomb/sounds"),
+  draw: () => import("./draw/sounds"),
+  close: () => import("./close/sounds"),
+  ludo: () => import("./ludo/sounds"),
+  tower: () => import("./tower/sounds"),
+  mind: () => import("./mind/sounds"),
+  uno: () => import("./uno/sounds"),
+  six: () => import("./six/sounds"),
+  half: () => import("./half/sounds"),
+  number: () => import("./number/sounds"),
+  missing: () => import("./missing/sounds"),
+  antakshari: () => import("./antakshari/sounds"),
+  woods: () => import("./woods/sounds"),
+  say: () => import("./say/sounds"),
+  mime: () => import("./mime/sounds"),
+  lost: () => import("./lost/sounds"),
+  alibi: () => import("./alibi/sounds"),
+  plead: () => import("./plead/sounds"),
+  who: () => import("./who/sounds"),
+  fib: () => import("./fib/sounds"),
+  dare: () => import("./dare/sounds"),
+  blank: () => import("./blank/sounds"),
+  advice: () => import("./advice/sounds"),
 };
 export const PHONE: Record<string, PhoneGame> = {
   liar: dynamic(() => import("./liar/Phone"), { ssr: false, loading: Wait }) as PhoneGame,
@@ -105,6 +137,7 @@ export const PHONE: Record<string, PhoneGame> = {
   number: dynamic(() => import("./number/Phone"), { ssr: false, loading: Wait }) as PhoneGame,
   missing: dynamic(() => import("./missing/Phone"), { ssr: false, loading: Wait }) as PhoneGame,
   antakshari: dynamic(() => import("./antakshari/Phone"), { ssr: false, loading: Wait }) as PhoneGame,
+  woods: dynamic(() => import("./woods/Phone"), { ssr: false, loading: Wait }) as PhoneGame,
   say: dynamic(() => import("./say/Phone"), { ssr: false, loading: Wait }) as PhoneGame,
   mime: dynamic(() => import("./mime/Phone"), { ssr: false, loading: Wait }) as PhoneGame,
   lost: dynamic(() => import("./lost/Phone"), { ssr: false, loading: Wait }) as PhoneGame,
