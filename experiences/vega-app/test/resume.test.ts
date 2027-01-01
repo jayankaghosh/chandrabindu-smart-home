@@ -97,4 +97,7 @@ test('timeLeft', () => {
   expect(timeLeft(600000, 2280000)).toBe('28 min left');
   expect(timeLeft(0, 62 * 60000)).toBe('1 h 2 min left');
   expect(timeLeft(59990, 60000)).toBe('1 min left');
+  // Paused with -28:00 on the clock, which hides the part of a second.
+  expect(timeLeft(0, 28 * 60000 + 400)).toBe('28 min left');
+  expect(timeLeft(0, 28 * 60000 - 600)).toBe('28 min left');
 });

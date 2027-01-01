@@ -207,7 +207,6 @@ internal fun Pill(icon: ImageVector?, label: String, on: Boolean, picked: Boolea
     }
 }
 
-internal fun minutes(ms: Long) = (ms + 59_999) / 60_000
 internal fun speedText(v: Float) = "${if (v % 1 == 0f) "${v.toInt()}" else "$v"}x"
 
 @Composable

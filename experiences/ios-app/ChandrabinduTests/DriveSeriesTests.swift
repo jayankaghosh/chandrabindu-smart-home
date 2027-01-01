@@ -95,6 +95,9 @@ final class DriveSeriesTests: XCTestCase {
         XCTAssertEqual(DriveTime.left(0, 62 * 60_000), "1 h 2 min left")
         XCTAssertEqual(DriveTime.left(0, 60 * 60_000), "1 h left")
         XCTAssertEqual(DriveTime.left(59_990, 60_000), "1 min left")
+        // Paused with -28:00 on the clock, which hides the part of a second.
+        XCTAssertEqual(DriveTime.left(0, 28 * 60_000 + 400), "28 min left")
+        XCTAssertEqual(DriveTime.left(0, 28 * 60_000 - 600), "28 min left")
         XCTAssertEqual(DriveTime.seek(5_000, 60_000, by: -10_000), 0)
         XCTAssertEqual(DriveTime.seek(55_000, 60_000, by: 10_000), 60_000)
         XCTAssertEqual(DriveTime.seek(5_000, 0, by: 10_000), 15_000)

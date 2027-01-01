@@ -26,9 +26,12 @@ export function clock(ms: number): string {
   return h > 0 ? `${h}:${two(m)}:${two(s)}` : `${m}:${two(s)}`;
 }
 
+/** To the nearest minute: the clock hides the part of a second, so rounding up said 29 at -28:00. */
+export const minutesLeft = (ms: number) => Math.max(1, Math.round(ms / 60000));
+
 /** "28 min left", or "1 h 2 min left" from an hour up. */
 export function timeLeft(posMs: number, durMs: number): string {
-  const m = Math.max(1, Math.ceil((durMs - posMs) / 60000));
+  const m = minutesLeft(durMs - posMs);
   return `${m >= 60 ? `${Math.floor(m / 60)} h ${m % 60 ? `${m % 60} min ` : ''}` : `${m} min `}left`;
 }
 
