@@ -61,6 +61,7 @@ const done = new Set<string>(), fonts = workerData.fonts ? new Set<string>(worke
 let sent: Record<string, string> = {}, shown = "", works: Promise<unknown> = Promise.resolve(), fresh = true;
 const { tree, draw: render } = mount({ onChange: () => soon(), onFocus: (id) => { screen.focusTo = id; soon(); } });
 screen.root = tree.root;
+screen.leads = !!workerData.leads;
 screen.say = say;
 screen.changed = () => soon();
 screen.has = (name) => done.has(name);

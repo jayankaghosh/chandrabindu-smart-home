@@ -121,3 +121,42 @@ test("every game comes out as a scene, in its lobby and once it has started", { 
   });
   await Promise.all(GAMES.map(one));
 });
+
+// Every new note made the Fire TV build 25 moving things anew, twelve times a second: it stood still most of the time.
+test("while somebody sings, an app that can follow a lead is sent only the lead", { timeout: 60_000 }, async () => {
+  const dir = path.join(out, "sing");
+  await bundle("lib/tvScreens/worker.ts", dir);
+  const play = async (leads) => {
+    const room = new Room({ load: async (id) => (await import(`../lib/games/${id}.ts`)).default, lights: { use() {}, blink() {} }, plays: { get: () => ({ people: 0, games: {} }), add() {} } });
+    const w = new Worker(path.join(dir, "worker.mjs"), { workerData: { keep: {}, fonts: null, leads, houseName: "Home" } }), sets = [];
+    let off, nodes = {};
+    w.on("message", async (m) => {
+      if ("listen" in m) { off?.(); off = m.listen ? room.attach({ host: true }, (json) => w.postMessage({ event: json })) : null; } else if ("ask" in m) w.postMessage({ answer: m.ask, ok: false, body: {} });
+      else if ("scene" in m) { if (m.scene.all) nodes = {}; Object.assign(nodes, m.scene.set); for (const id of m.scene.del ?? []) delete nodes[id]; sets.push(Object.values(m.scene.set ?? {})); }
+    });
+    try {
+      await room.host({ do: "pick", game: "sing" });
+      const id = room.idOf(room.join({ name: "Riya", photo: PHOTO, code: room.code }).token), me = room.attach({ player: id }, () => {});
+      await rest(800);
+      await room.host({ do: "start" });
+      await rest(200);
+      room.act(id, { type: "go" });
+      await rest(2_800);
+      sets.length = 0;
+      for (let i = 0; i < 24; i++) { room.act(id, { type: "sing", data: { t: Date.now(), m: 65 } }); await rest(85); }
+      me?.();
+      return { sets, nodes };
+    } finally { off?.(); await w.terminate(); await room.host({ do: "leave" }); }
+  };
+  const [led, told] = await Promise.all([play(true), play(false)]);
+  const moved = (l) => l.sets.reduce((n, s) => n + s.filter((x) => x.t && x.k === "g").length, 0) / l.sets.length;
+  assert.ok(moved(told) > 10, `${moved(told)}`);
+  assert.equal(moved(led), 0);
+  assert.ok(led.nodes["~sing-x"].v.at(-1) > -900, "the ball flew");
+  const ways = led.sets.reduce((n, s) => n + s.filter((x) => x.way).length, 0);
+  assert.ok(ways < 12, `${ways} sent again`);
+  // The very place a track gives: both apps see the same street.
+  const x = 0, near = Object.values(led.nodes).filter((n) => n.way?.by === "~sing-x" && n.way.at[0] <= x && n.way.at.at(-1) >= x);
+  assert.ok(near.length > 15, `${near.length}`);
+  for (const n of near) for (const t of n.way.at.slice(1)) assert.ok(t > n.way.at[n.way.at.indexOf(t) - 1]);
+});

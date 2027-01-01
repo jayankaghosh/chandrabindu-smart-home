@@ -1205,6 +1205,9 @@ HTTPS). Built to grow: the room is shared, each game adds only its rules and scr
   letters (`/api/games/screen`, `?sid=`; pictures and sounds it made: `/api/games/made/<name>`). Each app has one small drawer for
   all games (`experiences/vega-app/src/games/`, `ui/tv/games/`), moves the focus itself and plays the sounds. **So a new game's web
   pages are also its TV app pages, with no app update.** Read `lib/tvScreens/README.md` before touching it.
+  - On the Fire TV every new `data-track` is a whole thing made anew. What is steered live (Hit the note: new movement 12 times
+    a second) uses `data-lead` (one number that moves) and `data-way` (where a thing is for that number) instead, sent only to apps
+    that ask with `&can=lead`; `experiences/vega-app/src/games/leads.ts` runs them. The Android TV app draws tracks cheaply.
   - `lib/tvScreens` knows the css the games use today, not all css. `tests/tvScreens.test.mjs` opens every game's lobby and first
     page the way a TV gets them; still look at a new game on a TV app. A new font needs `scripts/tv-screens/fonts.py` **and** new
     builds of the Fire TV app, which can't load fonts while it runs (until then the hub sends those letters as pictures).

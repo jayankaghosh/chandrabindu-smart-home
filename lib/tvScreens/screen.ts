@@ -7,6 +7,8 @@ export const screen = {
   /** Changes when another page is shown: the focus then starts afresh. */
   page: "",
   root: null as El | null,
+  /** The app can move things after a lead (nodes.ts). */
+  leads: false,
   /** Where a page itself wants the focus. */
   focusTo: null as number | null,
   say: (_: Say) => {},
