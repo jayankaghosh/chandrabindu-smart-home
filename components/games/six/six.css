@@ -1,36 +1,40 @@
-@font-face { font-family: "Luckiest Guy"; src: url("/games/fonts/luckiest-guy.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "Barlow Condensed"; font-weight: 600; src: url("/games/fonts/barlow-condensed.woff2") format("woff2"); font-display: swap; }
 @font-face { font-family: Outfit; font-weight: 600 700; src: url("/games/fonts/outfit.woff2") format("woff2"); font-display: swap; }
-/* The stadium picture is 2240 wide on a 1280 page, its middle a little above the page's; past its edges the grass goes on. */
-.sx { --show: "Luckiest Guy"; --body: Outfit; --ink: #fff; --ring: #fff; --card: #fff; --card-ink: #0b2a66; --go: #ff3d2e; --go-ink: #fff; --soft: #fff; --soft-ink: #0b2a66; --line: #0b2a66; --on: #ffd21f; --on-ink: #0b2a66; --round: 14px; background: #46b53f url("/games/six/stadium.webp") 50% 50% / max(2240px, 100%) auto no-repeat; }
-.sx.dark { background: linear-gradient(#0b2a66b8, #0b2a66b8), #46b53f url("/games/six/stadium.webp") 50% 50% / max(2240px, 100%) auto no-repeat; }
-.sx.side { background: linear-gradient(90deg, #0b2a6600 38%, #0b2a66e6 60%), #46b53f url("/games/six/stadium.webp") 50% 50% / max(2240px, 100%) auto no-repeat; }
-.sx h1, .sx h2, .sx .big, .sx.ggp h1 { line-height: 1; padding-top: 0.12em; }
-.gn-tv .sx .gg-btn { padding-top: 6px; box-shadow: 0 7px 0 #0b2a6666; } .gn-tv .sx .gg-btn.go { box-shadow: 0 7px 0 #a3150b; } .gn-tv .sx .gg-btn.pick { box-shadow: none; background: #0b2a66; color: #fff; padding-top: 0; font: 700 23px Outfit; } .gn-tv .sx .gg-btn.pick[aria-pressed="true"] { background: #ffd21f; color: #0b2a66; }
+/* The ground's picture is 2240 wide on a 1280 page, its middle the page's own; past its edges the grass goes on. */
+.sx { --show: "Barlow Condensed"; --body: Outfit; --ink: #fff; --ring: #fff; --card: #fff; --card-ink: #10180c; --go: #c7342c; --go-ink: #fff; --soft: #fff; --soft-ink: #10180c; --line: #10180c; --on: #c7342c; --on-ink: #fff; --round: 6px; background: #64a91c url("/games/six/ground.webp") 50% 50% / max(2240px, 100%) auto no-repeat; }
+.sx.dark { background: linear-gradient(#10180cc4, #10180cc4), #64a91c url("/games/six/ground.webp") 50% 50% / max(2240px, 100%) auto no-repeat; }
+.sx.side { background: linear-gradient(90deg, #10180c00 40%, #10180ce0 60%), #64a91c url("/games/six/ground.webp") 50% 50% / max(2240px, 100%) auto no-repeat; }
+/* Taller than the picture: sky above it, grass below. */
+@media (max-aspect-ratio: 1 / 1) {
+  .gn-tv .sx { background: url("/games/six/ground.webp") 50% 50% / max(2240px, 100%) auto no-repeat, linear-gradient(#d5f1fb 50%, #64a91c 50%); }
+  .gn-tv .sx.dark, .gn-tv .sx.side { background: linear-gradient(#10180cc4, #10180cc4), url("/games/six/ground.webp") 50% 50% / max(2240px, 100%) auto no-repeat, linear-gradient(#d5f1fb 50%, #64a91c 50%); }
+}
+.sx h1, .sx h2, .sx .big { line-height: 1; letter-spacing: 0.01em; }
+.gn-tv .sx .gg-btn { box-shadow: 0 5px 0 #0006; } .gn-tv .sx .gg-btn.pick { box-shadow: none; background: #10180c; color: #fff; font: 700 23px Outfit; } .gn-tv .sx .gg-btn.pick[aria-pressed="true"] { background: #fff; color: #10180c; }
 .sx-it { position: absolute; left: 0; top: 0; background: center / 100% 100% no-repeat; visibility: hidden; will-change: transform; }
-.sx-dark { width: 80px; height: 80px; border-radius: 50%; background: #0c3a0c8c; }
-/* The score, the way cricket on television shows it. */
-.sx-bar { height: 92px; bottom: calc(18px - var(--by)); display: flex; align-items: stretch; background: linear-gradient(#0b2a66, #0b2a66) content-box; padding: 0 56px; }
-.sx-bar > div { display: flex; align-items: center; gap: 14px; padding: 0 22px; }
-.sx-dot { width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: #ffffff26; font: 400 23px "Luckiest Guy"; padding-top: 5px; }
-.sx-dot.six { background: #ff3d2e; } .sx-dot.four { background: #13a538; } .sx-dot.w { background: #fff; color: #c31708; } .sx-dot.gold { box-shadow: 0 0 0 4px #ffd21f; }
-.sx-say { position: absolute; left: 0; right: 0; top: 150px; text-align: center; pointer-events: none; animation: sx-say 0.4s cubic-bezier(0.3, 1.6, 0.5, 1) both; animation-delay: var(--wait, 0s); }
-.sx-say .big { font-size: 170px; color: #fff; -webkit-text-stroke: 14px #0b2a66; paint-order: stroke fill; }
-.sx-say .big.six { color: #ffd21f; font-size: 230px; } .sx-say .big.w { color: #ff5a4a; }
-.sx-say span { display: inline-block; margin-top: 4px; padding: 8px 24px; border-radius: 30px; background: #0b2a66; font-size: 28px; }
-@keyframes sx-say { from { transform: scale(0.2); opacity: 0; } }
-.sx-bits i { position: absolute; left: 50%; top: 300px; width: 18px; height: 26px; border-radius: 3px; background: var(--c); animation: sx-bit 1.9s cubic-bezier(0.2, 0.7, 0.6, 1) both; }
-@keyframes sx-bit { from { transform: none; } 45% { opacity: 1; } to { transform: translate(var(--x), var(--y)) rotate(720deg); opacity: 0; } }
-.sx-gold { position: absolute; left: 50%; top: 44px; transform: translateX(-50%); padding: 12px 26px 8px; border-radius: 30px; background: #ffd21f; color: #0b2a66; font: 400 30px/1 "Luckiest Guy"; white-space: nowrap; }
+.sx-dark { width: 80px; height: 80px; border-radius: 50%; background: #1f2f0c99; }
+/* The scoreboard hangs from the top of the screen, what the last ball made beside it. */
+.sx-top { position: absolute; left: 430px; top: calc(0px - var(--by)); width: 420px; }
+.sx-board { display: flex; background: #0c0f0a; color: #fff; border-radius: 0 0 8px 8px; padding: 10px 6px 8px; }
+.sx-board > div { flex: 1; text-align: center; } .sx-board > div + div { border-left: 2px solid #ffffff38; }
+.sx-board span { display: block; font: 600 24px/1 Outfit; color: #cfd8c6; } .sx-board b { display: block; margin-top: 4px; font: 600 52px/1 "Barlow Condensed"; }
+.sx-board.big { border-radius: 8px; padding: 20px 10px 16px; animation: sx-drop 0.6s cubic-bezier(0.2, 0.9, 0.3, 1) both; } .sx-board.big span { font-size: 28px; } .sx-board.big b { font-size: 96px; }
+.sx-got { position: absolute; left: -150px; top: 0; width: 138px; height: 104px; border-radius: 0 0 8px 8px; display: flex; align-items: center; justify-content: center; background: #0c0f0a; color: #fff; font: 600 76px/1 "Barlow Condensed"; animation: sx-got 0.25s ease-out both; }
+.sx-got.big { background: #fff; color: #10180c; } .sx-got.w { background: #c7342c; }
+@keyframes sx-got { from { transform: translateY(-30px); opacity: 0; } } @keyframes sx-drop { from { transform: translateY(-260px); } }
+.sx-over { position: absolute; left: 290px; top: 46px; width: 700px; padding: 26px 32px 30px; border-radius: 10px; background: #10180cea; }
+.sx-who { position: absolute; left: 24px; bottom: 24px; display: flex; align-items: center; gap: 14px; padding: 10px 18px 10px 12px; border-radius: 8px; background: #0c0f0ae0; }
+.sx-dot { width: 42px; height: 42px; border-radius: 6px; display: flex; align-items: center; justify-content: center; background: #ffffff2e; font: 600 27px/1 "Barlow Condensed"; }
+.sx-dot.six, .sx-dot.four { background: #fff; color: #10180c; } .sx-dot.w { background: #c7342c; }
 
-/* The phone: three parts of the ground, and nothing to aim at but them. */
-.ggp.sx { background: linear-gradient(#1fa8ff, #9adcff 34%, #46b53f 34.2%, #2f9a2c); }
-.ggp.sx.plain { background: linear-gradient(#1167c9, #1fa8ff); }
+/* The phone: three sides, and nothing to aim at but them. */
+.ggp.sx { background: #64a91c; } .ggp.sx.plain { background: #2f5d12; }
 .sx-pad { flex: 1; display: flex; gap: 8px; margin: 16px auto 6px; min-height: 260px; max-width: 900px; touch-action: none; }
-.gn .sx-pad button { flex: 1; min-width: 0; padding: 0; border-radius: 22px; background: #0b2a66; color: #fff; touch-action: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; font: 400 min(25px, 5.6vw) "Luckiest Guy"; box-shadow: 0 9px 0 #061a42; -webkit-user-select: none; user-select: none; }
-.gn .sx-pad button:nth-child(2) { background: #ff3d2e; box-shadow: 0 9px 0 #a3150b; }
-.gn .sx-pad button:active { transform: translateY(6px); box-shadow: 0 3px 0 #061a42; }
-.sx-up { animation: sx-up 0.5s 6; } @keyframes sx-up { 50% { background: #ffd21f; } }
-@media (prefers-reduced-motion: reduce) { .sx-say, .sx-up { animation: none; } .sx-bits { display: none; } }
+.gn .sx-pad button { flex: 1; min-width: 0; padding: 0; border-radius: 12px; background: #10180c; color: #fff; touch-action: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; font: 600 min(32px, 7vw) "Barlow Condensed"; box-shadow: 0 7px 0 #0005; -webkit-user-select: none; user-select: none; }
+.gn .sx-pad button:nth-child(2) { background: #c7342c; }
+.gn .sx-pad button:active { transform: translateY(5px); box-shadow: 0 2px 0 #0005; }
+.sx-up { animation: sx-up 0.5s 6; } @keyframes sx-up { 50% { background: #c98a00; } }
+@media (prefers-reduced-motion: reduce) { .sx-got, .sx-board.big, .sx-up { animation: none; } }
 /* A phone on its side: who and how many share a line, so the pads get the height. */
 @media (orientation: landscape) and (max-height: 480px) {
   .ggp.sx-bat { display: grid; grid-template: auto 1fr / 1fr 1fr; gap: 0 14px; align-items: center; height: 100vh; height: 100dvh; }

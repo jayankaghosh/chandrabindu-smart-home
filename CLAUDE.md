@@ -136,7 +136,7 @@ to the browser), `app/api/gateway/route.ts` + `app/api/gateway/reinit/route.ts`
 | `overrides.json` | Local edits that survive re-sync: `deviceRoom`, `deviceName`, `roomName`, `controlName`, `extraRooms` | Settings/rename, `lib/store.ts` |
 | `automations.json` | `automations[]` (match all/any, conditions[] incl. time/sun triggers, actions[] incl. run-routine) | web UI, `lib/automations.ts` |
 | `switchGroups.json` | `groups[]` (name + member switches kept in sync) | web UI, `lib/switchGroups.ts` |
-| `gameRecords.json` | Best score ever per game (Stack the tower, Six hitter, Cut in half, Make the number): `{<game>: {score, name, at}}`. | `lib/games/hub.ts` |
+| `gameRecords.json` | Best score ever per game (Stack the tower, Six hitter (`long`: its twelve overs), Cut in half, Make the number): `{<game>: {score, name, at}}`. | `lib/games/hub.ts` |
 | `gameUsed.json` | What this house has already had in each game (words, pictures, prompts): `{<game>: string[]}`, so an evening doesn't repeat the last | `lib/games/hub.ts` |
 | `goodnight/<username>.json` | That user's last finished Goodnight round: `{checkedAt, on[]}` (ignored after 12h) | `lib/goodnight.ts` |
 | `shortcuts.json` | `shortcuts[]` (manually run IF/THEN: match, conditions incl. group + time window, actions, `apiEnabled`) | web UI, `lib/shortcuts.ts` |
@@ -1318,11 +1318,13 @@ HTTPS). Built to grow: the room is shared, each game adds only its rules and scr
   SVG (`uno/Cards.tsx`), each colour with its own mark. The phone page never scrolls, only the hand in it.
 - **Good for one person too:** *Six hitter*, *Cut in half* and *Make the number* start with one phone, take people in while they are
   played, and keep a house record, so someone alone has something to beat.
-- **Six hitter** (`six`): six balls each, one batter at a time, any number of people. The phone has three pads (left, straight, right); when it is
-  tapped decides how well it is hit (`WINDOWS`), which pad decides where it goes, and a shot at a fielder earns little or is caught. The hub picks the
-  ball and its times (`Ball.t0`), so it judges the tap by its own clock,
-  less `lag`: how late the TV shows the ball, learnt from the taps (80 ms after a restart, then kept from game to game). `BOWLERS` each have their own mix of `KINDS`. `six/Ground.tsx`
-  places the ball with the same camera the stadium picture was made with: a new picture needs the same camera.
+- **Six hitter** (`six`): cricket from behind the stumps, in the manner of the old browser cricket games: batting only, one press a ball
+  (left, straight, right on the phone; arrow keys on a laptop). `WORTH` gives the runs: how well timed (`WINDOWS`) by how well the side suits
+  the ball's line. Missing a straight one is bowled. Two lengths: twelve overs and ten wickets shared by everyone, a new batter each over (default), or
+  one over each. The hub picks the ball and its times (`Ball.t0`) and judges by its own clock, less `lag`: how late the TV shows the ball, learnt
+  from the presses. The right press is `LEAD` ms before the ball arrives, the time the bat needs, so the picture always has the whole stroke.
+  Nothing is a drawing per pose: `six/Batter.ts` holds joints in metres at a few moments of each stroke and works out the rest, `space.ts` is the camera (also
+  used to draw `ground.webp`), `Ground.tsx#where` places everything for a moment of the clock, `Ground.tv.tsx` turns that into tracks.
 - **Cut in half** (`half`): one straight cut across a piece of food, weighed by area on the hub (`halfShapes.ts`: shapes are made up
   each round, some with holes). Tricky adds thirds, quarters, two at once and one from memory.
 - **Make the number** (`number`): a target and up to six numbers, each used once at most, whole numbers only. The target is worked out

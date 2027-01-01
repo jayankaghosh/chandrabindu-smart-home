@@ -43,7 +43,7 @@ export const COVERS: Record<string, { bg: string; ink: string; scene: string; pi
   tower: { bg: "#c2308f", ink: "#fff", scene: '#3a1494 url("/games/tower/sky.webp") 50% 100% / cover', pic: <Prop src="tower/front" w={400} h={443} top={40} /> },
   mind: { bg: "#ff2d95", ink: "#fff", scene: '#5a17b8 url("/games/mind/stage.webp") center / cover', pic: <Prop src="mind/front" w={410} top={56} /> },
   uno: { bg: "#a6e22e", ink: "#2b1048", scene: "radial-gradient(circle at 74% 34%, #efff9a, #0000 55%), var(--rays), #8fd11c", pic: <Prop src="uno/front" w={410} top={56} /> },
-  six: { bg: "#1fa8ff", ink: "#fff", scene: 'linear-gradient(#0a3a8a40, #0a3a8a40), #4cb648 url("/games/six/stadium.webp") 50% 40% / cover', pic: <Prop src="six/front" w={410} top={56} /> },
+  six: { bg: "#64a91c", ink: "#fff", scene: 'linear-gradient(#10180c40, #10180c40), #64a91c url("/games/six/ground.webp") 50% 50% / cover', pic: <Prop src="six/hitting" w={430} top={46} /> },
   half: { bg: "#ff5b4a", ink: "#fff", scene: "radial-gradient(circle at 74% 34%, #ffc2a8, #0000 55%), var(--dots), #ee3f33", pic: <Prop src="half/front" w={430} top={50} /> },
   number: { bg: "#2d4bff", ink: "#ffe14a", scene: "radial-gradient(circle at 74% 34%, #7fb0ff, #0000 55%), var(--rays), #1f38e0", pic: <Prop src="number/front" w={410} top={56} /> },
   missing: { bg: "#ff6fb5", ink: "#3a0a5c", scene: "radial-gradient(circle at 74% 34%, #ffc4e2, #0000 55%), repeating-linear-gradient(90deg, #ff4fa6 0 70px, #ff6db8 70px 140px)", pic: <Prop src="missing/front" w={420} top={54} /> },

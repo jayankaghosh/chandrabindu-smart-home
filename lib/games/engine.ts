@@ -12,7 +12,7 @@ export type Act =
   | { by: "back"; ms: number };
 
 /** The best anyone in this house ever did in a game. */
-export interface GameRecord { score: number; name: string; at: number }
+export interface GameRecord { score: number; name: string; at: number; /** The same, for a game that also comes in a long version. */ long?: GameRecord }
 
 export interface Ctx {
   /** Everyone playing, in the order they joined. Someone who left is no longer here. */
