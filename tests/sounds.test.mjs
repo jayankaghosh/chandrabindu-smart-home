@@ -59,6 +59,13 @@ const PLAY = {
     k.tap(me, page, { wires: () => rightWire(m.wires, p.wires, s.serial), pictures: () => order(m.pictures, p.pictures)[s.pressed.length], lamp: () => rightDial(m.lamp, p.lamp), words: () => rightWord(m.words, p.words), colours: () => rightColour(m.colours, p.colours, s.lit, s.mistakes) }[page]());
   },
   liar: () => (k, r) => { const s = k.state; if (s.step === "vote") { const id = s.order.find((x) => !(x in s.votes)); return k.tap(id, "vote", id === s.liar ? s.order.find((x) => x !== id) : s.liar); } if (s.step === "guess") return k.tap(s.liar, "guess", any(s.choices, r)); k.ring(); },
+  sing: () => (k, r) => {
+    const s = k.state, id = s.run?.id;
+    if (s.step === "next") { if (r() < 0.1 || !s.queue.length) return k.ring(); k.tap(s.queue[0], "go"); return k.wait(2_500); }
+    if (r() < 0.02) return k.tap(id, "stop");
+    const wrong = r() < 0.2 ? 2 : 0;
+    for (let i = 0; i < 6 && s.run?.id === id; i++) { k.wait(80); k.tap(id, "sing", { t: k.ctx.now(), m: 65 + s.course[Math.min(s.run.n, 7)] + wrong }); }
+  },
   tambola: () => (k, r) => { const s = k.state; if (r() < 0.1) return k.tap("a", "claim", "full"); for (const id of k.players) for (const n of s.tickets[id].flat()) if (n) k.tap(id, "mark", n); if (r() < 0.3) return k.tap("b", "claim", "five"); k.ring(); },
   close: () => (k, r) => { const s = k.state; if (s.step === "look" && r() < 0.6) return k.tap(any(k.players, r), "guess", r() < 0.5 ? "nothing like it" : CLOSE_PHOTOS[s.photo].answers[0]); if (s.step === "look" && r() < 0.4) return k.tap(any(k.players, r), "skip"); k.ring(); },
   tower: () => (k, r) => { const s = k.state; if (s.step !== "build" || r() < 0.02) return k.ring(); k.wait(260 + Math.floor(r() * 2600)); k.tap(s.now.id, "drop"); },

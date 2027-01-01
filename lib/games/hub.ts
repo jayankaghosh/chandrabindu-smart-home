@@ -10,7 +10,7 @@ import { logAction } from "../logger";
 import { isChildLock } from "../panelLock";
 import { getCatalogDevice, getDeviceRoomId, getModel } from "../store";
 import { writeSafe } from "../writeSafe";
-import type { Plays } from "./catalog";
+import { secure, type Plays } from "./catalog";
 import type { Game, GameRecord } from "./engine";
 import { GameLights, type Bulb } from "./lights";
 import { Room } from "./room";
@@ -43,6 +43,7 @@ const LOAD: Record<string, () => Promise<{ default: Game }>> = {
   dare: () => import("./dare"),
   blank: () => import("./blank"),
   advice: () => import("./advice"),
+  sing: () => import("./sing"),
 };
 
 const untouchable = (deviceId: string, code: string) =>
@@ -143,7 +144,7 @@ export function joinQr(): { url: string; code: string; size: number; path: strin
   if (!code) return { error: "No game is open.", status: 409 };
   const lan = hubLanUrl();
   if (!lan) return { error: "The hub doesn't know its address on the Wi-Fi.", status: 503 };
-  const url = `${lan.replace(/\/$/, "")}/play`;
+  const plain = `${lan.replace(/\/$/, "")}/play`, url = gameRoom().mic ? secure(plain) : plain;
   const { modules } = QRCode.create(`${url}?c=${code}`, { errorCorrectionLevel: "M" });
   let path = "";
   for (let y = 0; y < modules.size; y++) for (let x = 0; x < modules.size; x++) if (modules.get(y, x)) path += `M${x} ${y}h1v1h-1z`;

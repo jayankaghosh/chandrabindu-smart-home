@@ -1,0 +1,26 @@
+@font-face { font-family: "Paytone One"; src: url("/games/fonts/paytone-one.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: Quicksand; font-weight: 500 700; src: url("/games/fonts/quicksand.woff2") format("woff2"); font-display: swap; }
+/* A street on a grey day. The picture is in the same places as the page, so that the planks stand on its road (Ground.tsx). */
+.sg { --show: "Paytone One"; --body: Quicksand; --ink: #fff; --ring: #fff; --card: #fff; --card-ink: #23282f; --go: #ffc13d; --go-ink: #23282f; --soft: #fff; --soft-ink: #23282f; --line: #23282f; --on: #ffc13d; --on-ink: #23282f; --round: 20px; background: linear-gradient(#1c2127b8, #1c2127b8), url("/games/sing/street.webp") 50% 50% / 2560px auto no-repeat, linear-gradient(#a9bccb 50%, #41464e 50%); }
+.sg.road { background: url("/games/sing/street.webp") 50% 50% / 2560px auto no-repeat, linear-gradient(#a9bccb 50%, #41464e 50%); }
+.gn-tv .gg.sg, .ggp.sg { font-weight: 700; }
+.gn-tv .sg .gg-btn.pick { background: #23282f; color: #fff; font: 700 23px Quicksand; } .gn-tv .sg .gg-btn.pick[aria-pressed="true"] { background: #fff; color: #23282f; }
+.sg-move { will-change: transform; }
+.sg-dots { display: flex; align-items: center; gap: 12px; height: 64px; padding: 0 22px; border-radius: 32px; background: #23282f; }
+.sg-dots span { width: 26px; height: 26px; border-radius: 50%; background: #67707a; }
+.sg-dots .by { background: #ffc13d; } .sg-dots .on { background: #fff; }
+.sg-top { position: absolute; left: 30px; top: 22px; display: flex; align-items: center; gap: 22px; }
+.sg-pill { display: flex; align-items: center; gap: 13px; height: 64px; padding: 0 22px 0 8px; border-radius: 32px; background: #23282f; font-size: 25px; }
+.sg-listen { position: absolute; left: 440px; top: 300px; width: 400px; padding: 26px; border-radius: 26px; background: #23282f; text-align: center; }
+
+/* The phone: how high you are, next to how high you should be. */
+.ggp.sg { background-size: auto, auto 190%, auto; background-position: 0 0, 62% 50%, 0 0; }
+.sg-dial { position: relative; flex: 1; min-height: 250px; margin: 18px auto; border-radius: 28px; overflow: hidden; background: #23282fcc; }
+.sg-want { position: absolute; left: 0; right: 0; top: 50%; height: 120px; margin-top: -60px; background: #ffffff2e; border: solid #fff; border-width: 3px 0; }
+.sg-want.yes { background: #ffc13d; border-color: #ffc13d; }
+.sg-me { position: absolute; left: 50%; top: 50%; width: 86px; height: 86px; margin: -43px 0 0 -43px; background: url("/games/sing/ball.webp") center / cover; transition: transform 0.09s linear; }
+.sg-say { position: absolute; left: 0; right: 0; bottom: 14px; text-align: center; font: 400 26px/1 "Paytone One"; } .sg-say.up { bottom: auto; top: 16px; }
+.sg-up { animation: sg-up 0.6s 5; } @keyframes sg-up { 50% { background-color: #ffc13d; background-blend-mode: screen; } }
+@media (prefers-reduced-motion: reduce) { .sg-up { animation: none; } .sg-me { transition: none; } }
+@media (orientation: landscape) and (max-height: 480px) { .sg-dial { min-height: 150px; margin: 10px auto; } }
+.ggp .sg-dots { height: 46px; gap: 10px; } .ggp .sg-dots span { width: 20px; height: 20px; }

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Camera } from "lucide-react";
 import { appLink, appPhone } from "@/lib/games/appLink";
-import { gameInfo, keepOf } from "@/lib/games/catalog";
+import { gameInfo, keepOf, secure } from "@/lib/games/catalog";
 import { Face } from "./Parts";
 import { PHONE } from "./shelf";
 import type { Person, PhoneRoom } from "./types";
@@ -98,6 +98,12 @@ function Joined({ code, onCode }: { code: string; onCode: (c: string) => void })
     return say(code ? "That game is over" : "Join a game", room.game ? "Scan the code on the TV with your camera, or type it here." : "Pick a game on the TV first. Then scan the code it shows, or type it here.", entry);
   }
   if (!room.me && was) return say("You're out of the game", "The TV took you off the list. If that was a mistake, just join again.", <button className="gn-go" onClick={() => setWas(null)}>Join again</button>);
+  const safe = typeof location === "undefined" ? "" : secure(location.origin);
+  if (gameInfo(room.game)?.mic && !window.isSecureContext && safe !== location.origin) {
+    // The app shows pages of the address it knows, and that one has no microphone.
+    if (navigator.userAgent.includes("ChandrabinduApp")) return say("This one needs your voice", "The app can't use the microphone here. Scan the code on the TV with your phone's camera instead.");
+    return say("This one needs your voice", "A phone only lends its microphone to a secure page. It will warn you once that the hub isn't known to it. On an iPhone tap Show Details, then visit this website. On Android tap Advanced, then Proceed.", <a className="gn-go" href={`${safe}/play?c=${code}`} style={{ display: "flex", alignItems: "center", justifyContent: "center", textDecoration: "none" }}>Open the secure page</a>);
+  }
   if (!room.me || editing) return shell(<Join room={room} code={code} onIn={() => { setEditing(false); again(); }} />);
 
   const me = room.me;
@@ -226,7 +232,7 @@ function Join({ room, code, onIn }: { room: PhoneRoom; code: string; onIn: () =>
       {wrong && <p role="alert" style={{ marginTop: 14, padding: "12px 14px", borderRadius: 12, background: "#fff", color: "#9b1c06" }}>{wrong}</p>}
       <div className="gn-grow" />
       <button className="gn-go" disabled={busy || !name.trim()}>{known ? `Join as ${known.name}` : room.me ? "Save" : "Join the game"}</button>
-      {!room.me && <OpenInApp code={code} />}
+      {!room.me && !gameInfo(room.game)?.mic && <OpenInApp code={code} />}
     </form>
   );
 }

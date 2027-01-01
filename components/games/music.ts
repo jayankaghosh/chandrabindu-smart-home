@@ -1,5 +1,5 @@
-// The tune behind each game: public/games/music/<id>.m4a. All by Kevin MacLeod (incompetech.com), CC BY 4.0, which asks
-// for his name where it is played: the quit sheet says it. Nothing here touches the screen: tests read it too.
+// The tune behind each game: public/games/music/<id>.m4a. By Kevin MacLeod (incompetech.com), CC BY 4.0, which asks
+// for his name where it is played: the quit sheet says it. Hit the note has our own (OURS), with no one to name. Nothing here touches the screen: tests read it too.
 export const MUSIC: Record<string, string> = {
   liar: "Sneaky Snitch",
   photo: "Carefree",
@@ -27,4 +27,6 @@ export const MUSIC: Record<string, string> = {
   advice: "Life of Riley",
   tambola: "Vadodora Chill Mix",
   antakshari: "Allada",
+  sing: "Evening walk",
 };
+export const OURS = "sing";

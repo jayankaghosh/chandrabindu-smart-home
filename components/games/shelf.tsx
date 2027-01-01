@@ -58,6 +58,7 @@ export const COVERS: Record<string, { bg: string; ink: string; scene: string; pi
   fib: { bg: "#6a22e8", ink: "#fff", scene: "radial-gradient(circle at 74% 34%, #b795ff, #0000 55%), var(--dots), #6a22e8", pic: <Prop src="fib/front" w={420} top={54} /> },
   dare: { bg: "#b30a8a", ink: "#fff", scene: "radial-gradient(circle at 74% 34%, #ff5fae, #0000 55%), var(--rays), #7a0a86", pic: <Prop src="dare/front" w={420} top={54} /> },
   blank: { bg: "#ffd400", ink: "#1b1030", scene: "radial-gradient(circle at 74% 34%, #ff9a5a, #0000 55%), var(--rays), #f2402c", pic: <Prop src="blank/front" w={420} top={54} /> },
+  sing: { bg: "#ff8552", ink: "#23282f", scene: '#cfd8dd url("/games/sing/street.webp") 50% 50% / 2560px auto', pic: <Prop src="sing/front" w={430} top={46} /> },
   advice: { bg: "#0fb5a6", ink: "#fff", scene: "radial-gradient(circle at 74% 34%, #7df0dc, #0000 55%), var(--dots), #0a9a92", pic: <Prop src="advice/front" w={420} top={54} /> },
 };
 
@@ -91,6 +92,7 @@ export const TV: Record<string, () => Promise<{ default: TvGame }>> = {
   dare: () => import("./dare/Tv"),
   blank: () => import("./blank/Tv"),
   advice: () => import("./advice/Tv"),
+  sing: () => import("./sing/Tv"),
 };
 /** What each game sounds like (notes.ts), fetched with its screens. */
 export const SOUNDS: Record<string, () => Promise<{ default: Sounds }>> = {
@@ -120,6 +122,7 @@ export const SOUNDS: Record<string, () => Promise<{ default: Sounds }>> = {
   dare: () => import("./dare/sounds"),
   blank: () => import("./blank/sounds"),
   advice: () => import("./advice/sounds"),
+  sing: () => import("./sing/sounds"),
 };
 export const PHONE: Record<string, PhoneGame> = {
   liar: dynamic(() => import("./liar/Phone"), { ssr: false, loading: Wait }) as PhoneGame,
@@ -148,4 +151,5 @@ export const PHONE: Record<string, PhoneGame> = {
   dare: dynamic(() => import("./dare/Phone"), { ssr: false, loading: Wait }) as PhoneGame,
   blank: dynamic(() => import("./blank/Phone"), { ssr: false, loading: Wait }) as PhoneGame,
   advice: dynamic(() => import("./advice/Phone"), { ssr: false, loading: Wait }) as PhoneGame,
+  sing: dynamic(() => import("./sing/Phone"), { ssr: false, loading: Wait }) as PhoneGame,
 };
