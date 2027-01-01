@@ -23,7 +23,7 @@ export const BOWLERS: Bowler[] = [
 ];
 
 export interface Ball { n: number; kind: Kind; /** When it leaves the hand. */ t0: number; ms: number; from: Dir; line: Dir }
-export interface Hit { swung: boolean; dir: Dir; /** How early (-) or late (+) the press was, in ms. */ off: number; runs: number; how: "hit" | "edge" | "missed" | "left"; out: "bowled" | "caught" | null; /** When the bat started to move. */ tap: number; /** When it met the ball, or the ball went past. */ at: number }
+export interface Hit { swung: boolean; dir: Dir; /** How early (-) or late (+) the press was, in ms. */ off: number; runs: number; how: "hit" | "edge" | "missed" | "left"; out: "bowled" | "caught" | null; /** When the bat started to move. */ tap: number; /** When it met the ball, or the ball went past. */ at: number; /** When the hub knew: until then nobody is out. */ sure: number }
 interface Now { id: string; runs: number; outs: number; bowled: number; marks: string[] }
 
 export interface SixState {
@@ -85,8 +85,8 @@ function bowl(s: SixState, ctx: Ctx): void {
   ctx.after(t0 + ms + GONE - LEAD + 100 + s.lag - ctx.now(), "past");
 }
 
-function settle(s: SixState, hit: Hit, ctx: Ctx): void {
-  const n = s.now!;
+function settle(s: SixState, did: Omit<Hit, "sure">, ctx: Ctx): void {
+  const n = s.now!, hit = { ...did, sure: ctx.now() };
   s.hit = hit;
   s.step = "hit";
   n.runs += hit.runs; s.team.runs += hit.runs;
@@ -161,7 +161,7 @@ const six: Game<SixState> = {
   act(s: SixState, a: Act, ctx: Ctx) {
     if (s.step === "end") return;
     if (a.by === "come") { if (!s.tie) s.queue.push(a.id); return; }
-    if (a.by === "back") { if (s.ball) s.ball.t0 += a.ms; if (s.hit) { s.hit.at += a.ms; s.hit.tap += a.ms; } return; }
+    if (a.by === "back") { if (s.ball) s.ball.t0 += a.ms; if (s.hit) { s.hit.at += a.ms; s.hit.tap += a.ms; s.hit.sure += a.ms; } return; }
     if (a.by === "gone") {
       const first = s.queue[0], batting = s.now?.id === a.id;
       s.queue = s.queue.filter((x) => x !== a.id);

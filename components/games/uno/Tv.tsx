@@ -4,7 +4,7 @@ import { MoveDown, MoveUp } from "lucide-react";
 import { Clock, Face } from "../Parts";
 import { Crowd, EndButtons, Facts, HowTo, JoinCard, Lines, Pic, StartButtons, seats } from "../Front";
 import type { TvGame } from "../types";
-import { Card, cards, COLOUR, Mark, told, type Seat } from "./Cards";
+import { Card, cards, COLOUR, Mark, told, wanted, type Seat, type Taking } from "./Cards";
 import "./uno.css";
 
 const Details: TvGame["Details"] = ({ onStart, onHow }) => (
@@ -64,34 +64,49 @@ const Play: TvGame["Play"] = ({ room, view: v, who, onAgain, onMore, onOther }) 
       </div>
     );
   }
-  const [title, after] = v.open ? [`${name(v.open)} didn't say Uno!`, "Catch them, quick. The button is on your phone."] : v.step === "colour" ? ["The first card is a Wild", `${name(v.turn)} picks the colour`] : told(v.last, name);
+  const t: Taking | null = v.taking, acts = t?.id ?? v.turn, by = name(acts), got = t ? t.of - t.left : 0;
+  const [title, after] = v.open ? [`${name(v.open)} didn't say Uno!`, "Catch them, quick. The button is on your phone."] : told(v.last, name);
+  const [now, how] = t ? [`${by} draws ${cards(t.of)}`, got ? `${got} of ${t.of}` : "Here they come"]
+    : v.step === "colour" ? [`${by} picks a colour`, "The first card is a Wild"]
+    : v.step === "drawn" ? [`${by}'s turn`, "The drawn card fits. Play it, or keep it?"]
+    : [`${by}'s turn`, `Needs ${wanted(v.top, v.colour)}`];
   const h = Math.min(118, (628 - 9 * (all.length - 1)) / all.length), Down = v.dir > 0 ? MoveDown : MoveUp;
+  const row = (id: string) => all.findIndex((p) => p.id === id), then = t ? v.turn : all[(row(v.turn) + v.dir + all.length) % all.length].id;
+  const skipped = v.last?.hit && v.last.what !== "catch" ? v.last.hit : null, to = v.drew ? row(v.drew.id) : -1;
   return (
     <div className="gg un">
+      <div role="status" className="un-now">
+        <Face p={who(acts)} size={82} />
+        <span style={{ flex: 1, minWidth: 0 }}><span className="big gg-cut" style={{ display: "block", fontSize: now.length > 22 ? 28 : 36, lineHeight: 1.2 }}>{now}</span><span className="gg-cut" style={{ display: "block", fontSize: 24 }}>{how}</span></span>
+        {!t && <span className="big" style={{ fontSize: 30 }}><Clock endsAt={room.endsAt} /></span>}
+      </div>
       <Way dir={v.dir} />
       <div className={`un-mat ${v.colour ? `un-${v.colour}` : "un-w"}`}>
-        <Card card="back" w={132} style={{ position: "absolute", left: 52, top: 126, transform: "rotate(-9deg)" }} />
-        <Card key={v.laid} card={v.top} w={204} className="un-drop" style={{ position: "absolute", left: 186, top: 76 }} />
-        {v.colour && <span className="un-pill" style={{ position: "absolute", left: "50%", bottom: 14, transform: "translateX(-50%)" }}><Mark c={v.colour} z={36} className="un-mark" />{COLOUR[v.colour]}</span>}
+        <Card card="back" w={106} style={{ position: "absolute", left: 42, top: 101, transform: "rotate(-9deg)" }} />
+        <Card key={v.laid} card={v.top} w={164} className="un-drop" style={{ position: "absolute", left: 149, top: 58 }} />
+        {v.colour && <span className="un-pill" style={{ position: "absolute", left: "50%", bottom: 10, transform: "translateX(-50%)", fontSize: 26 }}><Mark c={v.colour} z={30} className="un-mark" />{COLOUR[v.colour]}</span>}
       </div>
-      <div role="status" style={{ position: "absolute", left: 40, width: 600, top: 592, textAlign: "center" }}>
-        <h2 style={{ fontSize: title.length > 34 ? 28 : 36 }}>{title}</h2><div style={{ fontSize: after.length > 42 ? 20 : 24, marginTop: 6 }}>{after}</div>
+      <div role="status" style={{ position: "absolute", left: 40, width: 600, top: 586, textAlign: "center" }}>
+        <h2 style={{ fontSize: title.length > 34 ? 27 : 33 }}>{title}</h2><div style={{ fontSize: after.length > 42 ? 21 : 24, marginTop: 2 }}>{after}</div>
+        {v.before && <div className="gg-cut" style={{ fontSize: 20, marginTop: 6, opacity: 0.75 }}>Before that: {told(v.before, name)[0]}</div>}
       </div>
       <div style={{ position: "absolute", left: 684, top: 16, display: "flex", alignItems: "center", gap: 8, fontSize: 21 }}><Down size={24} strokeWidth={3} aria-hidden />Play goes {v.dir > 0 ? "down" : "up"} the list</div>
       <div style={{ position: "absolute", left: 684, right: 46, top: 58, display: "grid", gap: 9 }}>
         {all.map((p) => {
-          const on = p.id === v.turn;
+          const tag = p.id === t?.id ? `+${t.of}` : p.id === acts ? null : p.id === then ? "Next" : p.id === skipped ? "Skipped" : null;
           return (
-            <div key={p.id} className={`un-row ${on ? "on" : ""}`} style={{ height: h }}>
+            <div key={p.id} className={`un-row ${p.id === acts ? "on" : ""}`} style={{ height: h }}>
               <Face p={who(p.id)} size={Math.min(90, h - 12)} />
               <span className="big gg-cut" style={{ flex: 1, minWidth: 0, fontSize: h > 70 ? 30 : 25, lineHeight: 1.25 }}>{name(p.id)}</span>
-              {on && <span className="big" style={{ fontSize: 25 }}><Clock endsAt={room.endsAt} /></span>}
               {p.uno && <span className="un-uno">Uno!</span>}
+              {tag && <span className={`un-tag ${tag[0] === "+" ? "hot" : ""}`}>{tag}</span>}
               <span className="un-n" aria-label={cards(p.n)} style={{ width: h > 70 ? 46 : 38, height: Math.min(62, h - 12), fontSize: h > 70 ? 28 : 23 }}>{p.n}</span>
             </div>
           );
         })}
       </div>
+      {/* Every drawn card flies from the pile to whoever drew it. */}
+      {to >= 0 && <Card key={`d${v.drew.n}`} card="back" w={90} className="un-fly" style={{ position: "absolute", left: 1148, top: 58 + to * (h + 9) + h / 2 - 63, "--x": "-940px", "--y": `${Math.round(285 - to * (h + 9) - h / 2)}px` } as React.CSSProperties} />}
     </div>
   );
 };

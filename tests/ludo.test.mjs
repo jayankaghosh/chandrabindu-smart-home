@@ -31,7 +31,6 @@ test("landing on someone sends them back and earns another roll, but not on a st
   seat("a").at = [20, null, null, null];
   seat("b").at = [23 - 26 + 52, null, null, null];
   roll(3);
-  assert.match(k.phone("a").choices[0].title, /^Capture B/);
   move(0);
   assert.equal(seat("b").at[0], null);
   assert.equal(k.blinks, 1);
@@ -62,7 +61,6 @@ test("home needs the exact number, and rolls again", () => {
   seat("a").at = [53, 10, null, null];
   roll(4);
   assert.deepEqual(k.state.can, [1]);
-  assert.equal(k.phone("a").choices[0].why, "It needs a three to get home");
   move(0);
   assert.equal(seat("a").at[0], 53);
   move(1); on();
@@ -71,6 +69,25 @@ test("home needs the exact number, and rolls again", () => {
   assert.equal(seat("a").at[0], HOME);
   on();
   assert.equal(who(), "a");
+});
+
+test("the only move there is gets made by itself, and a real choice is left to the player", () => {
+  const { k, seat, roll, on } = table();
+  seat("a").at = [10, null, null, 53];
+  roll(4);
+  assert.equal(k.phone("a").choices, undefined);
+  on();
+  assert.deepEqual(seat("a").at, [14, null, null, 53]);
+  // Four in the yard, or two on one square, are one choice.
+  for (const [at, dice] of [[[null, null, null, null], 6], [[20, 20, null, null], 2]]) {
+    k.state.turn = 0; k.state.step = "roll"; seat("a").at = at;
+    roll(dice);
+    assert.ok(k.state.only);
+  }
+  k.state.turn = 0; k.state.step = "roll"; seat("a").at = [20, 30, null, null]; seat("b").at = [23 - 26 + 52, null, null, null];
+  roll(3);
+  assert.ok(!k.state.only);
+  assert.deepEqual(k.phone("a").choices, [{ token: 0, title: "Capture B" }, { token: 1, title: "Move three steps" }]);
 });
 
 test("the third six in a row loses the turn and moves nothing", () => {

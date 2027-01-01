@@ -45,6 +45,11 @@ export interface Last { by: string; what: string; card?: string; colour?: string
 export interface Seat { id: string; n: number; uno: boolean; wins: number }
 export const cards = (n: number) => `${n} ${n === 1 ? "card" : "cards"}`;
 
+/** Cards coming to someone, one at a time. */
+export interface Taking { id: string; left: number; of: number }
+/** What may go on the top card, for people who only watch. */
+export const wanted = (top: string, colour: string) => [COLOUR[colour].toLowerCase(), ...(top[0] === "w" ? [] : [/\d/.test(top[1]) ? `a ${top[1]}` : `a ${SIGN[top[1]]}`])].join(", ") + " or a Wild";
+
 /** What just happened, in a line and what came of it. */
 export function told(l: Last | null, name: (id: string) => string): [string, string] {
   if (!l) return ["Play on", ""];

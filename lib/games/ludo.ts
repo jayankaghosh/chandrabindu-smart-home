@@ -8,7 +8,7 @@ export const HOME = 56;
 /** Where each colour comes out, on the 52 squares of the track; and the squares where nobody can be captured. */
 const START: Record<Colour, number> = { red: 0, green: 13, yellow: 26, blue: 39 };
 const SAFE = new Set([0, 8, 13, 21, 26, 34, 39, 47]);
-const ROLL = 45_000, MOVE = 45_000, SHOW = 1_800, NUM = ["zero", "one", "two", "three", "four", "five", "six"];
+const ROLL = 45_000, MOVE = 45_000, SHOW = 1_800, ONLY = 1_500, NUM = ["zero", "one", "two", "three", "four", "five", "six"];
 
 export type Place = number | null;
 export interface Seat { id: string; colour: Colour; at: Place[] }
@@ -23,6 +23,8 @@ export interface LudoState {
   sixes: number;
   step: "roll" | "move" | "show" | "end";
   can: number[];
+  /** There is only one move to make, so the hub makes it once the die has landed. */
+  only: boolean;
   /** After "show": the same player again, or the next. */
   again: boolean;
   note: "stuck" | "sixes" | null;
@@ -64,7 +66,13 @@ function roll(s: LudoState, ctx: Ctx): void {
   s.can = me.at.flatMap((at, i) => (at !== HOME && after(at, s.dice) !== null ? [i] : []));
   if (s.sixes === 3) s.note = "sixes";
   else if (!s.can.length) s.note = "stuck";
-  if (!s.note) { s.step = "move"; ctx.after(MOVE, "move"); return; }
+  if (!s.note) {
+    // Tokens that stand on the same square, or all in the yard, are the same move.
+    s.only = s.can.every((i) => me.at[i] === me.at[s.can[0]]);
+    s.step = "move";
+    ctx.after(s.only ? ONLY : MOVE, "move");
+    return;
+  }
   // A six that nothing can use is still a six: roll again.
   s.again = s.note === "stuck" && s.dice === 6;
   s.can = [];
@@ -105,7 +113,7 @@ const ludo: Game<LudoState> = {
     const colours: Colour[] = ctx.players.length === 2 ? ["red", "yellow"] : [...COLOURS];
     const s: LudoState = {
       seats: ctx.players.map((id, i) => ({ id, colour: colours[i], at: [null, null, null, null] })),
-      turn: Math.floor(ctx.random() * ctx.players.length), dice: 6, rolls: 0, sixes: 0, step: "roll", can: [], again: false, note: null, moved: null,
+      turn: Math.floor(ctx.random() * ctx.players.length), dice: 6, rolls: 0, sixes: 0, step: "roll", can: [], only: false, again: false, note: null, moved: null,
       rank: [], wins: { ...last?.wins },
     };
     toRoll(s, ctx);
@@ -146,20 +154,12 @@ const ludo: Game<LudoState> = {
 
   phone(s, id, ctx) {
     const seat = s.seats.find((x) => x.id === id)!, on = s.seats[s.turn];
-    const out = { colour: seat.colour, at: seat.at, step: s.step, turn: on?.id, mine: on?.id === id, dice: s.dice, rolls: s.rolls, note: s.note, moved: s.moved, sixes: s.sixes, rank: s.rank };
-    if (!out.mine || s.step !== "move") return out;
-    const choices = seat.at.map((at, token) => {
-      const to = after(at, s.dice), can = s.can.includes(token);
-      if (at === HOME) return { token, can: false, title: "Home already", why: "Nothing left to do for this one" };
-      if (!can || to === null) return { token, can: false, title: "Can't move", why: at === null ? "It needs a six to come out" : HOME - at > 6 ? "" : `It needs a ${NUM[HOME - at]} to get home` };
-      const hit = [...new Set(hits(s.seats, seat, to).map((h) => h.seat.id))].map(ctx.name);
-      if (hit.length) return { token, can, title: `Capture ${hit.join(" and ")}`, why: "Back to the yard they go" };
-      if (to === HOME) return { token, can, title: "Get home", why: "And you roll again" };
-      if (at === null) return { token, can, title: "Leave the yard", why: `Starts on your ${seat.colour} square` };
-      if (to > 50) return { token, can, title: at > 50 ? "Closer to home" : "Onto the home stretch", why: "Nobody can reach you there" };
-      if (safe(seat, to)) return { token, can, title: "Move to a star", why: "Nobody can capture you there" };
-      const behind = s.seats.some((o) => o !== seat && o.at.some((x) => { const q = square(o, x); if (q === null || x! > 50) return false; const d = (square(seat, to)! - q + 52) % 52; return d > 0 && d <= 6 && x! + d <= 50; }));
-      return { token, can, title: `Move ${NUM[s.dice]} ${s.dice === 1 ? "step" : "steps"}`, why: behind ? "Careful, someone is right behind" : safe(seat, at) ? "Leaves its safe spot" : "Nobody close behind" };
+    const out = { colour: seat.colour, seats: s.seats, step: s.step, turn: on?.id, mine: on?.id === id, only: s.only, dice: s.dice, rolls: s.rolls, note: s.note, moved: s.moved, rank: s.rank };
+    if (!out.mine || s.step !== "move" || s.only) return out;
+    // What each token would do, for someone who has the board read to them.
+    const choices = s.can.map((token) => {
+      const at = seat.at[token], to = after(at, s.dice)!, hit = [...new Set(hits(s.seats, seat, to).map((h) => h.seat.id))].map(ctx.name);
+      return { token, title: hit.length ? `Capture ${hit.join(" and ")}` : to === HOME ? "Get home" : at === null ? "Leave the yard" : to > 50 ? "Move up the home stretch" : safe(seat, to) ? "Move to a star" : `Move ${NUM[s.dice]} ${s.dice === 1 ? "step" : "steps"}` };
     });
     return { ...out, choices };
   },
