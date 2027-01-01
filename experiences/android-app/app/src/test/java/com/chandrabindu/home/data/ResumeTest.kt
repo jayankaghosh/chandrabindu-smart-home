@@ -77,5 +77,8 @@ class ResumeTest {
         assertEquals("28 min left", Resume.timeLeft(600_000, 2_280_000))
         assertEquals("1 h 2 min left", Resume.timeLeft(0, 62 * 60_000))
         assertEquals("1 min left", Resume.timeLeft(59_990, 60_000))
+        // Paused with -28:00 on the clock, which hides the part of a second.
+        assertEquals("28 min left", Resume.timeLeft(0, 28 * 60_000 + 400))
+        assertEquals("28 min left", Resume.timeLeft(0, 28 * 60_000 - 600))
     }
 }

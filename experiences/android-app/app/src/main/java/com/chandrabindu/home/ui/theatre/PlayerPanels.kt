@@ -269,7 +269,7 @@ internal fun BoxScope.EpisodesPanel(repo: HomeRepository, series: Series, path: 
                 Box(Modifier.height(78.dp).onFocusChanged { if (it.hasFocus) focused = item }, contentAlignment = Alignment.Center) {
                     PanelItem(
                         "${item.number}. ${item.label}", if (now) Modifier.focusRequester(start) else Modifier,
-                        small = if (over) "Watched" else if (part > 0) "${minutes(dur - pos)} min left" else null, now = now,
+                        small = if (over) "Watched" else if (part > 0) "${Resume.minutesLeft(dur - pos)} min left" else null, now = now,
                         left = {
                             Box(Modifier.size(104.dp, 59.dp).clip(RoundedCornerShape(8.dp)).background(PicBg)) {
                                 Thumb(repo, item.entry.path, Modifier.fillMaxSize())

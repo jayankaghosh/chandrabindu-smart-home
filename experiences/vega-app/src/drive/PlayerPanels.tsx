@@ -16,7 +16,7 @@ import {About, ABOUT_LOST, ABOUT_NONE, AboutPart, aboutParts, aboutUrl, isBare, 
 import {authImageSource} from './authImage';
 import {Track} from './mkv/mkv';
 import {ACCENT, CueSize} from './PlayerParts';
-import {parseResume, shouldOffer} from './resume';
+import {minutesLeft, parseResume, shouldOffer} from './resume';
 import {Episode, episodeLabel, seasonLabel, seasonsOf, Series} from './series';
 import {Sidecar, trackLabels} from './subtitles';
 
@@ -258,7 +258,7 @@ export function EpisodesPanel({series, path, posMs, durMs, hubId, username, lanB
             <View style={styles.episode}>
               <Row
                 label={`${item.number}. ${episodeLabel(item)}`}
-                small={over ? 'Watched' : r && part > 0 ? `${Math.ceil((r.dur - r.pos) / 60000)} min left` : null}
+                small={over ? 'Watched' : r && part > 0 ? `${minutesLeft(r.dur - r.pos)} min left` : null}
                 now={now}
                 preferred={now}
                 onPress={() => onPick(item)}

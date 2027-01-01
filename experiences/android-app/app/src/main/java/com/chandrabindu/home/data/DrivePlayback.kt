@@ -66,9 +66,12 @@ object Resume {
         return if (h > 0) "%d:%02d:%02d".format(h, m, s) else "%d:%02d".format(m, s)
     }
 
+    /** To the nearest minute: the clock hides the part of a second, so rounding up said 29 at -28:00. */
+    fun minutesLeft(ms: Long): Long = ((ms + 30_000) / 60_000).coerceAtLeast(1)
+
     /** "28 min left", or "1 h 2 min left" from an hour up. */
     fun timeLeft(posMs: Long, durMs: Long): String {
-        val m = ((durMs - posMs + 59_999) / 60_000).coerceAtLeast(1)
+        val m = minutesLeft(durMs - posMs)
         return if (m < 60) "$m min left" else "${m / 60} h ${if (m % 60 > 0) "${m % 60} min " else ""}left"
     }
 }

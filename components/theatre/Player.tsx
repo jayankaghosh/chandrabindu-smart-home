@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, Captions, FastForward, Gauge, Info, Lightbulb, List, Maximize, Minimize, Pause, Play, Rewind, RotateCcw, SkipForward, ThumbsDown, ThumbsUp, Volume2, VolumeX, type LucideIcon } from "lucide-react";
 import { openFeed, type Feed } from "@tv/drive/mkv/feed";
 import type { Track } from "@tv/drive/mkv/mkv";
-import { clock, parseResume, placeToKeep, seekTarget, shouldOffer, timeLeft } from "@tv/drive/resume";
+import { clock, minutesLeft, parseResume, placeToKeep, seekTarget, shouldOffer, timeLeft } from "@tv/drive/resume";
 import { createScan, SCAN_TICK_MS, TAP_MS, type ScanView } from "@tv/drive/scan";
 import { countFrom, episodeTitle, offerAt, offersAgain, UP_NEXT_SECONDS, type FilmTitle, type Series } from "@tv/drive/series";
 import { cueAt, insideSubs, parseCues, pickSidecar, sidecars, subsChoice, trackLabels, type Cue, type Sidecar } from "@tv/drive/subtitles";
@@ -688,7 +688,7 @@ function FilmPlayer({ entry, title, startAtMs, series, username, house, kept, sc
                   })}
                 </div>
               )}
-              <p>{[dur > 0 && `${Math.ceil(remaining / 60000)} min left`, next?.title.episode && `Next: ${next.title.episode.label}`].filter(Boolean).join("  ·  ")}</p>
+              <p>{[dur > 0 && `${minutesLeft(remaining)} min left`, next?.title.episode && `Next: ${next.title.episode.label}`].filter(Boolean).join("  ·  ")}</p>
             </div>
           )}
           {!panel && (

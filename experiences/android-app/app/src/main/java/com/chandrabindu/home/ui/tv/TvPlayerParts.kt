@@ -53,7 +53,6 @@ import com.chandrabindu.home.ui.theatre.Logo
 import com.chandrabindu.home.ui.theatre.Pill
 import com.chandrabindu.home.ui.theatre.PlayerPress
 import com.chandrabindu.home.ui.theatre.ScanShot
-import com.chandrabindu.home.ui.theatre.minutes
 import com.chandrabindu.home.ui.theatre.rememberKeyFocus
 import com.chandrabindu.home.ui.theatre.speedText
 
@@ -135,7 +134,7 @@ internal fun BoxScope.Controls(repo: HomeRepository, path: String, title: FilmTi
                 }
             }
             Text(
-                listOfNotNull(if (v.durMs > 0) "${minutes(left)} min left" else null, v.next?.let { "Next: $it" }).joinToString("  ·  "),
+                listOfNotNull(if (v.durMs > 0) "${Resume.minutesLeft(left)} min left" else null, v.next?.let { "Next: $it" }).joinToString("  ·  "),
                 color = Tw.slate300, fontSize = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 10.dp),
             )
         }

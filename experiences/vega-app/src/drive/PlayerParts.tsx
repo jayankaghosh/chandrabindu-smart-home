@@ -8,7 +8,7 @@ import {Focusable} from '../ui/Focusable';
 import {Icon, IconName} from '../ui/Icon';
 import {dark, SAFE, ThemeContext, Tw} from '../ui/theme';
 import {authImageSource} from './authImage';
-import {clock, timeLeft} from './resume';
+import {clock, minutesLeft, timeLeft} from './resume';
 import {ScanView} from './scan';
 import type {FilmTitle} from './series';
 import type {DriveEntry} from './titles';
@@ -202,7 +202,7 @@ export function Controls(p: ControlsProps) {
             {p.rates.length > 0 && !p.rating && <Text style={styles.rateHint}>Press Up to choose</Text>}
           </View>
           <Text style={styles.restFoot} numberOfLines={1}>
-            {[durMs > 0 && `${Math.ceil(left / 60000)} min left`, p.nextLabel && `Next: ${p.nextLabel}`].filter(Boolean).join('  ·  ')}
+            {[durMs > 0 && `${minutesLeft(left)} min left`, p.nextLabel && `Next: ${p.nextLabel}`].filter(Boolean).join('  ·  ')}
           </Text>
         </View>
       )}

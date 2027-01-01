@@ -71,9 +71,9 @@ enum DriveTime {
         return t >= 3600 ? String(format: "%d:%02d:%02d", t / 3600, t % 3600 / 60, t % 60) : String(format: "%d:%02d", t / 60, t % 60)
     }
 
-    /// "28 min left", or "1 h 2 min left" from an hour up.
+    /// "28 min left", or "1 h 2 min left" from an hour up. To the nearest minute: the clock hides the part of a second, so rounding up said 29 at -28:00.
     static func left(_ pos: Int, _ dur: Int) -> String {
-        let m = max(1, Int((Double(dur - pos) / 60_000).rounded(.up)))
+        let m = max(1, Int((Double(dur - pos) / 60_000).rounded()))
         return m < 60 ? "\(m) min left" : m % 60 == 0 ? "\(m / 60) h left" : "\(m / 60) h \(m % 60) min left"
     }
 
