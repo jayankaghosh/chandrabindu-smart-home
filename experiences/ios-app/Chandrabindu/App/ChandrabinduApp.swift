@@ -29,8 +29,11 @@ struct ChandrabinduApp: App {
                     await router.start()
                     router.startMonitoring()
                 }
-                // "Open in the app" on the page a TV's sign-in QR opens.
-                .onOpenURL { url in if let id = LinkQr.id(in: url.absoluteString) { store.linkRequest = id } }
+                // "Open in the app" on the pages that a TV's sign-in QR and a game's QR open.
+                .onOpenURL { url in
+                    if let id = LinkQr.id(in: url.absoluteString) { store.linkRequest = id }
+                    else if let page = GameLink.page(for: url, savedHub: router.address) { GameWindow.open(page) }
+                }
                 .onChange(of: scenePhase) { _, phase in
                     store.foreground = phase == .active
                     PowerNotifications.keepAlive(phase == .background)

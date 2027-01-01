@@ -12,13 +12,18 @@ const read = (f) => fs.readFileSync(path.join(root, f), "utf8");
 
 test("every games route is for the home Wi-Fi only, and all but a guest's ask who it is, before anything else", () => {
   const routes = fs.readdirSync(dir, { recursive: true }).filter((f) => f.endsWith("route.ts"));
-  assert.equal(routes.length, 7);
+  assert.equal(routes.length, 9);
   const guest = { "act/route.ts": 1, "join/route.ts": 1, "photo/[id]/route.ts": 1 };
   for (const f of routes) {
     const src = fs.readFileSync(path.join(dir, f), "utf8");
     const handlers = src.match(/export async function (GET|POST|PUT|DELETE)/g) ?? [];
     const checked = src.match(/export async function \w+\([^)]*\) \{\n(  const host = [^\n]+\n)?  const denied = homeOnly\(req\)[^\n]*\n  if \(denied\) return denied;/g) ?? [];
     assert.ok(handlers.length && checked.length === handlers.length, f);
+    if (f.startsWith("made/")) {
+      // Pictures ask. A beep can't: a TV's sound player has no way to say who it is.
+      assert.match(src, /homeOnly\(req\) \?\? \(params\.name\.endsWith\("\.wav"\) \? null : guard\(\)\);/);
+      continue;
+    }
     const signedIn = /homeOnly\(req\) \?\? (guard\(\)|\(host \? guard\(\) : null\));/.test(src);
     assert.equal(signedIn, !guest[f], f);
   }

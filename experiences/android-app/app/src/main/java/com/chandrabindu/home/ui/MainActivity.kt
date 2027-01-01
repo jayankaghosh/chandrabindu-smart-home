@@ -36,6 +36,7 @@ import com.chandrabindu.home.data.SleekApi
 import com.chandrabindu.home.data.Tv
 import com.chandrabindu.home.ui.tv.TvApp
 import com.chandrabindu.home.ui.tv.TvSignIn
+import com.chandrabindu.home.ui.tv.games.GamesOpen
 import androidx.compose.runtime.remember
 import com.chandrabindu.home.ui.sleek.DarkSleek
 import com.chandrabindu.home.ui.sleek.LightSleek
@@ -161,7 +162,7 @@ fun AppRoot(repo: HomeRepository, api: SleekApi, theme: ThemeStore) {
                     // Shown once after an authenticator is set up, before the house.
                     s.backupCodes != null -> SleekBackupCodesScreen(s.backupCodes!!) { repo.backupCodesSaved() }
                     houseBehind -> {
-                        val covered = s.isAway || s.phase == Phase.SERVER
+                        val covered = (s.isAway && !GamesOpen.now) || s.phase == Phase.SERVER
                         Box(if (covered) Modifier.fillMaxSize().blur(8.dp) else Modifier.fillMaxSize()) {
                             if (tv) TvApp(repo, api, s, theme) else PhoneApp(repo, api, s, theme, toggleTheme) { darkSide = it }
                         }

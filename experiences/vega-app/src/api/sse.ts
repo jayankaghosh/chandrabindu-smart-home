@@ -36,14 +36,14 @@ export type EventsHandlers = {
   /** The hub has no gateway to stream from (204). */
   onNoStream(): void;
   onUnauthorized(): void;
-  /** The stream broke or the server ended it. */
-  onClosed(): void;
+  /** The stream broke, or the server ended or refused it: then `status` says how. */
+  onClosed(status?: number): void;
 };
 
-/** Opens the stream; returns a function that closes it. A stream past `maxText` characters is replaced by a fresh one, silently. */
 export const IDLE_MS = 60_000;
 
-export function openEvents(base: string, token: string, h: EventsHandlers, maxText = 1_000_000): () => void {
+/** Opens the stream; returns a function that closes it. A stream past `maxText` characters is replaced by a fresh one, silently. */
+export function openEvents(base: string, token: string, h: EventsHandlers, maxText = 1_000_000, path = '/api/events', idleMs = IDLE_MS): () => void {
   let stopped = false;
   let current: XMLHttpRequest | null = null;
   let idle: ReturnType<typeof setTimeout> | null = null;
@@ -55,10 +55,10 @@ export function openEvents(base: string, token: string, h: EventsHandlers, maxTe
     let checked = false;
     let ended = false;
     const parser = createSseParser(h.onEvent);
-    // The hub sends a keepalive every 20 s; silence for IDLE_MS means a dead link that raised no error.
+    // The hub sends a keepalive every 20 s; silence for `idleMs` means a dead link that raised no error.
     const arm = () => {
       if (idle) clearTimeout(idle);
-      idle = setTimeout(() => end(h.onClosed), IDLE_MS);
+      idle = setTimeout(() => end(h.onClosed), idleMs);
     };
     const detach = () => {
       if (idle) clearTimeout(idle);
@@ -93,7 +93,7 @@ export function openEvents(base: string, token: string, h: EventsHandlers, maxTe
         open();
       }
     };
-    x.open('GET', `${base}/api/events`);
+    x.open('GET', `${base}${path}`);
     x.setRequestHeader('Accept', 'text/event-stream');
     x.setRequestHeader('Cache-Control', 'no-cache');
     x.setRequestHeader('Authorization', `Bearer ${token}`);
@@ -101,7 +101,7 @@ export function openEvents(base: string, token: string, h: EventsHandlers, maxTe
       if (x.readyState >= 2 && !checked) {
         if (x.status === 204) return end(h.onNoStream);
         if (x.status === 401) return end(h.onUnauthorized);
-        if (x.status !== 200) return end(h.onClosed);
+        if (x.status !== 200) return end(() => h.onClosed(x.status));
         checked = true;
       }
       if (x.readyState === 4) {

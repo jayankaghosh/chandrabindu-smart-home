@@ -39,7 +39,7 @@ final class ScreensaverController {
     }
 
     private func apply() {
-        UIApplication.shared.isIdleTimerDisabled = enabled && foreground
+        KeepAwake.set(.screensaver, enabled && foreground)
         ticker?.cancel(); ticker = nil
         guard enabled, foreground else { active = false; return }
         lastTouch = Date()
