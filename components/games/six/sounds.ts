@@ -19,7 +19,7 @@ const sounds: Sounds = {
     const h = v.hit;
     if (h && differs(h, was.hit)) {
       const name = h.out ?? (h.how !== "hit" ? h.how : h.runs === 6 ? "six" : h.runs === 4 ? "four" : "hit");
-      if (name !== "left") cues.push([name, in_(h.at)]);
+      if (name !== "left") cues.push([name, in_(h.out === "bowled" ? Math.max(h.at, h.sure + 80) : h.at)]);
     }
     return cues;
   },

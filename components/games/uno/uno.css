@@ -7,10 +7,14 @@
 .un-card .corner { fill: #fff8e4; } .un-card.un-y .corner { fill: #2b1048; }
 .un-mark { color: var(--c); }
 .un-pill { display: inline-flex; align-items: center; gap: 10px; padding: 7px 20px 7px 12px; border-radius: 40px; background: #fff8e4; color: #2b1048; font: 400 30px "Lilita One"; box-shadow: 0 0 0 5px var(--c); }
-.un-mat { position: absolute; left: 92px; top: 58px; width: 492px; height: 492px; border-radius: 50%; background: radial-gradient(circle at 40% 30%, #54308a, #2b1048 70%); border: 18px solid var(--c); box-shadow: 0 0 0 8px #fff8e4, 0 16px 0 8px #2b104833; }
-.un-way { position: absolute; left: 50px; top: 16px; width: 576px; height: 576px; color: #2b1048; }
+.un-mat { position: absolute; left: 140px; top: 156px; width: 400px; height: 400px; border-radius: 50%; background: radial-gradient(circle at 40% 30%, #54308a, #2b1048 70%); border: 18px solid var(--c); box-shadow: 0 0 0 8px #fff8e4, 0 16px 0 8px #2b104833; }
+.un-way { position: absolute; left: 105px; top: 121px; width: 470px; height: 470px; color: #2b1048; }
 .un-drop { animation: un-drop 0.35s cubic-bezier(0.3, 1.4, 0.5, 1) both; }
 @keyframes un-drop { from { transform: translateY(-120px) rotate(-22deg) scale(1.25); } }
+.un-now { position: absolute; left: 40px; top: 16px; width: 600px; height: 100px; display: flex; align-items: center; gap: 16px; padding: 0 22px 0 9px; border-radius: 50px; background: #2b1048; color: #fff8e4; }
+.un-tag { padding: 3px 12px; border-radius: 20px; background: #2b104822; font: 400 22px "Lilita One"; white-space: nowrap; } .un-tag.hot { background: #d91430; color: #fff; }
+.un-fly { animation: un-fly 0.6s ease-in-out both; }
+@keyframes un-fly { from { transform: translate(var(--x), var(--y)) rotate(-9deg) scale(1.18); opacity: 1; } 80% { transform: translate(0, 0) rotate(8deg) scale(0.6); opacity: 1; } to { transform: translate(0, 0) scale(0.4); opacity: 0; } }
 .un-row { display: flex; align-items: center; gap: 14px; padding: 0 18px 0 10px; border-radius: 18px; background: #fff8e4; min-width: 0; }
 .un-row.on { background: #2b1048; color: #fff8e4; box-shadow: 0 0 0 5px #ffc400; }
 .un-n { display: flex; align-items: center; justify-content: center; flex: none; border-radius: 7px; background: #2b1048; border: 3px solid #fff8e4; outline: 3px solid #2b1048; color: #fff8e4; font-family: "Lilita One"; font-weight: 400; }
@@ -27,6 +31,8 @@
 .gn .un-hand button { position: relative; display: block; padding: 0; background: none; border-radius: 9px; }
 .gn .un-hand button:disabled { opacity: 1; } .un-hand.mine button:disabled .un-card { opacity: 0.45; }
 .un-hand .un-card { width: 100%; }
+.un-hand .new { animation: un-new 0.5s cubic-bezier(0.3, 1.4, 0.5, 1) both; z-index: 1; }
+@keyframes un-new { from { transform: translateY(-150px) rotate(-20deg) scale(1.3); opacity: 0; } }
 .un-hand .can { box-shadow: 0 0 0 3px #2b1048, 0 5px 0 3px #2b1048; }
 .un-hand .can::after { content: ""; position: absolute; right: -4px; top: -5px; width: 17px; height: 17px; border-radius: 50%; border: 3px solid #2b1048; background: #fff; }
 .un-pick { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
@@ -35,4 +41,4 @@
 .un-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; flex: none; }
 .ggp.un .gg-act:disabled { opacity: 1; background: #2b104824; color: #2b1048a8; }
 .ggp.un .gg-act { min-height: 60px; font-size: 22px; line-height: 1.05; overflow: hidden; text-overflow: ellipsis; }
-@media (prefers-reduced-motion: reduce) { .un-drop { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .un-drop, .un-hand .new { animation: none; } .un-fly { display: none; } }

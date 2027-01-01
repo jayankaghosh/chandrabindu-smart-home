@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import type { Ball, Hit } from "@/lib/games/six";
 import { thin, type Pose, type Track } from "@/lib/tvScreens/motion";
-import { NAMES, pic, where } from "./Ground";
+import { NAMES, pic, where } from "./flight";
 
 const STEP = 33;
 

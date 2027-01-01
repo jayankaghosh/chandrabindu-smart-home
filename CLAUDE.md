@@ -1295,7 +1295,7 @@ HTTPS). Built to grow: the room is shared, each game adds only its rules and scr
   - *Secret word spy* (`liar`; it replaced Find the liar and kept its id. Everyone has the same word but one, whose word is close to it, `liarWords.ts` `PAIRS`, and
     nobody knows who that is), *Tambola* (`tambola`, the TV calls the numbers; claims
     are checked on the hub), *Ludo* (`ludo`, full rules, the hub moves for someone who
-    doesn't), *Stack the tower* (`tower`, one player at a time on the phone, high score wins,
+    doesn't, and makes the move itself when there is only one; the phone shows the TV's own board, `Board.tsx`, to tap on), *Stack the tower* (`tower`, one player at a time on the phone, high score wins,
     latecomers welcome; the hub works out where the block was at the moment of the tap),
     *Draw and guess* (`draw`), *Defuse the bomb* (`bomb`, one has the bomb and the cutters, the others
     the manual), *Photo hunt* (`photo`, photos shrunk on the phone and voted on),
@@ -1314,7 +1314,8 @@ HTTPS). Built to grow: the room is shared, each game adds only its rules and scr
 - **Uno** (`uno`): 2 to 10, 108 cards, a card is two letters (`g7`, `rs`, `w`, `wf`: see `DECK`). Standard rules, no stacking; a Wild
   draw four only when nothing of the colour is held (checked on the hub, so no challenge). 30 s a turn, then one is drawn and the turn
   passes. "Uno" is pressed with two cards left on your turn, or late until someone presses Catch or the next player acts (`open`). Who
-  leaves puts their cards back in the pile. Only counts are public; `hand` and `can` are in that player's own `phone` view. The cards are
+  leaves puts their cards back in the pile. Penalties (+2, +4, caught) are dealt by the hub one card at a time (step `take`, queue `owed`), and `drew`
+  counts every drawn card, so the TV flies one from the pile and plays a sound for each. Only counts are public; `hand` and `can` are in that player's own `phone` view. The cards are
   SVG (`uno/Cards.tsx`), each colour with its own mark. The phone page never scrolls, only the hand in it.
 - **Good for one person too:** *Six hitter*, *Cut in half* and *Make the number* start with one phone, take people in while they are
   played, and keep a house record, so someone alone has something to beat.
@@ -1334,7 +1335,8 @@ HTTPS). Built to grow: the room is shared, each game adds only its rules and scr
   one over each. The hub picks the ball and its times (`Ball.t0`) and judges by its own clock, less `lag`: how late the TV shows the ball, learnt
   from the presses. The right press is `LEAD` ms before the ball arrives, the time the bat needs, so the picture always has the whole stroke.
   Nothing is a drawing per pose: `six/Batter.ts` holds joints in metres at a few moments of each stroke and works out the rest, `space.ts` is the camera (also
-  used to draw `ground.webp`), `Ground.tsx#where` places everything for a moment of the clock, `Ground.tv.tsx` turns that into tracks.
+  used to draw `ground.webp`), `flight.ts#where` places everything for a moment of the clock, `Ground.tv.tsx` turns that into tracks.
+  The wicket breaks only once the hub has said bowled (`Hit.sure`): a late press may still be a hit, so until then a straight ball hangs just before the stumps.
 - **Cut in half** (`half`): one straight cut across a piece of food, weighed by area on the hub (`halfShapes.ts`: shapes are made up
   each round, some with holes). Tricky adds thirds, quarters, two at once and one from memory.
 - **Make the number** (`number`): a target and up to six numbers, each used once at most, whole numbers only. The target is worked out

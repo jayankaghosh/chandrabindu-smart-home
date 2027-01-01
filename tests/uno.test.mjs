@@ -12,6 +12,8 @@ function table(hands, { top = "r5", colour = top[0], pile = ["b1", "b2", "b3", "
   Object.assign(k.state, { order: ids, dir: 1, turn: ids[0], step: "play", drawn: null, hands, pile, heap: [...heap, top], colour, said: [], open: null, last: null });
   return { ...k, k, s: k.state, play: (id, card, c) => k.tap(id, "play", { card, colour: c, turns: k.state.turns }) };
 }
+/** Everything a penalty deals, card by card. */
+const dealOut = (k) => { while (k.state.step === "take") k.ring(); };
 const count = (s) => s.pile.length + s.heap.length + Object.values(s.hands).flat().length;
 /** Deals until the first card is the one wanted. */
 function dealt(n, wanted) {
@@ -38,6 +40,7 @@ test("the first card does what it says", () => {
   assert.equal(t.s.turn, t.after(2));
   t = first(4, (c) => c[1] === "d");
   assert.equal(t.s.turn, t.after(2));
+  dealOut(t.k);
   assert.equal(t.s.hands[t.after(1)].length, 9);
   t = first(4, (c) => c[1] === "r");
   assert.deepEqual([t.s.turn, t.s.dir], [t.s.dealer, -1]);
@@ -84,7 +87,46 @@ test("skip, reverse and draw two, without stacking", () => {
   t = table({ a: ["rd", "g1", "g2"], b: ["yd", "b9"], c: ["y2", "y4"] });
   t.play("a", "rd");
   assert.equal(t.s.turn, "c");
+  dealOut(t.k);
   assert.equal(t.s.hands.b.length, 4);
+});
+
+test("a penalty comes one card at a time, and nobody plays until it is done", () => {
+  const t = table({ a: ["rd", "g1", "g2"], b: ["yd", "b9"], c: ["r2", "y4"] });
+  t.play("a", "rd");
+  assert.deepEqual([t.s.step, t.tv().taking, t.s.hands.b.length], ["take", { id: "b", left: 2, of: 2 }, 2]);
+  assert.deepEqual(t.phone("c").can, []);
+  t.play("c", "r2");
+  t.tap("c", "draw");
+  assert.equal(t.s.hands.c.length, 2);
+  t.k.ring();
+  assert.deepEqual([t.s.hands.b.length, t.tv().drew, t.phone("b").fresh, t.phone("c").fresh], [3, { id: "b", n: 1 }, "b8", null]);
+  t.k.ring(); t.k.ring();
+  assert.deepEqual([t.s.hands.b.length, t.s.step, t.tv().taking, t.k.clock.ms], [4, "play", null, 30_000]);
+  t.play("c", "r2");
+  assert.equal(t.s.turn, "a");
+});
+
+test("caught while a penalty is being dealt: that one waits its turn. Whoever leaves takes theirs away", () => {
+  const start = () => { const t = table({ a: ["rd", "g1"], b: ["b9", "b2"], c: ["y2", "y3"] }); t.play("a", "rd"); t.tap("c", "catch"); return t; };
+  let t = start();
+  assert.deepEqual(t.s.owed.map((o) => o.id), ["b", "a"]);
+  dealOut(t.k);
+  assert.deepEqual([t.s.hands.b.length, t.s.hands.a.length, t.s.turn, t.s.step], [4, 3, "c", "play"]);
+  t = start();
+  t.k.leave("b");
+  dealOut(t.k);
+  assert.deepEqual([t.s.hands.a.length, t.s.turn, t.s.step], [3, "c", "play"]);
+  // The one who is to play next leaves in the middle.
+  t = start();
+  t.k.leave("c");
+  dealOut(t.k);
+  assert.deepEqual([t.s.hands.b.length, t.s.turn, t.s.step], [4, "a", "play"]);
+  // Nobody is owed any more: play goes on at once.
+  t = table({ a: ["rd", "g1", "g2"], b: ["b9"], c: ["y2"] });
+  t.play("a", "rd");
+  t.k.leave("b");
+  assert.deepEqual([t.s.step, t.s.turn, t.k.clock.ms], ["play", "c", 30_000]);
 });
 
 test("wilds need a colour, and a draw four only when none of the colour is held", () => {
@@ -101,6 +143,7 @@ test("wilds need a colour, and a draw four only when none of the colour is held"
   // The same number in another colour doesn't stop it.
   t = table({ a: ["wf", "g5", "g2"], b: ["b9"], c: ["y2"] });
   t.play("a", "wf", "g");
+  dealOut(t.k);
   assert.deepEqual([t.s.turn, t.s.hands.b.length, t.s.colour, t.k.blinks], ["c", 5, "g", 1]);
 });
 
@@ -150,6 +193,7 @@ test("Uno: said in time nobody can catch it, forgotten it costs two until the ne
   t.tap("a", "catch");
   t.tap("c", "catch");
   t.tap("b", "catch");
+  dealOut(t.k);
   assert.equal(t.s.hands.a.length, 3);
   assert.equal(t.s.last.hit, "a");
 
@@ -213,20 +257,22 @@ test("someone leaves: their cards go back in, and play goes on", () => {
 test("no hand, and nothing of the pile, is ever sent to the TV or another phone", () => {
   for (const n of [2, 10]) {
     const k = dealt(n, (c) => c === "w" || /\d/.test(c)), s = k.state;
-    const pub = ["step", "top", "laid", "colour", "dir", "turn", "turns", "last", "open", "winner", "players"];
+    const pub = ["step", "top", "laid", "colour", "dir", "turn", "turns", "taking", "drew", "last", "before", "open", "winner", "players"];
     for (let i = 0; i < 60 && !k.done; i++) {
       const tv = k.tv();
       assert.deepEqual(Object.keys(tv), pub);
       assert.ok(tv.players.every((p) => Object.keys(p).join() === "id,n,uno,wins"));
       // The only card named is one that lies face up.
+      assert.ok(!tv.drew || Object.keys(tv.drew).join() === "id,n");
       if (tv.last?.card) assert.ok(s.heap.includes(tv.last.card));
       for (const id of s.order) {
-        const { hand, can, ...rest } = k.phone(id);
+        const { hand, can, fresh, ...rest } = k.phone(id);
         assert.deepEqual(rest, tv);
+        assert.ok(fresh === null || (tv.drew.id === id && s.drew.card === fresh));
         assert.deepEqual([...hand].sort(), [...s.hands[id]].sort());
         if (id !== s.turn) assert.deepEqual(can, []);
       }
-      if (s.step === "colour") k.tap(s.turn, "colour", "r"); else k.tap(s.turn, s.step === "drawn" ? "keep" : "draw");
+      if (s.step === "take") k.ring(); else if (s.step === "colour") k.tap(s.turn, "colour", "r"); else k.tap(s.turn, s.step === "drawn" ? "keep" : "draw");
     }
   }
 });
@@ -237,7 +283,8 @@ test("whole rounds with 2 to 10 players end, and no card is ever lost", () => {
     for (let i = 0; !k.done; i++) {
       assert.ok(i < 5000, "a round never ended");
       const id = s.turn, v = k.phone(id);
-      if (s.step === "colour") k.tap(id, "colour", "b");
+      if (s.step === "take") k.ring();
+      else if (s.step === "colour") k.tap(id, "colour", "b");
       else if (v.can.length) { if (rnd() < 0.5) k.tap(id, "uno"); k.tap(id, "play", { card: v.can[0], colour: COLOURS[Math.floor(rnd() * 4)], turns: v.turns }); }
       else if (rnd() < 0.05) k.ring();
       else k.tap(id, "draw");
