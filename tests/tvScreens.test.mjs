@@ -56,6 +56,13 @@ test("words keep their own colour and place", async () => {
   assert.equal(w.z, 30);
 });
 
+// The Fire TV doesn't move a thing that has no size: a tower stood in the corner of the screen instead of in its place.
+test("what is moved has a size, even when it only holds other things", async () => {
+  const { nodes } = await drawn(".t4{position:absolute;left:0;top:0;transform:translate(330px,465px)}.t5{position:absolute;left:10px;top:0;width:50px;height:20px;background:#f00}", ["div", "t4", ["div", "t5"]]);
+  const g = Object.values(nodes).find((n) => n.m);
+  assert.deepEqual([...g.m.slice(0, 2), g.w, g.h], [330, 465, 1, 1]);
+});
+
 test("every game comes out as a scene, in its lobby and once it has started", { timeout: 120_000, concurrency: 6 }, async (t) => {
   await bundle("lib/tvScreens/worker.ts", path.join(out, "all"));
   const letters = new Set(Object.values(JSON.parse(fs.readFileSync(path.join(root, "public/games/fonts/tv/tv.json"), "utf8"))).flatMap(Object.values));
@@ -92,6 +99,7 @@ test("every game comes out as a scene, in its lobby and once it has started", { 
       assert.ok(spots.length, `${g.id}, ${where}: nothing to press`);
       for (const n of all) {
         assert.ok([n.x, n.y, n.w, n.h].every(Number.isFinite), `${g.id}, ${where}: ${JSON.stringify(n)}`);
+        if (n.m || n.t) assert.ok(n.w >= 1 && n.h >= 1, `${g.id}, ${where}: moved without a size ${JSON.stringify(n)}`);
         if (n.k === "g") for (const k of n.kids) assert.ok(k in nodes, `${g.id}, ${where}: ${k} is missing`);
         if (n.k === "img" && n.src.startsWith("/api/games/made/")) assert.ok(made.has(n.src.slice(16)), `${g.id}, ${where}: ${n.src} was never made`);
         if (n.k === "text") assert.ok(letters.has(n.f), `${g.id}, ${where}: the TV apps don't have ${n.f}. Run scripts/tv-screens/fonts.py`);

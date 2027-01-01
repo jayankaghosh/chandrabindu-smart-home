@@ -1,34 +1,76 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import six, { BOWLERS, KINDS, WINDOWS } from "../lib/games/six.ts";
-import { kit, seeded } from "./gameKit.mjs";
+import six, { BOWLERS, KINDS, LEAD, OVERS, WICKETS, WINDOWS } from "../lib/games/six.ts";
+import { kit as room, seeded } from "./gameKit.mjs";
+
+/** One over each, unless it says otherwise. */
+const kit = (game, players, o = {}) => room(game, players, { ...o, how: { innings: false, ...o.how } });
 
 /** Bowls this ball instead of the one that came up. */
-const set = (k, b) => Object.assign(k.state.ball, { kind: "fast", from: 0, line: 0, wide: false, gold: false, field: [-1], ...b });
-/** Taps `off` ms from when the ball is seen to meet the bat. */
+const set = (k, b) => Object.assign(k.state.ball, { kind: "fast", from: 0, line: 0, ...b });
+/** Presses `off` ms from when it should be. */
 function tap(k, off, dir = 0, id = k.state.now.id) {
   const b = k.state.ball;
-  k.wait(b.t0 + b.ms + k.state.lag + off - k.ctx.now());
+  k.wait(b.t0 + b.ms - LEAD + k.state.lag + off - k.ctx.now());
   k.tap(id, "swing", { at: k.ctx.now(), dir });
 }
 const bat = (k, balls) => { k.ring(); for (const [off, dir, b] of balls) { set(k, b); off === null ? k.ring() : tap(k, off, dir); k.ring(); } };
 
-test("how well it goes is when you tap, and a fielder in the way matters", () => {
+test("when you press is how far it goes, and the wrong side costs", () => {
   const k = kit(six, ["a"], { random: seeded(3) });
   k.ring();
-  const go = (off, dir, b) => { k.state.now.outs = 0; k.state.now.bowled = 0; set(k, b); tap(k, off, dir); const h = k.state.hit; k.ring(); return [h.how, h.runs, h.out]; };
-  assert.deepEqual(go(10, 0), ["six", 6, null]);
-  assert.deepEqual(go(-10, 0, { field: [0, 1] }), ["six", 6, null]);
-  assert.deepEqual(go(WINDOWS[1] - 1, 0), ["four", 4, null]);
-  assert.deepEqual(go(WINDOWS[1] - 1, 0, { field: [0] }), ["one", 1, null]);
-  assert.deepEqual(go(-WINDOWS[2] + 1, 0), ["two", 2, null]);
-  assert.deepEqual(go(-WINDOWS[2] + 1, 0, { field: [0] }), ["stopped", 0, "caught"]);
-  assert.deepEqual(go(WINDOWS[3] - 1, 0), ["edge", 1, null]);
-  assert.deepEqual(go(-300, 0), ["missed", 0, "bowled"]);
-  assert.deepEqual(go(-300, 0, { line: 1 }), ["missed", 0, null]);
-  assert.deepEqual(go(10, 0, { gold: true }), ["six", 12, null]);
-  // Across the line there is less room.
-  assert.deepEqual(go(45, 1, { line: -1 }), ["four", 4, null]);
+  const go = (off, dir, b) => { Object.assign(k.state.now, { outs: 0, bowled: 0 }); k.state.lag = 80; set(k, b); off === null ? k.ring() : tap(k, off, dir); const h = k.state.hit; k.ring(); return [h.how, h.runs, h.out]; };
+  const each = (dir, line) => [10, -WINDOWS[1] + 1, WINDOWS[2] - 1, -WINDOWS[3] + 1].map((off) => go(off, dir, { line }).slice(1).map((x) => x ?? "").join(""));
+  assert.deepEqual(each(0, 0), ["6", "4", "2", "1"]);
+  assert.deepEqual(each(1, 1), ["6", "4", "2", "1"]);
+  assert.deepEqual(each(0, 1), ["4", "2", "1", "0caught"]);
+  assert.deepEqual(each(-1, 1), ["2", "1", "0", "0caught"]);
+  assert.deepEqual(go(-290, 0), ["missed", 0, "bowled"]);
+  assert.deepEqual(go(-290, 1, { line: 1 }), ["missed", 0, null]);
+  assert.deepEqual(go(null, 0), ["left", 0, "bowled"]);
+  assert.deepEqual(go(null, 0, { line: 1 }), ["left", 0, null]);
+});
+
+test("the bat gets there when the ball does", () => {
+  const k = kit(six, ["a"], { random: seeded(3) });
+  k.ring(); k.state.lag = 0; set(k); tap(k, 0);
+  const { ball: b, hit: h } = k.state;
+  assert.equal(h.at, b.t0 + b.ms);
+  assert.equal(h.at - h.tap, LEAD);
+});
+
+test("relaxed: nobody is caught", () => {
+  const k = kit(six, ["a"], { how: { level: "easy" }, random: seeded(3) });
+  k.ring(); set(k, { line: -1 }); tap(k, -290, 1);
+  assert.deepEqual([k.state.hit.runs, k.state.hit.out], [0, null]);
+});
+
+test("the long one: twelve overs between everyone, a new batter every over, one score", () => {
+  const k = room(six, ["a", "b", "c"], { random: seeded(5) }), order = [];
+  assert.ok(k.state.innings);
+  for (let o = 0; o < OVERS; o++) { k.ring(); order.push(k.state.now.id); for (let i = 0; i < 6; i++) { set(k); tap(k, 0, 0); k.ring(); } }
+  assert.ok(k.done);
+  assert.deepEqual(order.slice(0, 3).sort(), ["a", "b", "c"]);
+  assert.deepEqual(order.slice(3, 6), order.slice(0, 3));
+  assert.deepEqual(k.state.team, { runs: 432, outs: 0, balls: 72 });
+  assert.deepEqual(Object.values(k.state.best), [144, 144, 144]);
+  assert.equal(k.record.long.score, 432);
+  assert.equal(k.tv().record.score, 432);
+  // The record for one over is another.
+  assert.equal(kit(six, ["a"], { random: seeded(5) }).state.record, null);
+});
+
+test("the long one ends with the tenth wicket, and goes on when somebody leaves", () => {
+  const k = room(six, ["a", "b"], { random: seeded(5) });
+  k.ring();
+  const first = k.state.now.id;
+  set(k); tap(k, 0, 0); k.ring();
+  k.leave(first);
+  assert.equal(k.state.best[first], 6);
+  k.ring();
+  for (let i = 0; i < WICKETS; i++) { assert.ok(!k.done); if (k.state.step === "next") k.ring(); set(k); k.ring(); k.ring(); }
+  assert.ok(k.done);
+  assert.deepEqual([k.state.team.outs, k.state.team.runs], [10, 6]);
 });
 
 test("a TV that shows its picture late stops counting against the batter", () => {
@@ -41,12 +83,12 @@ test("a TV that shows its picture late stops counting against the batter", () =>
       set(k);
       const b = k.state.ball;
       // Steady hands: a little either side of when the ball is seen to arrive.
-      k.wait(b.t0 + b.ms + late + [12, -15, 8, -10, 14, -6][i] - k.ctx.now());
+      k.wait(b.t0 + b.ms - LEAD + late + [12, -15, 8, -10, 14, -6][i] - k.ctx.now());
       k.tap("a", "swing", { at: k.ctx.now(), dir: 0 });
-      got.push(k.state.hit.how);
+      got.push(k.state.hit.runs);
       k.ring();
     }
-    assert.deepEqual(got.slice(3), ["six", "six", "six"], `${late} ms: ${got}`);
+    assert.deepEqual(got.slice(3), [6, 6, 6], `${late} ms: ${got}`);
   }
 });
 
@@ -59,18 +101,6 @@ test("a wild swing teaches nothing, and a new game remembers the TV", () => {
   set(k); tap(k, 60);
   assert.ok(k.state.lag > was);
   assert.equal(kit(six, ["b"]).state.lag, k.state.lag);
-});
-
-test("a wide is a free run if it is left alone, and is bowled again", () => {
-  const k = kit(six, ["a"], { random: seeded(3) });
-  k.ring();
-  set(k, { line: 1, wide: true });
-  k.ring();
-  assert.deepEqual([k.state.hit.how, k.state.now.runs, k.state.now.bowled], ["wide", 1, 0]);
-  k.ring();
-  set(k, { line: 1, wide: true });
-  tap(k, 0, 1);
-  assert.deepEqual([k.state.hit.how, k.state.now.runs, k.state.now.bowled], ["missed", 1, 1]);
 });
 
 test("six balls, two wickets, and only tricky bowling makes a record", () => {
@@ -125,16 +155,14 @@ test("a tie gets a super over, a pause moves the ball, and leaving hands over", 
 
 test("the bowling keeps changing", () => {
   const seen = new Set();
-  for (let i = 0; i < 60; i++) { const k = kit(six, ["a"], { random: seeded(i * 131 + 7) }); k.ring(); const b = k.state.ball; seen.add(`${b.kind} ${b.line} ${b.field.length} ${b.wide}`); assert.ok(KINDS[b.kind] && BOWLERS[k.state.bowler].kinds.includes(b.kind)); }
-  assert.ok(seen.size > 20, String(seen.size));
+  for (let i = 0; i < 60; i++) { const k = kit(six, ["a"], { random: seeded(i * 131 + 7) }); k.ring(); const b = k.state.ball; seen.add(`${b.kind} ${b.from} ${b.line}`); assert.ok(KINDS[b.kind] && BOWLERS[k.state.bowler].kinds.includes(b.kind)); }
+  assert.ok(seen.size > 14, String(seen.size));
 });
 
-test("never more than two wides in one turn", () => {
-  let most = 0;
-  for (let i = 0; i < 40; i++) {
-    const k = kit(six, ["a"], { random: seeded(i * 77 + 5) });
-    k.ring();
-    for (let b = 0; b < 40 && k.state.step !== "end"; b++) { k.ring(); most = Math.max(most, (k.state.now?.marks ?? []).filter((m) => m === "wd").length); }
-  }
-  assert.equal(most, 2);
+
+test("a record nobody could beat any more is let go", () => {
+  const k = kit(six, ["a"], { random: seeded(5) });
+  k.record = { score: 48, name: "Old", at: 1 };
+  const again = six.start(k.ctx, undefined, { innings: false });
+  assert.equal(six.tv(again, k.ctx).record, null);
 });

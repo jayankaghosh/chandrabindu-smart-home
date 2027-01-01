@@ -35,7 +35,7 @@ export const GAMES: GameInfo[] = [
   { id: "tower", name: "Stack the tower", min: 1, max: null, place: "couch", minutes: 10, mood: ["quick"], late: true, line: "One block, one tap, one chance." },
   { id: "mind", name: "Mind range", min: 2, max: 2, place: "couch", minutes: 5, mood: ["think"], line: "Hide a number. Find theirs first." },
   { id: "uno", name: "Uno", min: 2, max: 10, place: "couch", minutes: 15, mood: ["party", "luck", "laugh"], line: "Match the card. Remember to say it." },
-  { id: "six", name: "Six hitter", min: 1, max: null, place: "couch", minutes: 10, mood: ["quick"], late: true, line: "Cricket with one tap: when, and which way." },
+  { id: "six", name: "Six hitter", min: 1, max: null, place: "couch", minutes: 10, mood: ["quick"], late: true, line: "Twelve overs of cricket: pick the side, time the press." },
   { id: "half", name: "Cut in half", min: 1, max: 12, place: "couch", minutes: 5, mood: ["quick", "laugh"], late: true, line: "One straight cut. How fair can you be?" },
   { id: "number", name: "Make the number", min: 1, max: 12, place: "couch", minutes: 10, mood: ["think"], late: true, line: "Six numbers, one target, a ticking clock." },
   { id: "missing", name: "What's missing?", min: 1, max: 12, place: "couch", minutes: 5, mood: ["quick", "think"], late: true, line: "Look at the tray. Look again. What changed?" },

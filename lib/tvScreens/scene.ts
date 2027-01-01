@@ -138,7 +138,8 @@ export function draw(root: El, now: number, madeAt: string, fonts: Set<string> |
       for (const i of inner.ids) { const n = nodes[i]; n.x = n1(n.x + X - l.x); n.y = n1(n.y + Y - l.y); l.ids.push(i); if (n.x < -0.6 || n.y < -0.6 || n.x + n.w > l.w + 0.6 || n.y + n.h > l.h + 0.6) l.over = true; }
       return;
     }
-    const g: GroupNode = { k: "g", x: X - l.x, y: Y - l.y, w, h, kids: inner.ids, ...(still ? {} : { m: here.map((v, i) => Math.round(v * (i > 1 && i !== 4 ? 1000 : 10)) / (i > 1 && i !== 4 ? 1000 : 10)) as Pose }), ...(t ? { t } : {}), ...(out ? { clip: 1 as const, ...(round ? { r: n1(round) } : {}) } : {}), ...(scroll ? { scroll: n1(e.box!.reach) } : {}) };
+    // The Fire TV doesn't move a thing that has no size, and what only holds other things may have none.
+    const g: GroupNode = { k: "g", x: X - l.x, y: Y - l.y, w: Math.max(w, 1), h: Math.max(h, 1), kids: inner.ids, ...(still ? {} : { m: here.map((v, i) => Math.round(v * (i > 1 && i !== 4 ? 1000 : 10)) / (i > 1 && i !== 4 ? 1000 : 10)) as Pose }), ...(t ? { t } : {}), ...(out ? { clip: 1 as const, ...(round ? { r: n1(round) } : {}) } : {}), ...(scroll ? { scroll: n1(e.box!.reach) } : {}) };
     if (press) g.go = look(e);
     add(l, id, g);
     if (inner.over && !out) l.over = true;

@@ -107,7 +107,7 @@ const Play: TvGame["Play"] = ({ room, view: v, who, act, onAgain, onMore, onOthe
     <div className="gg ph wall">
       <div style={{ position: "absolute", left: 50, top: 38 }}><Tag size={42}>{vote ? v.wall : say}</Tag></div>
       <div style={{ position: "absolute", right: 56, top: 52, background: "#fff", padding: "10px 20px", fontSize: 23 }}>{vote ? <>Vote on your phone, <Clock endsAt={room.endsAt} /></> : v.wall}</div>
-      {shots.length ? <Wall shots={shots} who={who} won={top} show={!vote} /> : <div style={{ position: "absolute", left: 0, right: 0, top: 200, textAlign: "center" }}><Pic src="photo/camera" z={260} /><p style={{ fontSize: 30, margin: 0 }}>Ninety seconds, a whole house, no photos.</p></div>}
+      {shots.length ? <Wall shots={shots} who={who} won={top} show={!vote} /> : <div style={{ position: "absolute", left: 0, right: 0, top: 200, display: "flex", flexDirection: "column", alignItems: "center" }}><Pic src="photo/camera" z={260} /><p style={{ fontSize: 30, margin: 0 }}>Ninety seconds, a whole house, no photos.</p></div>}
       <div style={{ position: "absolute", left: 56, right: 56, bottom: 38, display: "flex", justifyContent: "space-between", alignItems: "center" }}><span style={{ background: "#fff", padding: "10px 18px", fontSize: 22 }}>{vote ? `${v.voted} of ${ids.length} voted` : `Round ${v.round} of ${v.rounds}`}</span><button className="gg-btn" data-first onClick={() => act("next")}>{vote ? "Count the hearts" : v.round < v.rounds ? "Next round" : "The scores"}</button></div>
     </div>
   );
