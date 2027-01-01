@@ -9,6 +9,7 @@ import {useBack, useKeepAwake, useRemote} from '../tv/keys';
 import {Button} from '../ui/Button';
 import {SAFE, useTheme} from '../ui/theme';
 import {FONTS} from './fonts';
+import {createLeads} from './leads';
 import {DeskContext, Thing} from './Page';
 import {createSounds} from './sounds';
 import {createStage, Dir, FromTv, pictures} from './stage';
@@ -76,8 +77,10 @@ function Night({address, token, onExit, phase, setPhase}: Props & {phase: Phase;
   const {width, height} = useWindowDimensions();
   const u = Math.min(width / 1280, height / 720);
   const stage = useRef(createStage()).current;
+  const leads = useMemo(() => createLeads(stage), [stage]);
+  useEffect(() => leads.close, [leads]);
   const sid = useRef(`vega-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`).current;
-  const desk = useMemo(() => ({stage, u, address, token}), [stage, u, address, token]);
+  const desk = useMemo(() => ({stage, leads, u, address, token}), [stage, leads, u, address, token]);
   const [soon, setSoon] = useState<{src: string[]; done: () => void} | null>(null);
   const [lost, setLost] = useState(false);
   const latest = useRef({onExit, setPhase});
@@ -195,7 +198,7 @@ function Night({address, token, onExit, phase, setPhase}: Props & {phase: Phase;
           },
         },
         2_000_000,
-        `${PATH}?sid=${sid}&keep=${encodeURIComponent(keep)}&fonts=${FONTS.join(',')}`,
+        `${PATH}?sid=${sid}&keep=${encodeURIComponent(keep)}&fonts=${FONTS.join(',')}&can=lead`,
         DEAD_MS,
       );
     };

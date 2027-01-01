@@ -25,6 +25,8 @@ that doesn't for 25 s counts as gone, and its game is held. Nothing for 25 s mea
 `sid`, and the page is where it was. 404: the hub is older than the app. 429: too many TVs.
 
 An app that can't load fonts while it runs adds `&fonts=<name>,<name>`: letters in any other font then come as pictures.
+An app to which a new `t` costs much adds `&can=lead`: many things that move together then get a `way` once, and only
+the `lead` they follow (`nodes.ts`) comes again. The Fire TV app needs it, the Android one draws any `t` cheaply.
 
 - `all`: forget every node. `set`: nodes that are new or changed, by id, each whole. `del`: ids that are gone.
   Draw from the node `top` down (`nodes.ts` has the kinds). A group's `kids` are in drawing order, the lowest first; their

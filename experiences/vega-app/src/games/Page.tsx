@@ -1,10 +1,12 @@
 // Draws what stage.ts holds, thing by thing. Each one listens for its own changes, so a new score is one line drawn anew.
 import React, {createContext, memo, useContext, useEffect, useMemo, useReducer, useRef, useState} from 'react';
 import {Animated, Easing, Image, Text, View, ViewStyle} from 'react-native';
+import type {Way} from '../../../../lib/tvScreens/nodes';
+import type {Leads} from './leads';
 import {GroupNode, Node, Pose, Stage, Track} from './stage';
 
 /** What every thing needs to draw itself: `u` is the TV's size of one of the page's pixels. */
-export type Desk = {stage: Stage; u: number; address: string; token: string};
+export type Desk = {stage: Stage; leads: Leads; u: number; address: string; token: string};
 export const DeskContext = createContext<Desk>(null as never);
 
 function useNode(id: string): Node | undefined {
@@ -104,6 +106,7 @@ function Group({id, n, ink}: {id: string; n: GroupNode; ink?: string}) {
       {ring ? <View style={{position: 'absolute', left: ring[0] * u, top: ring[1] * u, width: ring[2] * u, height: ring[3] * u, borderRadius: ring[4] * u, borderWidth: ring[5] * u, borderColor: ring[6]}} /> : null}
     </>
   );
+  if (n.way) return <Led way={n.way} u={u} style={style}>{inside}</Led>;
   if (n.t) return <Moving t={n.t} skew={stage.skew()} u={u} style={style}>{inside}</Moving>;
   if (n.m) style.push(posed(n.m, u));
   return <View style={style}>{inside}</View>;
@@ -119,6 +122,24 @@ function Glide({to, w, h, children}: {to: number; w: number; h: number; children
   return <Animated.View style={{position: 'absolute', left: 0, top: 0, width: w, height: h, transform: [{translateY: v}]}}>{children}</Animated.View>;
 }
 
+/** At `f[i]` when `v` is at `places[i]`. */
+function posing(v: Animated.Value, places: number[], f: Pose[], u: number) {
+  const line = (i: number, by = 1) => v.interpolate({inputRange: places, outputRange: f.map(p => p[i] * by), extrapolate: 'clamp'});
+  const varies = (i: number) => f.some(p => p[i] !== f[0][i]);
+  const one = (i: number, by = 1) => (varies(i) ? line(i, by) : f[0][i] * by);
+  const turn = varies(4) ? v.interpolate({inputRange: places, outputRange: f.map(p => `${p[4]}deg`), extrapolate: 'clamp'}) : `${f[0][4]}deg`;
+  return {opacity: one(5), transform: [{translateX: one(0, u)}, {translateY: one(1, u)}, {rotate: turn}, {scaleX: one(2)}, {scaleY: one(3)}]};
+}
+
+/** Moves after something else, so nothing here is made anew when that goes on. */
+function Led({way, u, style, children}: {way: Way; u: number; style: ViewStyle[]; children: React.ReactNode}) {
+  const {leads} = useContext(DeskContext);
+  const key = JSON.stringify(way);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const move = useMemo(() => posing(leads.get(way.by), way.at, way.f, u), [key, leads, u]);
+  return <Animated.View style={[style, move as object]}>{children}</Animated.View>;
+}
+
 /** The whole way is given to the TV at once, so it goes on evenly whatever else the app is doing. */
 function Moving({t, skew, u, style, children}: {t: Track; skew: number; u: number; style: ViewStyle[]; children: React.ReactNode}) {
   const key = JSON.stringify(t);
@@ -128,11 +149,7 @@ function Moving({t, skew, u, style, children}: {t: Track; skew: number; u: numbe
     let last = -1;
     const times = t.t.map(x => (last = Math.max(x, last + 0.01)));
     if (times.length < 2) return [clock, posed(t.f[0], u)] as const;
-    const line = (i: number, by = 1) => clock.interpolate({inputRange: times, outputRange: t.f.map(f => f[i] * by), extrapolate: 'clamp'});
-    const varies = (i: number) => t.f.some(f => f[i] !== t.f[0][i]);
-    const one = (i: number, by = 1) => (varies(i) ? line(i, by) : t.f[0][i] * by);
-    const turn = varies(4) ? clock.interpolate({inputRange: times, outputRange: t.f.map(f => `${f[4]}deg`), extrapolate: 'clamp'}) : `${t.f[0][4]}deg`;
-    return [clock, {opacity: one(5), transform: [{translateX: one(0, u)}, {translateY: one(1, u)}, {rotate: turn}, {scaleX: one(2)}, {scaleY: one(3)}]}] as const;
+    return [clock, posing(clock, times, t.f, u)] as const;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, u]);
   useEffect(() => {

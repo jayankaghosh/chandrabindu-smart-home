@@ -38,11 +38,11 @@ class Screen {
   private over = false;
   private heardAt = 0;
   private cut = () => {};
-  constructor(readonly id: string, private keep: Record<string, string>, private fonts: string[] | null, private houseName: string, private all: Screens) { this.start(); }
+  constructor(readonly id: string, private keep: Record<string, string>, private fonts: string[] | null, private leads: boolean, private houseName: string, private all: Screens) { this.start(); }
 
   private start(): void {
     this.born = Date.now();
-    const w = (this.worker = new Worker(path.join(process.cwd(), ".next/tv-screens/worker.mjs"), { workerData: { keep: this.keep, fonts: this.fonts, houseName: this.houseName }, resourceLimits: { maxOldGenerationSizeMb: 256 } }));
+    const w = (this.worker = new Worker(path.join(process.cwd(), ".next/tv-screens/worker.mjs"), { workerData: { keep: this.keep, fonts: this.fonts, leads: this.leads, houseName: this.houseName }, resourceLimits: { maxOldGenerationSizeMb: 256 } }));
     w.on("message", (m: FromWorker) => { if (w === this.worker) void this.heard(m).catch((e) => console.error("[tv screens]", e)); });
     w.on("error", (e) => console.error("[tv screens]", e));
     w.on("exit", () => {
@@ -105,11 +105,11 @@ class Screens {
   private open = new Map<string, Screen>();
   private shelf = new Shelf();
   /** The screen a TV had, or a new one. null: too many at once. */
-  get(id: string, keep: Record<string, string>, fonts: string[] | null, houseName: string): Screen | null {
+  get(id: string, keep: Record<string, string>, fonts: string[] | null, leads: boolean, houseName: string): Screen | null {
     let s = this.open.get(id);
     if (s) return s;
     if (this.open.size >= MOST) { const idle = [...this.open.values()].find((x) => !x.out); if (!idle) return null; idle.close(); }
-    this.open.set(id, (s = new Screen(id, keep, fonts, houseName, this)));
+    this.open.set(id, (s = new Screen(id, keep, fonts, leads, houseName, this)));
     return s;
   }
   find(id: string): Screen | undefined { return this.open.get(id); }

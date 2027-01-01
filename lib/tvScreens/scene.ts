@@ -6,7 +6,7 @@ import { baseline, inside } from "./layout";
 import { animate, pose, reached, slide, STILL, type Pose, type Track } from "./motion";
 import { face, wide } from "./text";
 import { El, type Txt } from "./tree";
-import type { GroupNode, Look, Node, TextNode } from "./nodes";
+import type { GroupNode, LeadNode, Look, Node, TextNode, Way } from "./nodes";
 
 export type * from "./nodes";
 export interface Scene { nodes: Record<string, Node>; made: Map<string, Art> }
@@ -73,7 +73,8 @@ export function draw(root: El, now: number, madeAt: string, fonts: Set<string> |
   /** Puts `e` into the layer: itself, then what is in it, then what is put on top. */
   const go = (e: El, l: Layer, X: number, Y: number) => {
     const { w, h } = e.box!, s = e.style, id = String(e.id), here = pose(s.transform, s.opacity, w, h, s["transform-origin"], parseFloat(s["font-size"]));
-    const own = e.props["data-track"] as Track | undefined;
+    for (const [name, way] of Object.entries((e.props["data-lead"] ?? {}) as Record<string, Pick<LeadNode, "t0" | "t" | "v">>)) nodes[`~${name}`] = { k: "lead", x: 0, y: 0, w: 0, h: 0, ...way };
+    const own = e.props["data-track"] as Track | undefined, way = e.props["data-way"] as Way | undefined;
     // How it moves: told outright, by an animation that starts when the thing does, or on the way from where it was.
     let t = own ?? null;
     if (!own) {
@@ -92,7 +93,7 @@ export function draw(root: El, now: number, madeAt: string, fonts: Set<string> |
       e.kept.pose = here;
     }
     const still = here.every((v, i) => Math.abs(v - STILL[i]) < 0.0005), press = CAN(e), cut = /hidden|auto|clip|scroll/.test(s["overflow-y"] ?? ""), scroll = /auto|scroll/.test(s["overflow-y"] ?? "") && e.box!.reach > h + 1;
-    const needs = !still || !!t || press || cut || !!s["will-change"];
+    const needs = !still || !!t || !!way || press || cut || !!s["will-change"];
     const inner: Layer = needs ? { ids: [], x: X, y: Y, w, h, over: false } : l;
     const skinned = cut && !press ? l : inner;
     // A box's own shadow isn't cut off by it, so it goes outside.
@@ -133,13 +134,13 @@ export function draw(root: El, now: number, madeAt: string, fonts: Set<string> |
       out = false;
     }
     if (ringed) inner.over = true;
-    if (still && !t && !press && !out && !s["will-change"]) {
+    if (still && !t && !way && !press && !out && !s["will-change"]) {
       // Nothing special after all: straight into the layer it is in.
       for (const i of inner.ids) { const n = nodes[i]; n.x = n1(n.x + X - l.x); n.y = n1(n.y + Y - l.y); l.ids.push(i); if (n.x < -0.6 || n.y < -0.6 || n.x + n.w > l.w + 0.6 || n.y + n.h > l.h + 0.6) l.over = true; }
       return;
     }
     // The Fire TV doesn't move a thing that has no size, and what only holds other things may have none.
-    const g: GroupNode = { k: "g", x: X - l.x, y: Y - l.y, w: Math.max(w, 1), h: Math.max(h, 1), kids: inner.ids, ...(still ? {} : { m: here.map((v, i) => Math.round(v * (i > 1 && i !== 4 ? 1000 : 10)) / (i > 1 && i !== 4 ? 1000 : 10)) as Pose }), ...(t ? { t } : {}), ...(out ? { clip: 1 as const, ...(round ? { r: n1(round) } : {}) } : {}), ...(scroll ? { scroll: n1(e.box!.reach) } : {}) };
+    const g: GroupNode = { k: "g", x: X - l.x, y: Y - l.y, w: Math.max(w, 1), h: Math.max(h, 1), kids: inner.ids, ...(still ? {} : { m: here.map((v, i) => Math.round(v * (i > 1 && i !== 4 ? 1000 : 10)) / (i > 1 && i !== 4 ? 1000 : 10)) as Pose }), ...(t ? { t } : {}), ...(way ? { way } : {}), ...(out ? { clip: 1 as const, ...(round ? { r: n1(round) } : {}) } : {}), ...(scroll ? { scroll: n1(e.box!.reach) } : {}) };
     if (press) g.go = look(e);
     add(l, id, g);
     if (inner.over && !out) l.over = true;
