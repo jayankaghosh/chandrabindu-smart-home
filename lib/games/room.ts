@@ -117,6 +117,11 @@ export class Room {
     return this.people.get(id)?.photo ?? this.playing?.photos.get(id);
   }
 
+  /** The picked game needs the phones' microphones. */
+  get mic(): boolean {
+    return !!gameInfo(this.picked)?.mic;
+  }
+
   /** The game being played asks for photos, so a tap may carry one. */
   get takesPhotos(): boolean {
     return !!gameInfo(this.playing?.id)?.photos;

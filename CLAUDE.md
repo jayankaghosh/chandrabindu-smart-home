@@ -136,7 +136,7 @@ to the browser), `app/api/gateway/route.ts` + `app/api/gateway/reinit/route.ts`
 | `overrides.json` | Local edits that survive re-sync: `deviceRoom`, `deviceName`, `roomName`, `controlName`, `extraRooms` | Settings/rename, `lib/store.ts` |
 | `automations.json` | `automations[]` (match all/any, conditions[] incl. time/sun triggers, actions[] incl. run-routine) | web UI, `lib/automations.ts` |
 | `switchGroups.json` | `groups[]` (name + member switches kept in sync) | web UI, `lib/switchGroups.ts` |
-| `gameRecords.json` | Best score ever per game (Stack the tower, Six hitter (`long`: its twelve overs), Cut in half, Make the number): `{<game>: {score, name, at}}`. | `lib/games/hub.ts` |
+| `gameRecords.json` | Best score ever per game (Stack the tower, Six hitter (`long`: its twelve overs), Cut in half, Make the number, Hit the note (`score` and `long`: quickest time for Straight up and Up and down, in ms)): `{<game>: {score, name, at}}`. | `lib/games/hub.ts` |
 | `gameUsed.json` | What this house has already had in each game (words, pictures, prompts): `{<game>: string[]}`, so an evening doesn't repeat the last | `lib/games/hub.ts` |
 | `goodnight/<username>.json` | That user's last finished Goodnight round: `{checkedAt, on[]}` (ignored after 12h) | `lib/goodnight.ts` |
 | `shortcuts.json` | `shortcuts[]` (manually run IF/THEN: match, conditions incl. group + time window, actions, `apiEnabled`) | web UI, `lib/shortcuts.ts` |
@@ -1276,7 +1276,7 @@ HTTPS). Built to grow: the room is shared, each game adds only its rules and scr
   Keep them light: they are in every game's download.
 - **What a game may ask for** in its catalogue entry: `late` (join while it is played: Stack the tower), `photos`
   (players send photos: Photo hunt), `keep` (Tambola goes on with 2). Below `keep` the room ends the game itself.
-- **House record** (Stack the tower, Six hitter, Cut in half, Make the number): `data/gameRecords.json`. With `data/gameUsed.json` and `data/gamePlays.json` it is all Game Nights saves.
+- **House record** (Stack the tower, Six hitter, Cut in half, Make the number, Hit the note): `data/gameRecords.json`. With `data/gameUsed.json` and `data/gamePlays.json` it is all Game Nights saves.
 - **Never the same game twice, and good enough for adults.** A game must not be solvable from memory after a few rounds, and must
   not be only for children. Every new game needs an answer to both:
   - **Relaxed / Tricky** (`LevelPick` + `useLevel` in `Front.tsx`, remembered per screen, Tricky unless chosen otherwise): the lobby
@@ -1301,7 +1301,7 @@ HTTPS). Built to grow: the room is shared, each game adds only its rules and scr
     the manual), *Photo hunt* (`photo`, photos shrunk on the phone and voted on),
     *Too close* (`close`; its pictures are the only photographs in Game Nights, since they are the puzzle; its category is said for 4 s before
     each picture and stays up, apart from the hints; the ten pictures of a game are of ten different categories; the first right answer gets one
-    point extra), *Mind range* (`mind`), *Uno* (`uno`), *Six hitter* (`six`), *Cut in half* (`half`), *Make the number* (`number`).
+    point extra), *Mind range* (`mind`), *Uno* (`uno`), *Six hitter* (`six`), *Cut in half* (`half`), *Make the number* (`number`), *Hit the note* (`sing`).
   - Too close's pictures: `lib/games/closePhotos.ts` + `public/games/close/p/<n>-<0..3>.webp`
     (the pieces) and `<n>.webp` (the whole). Numbers on purpose, so an address never gives
     the answer away. Add new ones at the end of the list, with a `cat`, only pictures that are free to use,
@@ -1318,6 +1318,16 @@ HTTPS). Built to grow: the room is shared, each game adds only its rules and scr
   SVG (`uno/Cards.tsx`), each colour with its own mark. The phone page never scrolls, only the hand in it.
 - **Good for one person too:** *Six hitter*, *Cut in half* and *Make the number* start with one phone, take people in while they are
   played, and keep a house record, so someone alone has something to beat.
+- **Hit the note** (`sing`): a ball flies down a street through the holes of planks; singing higher into the phone lifts it, quickest to the
+  end wins. One at a time. `pitch.ts` turns the microphone into one number (half tones) about 12 times a second, and only that is sent;
+  `lib/games/sing.ts#fly` moves the ball on the hub. "do" is F (`DO = 65`), any octave counts, `FITS` half tones either side still fit,
+  a miss bounces back. No note names on any screen (Joy's wish) and no tuned sounds while someone sings.
+  - **`mic` in the catalogue:** a browser lends the microphone only to https, so this game's code opens `https://<hub>/play` (`secure()`;
+    nginx on the hub serves 443 with its own certificate, so each phone warns once). Opened over http, `/play` explains that and links
+    across. The `gn_player` cookie is never `Secure`, or later games over http couldn't replace it.
+  - `Ground.tsx` is the street in perspective, 80 degrees round: `seen()` says where a plank or road mark is for a place of the ball, for the
+    web and (`Ground.tv.tsx`) as tracks. Each plank is two pictures, its far half behind the ball and its near half in front.
+    `street.webp` is drawn in page units round the middle of the page (`50% 50% / 2560px`), so it must not be stretched or moved on its own.
 - **Six hitter** (`six`): cricket from behind the stumps, in the manner of the old browser cricket games: batting only, one press a ball
   (left, straight, right on the phone; arrow keys on a laptop). `WORTH` gives the runs: how well timed (`WINDOWS`) by how well the side suits
   the ball's line. Missing a straight one is bowled. Two lengths: twelve overs and ten wickets shared by everyone, a new batter each over (default), or

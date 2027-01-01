@@ -5,7 +5,7 @@ import { ChevronDown, Delete, Footprints, Dices, Lightbulb, Music, Search, Sofa,
 import { GAMES, HEADS, findGames, gameInfo, keepOf, offers, playersText, suits, surprise, tags, type GameInfo, type Plays } from "@/lib/games/catalog";
 import type { Sounds } from "./notes";
 import { Art, COVERS, SOUNDS, TV } from "./shelf";
-import { MUSIC } from "./music";
+import { MUSIC, OURS } from "./music";
 import { setMusic, setSound, useGameMusic, useGameSounds, useMusicOn, useSoundOn } from "./sound";
 import type { HostRoom, Person, Qr, TvGame } from "./types";
 import { useRemote } from "./useRemote";
@@ -173,7 +173,7 @@ export default function Host({ houseName }: { houseName: string }) {
             <button className="gn-btn" onClick={() => { setSheet(null); toShelf(); void tell({ do: "quit" }); }}>Quit game</button>
             <button className="gn-btn" onClick={() => setSound(!sound)}>{sound ? "Turn sound off" : "Turn sound on"}</button>
             {sound && <button className="gn-btn" onClick={() => setMusic(!music)}>{music ? "Turn music off" : "Turn music on"}</button>}
-            {sound && music && <p style={{ flexBasis: "100%", margin: 0, fontSize: 18, opacity: 0.75 }}>Music: {MUSIC[info?.id ?? ""]}, Kevin MacLeod (incompetech.com), CC BY 4.0</p>}
+            {sound && music && info?.id !== OURS && <p style={{ flexBasis: "100%", margin: 0, fontSize: 18, opacity: 0.75 }}>Music: {MUSIC[info?.id ?? ""]}, Kevin MacLeod (incompetech.com), CC BY 4.0</p>}
           </Sheet>
         )}
         {sheet === "lights" && room && <Lights now={room.lights} onPick={(id) => { setSheet(null); void tell({ do: "lights", room: id }); }} />}

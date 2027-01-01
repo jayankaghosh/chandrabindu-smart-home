@@ -20,6 +20,8 @@ export interface GameInfo {
   photos?: true;
   /** It has 18+ cards, chosen in its lobby. */
   adult?: true;
+  /** Players sing into their phones. A browser only hears them over https, so this game's code opens that address. */
+  mic?: true;
   /** One line, for the shelf. */
   line: string;
 }
@@ -51,9 +53,12 @@ export const GAMES: GameInfo[] = [
   { id: "dare", name: "Truth or dare", min: 2, max: 10, place: "couch", minutes: 20, mood: ["party", "laugh", "talk"], adult: true, line: "The bottle picks. The room decides." },
   { id: "blank", name: "Fill in the blank", min: 3, max: 10, place: "couch", minutes: 20, mood: ["party", "laugh"], adult: true, line: "Finish the sentence. Make the judge cry laughing." },
   { id: "advice", name: "Worst advice", min: 3, max: 8, place: "couch", minutes: 15, mood: ["party", "laugh", "talk"], adult: true, line: "Real problems. Terrible help." },
+  { id: "sing", name: "Hit the note", min: 1, max: null, place: "couch", minutes: 10, mood: ["quick", "laugh", "party"], late: true, mic: true, line: "Your voice flies the ball. The planks don't move." },
 ];
 
 export const gameInfo = (id: unknown): GameInfo | undefined => GAMES.find((g) => g.id === id);
+/** The hub's own address with https, which it only has without a port: a hub under development stays as it is. */
+export const secure = (url: string) => url.replace(/^http:(\/\/[^/:]+)(?=\/|$)/, "https:$1");
 export const keepOf = (g: GameInfo) => g.keep ?? g.min;
 export const playersText = (g: GameInfo) => (g.max === null ? `${g.min} or more` : g.min === g.max ? `${g.min} players` : `${g.min} to ${g.max} players`);
 

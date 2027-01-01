@@ -17,6 +17,7 @@ export async function POST(req: Request) {
   const r = gameRoom().join(ask, cookies().get(PLAYER_COOKIE)?.value);
   if ("error" in r) return NextResponse.json(r, { status: 409 });
   const res = NextResponse.json({ ok: true });
-  res.cookies.set(PLAYER_COOKIE, r.token, { ...authCookieOptions(req, 24 * 60 * 60), path: "/api/games" });
+  // Never "secure": one game is joined over https, and a browser won't let the next one, over http, replace such a cookie.
+  res.cookies.set(PLAYER_COOKIE, r.token, { ...authCookieOptions(req, 24 * 60 * 60), secure: false, path: "/api/games" });
   return res;
 }
